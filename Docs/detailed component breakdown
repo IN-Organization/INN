@@ -1,3 +1,8 @@
+# Task 4: Component Breakdown
+## Social Hangout Planning Platform
+
+---
+
 ## FRONTEND COMPONENTS
 
 ### Mobile App
@@ -155,13 +160,13 @@ Manages payment processing and cost splitting for plan participants without stor
 
 **Technology Stack:**
 - **Framework:** Flutter
-- **Payment UI:** flutter_stripe package (v10.x) - Stripe integration with pre-built UI components
+- **Payment UI:** paymob_payment package - Paymob integration with pre-built UI components
 - **Backend Communication:** http package - for secure API calls to Cloud Functions
-- **Local Storage:** shared_preferences package (v2.x) - for caching payment history
+- **Local Storage:** shared_preferences package - for caching payment history
 - **Push Notifications:** firebase_messaging package - for payment status updates
 - **State Management:** provider package
 
-**Justification:** Stripe is PCI-compliant and handles sensitive card data securely, never touching our servers. The Flutter package provides pre-built, customizable payment UI components that simplify implementation.
+**Justification:** Paymob is Egypt's leading payment gateway, supporting local payment methods (cards, mobile wallets, cash collection). The Flutter package provides pre-built, customizable payment UI components that simplify implementation while maintaining compliance with local regulations.
 
 ---
 
@@ -194,7 +199,7 @@ Provides secure authentication and access control for venue owners and staff to 
 - **Framework:** Flutter Web - same codebase as mobile with web compilation
 - **Authentication:** firebase_auth package - consistent auth across platforms
 - **State Management:** provider package
-- **Routing:** go_router package (v13.x) - declarative routing for web
+- **Routing:** go_router package - declarative routing for web
 
 **Justification:** Using Flutter Web allows code reuse from mobile app (80-90% shared code). Firebase Authentication Custom Claims enable role-based access without additional infrastructure.
 
@@ -233,9 +238,9 @@ Enables venue owners to manage their business profile, availability, pricing, an
 - **Database:** cloud_firestore package - venue data storage and real-time updates
 - **Storage:** firebase_storage package - venue photos and media
 - **Calendar UI:** table_calendar package - availability management interface
-- **Charts:** fl_chart package (v0.66.x) - analytics visualization
+- **Charts:** fl_chart package - analytics visualization
 - **Forms:** flutter_form_builder package - venue profile forms
-- **Image Upload:** file_picker package (v6.x) - multi-file selection for web
+- **Image Upload:** file_picker package - multi-file selection for web
 
 **Justification:** Firestore enables real-time booking updates visible immediately. fl_chart is a native Flutter charting library with good performance on web. File picker handles web-specific file upload requirements.
 
@@ -308,12 +313,11 @@ Manages payment reception and financial transactions for venue bookings through 
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Backend:** Cloud Functions (payment processing via Stripe Connect)
 - **Database:** cloud_firestore package - transaction records
 - **Charts:** fl_chart package - financial visualization
-- **Export:** csv package (v6.x) - export financial reports to CSV
+- **Export:** csv package - export financial reports to CSV
 
-**Justification:** Stripe Connect handles marketplace payments securely, automatically splitting payments between platform and venues. CSV export enables venues to use data in accounting software.
+**Justification:** Paymob Connect handles marketplace payments securely, automatically splitting payments between platform and venues. CSV export enables venues to use data in accounting software.
 
 ---
 
@@ -380,7 +384,7 @@ Enables super admins to manage other administrator accounts and their permission
 - **Framework:** Flutter Web
 - **Backend:** Firebase Admin SDK (via Cloud Functions) - elevated user management
 - **Database:** cloud_firestore package - admin data and activity logs
-- **Tables:** data_table_2 package (v2.x) - advanced data tables with sorting/filtering
+- **Tables:** data_table_2 package - advanced data tables with sorting/filtering
 
 **Justification:** Firebase Admin SDK provides server-side user management capabilities not available in client SDKs. data_table_2 offers desktop-optimized tables with built-in features.
 
@@ -464,8 +468,8 @@ Centralized authentication service handling all user, venue, and admin authentic
 
 **Technology Stack:**
 - **Runtime:** Firebase Cloud Functions (Node.js runtime)
-- **Authentication:** Firebase Admin SDK (v12.x) - server-side auth operations
-- **Email Service:** SendGrid API (v7.x) or Firebase Extensions (Trigger Email) - for verification emails
+- **Authentication:** Firebase Admin SDK - server-side auth operations
+- **Email Service:** SendGrid API or Firebase Extensions (Trigger Email) - for verification emails
 - **Database:** Cloud Firestore Admin SDK - for extended user profiles
 - **Security:** Firebase Security Rules - enforce database access control
 
@@ -510,8 +514,8 @@ Handles all user profile operations, friend connections, and user-specific data 
 - **Runtime:** Firebase Cloud Functions (Node.js)
 - **Database:** Cloud Firestore Admin SDK - user profile storage
 - **Storage:** Firebase Storage Admin SDK - profile photo management
-- **Image Processing:** Sharp library (v0.33.x) - server-side image optimization and thumbnail generation
-- **Validation:** Joi library (v17.x) - input data validation
+- **Image Processing:** Sharp library - server-side image optimization and thumbnail generation
+- **Validation:** Joi library - input data validation
 
 **Justification:** Sharp provides efficient server-side image processing (resize, compress, format conversion). Joi ensures data integrity with schema-based validation. Firestore's document model naturally represents user profiles with nested data.
 
@@ -555,7 +559,7 @@ Manages all venue-related operations including profiles, availability, and booki
 - **Runtime:** Firebase Cloud Functions (Node.js)
 - **Database:** Cloud Firestore Admin SDK - venue data with geolocation support
 - **Storage:** Firebase Storage Admin SDK - venue photos
-- **Geolocation:** geofire-common library (v6.x) - efficient location-based queries
+- **Geolocation:** geofire-common library - efficient location-based queries
 - **Image Processing:** Sharp library - photo optimization
 - **Notifications:** Firebase Cloud Messaging Admin SDK - booking notifications
 - **Transactions:** Firestore Transactions - atomic booking operations
@@ -626,7 +630,7 @@ Orchestrates all payment operations including cost splitting, payment processing
 - Payment method tokens from frontend
 - Refund requests
 - Payout schedule configurations from venues
-- Payment status webhooks from Stripe
+- Payment status webhooks from PayMob
 
 **Expected Outputs:**
 - Payment confirmations and receipts
@@ -639,10 +643,10 @@ Orchestrates all payment operations including cost splitting, payment processing
 
 **Main Functionality:**
 - Automatic cost calculation and splitting among participants (equal or custom)
-- Create Stripe Payment Intents for secure payment processing
+- Create PayMob Payment Intents for secure payment processing
 - Track individual payment status per plan participant
 - Handle webhook events for payment status updates
-- Marketplace payment splitting (platform fee + venue payout) via Stripe Connect
+- Marketplace payment splitting (platform fee + venue payout) via PayMob Connect
 - Automated payout distribution to venues on schedule
 - Refund processing for cancelled plans or activities
 - Payment reconciliation and reporting
@@ -653,15 +657,15 @@ Orchestrates all payment operations including cost splitting, payment processing
 
 **Technology Stack:**
 - **Runtime:** Firebase Cloud Functions (Node.js)
-- **Payment Gateway:** Stripe Node.js SDK (v14.x) - payment processing API
-- **Marketplace:** Stripe Connect - split payments between platform and venues
+- **Payment Gateway:** Paymob Node.js SDK - payment processing API
+- **Marketplace:** Paymob Split Payments - split payments between platform and venues
 - **Database:** Cloud Firestore Admin SDK - transaction records
-- **Webhooks:** Express.js middleware (v4.x) - handle Stripe webhook events
+- **Webhooks:** Express.js middleware - handle Paymob webhook events
 - **Notifications:** Firebase Cloud Messaging Admin SDK - payment status updates
 - **Email:** SendGrid API - payment receipts
 - **Scheduling:** Cloud Scheduler - automated payout processing
 
-**Justification:** Stripe handles PCI compliance and secure card processing. Stripe Connect automatically splits payments between platform and venues with configurable fees. Webhooks provide reliable, asynchronous payment status updates. Express.js middleware securely verifies webhook signatures.
+**Justification:** Paymob handles PCI compliance and secure card processing for the Egyptian market. Paymob Split Payments automatically splits payments between platform and venues with configurable fees. Webhooks provide reliable, asynchronous payment status updates. Express.js middleware securely verifies webhook signatures.
 
 ---
 
@@ -739,13 +743,13 @@ Object storage for all media files (photos, images) with global CDN delivery.
 
 ## EXTERNAL SERVICES
 
-### Payment Gateway (Stripe)
+### Payment Gateway (Paymob)
 
 **Function:**  
-External payment processing service handling all financial transactions securely.
+External payment processing service handling all financial transactions securely for the Egyptian market.
 
 **Inputs:**
-- Payment Intent creation requests (amount, currency, payment method)
+- Payment Intent creation requests (amount, currency EGP, payment method)
 - Payment method tokens from clients
 - Payment confirmations (3D Secure authentication)
 - Refund requests
@@ -754,35 +758,36 @@ External payment processing service handling all financial transactions securely
 
 **Expected Outputs:**
 - Payment Intent client secrets
-- Payment status updates (requires_payment_method, requires_confirmation, requires_action, processing, succeeded, canceled)
+- Payment status updates (pending, processing, success, failed, voided)
 - Transaction receipts
 - Payout confirmations
 - Payment method verification results
 - Dispute and chargeback notifications
 
 **Main Functionality:**
-- Secure payment processing (PCI DSS Level 1 compliant)
-- Payment method tokenization (cards, Apple Pay, Google Pay)
+- Secure payment processing (PCI DSS compliant)
+- Payment method tokenization (cards, mobile wallets, cash collection)
 - 3D Secure authentication for fraud prevention
-- Marketplace payment splitting via Stripe Connect
+- Support for local Egyptian payment methods (Vodafone Cash, Orange Cash, Etisalat Cash, Aman, Masary, bank cards)
+- Marketplace payment splitting for platform and venues
 - Automated venue payouts on configurable schedules
 - Refund processing and management
 - Real-time webhook events for payment status
-- Built-in fraud detection (Stripe Radar)
-- Multi-currency support
+- Built-in fraud detection
+- Multi-currency support (EGP primary)
 - Payment method verification
 - Dispute and chargeback handling
 - Comprehensive transaction reporting and analytics
 
 **Technology Stack:**
-- **Provider:** Stripe Payment Gateway
-- **Client SDK:** flutter_stripe package (Flutter apps)
-- **Server SDK:** Stripe Node.js SDK (Cloud Functions)
+- **Provider:** Paymob Payment Gateway
+- **Client SDK:** paymob_payment package (Flutter apps)
+- **Server SDK:** Paymob Node.js SDK (Cloud Functions)
 - **APIs Used:**
-  - Payment Intents API - modern payment flow with strong authentication
-  - Stripe Connect - marketplace payments with automatic splits
+  - Payment API - accept payments via multiple methods
+  - Paymob Split Payments - marketplace payments with automatic splits
   - Webhooks API - real-time payment events
-  - Customers API - save payment methods for repeat customers
-- **Security:** PCI DSS Level 1 compliance, TLS encryption, 3D Secure 2.0
+  - Refund API - process refunds for cancelled bookings
+- **Security:** PCI DSS compliance, TLS encryption, 3D Secure authentication
 
-**Justification:** Stripe is the industry standard for online payments with the best developer experience. PCI compliance eliminates security burden - card data never touches our servers. Stripe Connect is purpose-built for marketplace platforms, automatically splitting payments between platform and venues. Flutter package provides pre-built, customizable UI components. Webhooks ensure reliable payment status updates even if user closes app.
+**Justification:** Paymob is Egypt's leading payment gateway with the best local market coverage. PCI compliance eliminates security burden - card data never touches our servers. Paymob Split Payments is purpose-built for marketplace platforms, automatically splitting payments between platform and venues. Support for popular Egyptian mobile wallets (Vodafone Cash, Orange Cash, etc.) and cash collection methods increases payment success rates. Flutter package provides pre-built, customizable UI components. Webhooks ensure reliable payment status updates even if user closes app.
