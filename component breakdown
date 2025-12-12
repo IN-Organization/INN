@@ -1,0 +1,788 @@
+## FRONTEND COMPONENTS
+
+### Mobile App
+
+#### 1. User Auth Module
+
+**Function:**  
+Manages user authentication and authorization for the mobile application, ensuring secure access to platform features.
+
+**Inputs:**
+- User credentials (email, password)
+- Social login tokens (Google, Facebook, Apple)
+- Password reset requests
+- Biometric authentication data
+
+**Expected Outputs:**
+- Authentication tokens (JWT)
+- User session data
+- Authentication status (success/failure)
+- Error messages for invalid credentials
+
+**Main Functionality:**
+- User registration with email verification
+- Email/password authentication
+- Social media OAuth integration (Google, Facebook, Apple)
+- Biometric authentication for quick login
+- Session management and token refresh
+- Password recovery and reset functionality
+- Logout and session termination
+
+**Technology Stack:**
+- **Framework:** Flutter - for cross-platform mobile development with single codebase
+- **Authentication:** firebase_auth package - provides built-in support for multiple auth methods and secure token management
+- **Social Auth:** google_sign_in, flutter_facebook_auth packages for social login
+- **Biometric:** local_auth package - for fingerprint and face recognition
+- **Secure Storage:** flutter_secure_storage - for secure credential storage on device
+- **State Management:** provider package - simple and efficient state management
+
+**Justification:** Firebase Authentication eliminates the need to build custom authentication infrastructure, provides enterprise-grade security, and handles token management automatically. Flutter's official packages ensure compatibility and ease of integration.
+
+---
+
+#### 2. User Management Module
+
+**Function:**  
+Handles user profile management, preferences, and account settings within the mobile application.
+
+**Inputs:**
+- User profile data (name, bio, interests)
+- Profile photo uploads (image files)
+- Preference settings (notifications, privacy)
+- Friend connection requests
+- Group shortcuts creation data
+
+**Expected Outputs:**
+- Updated user profile data
+- Profile completion status percentage
+- Friend lists and group shortcuts
+- User preferences configuration
+- Success/error notifications
+
+**Main Functionality:**
+- Create and edit user profiles (bio, interests, availability)
+- Upload and manage profile photos
+- Add, remove, and block users (friend management)
+- Create group shortcuts for frequent hangout groups
+- Configure notification and privacy preferences
+- View personal activity history
+- Manage account settings
+
+**Technology Stack:**
+- **Framework:** Flutter
+- **Image Handling:** image_picker package - for photo selection from gallery/camera
+- **Image Compression:** flutter_image_compress package - reduces image size before upload
+- **Backend Database:** cloud_firestore package - real-time profile data synchronization
+- **Storage:** firebase_storage package - for uploading and retrieving profile photos
+- **Forms:** flutter_form_builder package - simplified form handling and validation
+- **State Management:** provider package
+
+**Justification:** Firebase Storage provides CDN-backed file storage with automatic scaling. Firestore enables real-time synchronization so profile updates appear instantly. Image compression reduces bandwidth usage and upload times.
+
+---
+
+#### 3. Plans Module
+
+**Function:**  
+Enables users to discover, create, view, and manage hangout plans with multi-activity booking capabilities.
+
+**Inputs:**
+- Search queries and filters (location, date, activity type, price range)
+- Plan creation data (activities, venues, dates, times, participants)
+- Plan invitation data (friend IDs, group shortcut IDs)
+- RSVP responses (yes, no, maybe)
+- Plan modification requests
+
+**Expected Outputs:**
+- List of available plans (curated and public)
+- Detailed plan information (itinerary, venues, costs, participants)
+- Created plan confirmation
+- Invitation status updates
+- Real-time RSVP tracking
+- Plan recommendations based on user preferences
+
+**Main Functionality:**
+- Browse and search curated multi-activity plans with filtering
+- Create custom plans with multiple venues and activities
+- Invite friends individually or via group shortcuts
+- Join public plans to meet new people
+- Real-time RSVP tracking and participant list management
+- View detailed plan information (itinerary, costs breakdown, participant list)
+- Edit or cancel plans with automatic participant notifications
+- Automatic booking coordination for all activities in a plan
+- Receive plan recommendations based on interests and history
+
+**Technology Stack:**
+- **Framework:** Flutter
+- **Database:** cloud_firestore package - for real-time plan data and RSVP synchronization
+- **Maps Integration:** google_maps_flutter package - for venue location display and navigation
+- **Calendar UI:** table_calendar package - for date selection interface
+- **Push Notifications:** firebase_messaging package - for plan updates and invitations
+- **HTTP Requests:** http package - for calling backend APIs
+- **State Management:** provider package
+
+**Justification:** Firestore's real-time listeners enable instant RSVP updates visible to all participants. Google Maps integration is essential for location-based features. Firebase Cloud Messaging provides reliable cross-platform push notifications.
+
+---
+
+#### 4. User Payment Module
+
+**Function:**  
+Manages payment processing and cost splitting for plan participants without storing funds.
+
+**Inputs:**
+- Payment method details (card information, digital wallet tokens)
+- Split payment configurations (participant list, amounts per person)
+- Payment amount and breakdown
+- Participant payment confirmations
+
+**Expected Outputs:**
+- Payment status (pending, processing, completed, failed)
+- Split cost breakdown per participant
+- Payment receipts
+- Transaction history
+- Payment reminders for pending amounts
+
+**Main Functionality:**
+- Automatic cost calculation and equal/custom splitting among participants
+- Support multiple payment methods (credit/debit cards, Apple Pay, Google Pay)
+- Secure payment processing through gateway integration
+- Track individual payment status per participant
+- Send payment reminders and notifications
+- Generate and display transaction history
+- Process refunds for cancelled plans
+- Display itemized receipts
+
+**Technology Stack:**
+- **Framework:** Flutter
+- **Payment UI:** flutter_stripe package (v10.x) - Stripe integration with pre-built UI components
+- **Backend Communication:** http package - for secure API calls to Cloud Functions
+- **Local Storage:** shared_preferences package (v2.x) - for caching payment history
+- **Push Notifications:** firebase_messaging package - for payment status updates
+- **State Management:** provider package
+
+**Justification:** Stripe is PCI-compliant and handles sensitive card data securely, never touching our servers. The Flutter package provides pre-built, customizable payment UI components that simplify implementation.
+
+---
+
+### Venue Dashboard (Web Application)
+
+#### 1. Venue Auth Module
+
+**Function:**  
+Provides secure authentication and access control for venue owners and staff to manage their business profiles.
+
+**Inputs:**
+- Venue account credentials (email, password)
+- Password reset requests
+- Session tokens
+
+**Expected Outputs:**
+- Authentication tokens with role-based permissions (owner, manager, staff)
+- Session data
+- Authentication status
+- Access control permissions
+
+**Main Functionality:**
+- Venue account registration and email verification
+- Role-based access control for different staff levels
+- Session management with automatic timeout
+- Password recovery and reset
+- Audit logging of authentication events
+
+**Technology Stack:**
+- **Framework:** Flutter Web - same codebase as mobile with web compilation
+- **Authentication:** firebase_auth package - consistent auth across platforms
+- **State Management:** provider package
+- **Routing:** go_router package (v13.x) - declarative routing for web
+
+**Justification:** Using Flutter Web allows code reuse from mobile app (80-90% shared code). Firebase Authentication Custom Claims enable role-based access without additional infrastructure.
+
+---
+
+#### 2. Venue Management Module
+
+**Function:**  
+Enables venue owners to manage their business profile, availability, pricing, and service offerings on the platform.
+
+**Inputs:**
+- Venue details (name, description, amenities, capacity)
+- Venue photos and media files
+- Operating hours and availability calendar
+- Pricing structures and packages
+- Special offers and promotions
+
+**Expected Outputs:**
+- Updated venue profile
+- Availability status and calendar view
+- Booking statistics (daily/weekly/monthly)
+- Revenue reports
+- Customer reviews and ratings display
+
+**Main Functionality:**
+- Create and update venue profile (details, photos, amenities)
+- Manage availability calendar with real-time updates
+- Configure pricing and package options
+- Set capacity limits and prevent overbooking
+- View analytics dashboard (bookings, revenue, popular time slots)
+- Monitor and respond to customer reviews
+- Create promotional campaigns and special offers
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Database:** cloud_firestore package - venue data storage and real-time updates
+- **Storage:** firebase_storage package - venue photos and media
+- **Calendar UI:** table_calendar package - availability management interface
+- **Charts:** fl_chart package (v0.66.x) - analytics visualization
+- **Forms:** flutter_form_builder package - venue profile forms
+- **Image Upload:** file_picker package (v6.x) - multi-file selection for web
+
+**Justification:** Firestore enables real-time booking updates visible immediately. fl_chart is a native Flutter charting library with good performance on web. File picker handles web-specific file upload requirements.
+
+---
+
+#### 3. Plans Module (Registration)
+
+**Function:**  
+Allows venues to register their venue for specific plans and manage their participation in multi-activity hangouts.
+
+**Inputs:**
+- Plan registration requests
+- Availability confirmations for specific dates/times
+- Capacity allocation for plans
+- Pricing for plan-specific activities
+- Special requirements or notes
+
+**Expected Outputs:**
+- Plan registration confirmations
+- Booking details for registered plans
+- Participant information
+- Revenue allocation from plans
+- Plan-specific notifications
+
+**Main Functionality:**
+- Browse available plans seeking venue participation
+- Register venue as an activity location for plans
+- Confirm availability and allocate capacity for specific dates
+- Set pricing for plan-specific bookings
+- Receive automatic booking confirmations
+- Manage plan-specific reservations
+- Track revenue from plan participations
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Database:** cloud_firestore package - plan data and registration status
+- **Push Notifications:** firebase_messaging package (web) - browser push notifications
+- **State Management:** provider package
+
+**Justification:** Firestore's real-time listeners enable instant booking notifications. Browser push notifications keep venues informed of new booking requests without keeping the dashboard open.
+
+---
+
+#### 4. Venue Payment Module
+
+**Function:**  
+Manages payment reception and financial transactions for venue bookings through the platform.
+
+**Inputs:**
+- Booking payment confirmations
+- Payout preferences (bank account details)
+- Payment dispute information
+- Refund requests
+
+**Expected Outputs:**
+- Payment received notifications
+- Payout schedules and status
+- Transaction history with details
+- Financial reports (daily, weekly, monthly)
+- Tax documentation
+
+**Main Functionality:**
+- Track payment receipts in real-time
+- Configure automated payout scheduling to bank accounts
+- View detailed transaction history
+- Generate revenue analytics and reports
+- Process refund requests
+- Generate invoices for bookings
+- Export financial data for tax reporting
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Backend:** Cloud Functions (payment processing via Stripe Connect)
+- **Database:** cloud_firestore package - transaction records
+- **Charts:** fl_chart package - financial visualization
+- **Export:** csv package (v6.x) - export financial reports to CSV
+
+**Justification:** Stripe Connect handles marketplace payments securely, automatically splitting payments between platform and venues. CSV export enables venues to use data in accounting software.
+
+---
+
+### Admin Dashboard (Web Application)
+
+#### 1. Admin Auth Module
+
+**Function:**  
+Provides highly secure authentication for platform administrators with advanced access controls.
+
+**Inputs:**
+- Admin credentials with elevated privileges
+- Session tokens
+
+**Expected Outputs:**
+- Admin authentication tokens with full permissions
+- Role-based access levels (super admin, moderator, support)
+- Security audit trails
+- Session management data
+
+**Main Functionality:**
+- Secure admin login with mandatory authentication
+- Role-based admin permissions (super admin, moderator, support)
+- Session timeout with re-authentication requirements
+- Comprehensive audit logging of all admin actions
+- Emergency access protocols
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Authentication:** firebase_auth package with Custom Claims
+- **Audit Logging:** cloud_firestore package - store all admin actions
+- **State Management:** provider package
+
+**Justification:** Firebase Custom Claims enable granular permission control without additional infrastructure. Firestore provides tamper-proof audit logs with timestamps.
+
+---
+
+#### 2. Admin Management Module
+
+**Function:**  
+Enables super admins to manage other administrator accounts and their permissions across the platform.
+
+**Inputs:**
+- New admin account creation requests
+- Permission modification requests
+- Admin role assignments
+- Admin activity monitoring queries
+
+**Expected Outputs:**
+- Admin account status (active, suspended)
+- Permission matrices
+- Activity reports per admin
+- Security alerts for suspicious behavior
+
+**Main Functionality:**
+- Create and delete admin accounts
+- Assign and modify admin roles and permissions
+- Monitor admin activities across the platform
+- Suspend or revoke admin access
+- Generate admin activity reports
+- Configure security policies
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Backend:** Firebase Admin SDK (via Cloud Functions) - elevated user management
+- **Database:** cloud_firestore package - admin data and activity logs
+- **Tables:** data_table_2 package (v2.x) - advanced data tables with sorting/filtering
+
+**Justification:** Firebase Admin SDK provides server-side user management capabilities not available in client SDKs. data_table_2 offers desktop-optimized tables with built-in features.
+
+---
+
+#### 3. Plans Module (Management)
+
+**Function:**  
+Provides administrators with tools to oversee, moderate, and manage all plans on the platform.
+
+**Inputs:**
+- Plan search and filter criteria
+- Plan moderation requests
+- Content flagging reports
+- Plan approval/rejection decisions
+- Featured plan selections
+
+**Expected Outputs:**
+- Complete plan listings with moderation status
+- Moderation decisions and actions
+- Platform-wide plan analytics
+- Content moderation reports
+- Featured plan configurations
+
+**Main Functionality:**
+- View and search all plans (public and private)
+- Moderate flagged or reported plans
+- Approve/reject venue registrations for plans
+- Feature and promote high-quality plans
+- Monitor plan completion rates and satisfaction
+- Remove inappropriate or policy-violating plans
+- Generate platform-wide plan analytics
+- Manage plan categories and tags
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Database:** cloud_firestore package - full plan data access
+- **Tables:** data_table_2 package - plan listings with advanced filtering
+- **Charts:** fl_chart package - analytics visualization
+- **State Management:** provider package
+
+**Justification:** Firestore Security Rules can grant admins read access to all documents. data_table_2 provides necessary features for managing large datasets efficiently.
+
+---
+
+## BACKEND SERVICES
+
+All backend services are implemented as Firebase Cloud Functions, providing serverless, auto-scaling API endpoints.
+
+### Authentication Service
+
+**Function:**  
+Centralized authentication service handling all user, venue, and admin authentication across the platform.
+
+**Inputs:**
+- Login credentials from all client types (users, venues, admins)
+- Registration data with verification requirements
+- OAuth tokens from social providers (Google, Facebook, Apple)
+- Token refresh requests
+- Password reset tokens
+- Email verification requests
+
+**Expected Outputs:**
+- JWT access and refresh tokens
+- User/venue/admin profile data
+- Authentication status codes (200, 401, 403, etc.)
+- Session management data
+- Verification emails
+
+**Main Functionality:**
+- Multi-tenant authentication handling (users, venues, admins)
+- Email/password authentication with secure password hashing
+- Social OAuth integration (Google, Facebook, Apple)
+- JWT token generation and validation
+- Token refresh mechanism for session continuity
+- Email verification workflows
+- Password reset with secure token generation
+- Session management and concurrent login control
+- Rate limiting for brute force protection
+- Comprehensive audit logging of authentication events
+
+**Technology Stack:**
+- **Runtime:** Firebase Cloud Functions (Node.js runtime)
+- **Authentication:** Firebase Admin SDK (v12.x) - server-side auth operations
+- **Email Service:** SendGrid API (v7.x) or Firebase Extensions (Trigger Email) - for verification emails
+- **Database:** Cloud Firestore Admin SDK - for extended user profiles
+- **Security:** Firebase Security Rules - enforce database access control
+
+**Justification:** Firebase Authentication handles password hashing, token management, and session security automatically. Cloud Functions enable custom authentication logic (e.g., custom claims for roles) while maintaining Firebase's security. SendGrid provides reliable email delivery with templates.
+
+---
+
+### User Management Service
+
+**Function:**  
+Handles all user profile operations, friend connections, and user-specific data management.
+
+**Inputs:**
+- User profile updates (name, bio, interests, preferences)
+- Friend connection requests (add, accept, reject, remove, block)
+- Group shortcut creation data
+- Profile photo uploads
+- Account deletion requests
+- Privacy settings updates
+
+**Expected Outputs:**
+- Updated user profile data
+- Friend lists and connection status
+- Group shortcut configurations
+- User activity history
+- Profile completion metrics
+- Success/error responses
+
+**Main Functionality:**
+- CRUD operations for user profiles
+- Friend connection management (send requests, accept, reject, remove, block)
+- Group shortcuts creation and management
+- User preferences storage and retrieval
+- Profile photo upload processing and optimization
+- User activity tracking and history
+- User search and discovery features
+- Privacy settings enforcement
+- Account deactivation and deletion
+- Data export for GDPR compliance
+
+**Technology Stack:**
+- **Runtime:** Firebase Cloud Functions (Node.js)
+- **Database:** Cloud Firestore Admin SDK - user profile storage
+- **Storage:** Firebase Storage Admin SDK - profile photo management
+- **Image Processing:** Sharp library (v0.33.x) - server-side image optimization and thumbnail generation
+- **Validation:** Joi library (v17.x) - input data validation
+
+**Justification:** Sharp provides efficient server-side image processing (resize, compress, format conversion). Joi ensures data integrity with schema-based validation. Firestore's document model naturally represents user profiles with nested data.
+
+---
+
+### Venue Management Service
+
+**Function:**  
+Manages all venue-related operations including profiles, availability, and booking coordination.
+
+**Inputs:**
+- Venue profile data and updates
+- Venue photos and media uploads
+- Availability calendar updates
+- Pricing and package configurations
+- Booking requests and confirmations
+- Capacity updates
+- Review submissions
+
+**Expected Outputs:**
+- Updated venue profiles
+- Availability status and calendar data
+- Booking confirmations
+- Venue search results with filters applied
+- Analytics data (bookings, revenue, ratings)
+- Conflict notifications for double bookings
+
+**Main Functionality:**
+- CRUD operations for venue profiles
+- Venue verification and approval workflows
+- Real-time availability management
+- Booking coordination and conflict prevention (prevent double-booking)
+- Capacity management across multiple simultaneous plans
+- Pricing structure management
+- Venue search with filters (location, type, amenities, price, availability)
+- Review aggregation and rating calculations
+- Analytics generation for venue performance
+- Automated booking confirmations to venues
+
+**Technology Stack:**
+- **Runtime:** Firebase Cloud Functions (Node.js)
+- **Database:** Cloud Firestore Admin SDK - venue data with geolocation support
+- **Storage:** Firebase Storage Admin SDK - venue photos
+- **Geolocation:** geofire-common library (v6.x) - efficient location-based queries
+- **Image Processing:** Sharp library - photo optimization
+- **Notifications:** Firebase Cloud Messaging Admin SDK - booking notifications
+- **Transactions:** Firestore Transactions - atomic booking operations
+
+**Justification:** geofire-common enables efficient "venues near me" queries using Firestore's geohash indexing. Firestore Transactions ensure atomic booking operations, preventing race conditions when multiple plans try to book the same venue simultaneously.
+
+---
+
+### Plans Management Service
+
+**Function:**  
+Manages the entire lifecycle of plans including creation, discovery, RSVPs, recommendations, and venue coordination.
+
+**Inputs:**
+- Plan creation data (activities, venues, dates, times, invitations)
+- Plan search queries with filters
+- RSVP responses from participants (yes, no, maybe)
+- Plan modification requests
+- Content moderation flags
+- Venue registration requests for plans
+- User interaction data for recommendations
+
+**Expected Outputs:**
+- Created/updated plan data
+- Plan search results
+- RSVP status and participant lists
+- Real-time plan updates to all participants
+- Personalized plan recommendations
+- Plan analytics and metrics
+- Venue booking confirmations
+
+**Main Functionality:**
+- Plan creation with multi-activity coordination
+- Plan discovery with advanced filtering (location, date, activity type, price)
+- RSVP management with real-time synchronization
+- Participant invitation system (individual and group shortcuts)
+- Public plan management for community participation
+- Plan modification with automatic participant notifications
+- Plan cancellation with refund coordination
+- Content moderation and flagging system
+- Venue registration for multi-activity plans
+- Coordinate simultaneous bookings across multiple venues
+- Prevent double-booking conflicts
+- Automated booking confirmation to all venues
+- Plan analytics (popularity, completion rate, user ratings)
+- Generate plan recommendations based on user preferences and history
+
+**Technology Stack:**
+- **Runtime:** Firebase Cloud Functions (Node.js)
+- **Database:** Cloud Firestore Admin SDK - plan data storage
+- **Notifications:** Firebase Cloud Messaging Admin SDK - plan updates and invitations
+- **Scheduling:** Cloud Scheduler - automated booking coordination and reminders
+- **Transactions:** Firestore Transactions - atomic multi-venue booking operations
+- **Validation:** Joi library - input validation
+
+**Justification:** Firestore's real-time listeners enable instant RSVP synchronization to all participants. Cloud Scheduler handles time-based triggers (e.g., send reminders 24 hours before plan). Transactions ensure that multi-venue bookings either all succeed or all fail, maintaining data consistency.
+
+---
+
+### Payment Management Service
+
+**Function:**  
+Orchestrates all payment operations including cost splitting, payment processing, and payout distribution to venues.
+
+**Inputs:**
+- Payment initiation requests from users
+- Split payment configurations (participant IDs, amounts)
+- Payment method tokens from frontend
+- Refund requests
+- Payout schedule configurations from venues
+- Payment status webhooks from Stripe
+
+**Expected Outputs:**
+- Payment confirmations and receipts
+- Split cost breakdowns per participant
+- Payment status updates (pending, processing, completed, failed)
+- Transaction records
+- Payout confirmations to venues
+- Refund confirmations
+- Financial reports and analytics
+
+**Main Functionality:**
+- Automatic cost calculation and splitting among participants (equal or custom)
+- Create Stripe Payment Intents for secure payment processing
+- Track individual payment status per plan participant
+- Handle webhook events for payment status updates
+- Marketplace payment splitting (platform fee + venue payout) via Stripe Connect
+- Automated payout distribution to venues on schedule
+- Refund processing for cancelled plans or activities
+- Payment reconciliation and reporting
+- Failed payment retry logic
+- Send payment reminders for pending payments
+- Generate transaction history and receipts
+- Dispute and chargeback management
+
+**Technology Stack:**
+- **Runtime:** Firebase Cloud Functions (Node.js)
+- **Payment Gateway:** Stripe Node.js SDK (v14.x) - payment processing API
+- **Marketplace:** Stripe Connect - split payments between platform and venues
+- **Database:** Cloud Firestore Admin SDK - transaction records
+- **Webhooks:** Express.js middleware (v4.x) - handle Stripe webhook events
+- **Notifications:** Firebase Cloud Messaging Admin SDK - payment status updates
+- **Email:** SendGrid API - payment receipts
+- **Scheduling:** Cloud Scheduler - automated payout processing
+
+**Justification:** Stripe handles PCI compliance and secure card processing. Stripe Connect automatically splits payments between platform and venues with configurable fees. Webhooks provide reliable, asynchronous payment status updates. Express.js middleware securely verifies webhook signatures.
+
+---
+
+## DATABASE LAYER
+
+### Firebase Authentication Database
+
+**Function:**  
+Stores authentication credentials and core authentication data for all user types.
+
+**Data Stored:**
+- User DB: End-user authentication records (email, hashed password, UID, OAuth providers, email verification status)
+- Venue DB: Venue account authentication (email, hashed password, UID, business verification status)
+- Admin DB: Administrator authentication (email, hashed password, UID, role claims)
+
+**Technology Stack:**
+- **Database:** Firebase Authentication (built-in user store)
+- **Custom Claims:** Firebase Custom Claims - for role-based access (user roles, venue staff roles, admin permissions)
+- **Security:** Automatic password hashing with bcrypt, secure token generation
+- **Indexing:** Automatic indexing by UID and email
+
+**Justification:** Firebase Authentication provides enterprise-grade security with automatic password hashing, secure token management, and protection against common attacks. Custom Claims enable role-based access control without additional infrastructure.
+
+---
+
+### Cloud Firestore Database
+
+**Function:**  
+NoSQL document database storing all application data with real-time synchronization capabilities.
+
+**Collections Structure:**
+- **users:** User profiles, preferences, friend lists, group shortcuts
+- **venues:** Venue profiles, availability calendars, pricing, reviews, ratings
+- **plans:** Plan details, activities, participant lists, RSVPs, payment splits
+- **admins:** Admin profiles, permissions, activity logs
+- **transactions:** Payment records, refunds, payout history
+- **reviews:** User reviews for completed plans and venues
+- **notifications:** In-app notification history
+
+**Technology Stack:**
+- **Database:** Cloud Firestore
+- **Data Model:** Document-based with sub-collections (e.g., plans/{planId}/participants/{userId})
+- **Indexing:** Composite indexes for complex queries (e.g., date + location + category)
+- **Real-time:** Firestore real-time listeners for live updates
+- **Geolocation:** GeoPoint field type with geofire-common for location queries
+- **Transactions:** Firestore Transactions for atomic operations (bookings, RSVPs)
+- **Security:** Firebase Security Rules - fine-grained access control
+- **Backup:** Automated daily backups
+
+**Justification:** Firestore's document model naturally represents hierarchical data (plans with activities with venues). Real-time listeners enable instant updates across all connected clients. Geolocation support enables efficient "near me" queries. Transactions prevent race conditions in concurrent operations.
+
+---
+
+### Firebase Storage
+
+**Function:**  
+Object storage for all media files (photos, images) with global CDN delivery.
+
+**Storage Structure:**
+- `/users/{userId}/profile.jpg` - User profile photos
+- `/venues/{venueId}/images/{imageId}.jpg` - Venue photos
+- `/admins/{adminId}/profile.jpg` - Admin profile photos
+
+**Technology Stack:**
+- **Storage:** Firebase Storage (Google Cloud Storage backend)
+- **CDN:** Automatic global CDN delivery
+- **Processing:** Cloud Functions Storage Triggers - automatic image optimization on upload
+- **Image Processing:** Sharp library - resize, compress, convert formats
+- **Security:** Firebase Storage Security Rules - role-based access control
+- **Formats:** Support for JPEG, PNG, WebP
+
+**Justification:** Firebase Storage provides scalable, CDN-backed file storage. Automatic CDN delivery ensures fast image loading globally. Cloud Functions triggers enable automatic image optimization (compression, thumbnail generation) without client-side processing.
+
+---
+
+## EXTERNAL SERVICES
+
+### Payment Gateway (Stripe)
+
+**Function:**  
+External payment processing service handling all financial transactions securely.
+
+**Inputs:**
+- Payment Intent creation requests (amount, currency, payment method)
+- Payment method tokens from clients
+- Payment confirmations (3D Secure authentication)
+- Refund requests
+- Payout instructions for venues
+- Webhook signatures for verification
+
+**Expected Outputs:**
+- Payment Intent client secrets
+- Payment status updates (requires_payment_method, requires_confirmation, requires_action, processing, succeeded, canceled)
+- Transaction receipts
+- Payout confirmations
+- Payment method verification results
+- Dispute and chargeback notifications
+
+**Main Functionality:**
+- Secure payment processing (PCI DSS Level 1 compliant)
+- Payment method tokenization (cards, Apple Pay, Google Pay)
+- 3D Secure authentication for fraud prevention
+- Marketplace payment splitting via Stripe Connect
+- Automated venue payouts on configurable schedules
+- Refund processing and management
+- Real-time webhook events for payment status
+- Built-in fraud detection (Stripe Radar)
+- Multi-currency support
+- Payment method verification
+- Dispute and chargeback handling
+- Comprehensive transaction reporting and analytics
+
+**Technology Stack:**
+- **Provider:** Stripe Payment Gateway
+- **Client SDK:** flutter_stripe package (Flutter apps)
+- **Server SDK:** Stripe Node.js SDK (Cloud Functions)
+- **APIs Used:**
+  - Payment Intents API - modern payment flow with strong authentication
+  - Stripe Connect - marketplace payments with automatic splits
+  - Webhooks API - real-time payment events
+  - Customers API - save payment methods for repeat customers
+- **Security:** PCI DSS Level 1 compliance, TLS encryption, 3D Secure 2.0
+
+**Justification:** Stripe is the industry standard for online payments with the best developer experience. PCI compliance eliminates security burden - card data never touches our servers. Stripe Connect is purpose-built for marketplace platforms, automatically splitting payments between platform and venues. Flutter package provides pre-built, customizable UI components. Webhooks ensure reliable payment status updates even if user closes app.
