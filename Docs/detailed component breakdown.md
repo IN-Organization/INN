@@ -1,8 +1,3 @@
-# Task 4: Component Breakdown
-## Social Hangout Planning Platform
-
----
-
 ## FRONTEND COMPONENTS
 
 ### Mobile App
@@ -35,13 +30,13 @@ Manages user authentication and authorization for the mobile application, ensuri
 
 **Technology Stack:**
 - **Framework:** Flutter - for cross-platform mobile development with single codebase
-- **Authentication:** firebase_auth package - provides built-in support for multiple auth methods and secure token management
-- **Social Auth:** google_sign_in, flutter_facebook_auth packages for social login
+- **Authentication:** supabase_flutter package - provides built-in support for multiple auth methods and secure token management
+- **Social Auth:** Built-in Supabase OAuth providers for Google, Facebook, Apple
 - **Biometric:** local_auth package - for fingerprint and face recognition
 - **Secure Storage:** flutter_secure_storage - for secure credential storage on device
 - **State Management:** provider package - simple and efficient state management
 
-**Justification:** Firebase Authentication eliminates the need to build custom authentication infrastructure, provides enterprise-grade security, and handles token management automatically. Flutter's official packages ensure compatibility and ease of integration.
+**Justification:** Supabase Authentication eliminates the need to build custom authentication infrastructure, provides enterprise-grade security, and handles token management automatically. Flutter's Supabase package ensures compatibility and ease of integration.
 
 ---
 
@@ -77,12 +72,12 @@ Handles user profile management, preferences, and account settings within the mo
 - **Framework:** Flutter
 - **Image Handling:** image_picker package - for photo selection from gallery/camera
 - **Image Compression:** flutter_image_compress package - reduces image size before upload
-- **Backend Database:** cloud_firestore package - real-time profile data synchronization
-- **Storage:** firebase_storage package - for uploading and retrieving profile photos
+- **Backend Database:** supabase_flutter package - real-time profile data synchronization
+- **Storage:** Supabase Storage via supabase_flutter - for uploading and retrieving profile photos
 - **Forms:** flutter_form_builder package - simplified form handling and validation
 - **State Management:** provider package
 
-**Justification:** Firebase Storage provides CDN-backed file storage with automatic scaling. Firestore enables real-time synchronization so profile updates appear instantly. Image compression reduces bandwidth usage and upload times.
+**Justification:** Supabase Storage provides CDN-backed file storage with automatic scaling. Supabase Realtime enables real-time synchronization so profile updates appear instantly. Image compression reduces bandwidth usage and upload times.
 
 ---
 
@@ -119,14 +114,14 @@ Enables users to discover, create, view, and manage hangout plans with multi-act
 
 **Technology Stack:**
 - **Framework:** Flutter
-- **Database:** cloud_firestore package - for real-time plan data and RSVP synchronization
+- **Database:** supabase_flutter package - for real-time plan data and RSVP synchronization
 - **Maps Integration:** google_maps_flutter package - for venue location display and navigation
 - **Calendar UI:** table_calendar package - for date selection interface
 - **Push Notifications:** firebase_messaging package - for plan updates and invitations
 - **HTTP Requests:** http package - for calling backend APIs
 - **State Management:** provider package
 
-**Justification:** Firestore's real-time listeners enable instant RSVP updates visible to all participants. Google Maps integration is essential for location-based features. Firebase Cloud Messaging provides reliable cross-platform push notifications.
+**Justification:** Supabase Realtime enables instant RSVP updates visible to all participants. Google Maps integration is essential for location-based features. Firebase Cloud Messaging provides reliable cross-platform push notifications.
 
 ---
 
@@ -161,7 +156,7 @@ Manages payment processing and cost splitting for plan participants without stor
 **Technology Stack:**
 - **Framework:** Flutter
 - **Payment UI:** paymob_payment package - Paymob integration with pre-built UI components
-- **Backend Communication:** http package - for secure API calls to Cloud Functions
+- **Backend Communication:** http package - for secure API calls to Supabase Edge Functions
 - **Local Storage:** shared_preferences package - for caching payment history
 - **Push Notifications:** firebase_messaging package - for payment status updates
 - **State Management:** provider package
@@ -197,11 +192,11 @@ Provides secure authentication and access control for venue owners and staff to 
 
 **Technology Stack:**
 - **Framework:** Flutter Web - same codebase as mobile with web compilation
-- **Authentication:** firebase_auth package - consistent auth across platforms
+- **Authentication:** supabase_flutter package - consistent auth across platforms
 - **State Management:** provider package
 - **Routing:** go_router package - declarative routing for web
 
-**Justification:** Using Flutter Web allows code reuse from mobile app (80-90% shared code). Firebase Authentication Custom Claims enable role-based access without additional infrastructure.
+**Justification:** Using Flutter Web allows code reuse from mobile app (80-90% shared code). Supabase Authentication with Row Level Security (RLS) enables role-based access without additional infrastructure.
 
 ---
 
@@ -235,14 +230,14 @@ Enables venue owners to manage their business profile, availability, pricing, an
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Database:** cloud_firestore package - venue data storage and real-time updates
-- **Storage:** firebase_storage package - venue photos and media
+- **Database:** supabase_flutter package - venue data storage and real-time updates
+- **Storage:** Supabase Storage via supabase_flutter - venue photos and media
 - **Calendar UI:** table_calendar package - availability management interface
 - **Charts:** fl_chart package - analytics visualization
 - **Forms:** flutter_form_builder package - venue profile forms
 - **Image Upload:** file_picker package - multi-file selection for web
 
-**Justification:** Firestore enables real-time booking updates visible immediately. fl_chart is a native Flutter charting library with good performance on web. File picker handles web-specific file upload requirements.
+**Justification:** Supabase enables real-time booking updates visible immediately. fl_chart is a native Flutter charting library with good performance on web. File picker handles web-specific file upload requirements.
 
 ---
 
@@ -276,11 +271,11 @@ Allows venues to register their venue for specific plans and manage their partic
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Database:** cloud_firestore package - plan data and registration status
+- **Database:** supabase_flutter package - plan data and registration status
 - **Push Notifications:** firebase_messaging package (web) - browser push notifications
 - **State Management:** provider package
 
-**Justification:** Firestore's real-time listeners enable instant booking notifications. Browser push notifications keep venues informed of new booking requests without keeping the dashboard open.
+**Justification:** Supabase Realtime enables instant booking notifications. Browser push notifications keep venues informed of new booking requests without keeping the dashboard open.
 
 ---
 
@@ -313,7 +308,7 @@ Manages payment reception and financial transactions for venue bookings through 
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Database:** cloud_firestore package - transaction records
+- **Database:** supabase_flutter package - transaction records
 - **Charts:** fl_chart package - financial visualization
 - **Export:** csv package - export financial reports to CSV
 
@@ -347,11 +342,11 @@ Provides highly secure authentication for platform administrators with advanced 
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Authentication:** firebase_auth package with Custom Claims
-- **Audit Logging:** cloud_firestore package - store all admin actions
+- **Authentication:** supabase_flutter package with Row Level Security (RLS)
+- **Audit Logging:** supabase_flutter package - store all admin actions
 - **State Management:** provider package
 
-**Justification:** Firebase Custom Claims enable granular permission control without additional infrastructure. Firestore provides tamper-proof audit logs with timestamps.
+**Justification:** Supabase RLS policies enable granular permission control without additional infrastructure. PostgreSQL provides tamper-proof audit logs with timestamps.
 
 ---
 
@@ -382,11 +377,11 @@ Enables super admins to manage other administrator accounts and their permission
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Backend:** Firebase Admin SDK (via Cloud Functions) - elevated user management
-- **Database:** cloud_firestore package - admin data and activity logs
+- **Backend:** Supabase Admin API (via Edge Functions) - elevated user management
+- **Database:** supabase_flutter package - admin data and activity logs
 - **Tables:** data_table_2 package - advanced data tables with sorting/filtering
 
-**Justification:** Firebase Admin SDK provides server-side user management capabilities not available in client SDKs. data_table_2 offers desktop-optimized tables with built-in features.
+**Justification:** Supabase Admin API provides server-side user management capabilities. data_table_2 offers desktop-optimized tables with built-in features.
 
 ---
 
@@ -421,18 +416,66 @@ Provides administrators with tools to oversee, moderate, and manage all plans on
 
 **Technology Stack:**
 - **Framework:** Flutter Web
-- **Database:** cloud_firestore package - full plan data access
+- **Database:** supabase_flutter package - full plan data access
 - **Tables:** data_table_2 package - plan listings with advanced filtering
 - **Charts:** fl_chart package - analytics visualization
 - **State Management:** provider package
 
-**Justification:** Firestore Security Rules can grant admins read access to all documents. data_table_2 provides necessary features for managing large datasets efficiently.
+**Justification:** Supabase Row Level Security (RLS) can grant admins read access to all documents. data_table_2 provides necessary features for managing large datasets efficiently.
+
+---
+
+#### 4. Dashboard Analytics Module
+
+**Function:**  
+Provides comprehensive analytics and insights for platform administrators to monitor overall system performance, user engagement, and business metrics.
+
+**Inputs:**
+- Date range filters for analytics queries
+- Metric selection (users, plans, venues, revenue)
+- Comparison period selections
+- Export requests for analytics data
+- Custom report parameters
+
+**Expected Outputs:**
+- Platform-wide KPIs (total users, active users, plans created, revenue)
+- User growth and retention metrics
+- Plan creation and completion trends
+- Venue performance analytics
+- Revenue and transaction analytics
+- Geographic distribution of users and activities
+- User engagement metrics (DAU, MAU, session duration)
+- Real-time system health metrics
+
+**Main Functionality:**
+- Display real-time platform KPIs on dashboard
+- Track user registration and growth trends
+- Monitor plan creation, completion, and cancellation rates
+- Analyze venue booking patterns and revenue
+- Track payment transaction volumes and success rates
+- Generate revenue reports (total, by venue, by time period)
+- Visualize geographic distribution of users and activities
+- Monitor user engagement metrics (active users, retention)
+- Compare metrics across different time periods
+- Export analytics data for external analysis
+- Create custom reports based on specific metrics
+
+**Technology Stack:**
+- **Framework:** Flutter Web
+- **Database:** cloud_firestore package - query analytics data from Firestore
+- **Charts:** fl_chart package - comprehensive analytics visualization (line charts, bar charts, pie charts)
+- **Data Aggregation:** Cloud Functions - server-side aggregation for complex queries
+- **Real-time Updates:** Firestore real-time listeners - live metric updates
+- **Export:** csv package - export analytics data
+- **State Management:** provider package
+
+**Justification:** Firestore's real-time listeners keep dashboard metrics updated without manual refresh. Cloud Functions handle complex aggregation queries efficiently. fl_chart provides rich visualization options for multiple chart types. CSV export allows admins to perform deeper analysis in external tools. Separating analytics database from operational database ensures dashboard queries don't impact main application performance.
 
 ---
 
 ## BACKEND SERVICES
 
-All backend services are implemented as Firebase Cloud Functions, providing serverless, auto-scaling API endpoints.
+All backend services are implemented as Supabase Edge Functions (Deno runtime), providing serverless, auto-scaling API endpoints.
 
 ### Authentication Service
 
@@ -467,13 +510,15 @@ Centralized authentication service handling all user, venue, and admin authentic
 - Comprehensive audit logging of authentication events
 
 **Technology Stack:**
-- **Runtime:** Firebase Cloud Functions (Node.js runtime)
-- **Authentication:** Firebase Admin SDK - server-side auth operations
-- **Email Service:** SendGrid API or Firebase Extensions (Trigger Email) - for verification emails
-- **Database:** Cloud Firestore Admin SDK - for extended user profiles
-- **Security:** Firebase Security Rules - enforce database access control
+- **Runtime:** Supabase Edge Functions (Deno runtime)
+- **Authentication:** Supabase Auth API - server-side auth operations
+- **Email Service:** Supabase Auth Email Templates or SendGrid API - for verification emails
+- **Database:** Supabase PostgreSQL via Supabase JS - for extended user profiles
+- **Security:** Row Level Security (RLS) policies - enforce database access control
 
-**Justification:** Firebase Authentication handles password hashing, token management, and session security automatically. Cloud Functions enable custom authentication logic (e.g., custom claims for roles) while maintaining Firebase's security. SendGrid provides reliable email delivery with templates.
+**Justification:** Supabase Authentication handles password hashing, token management, and session security automatically. Edge Functions enable custom authentication logic (e.g., custom metadata for roles) while maintaining Supabase's security. Built-in email templates or SendGrid provides reliable email delivery.
+
+**Connections:** Supabase Auth database for authentication records; Supabase PostgreSQL for extended user profiles
 
 ---
 
@@ -511,13 +556,15 @@ Handles all user profile operations, friend connections, and user-specific data 
 - Data export for GDPR compliance
 
 **Technology Stack:**
-- **Runtime:** Firebase Cloud Functions (Node.js)
-- **Database:** Cloud Firestore Admin SDK - user profile storage
-- **Storage:** Firebase Storage Admin SDK - profile photo management
-- **Image Processing:** Sharp library - server-side image optimization and thumbnail generation
-- **Validation:** Joi library - input data validation
+- **Runtime:** Supabase Edge Functions (Deno runtime)
+- **Database:** Supabase PostgreSQL via Supabase JS - user profile storage
+- **Storage:** Supabase Storage API - profile photo management
+- **Image Processing:** Sharp library (compatible with Deno) - server-side image optimization and thumbnail generation
+- **Validation:** Zod library - input data validation for Deno
 
-**Justification:** Sharp provides efficient server-side image processing (resize, compress, format conversion). Joi ensures data integrity with schema-based validation. Firestore's document model naturally represents user profiles with nested data.
+**Justification:** Sharp provides efficient server-side image processing (resize, compress, format conversion). Zod ensures data integrity with TypeScript-first schema validation. Supabase PostgreSQL with JSONB columns naturally represents user profiles with nested data.
+
+**Connections:** Supabase PostgreSQL for user profiles; Supabase Storage for profile photos
 
 ---
 
@@ -556,15 +603,17 @@ Manages all venue-related operations including profiles, availability, and booki
 - Automated booking confirmations to venues
 
 **Technology Stack:**
-- **Runtime:** Firebase Cloud Functions (Node.js)
-- **Database:** Cloud Firestore Admin SDK - venue data with geolocation support
-- **Storage:** Firebase Storage Admin SDK - venue photos
-- **Geolocation:** geofire-common library - efficient location-based queries
+- **Runtime:** Supabase Edge Functions (Deno runtime)
+- **Database:** Supabase PostgreSQL via Supabase JS - venue data with PostGIS for geolocation
+- **Storage:** Supabase Storage API - venue photos
+- **Geolocation:** PostGIS extension in PostgreSQL - efficient location-based queries
 - **Image Processing:** Sharp library - photo optimization
-- **Notifications:** Firebase Cloud Messaging Admin SDK - booking notifications
-- **Transactions:** Firestore Transactions - atomic booking operations
+- **Notifications:** Firebase Cloud Messaging - booking notifications
+- **Transactions:** PostgreSQL Transactions - atomic booking operations
 
-**Justification:** geofire-common enables efficient "venues near me" queries using Firestore's geohash indexing. Firestore Transactions ensure atomic booking operations, preventing race conditions when multiple plans try to book the same venue simultaneously.
+**Justification:** PostGIS extension enables efficient "venues near me" queries using native PostgreSQL spatial indexing. PostgreSQL Transactions ensure atomic booking operations, preventing race conditions when multiple plans try to book the same venue simultaneously.
+
+**Connections:** Supabase PostgreSQL for venue data; Supabase Storage for venue photos; Firebase Cloud Messaging for notifications
 
 ---
 
@@ -608,14 +657,17 @@ Manages the entire lifecycle of plans including creation, discovery, RSVPs, reco
 - Generate plan recommendations based on user preferences and history
 
 **Technology Stack:**
-- **Runtime:** Firebase Cloud Functions (Node.js)
-- **Database:** Cloud Firestore Admin SDK - plan data storage
-- **Notifications:** Firebase Cloud Messaging Admin SDK - plan updates and invitations
-- **Scheduling:** Cloud Scheduler - automated booking coordination and reminders
-- **Transactions:** Firestore Transactions - atomic multi-venue booking operations
-- **Validation:** Joi library - input validation
+- **Runtime:** Supabase Edge Functions (Deno runtime)
+- **Database:** Supabase PostgreSQL via Supabase JS - plan data storage
+- **Real-time:** Supabase Realtime - real-time RSVP synchronization
+- **Notifications:** Firebase Cloud Messaging - plan updates and invitations
+- **Scheduling:** Supabase pg_cron extension - automated booking coordination and reminders
+- **Transactions:** PostgreSQL Transactions - atomic multi-venue booking operations
+- **Validation:** Zod library - input validation
 
-**Justification:** Firestore's real-time listeners enable instant RSVP synchronization to all participants. Cloud Scheduler handles time-based triggers (e.g., send reminders 24 hours before plan). Transactions ensure that multi-venue bookings either all succeed or all fail, maintaining data consistency.
+**Justification:** Supabase Realtime enables instant RSVP synchronization to all participants using PostgreSQL's native replication. pg_cron handles time-based triggers (e.g., send reminders 24 hours before plan). PostgreSQL Transactions ensure that multi-venue bookings either all succeed or all fail, maintaining data consistency.
+
+**Connections:** Supabase PostgreSQL for plan data; Firebase Cloud Messaging for notifications
 
 ---
 
@@ -630,7 +682,7 @@ Orchestrates all payment operations including cost splitting, payment processing
 - Payment method tokens from frontend
 - Refund requests
 - Payout schedule configurations from venues
-- Payment status webhooks from PayMob
+- Payment status webhooks from paymob
 
 **Expected Outputs:**
 - Payment confirmations and receipts
@@ -643,10 +695,10 @@ Orchestrates all payment operations including cost splitting, payment processing
 
 **Main Functionality:**
 - Automatic cost calculation and splitting among participants (equal or custom)
-- Create PayMob Payment Intents for secure payment processing
+- Create paymob Payment Intents for secure payment processing
 - Track individual payment status per plan participant
 - Handle webhook events for payment status updates
-- Marketplace payment splitting (platform fee + venue payout) via PayMob Connect
+- Marketplace payment splitting (platform fee + venue payout) via paymob Connect
 - Automated payout distribution to venues on schedule
 - Refund processing for cancelled plans or activities
 - Payment reconciliation and reporting
@@ -671,33 +723,33 @@ Orchestrates all payment operations including cost splitting, payment processing
 
 ## DATABASE LAYER
 
-### Firebase Authentication Database
+### Supabase Authentication
 
 **Function:**  
 Stores authentication credentials and core authentication data for all user types.
 
 **Data Stored:**
-- User DB: End-user authentication records (email, hashed password, UID, OAuth providers, email verification status)
-- Venue DB: Venue account authentication (email, hashed password, UID, business verification status)
-- Admin DB: Administrator authentication (email, hashed password, UID, role claims)
+- User DB: End-user authentication records (email, hashed password, UUID, OAuth providers, email verification status)
+- Venue DB: Venue account authentication (email, hashed password, UUID, business verification status)
+- Admin DB: Administrator authentication (email, hashed password, UUID, role metadata)
 
 **Technology Stack:**
-- **Database:** Firebase Authentication (built-in user store)
-- **Custom Claims:** Firebase Custom Claims - for role-based access (user roles, venue staff roles, admin permissions)
-- **Security:** Automatic password hashing with bcrypt, secure token generation
-- **Indexing:** Automatic indexing by UID and email
+- **Database:** Supabase Auth (built-in auth system on PostgreSQL)
+- **Role-Based Access:** User metadata and Row Level Security (RLS) policies - for role-based access (user roles, venue staff roles, admin permissions)
+- **Security:** Automatic password hashing with bcrypt, secure token generation with JWT
+- **Indexing:** Automatic indexing by UUID and email
 
-**Justification:** Firebase Authentication provides enterprise-grade security with automatic password hashing, secure token management, and protection against common attacks. Custom Claims enable role-based access control without additional infrastructure.
+**Justification:** Supabase Authentication provides enterprise-grade security with automatic password hashing, secure JWT token management, and protection against common attacks. User metadata combined with RLS policies enable role-based access control without additional infrastructure.
 
 ---
 
-### Cloud Firestore Database
+### Supabase PostgreSQL Database
 
 **Function:**  
-NoSQL document database storing all application data with real-time synchronization capabilities.
+Relational database storing all application data with real-time synchronization capabilities.
 
-**Collections Structure:**
-- **users:** User profiles, preferences, friend lists, group shortcuts
+**Tables Structure:**
+- **users:** User profiles, preferences, friend lists (with JSONB columns for flexible data)
 - **venues:** Venue profiles, availability calendars, pricing, reviews, ratings
 - **plans:** Plan details, activities, participant lists, RSVPs, payment splits
 - **admins:** Admin profiles, permissions, activity logs
@@ -706,20 +758,49 @@ NoSQL document database storing all application data with real-time synchronizat
 - **notifications:** In-app notification history
 
 **Technology Stack:**
-- **Database:** Cloud Firestore
-- **Data Model:** Document-based with sub-collections (e.g., plans/{planId}/participants/{userId})
-- **Indexing:** Composite indexes for complex queries (e.g., date + location + category)
-- **Real-time:** Firestore real-time listeners for live updates
-- **Geolocation:** GeoPoint field type with geofire-common for location queries
-- **Transactions:** Firestore Transactions for atomic operations (bookings, RSVPs)
-- **Security:** Firebase Security Rules - fine-grained access control
-- **Backup:** Automated daily backups
+- **Database:** Supabase PostgreSQL (version 15+)
+- **Data Model:** Relational tables with JSONB columns for nested/flexible data
+- **Indexing:** B-tree indexes for queries, GIN indexes for JSONB columns, spatial indexes for location
+- **Real-time:** Supabase Realtime (PostgreSQL replication) for live updates
+- **Geolocation:** PostGIS extension for efficient spatial queries
+- **Transactions:** PostgreSQL ACID transactions for atomic operations (bookings, RSVPs)
+- **Security:** Row Level Security (RLS) policies - fine-grained access control
+- **Backup:** Automated daily backups with point-in-time recovery
 
-**Justification:** Firestore's document model naturally represents hierarchical data (plans with activities with venues). Real-time listeners enable instant updates across all connected clients. Geolocation support enables efficient "near me" queries. Transactions prevent race conditions in concurrent operations.
+**Justification:** PostgreSQL's relational model with JSONB columns provides both structure and flexibility. Supabase Realtime uses PostgreSQL's native replication for instant updates across all connected clients. PostGIS extension enables efficient "near me" queries with spatial indexing. ACID transactions prevent race conditions in concurrent booking operations.
 
 ---
 
-### Firebase Storage
+### Cloud Firestore (Analytics Database)
+
+**Function:**  
+Dedicated NoSQL database for storing analytics and metrics data, separate from operational data.
+
+**Collections Structure:**
+- **analytics_events:** Raw event data (user actions, plan events, venue events, payment events)
+- **daily_metrics:** Pre-aggregated daily metrics (users, plans, venues, revenue)
+- **weekly_metrics:** Pre-aggregated weekly summaries
+- **monthly_metrics:** Pre-aggregated monthly summaries
+- **user_metrics:** User-specific analytics (engagement, retention, lifetime value)
+- **plan_metrics:** Plan-specific analytics (completion rates, popularity)
+- **venue_metrics:** Venue-specific analytics (bookings, revenue, ratings)
+- **system_metrics:** System performance and health metrics
+
+**Technology Stack:**
+- **Database:** Cloud Firestore
+- **Event Collection:** Firebase Analytics SDK - automatic event tracking
+- **Data Model:** Document-based with time-series structure
+- **Indexing:** Composite indexes for time-range and metric queries
+- **Real-time:** Firestore real-time listeners for live dashboard updates
+- **Aggregation:** Cloud Functions - scheduled aggregation jobs
+- **Data Warehouse:** BigQuery integration - export for advanced analytics
+- **Backup:** Automated daily backups
+
+**Justification:** Using a separate Firestore database for analytics isolates analytics queries from operational database, preventing performance impact. Firestore's flexible schema is ideal for evolving analytics requirements. Firebase Analytics SDK provides automatic event collection with minimal code. BigQuery integration enables complex queries and long-term data warehousing. Document-based time-series structure efficiently stores metrics by time period.
+
+---
+
+### Supabase Storage
 
 **Function:**  
 Object storage for all media files (photos, images) with global CDN delivery.
@@ -730,14 +811,14 @@ Object storage for all media files (photos, images) with global CDN delivery.
 - `/admins/{adminId}/profile.jpg` - Admin profile photos
 
 **Technology Stack:**
-- **Storage:** Firebase Storage (Google Cloud Storage backend)
-- **CDN:** Automatic global CDN delivery
-- **Processing:** Cloud Functions Storage Triggers - automatic image optimization on upload
-- **Image Processing:** Sharp library - resize, compress, convert formats
-- **Security:** Firebase Storage Security Rules - role-based access control
+- **Storage:** Supabase Storage (S3-compatible object storage)
+- **CDN:** Automatic global CDN delivery via Supabase
+- **Processing:** Supabase Storage Image Transformations - automatic image optimization on-the-fly
+- **Image Processing:** Built-in image transformations (resize, compress, format conversion)
+- **Security:** Row Level Security (RLS) policies on storage buckets - role-based access control
 - **Formats:** Support for JPEG, PNG, WebP
 
-**Justification:** Firebase Storage provides scalable, CDN-backed file storage. Automatic CDN delivery ensures fast image loading globally. Cloud Functions triggers enable automatic image optimization (compression, thumbnail generation) without client-side processing.
+**Justification:** Supabase Storage provides scalable, CDN-backed file storage with S3 compatibility. Automatic CDN delivery ensures fast image loading globally. Built-in image transformations enable automatic optimization (compression, thumbnail generation, format conversion) without server-side processing, reducing backend complexity.
 
 ---
 
