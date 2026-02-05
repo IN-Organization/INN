@@ -104,10 +104,8 @@ class AuthService {
   // Verify admin key from Firestore
   Future<bool> isValidAdminKey(String adminKey) async {
     try {
-      DocumentSnapshot doc = await _firestore
-          .collection('admin_keys')
-          .doc('valid_keys')
-          .get();
+      DocumentSnapshot doc =
+          await _firestore.collection('admin_keys').doc('valid_keys').get();
 
       if (doc.exists) {
         List<dynamic> keys = doc['keys'] ?? [];
