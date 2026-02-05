@@ -16,13 +16,37 @@ app/.flutter-plugins
 app/.flutter-plugins-dependencies
 app/.pub-cache/
 app/.pub/
+build/
+.dart_tool/
 
 # IDE
 app/.idea/
 app/*.iml
 *.iml
 .vscode/
+.idea/
 
 # Misc
 app/.DS_Store
 app/.metadata
+.DS_Store
+
+# Pubspec lock file
+pubspec.lock
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Firebase generated files
+google-services.json
+GoogleService-Info.plist
+
+# OS
+.DS_Store
+thumbs.db
+
+# Project-specific
+.env.local
+.env.*.local
