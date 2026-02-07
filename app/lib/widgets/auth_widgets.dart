@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/app_colors.dart';
 
 class CustomTextField extends StatelessWidget {
   final String label;
@@ -60,7 +62,7 @@ class CustomTextField extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Colors.blue, width: 2),
+                borderSide: const BorderSide(color: innGreen, width: 2),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -104,10 +106,10 @@ class CustomButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor ?? Colors.blue,
+          backgroundColor: backgroundColor ?? innGreen,
           disabledBackgroundColor: Colors.grey,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
         child: isLoading
@@ -158,13 +160,39 @@ class AuthDivider extends StatelessWidget {
   }
 }
 
-class GoogleSignInButton extends StatelessWidget {
-  final VoidCallback onPressed;
+/// Centered "Or" separator matching the design
+class AuthOrDivider extends StatelessWidget {
+  const AuthOrDivider({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Center(
+        child: Text(
+          'Or',
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Social sign-in button: white background, grey border, icon + text (Google/Apple style)
+class SocialSignInButton extends StatelessWidget {
+  final String label;
+  final Widget icon;
+  final VoidCallback? onPressed;
   final bool isLoading;
 
-  const GoogleSignInButton({
+  const SocialSignInButton({
     Key? key,
-    required this.onPressed,
+    required this.label,
+    required this.icon,
+    this.onPressed,
     this.isLoading = false,
   }) : super(key: key);
 
@@ -173,24 +201,66 @@ class GoogleSignInButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: 50,
-      child: OutlinedButton.icon(
+      child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
-        icon: const Icon(Icons.account_circle, color: Colors.grey),
-        label: Text(
-          isLoading ? 'Signing in...' : 'Continue with Google',
-          style: const TextStyle(
-            color: Colors.black87,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Colors.grey),
+          backgroundColor: Colors.white,
+          side: BorderSide(color: Colors.grey.shade400),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
           ),
+          foregroundColor: Colors.black,
         ),
+        child: isLoading
+            ? const SizedBox(
+                height: 24,
+                width: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(width: 24, height: 24, child: icon),
+                  const SizedBox(width: 12),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
       ),
+    );
+  }
+}
+
+class GoogleSignInButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final bool isLoading;
+  final String label;
+
+  const GoogleSignInButton({
+    Key? key,
+    required this.onPressed,
+    this.isLoading = false,
+    this.label = 'Continue with Google',
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return SocialSignInButton(
+      label: isLoading ? 'Signing in...' : label,
+      icon: SvgPicture.asset(
+        'lib/icons8-google.svg',
+        width: 24,
+        height: 24,
+        fit: BoxFit.contain,
+      ),
+      onPressed: onPressed,
+      isLoading: isLoading,
     );
   }
 }
