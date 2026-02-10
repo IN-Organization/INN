@@ -6,6 +6,8 @@ import 'package:app/screens/auth/login_screen.dart';
 import 'package:app/screens/user/user_signup_screen.dart';
 import 'package:app/screens/user/user_home_screen.dart';
 import 'package:app/screens/admin/admin_home_screen.dart';
+import 'package:app/screens/onboarding/splash_screen.dart';
+import 'package:app/screens/onboarding/onboarding_screen.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -31,8 +33,45 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const AuthWrapper(),
+      home: const RootFlow(),
     );
+  }
+}
+
+class RootFlow extends StatefulWidget {
+  const RootFlow({super.key});
+
+  @override
+  State<RootFlow> createState() => _RootFlowState();
+}
+
+class _RootFlowState extends State<RootFlow> {
+  bool _showSplash = true;
+  bool _showOnboarding = false;
+
+  void _goToOnboarding() {
+    setState(() {
+      _showSplash = false;
+      _showOnboarding = true;
+    });
+  }
+
+  void _goToAuth() {
+    setState(() {
+      _showSplash = false;
+      _showOnboarding = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showSplash) {
+      return SplashScreen(onFinished: _goToOnboarding);
+    }
+    if (_showOnboarding) {
+      return OnboardingScreen(onFinished: _goToAuth);
+    }
+    return const AuthWrapper();
   }
 }
 
