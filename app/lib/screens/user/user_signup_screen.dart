@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
+import 'package:app/app_colors.dart';
 
 class UserSignUpScreen extends StatefulWidget {
   final VoidCallback onSignUpSuccess;
@@ -125,153 +126,211 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
     return null;
   }
 
+  Future<void> _signUpWithGoogle() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await _authService.signInWithGoogle(userType: 'user');
+      widget.onSignUpSuccess();
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _onAppleSignUp() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Apple Sign In coming soon')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('User Sign Up'),
-        centerTitle: true,
-        backgroundColor: Colors.blue,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Create Your Account',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Join us as a regular user',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (_errorMessage != null)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.shade300),
-                  ),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 32),
+                // INN logo
+                Center(
                   child: Text(
-                    _errorMessage!,
-                    style: TextStyle(color: Colors.red.shade700),
+                    'INN',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: innGreen,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                 ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                label: 'Full Name',
-                hintText: 'Enter your full name',
-                controller: _nameController,
-                prefixIcon: const Icon(Icons.person),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Full name is required';
-                  }
-                  return null;
-                },
-              ),
-              CustomTextField(
-                label: 'Username',
-                hintText: 'Enter your username',
-                controller: _usernameController,
-                prefixIcon: const Icon(Icons.account_circle),
-                validator: _validateUsername,
-              ),
-              CustomTextField(
-                label: 'Email Address',
-                hintText: 'Enter your email',
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                prefixIcon: const Icon(Icons.email),
-                validator: _validateEmail,
-              ),
-              CustomTextField(
-                label: 'Phone Number',
-                hintText: 'Enter your phone number',
-                controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                prefixIcon: const Icon(Icons.phone),
-                validator: _validatePhoneNumber,
-              ),
-              CustomTextField(
-                label: 'Password',
-                hintText: 'Enter your password',
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                prefixIcon: const Icon(Icons.lock),
-                suffixIcon: IconButton(
-                  icon: Icon(_obscurePassword
-                      ? Icons.visibility_off
-                      : Icons.visibility),
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
+                const SizedBox(height: 48),
+                // Create an account
+                const Text(
+                  'Create an account',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
                 ),
-                validator: _validatePassword,
-              ),
-              CustomTextField(
-                label: 'Confirm Password',
-                hintText: 'Confirm your password',
-                controller: _confirmPasswordController,
-                obscureText: _obscureConfirmPassword,
-                prefixIcon: const Icon(Icons.lock),
-                suffixIcon: IconButton(
-                  icon: Icon(_obscureConfirmPassword
-                      ? Icons.visibility_off
-                      : Icons.visibility),
-                  onPressed: () {
-                    setState(() {
-                      _obscureConfirmPassword = !_obscureConfirmPassword;
-                    });
-                  },
+                const SizedBox(height: 8),
+                Text(
+                  'Join us',
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Colors.grey.shade600,
+                  ),
                 ),
-                validator: _validateConfirmPassword,
-              ),
-              const SizedBox(height: 24),
-              CustomButton(
-                text: 'Sign Up',
-                onPressed: _signUp,
-                isLoading: _isLoading,
-                backgroundColor: Colors.blue,
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  children: [
-                    const Text(
-                      'Already have an account? ',
-                      style: TextStyle(color: Colors.black54),
+                const SizedBox(height: 24),
+                if (_errorMessage != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade300),
                     ),
-                    GestureDetector(
-                      onTap: widget.onNavigateToLogin,
-                      child: const Text(
-                        'Log In',
+                    child: Text(
+                      _errorMessage!,
+                      style: TextStyle(color: Colors.red.shade700),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                CustomTextField(
+                  label: 'Full Name',
+                  hintText: 'Enter your full name',
+                  controller: _nameController,
+                  prefixIcon: const Icon(Icons.person_outline),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Full name is required';
+                    }
+                    return null;
+                  },
+                ),
+                CustomTextField(
+                  label: 'Username',
+                  hintText: 'Enter your username',
+                  controller: _usernameController,
+                  prefixIcon: const Icon(Icons.account_circle_outlined),
+                  validator: _validateUsername,
+                ),
+                CustomTextField(
+                  label: 'Email Address',
+                  hintText: 'Enter your email',
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  validator: _validateEmail,
+                ),
+                CustomTextField(
+                  label: 'Phone Number',
+                  hintText: 'Enter your phone number',
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                  validator: _validatePhoneNumber,
+                ),
+                CustomTextField(
+                  label: 'Password',
+                  hintText: 'Enter your password',
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
+                  validator: _validatePassword,
+                ),
+                CustomTextField(
+                  label: 'Confirm Password',
+                  hintText: 'Confirm your password',
+                  controller: _confirmPasswordController,
+                  obscureText: _obscureConfirmPassword,
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscureConfirmPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined),
+                    onPressed: () {
+                      setState(() {
+                        _obscureConfirmPassword = !_obscureConfirmPassword;
+                      });
+                    },
+                  ),
+                  validator: _validateConfirmPassword,
+                ),
+                const SizedBox(height: 24),
+                CustomButton(
+                  text: 'Sign up',
+                  onPressed: _signUp,
+                  isLoading: _isLoading,
+                  backgroundColor: innGreen,
+                ),
+                const AuthOrDivider(),
+                GoogleSignInButton(
+                  label: 'Sign up with Google',
+                  onPressed: _signUpWithGoogle,
+                  isLoading: _isLoading,
+                ),
+                const SizedBox(height: 12),
+                SocialSignInButton(
+                  label: 'Sign up with Apple',
+                  icon: const Icon(Icons.apple, size: 24, color: Colors.black),
+                  onPressed: _onAppleSignUp,
+                ),
+                const SizedBox(height: 32),
+                Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Already have an account? ',
                         style: TextStyle(
-                          color: Colors.blue,
-                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade600,
+                          fontSize: 14,
                         ),
                       ),
-                    ),
-                  ],
+                      GestureDetector(
+                        onTap: widget.onNavigateToLogin,
+                        child: const Text(
+                          'Login',
+                          style: TextStyle(
+                            color: innGreen,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),

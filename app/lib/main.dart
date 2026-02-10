@@ -25,7 +25,10 @@ class MyApp extends StatelessWidget {
       title: 'INN Application',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF02c0a7),
+          brightness: Brightness.light,
+        ),
         useMaterial3: true,
       ),
       home: const AuthWrapper(),
