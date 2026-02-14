@@ -70,6 +70,43 @@ class MyApp extends StatelessWidget {
   }
 }
 
+class RootFlow extends StatefulWidget {
+  const RootFlow({super.key});
+
+  @override
+  State<RootFlow> createState() => _RootFlowState();
+}
+
+class _RootFlowState extends State<RootFlow> {
+  bool _showSplash = true;
+  bool _showOnboarding = false;
+
+  void _goToOnboarding() {
+    setState(() {
+      _showSplash = false;
+      _showOnboarding = true;
+    });
+  }
+
+  void _goToAuth() {
+    setState(() {
+      _showSplash = false;
+      _showOnboarding = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showSplash) {
+      return SplashScreen(onFinished: _goToOnboarding);
+    }
+    if (_showOnboarding) {
+      return OnboardingScreen(onFinished: _goToAuth);
+    }
+    return const AuthWrapper();
+  }
+}
+
 class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
