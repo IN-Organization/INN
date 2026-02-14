@@ -38,6 +38,8 @@ class MyApp extends StatelessWidget {
           title: 'INN Application',
           debugShowCheckedModeBanner: false,
           themeMode: themeProvider.themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationCurve: Curves.easeInOut,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF02c0a7),

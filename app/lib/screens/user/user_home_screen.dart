@@ -5,6 +5,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/screens/user/user_plans_screen.dart';
 import 'package:app/screens/user/user_profile_screen.dart';
 import 'package:app/screens/user/user_community_screen.dart';
+import 'package:app/screens/user/plan_detail_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -469,8 +470,8 @@ class _HomeTab extends StatelessWidget {
                           title: plans[index]['title'] as String,
                           description: plans[index]['description'] as String,
                           tags: plans[index]['tags'] as List<String>,
-                          matchPercentage: 90 - (index * 5),
                           isSaved: plans[index]['isSaved'] as bool,
+                          heroTag: 'in_plan_$index',
                         ),
                       ),
                     );
@@ -535,10 +536,10 @@ class _HomeTab extends StatelessWidget {
                           description:
                               publicPlans[index]['description'] as String,
                           tags: publicPlans[index]['tags'] as List<String>,
-                          matchPercentage: 85 - (index * 4),
                           isSaved: publicPlans[index]['isSaved'] as bool,
                           hostUsername:
                               publicPlans[index]['username'] as String,
+                          heroTag: 'public_plan_$index',
                         ),
                       ),
                     );
@@ -565,20 +566,20 @@ class _PlanCard extends StatefulWidget {
   final String title;
   final String description;
   final List<String> tags;
-  final int matchPercentage;
   final bool isSaved;
   final bool isSoldOut;
   final String? hostUsername;
+  final String heroTag;
 
   const _PlanCard({
     required this.imageUrl,
     required this.title,
     required this.description,
     required this.tags,
-    required this.matchPercentage,
     required this.isSaved,
     this.isSoldOut = false,
     this.hostUsername,
+    required this.heroTag,
   });
 
   @override
@@ -621,7 +622,40 @@ class _PlanCardState extends State<_PlanCard>
     _animationController.forward().then((_) {
       _animationController.reverse();
     });
-    // TODO: Navigate to Plan Detail
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 400),
+        reverseTransitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (context, animation, secondaryAnimation) {
+          return PlanDetailScreen(
+            imageUrl: widget.imageUrl,
+            title: widget.title,
+            description: widget.description,
+            tags: widget.tags,
+            isSaved: _isSaved,
+            hostUsername: widget.hostUsername,
+            heroTag: widget.heroTag,
+          );
+        },
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curvedAnimation = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curvedAnimation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.05),
+                end: Offset.zero,
+              ).animate(curvedAnimation),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -654,34 +688,37 @@ class _PlanCardState extends State<_PlanCard>
                 ),
                 child: Stack(
                   children: [
-                    // Plan Image
-                    Container(
-                      height: 200,
-                      width: double.infinity,
-                      color: Colors.grey.shade300,
-                      child: widget.imageUrl.startsWith('http')
-                          ? Image.network(
-                              widget.imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  color: Colors.grey.shade300,
-                                  child: Icon(
-                                    Icons.image_not_supported,
-                                    size: 50,
-                                    color: Colors.grey.shade500,
-                                  ),
-                                );
-                              },
-                            )
-                          : Container(
-                              color: Colors.grey.shade300,
-                              child: Icon(
-                                Icons.image,
-                                size: 50,
-                                color: Colors.grey.shade500,
+                    // Plan Image with Hero
+                    Hero(
+                      tag: widget.heroTag,
+                      child: Container(
+                        height: 200,
+                        width: double.infinity,
+                        color: Colors.grey.shade300,
+                        child: widget.imageUrl.startsWith('http')
+                            ? Image.network(
+                                widget.imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    color: Colors.grey.shade300,
+                                    child: Icon(
+                                      Icons.image_not_supported,
+                                      size: 50,
+                                      color: Colors.grey.shade500,
+                                    ),
+                                  );
+                                },
+                              )
+                            : Container(
+                                color: Colors.grey.shade300,
+                                child: Icon(
+                                  Icons.image,
+                                  size: 50,
+                                  color: Colors.grey.shade500,
+                                ),
                               ),
-                            ),
+                      ),
                     ),
                     // Gradient Overlay
                     Container(
