@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -155,7 +156,6 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -182,8 +182,8 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 const Text(
                   'Create an account',
                   style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
                     color: Colors.black,
                   ),
                 ),
@@ -191,7 +191,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 Text(
                   'Join us',
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 20,
                     color: Colors.grey.shade600,
                   ),
                 ),
@@ -215,7 +215,6 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   label: 'Full Name',
                   hintText: 'Enter your full name',
                   controller: _nameController,
-                  prefixIcon: const Icon(Icons.person_outline),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Full name is required';
@@ -227,23 +226,20 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   label: 'Username',
                   hintText: 'Enter your username',
                   controller: _usernameController,
-                  prefixIcon: const Icon(Icons.account_circle_outlined),
                   validator: _validateUsername,
                 ),
                 CustomTextField(
                   label: 'Email Address',
-                  hintText: 'Enter your email',
+                  hintText: 'example@email.com',
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  prefixIcon: const Icon(Icons.email_outlined),
                   validator: _validateEmail,
                 ),
                 CustomTextField(
                   label: 'Phone Number',
-                  hintText: 'Enter your phone number',
+                  hintText: '01XXXXXXXXX',
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  prefixIcon: const Icon(Icons.phone_outlined),
                   validator: _validatePhoneNumber,
                 ),
                 CustomTextField(
@@ -251,11 +247,18 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   hintText: 'Enter your password',
                   controller: _passwordController,
                   obscureText: _obscurePassword,
-                  prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined),
+                    icon: SvgPicture.asset(
+                      _obscurePassword
+                          ? 'assets/password eye closed.svg'
+                          : 'assets/password eye opned.svg',
+                      width: 24,
+                      height: 24,
+                      colorFilter: const ColorFilter.mode(
+                        Color(0xFF9CA3AF),
+                        BlendMode.srcIn,
+                      ),
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscurePassword = !_obscurePassword;
@@ -269,11 +272,18 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   hintText: 'Confirm your password',
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirmPassword,
-                  prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscureConfirmPassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined),
+                    icon: SvgPicture.asset(
+                      _obscureConfirmPassword
+                          ? 'assets/password eye closed.svg'
+                          : 'assets/password eye opned.svg',
+                      width: 24,
+                      height: 24,
+                      colorFilter: const ColorFilter.mode(
+                        Color(0xFF9CA3AF),
+                        BlendMode.srcIn,
+                      ),
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscureConfirmPassword = !_obscureConfirmPassword;

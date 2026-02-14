@@ -135,6 +135,54 @@ class AuthService {
     );
   }
 
+  // Sign up as Vendor
+  Future<AppUser> signUpAsVendor({
+    required String email,
+    required String password,
+    required String name,
+    required String username,
+    required String phoneNumber,
+    required String businessName,
+    required String businessAddress,
+  }) async {
+    try {
+      // Create user in Firebase Auth
+      UserCredential userCredential =
+          await _firebaseAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      User? firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw Exception('Failed to create user');
+      }
+
+      // Create vendor document in Firestore with additional vendor fields
+      AppUser appUser = AppUser(
+        uid: firebaseUser.uid,
+        email: email,
+        name: name,
+        username: username,
+        phoneNumber: phoneNumber,
+        userType: 'vendor',
+        createdAt: DateTime.now(),
+        isVerified: false,
+      );
+
+      // Store user data with vendor-specific fields
+      Map<String, dynamic> userData = appUser.toMap();
+      userData['businessName'] = businessName;
+      userData['businessAddress'] = businessAddress;
+
+      await _firestore.collection('users').doc(firebaseUser.uid).set(userData);
+
+      return appUser;
+    } on FirebaseAuthException catch (e) {
+      throw Exception('Sign up error: ${e.message}');
+    }
+  }
+
   // Login with email and password
   Future<AppUser> login({
     required String email,

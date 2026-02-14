@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/services/auth_service.dart';
+import 'package:app/app_colors.dart';
+import 'package:app/screens/user/user_plans_screen.dart';
+import 'package:app/screens/user/user_profile_screen.dart';
+import 'package:app/screens/user/user_community_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -12,156 +16,888 @@ class UserHomeScreen extends StatefulWidget {
 }
 
 class _UserHomeScreenState extends State<UserHomeScreen> {
-  final AuthService _authService = AuthService();
-
-  Future<void> _logout() async {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Logout'),
-          content: const Text('Are you sure you want to logout?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                _authService.signOut();
-                Navigator.pop(context);
-              },
-              child: const Text('Logout'),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final List<Widget> screens = [
+      _HomeTab(user: widget.user),
+      UserPlansScreen(user: widget.user),
+      UserCommunityScreen(user: widget.user),
+      UserProfileScreen(user: widget.user),
+    ];
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('User Home'),
-        backgroundColor: Colors.blue,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
+      body: screens[_currentIndex],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF2B2B2B)
+                  : Colors.grey.shade300,
+              width: 1,
+            ),
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Welcome!',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 24),
-            _UserInfoCard(
-              label: 'Name',
-              value: widget.user.name,
-              icon: Icons.person,
-            ),
-            _UserInfoCard(
-              label: 'Username',
-              value: widget.user.username,
-              icon: Icons.account_circle,
-            ),
-            _UserInfoCard(
-              label: 'Email',
-              value: widget.user.email,
-              icon: Icons.email,
-            ),
-            _UserInfoCard(
-              label: 'Phone',
-              value: widget.user.phoneNumber,
-              icon: Icons.phone,
-            ),
-            _UserInfoCard(
-              label: 'Account Type',
-              value: widget.user.userType.toUpperCase(),
-              icon: Icons.badge,
-            ),
-            const SizedBox(height: 32),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info, color: Colors.blue.shade700),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'This is a user account. You have access to regular user features.',
-                      style: TextStyle(color: Colors.blue.shade700),
-                    ),
+        ),
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            selectedItemColor: innGreen,
+            unselectedItemColor: Colors.grey,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+            elevation: 0,
+            enableFeedback: false,
+            items: [
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/home.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
                   ),
-                ],
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/home.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
+                  ),
+                ),
+                label: 'Home',
               ),
-            ),
-          ],
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-calendar.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                  ),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-calendar.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
+                  ),
+                ),
+                label: 'My Plans',
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-flame.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                  ),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-flame.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
+                  ),
+                ),
+                label: 'Community',
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-user.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                  ),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-user.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
+                  ),
+                ),
+                label: 'Profile',
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _UserInfoCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
+class _HomeTab extends StatelessWidget {
+  final AppUser user;
 
-  const _UserInfoCard({
+  const _HomeTab({required this.user});
+
+  String _getNotificationCountText(int count) {
+    if (count > 9) {
+      return '+9';
+    }
+    return count.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final int notificationCount =
+        12; // TODO: Replace with actual notification count
+
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 32),
+              // Header with app logo and notification
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // App Logo
+                    Image.asset(
+                      'assets/Logo.png',
+                      width: 120,
+                      height: 55,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    const Spacer(),
+                    // Heart Icon (Saved Plans)
+                    IconButton(
+                      icon: SvgPicture.asset(
+                        'assets/favorites.svg',
+                        width: 24,
+                        height: 24,
+                        colorFilter: ColorFilter.mode(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                      onPressed: () {
+                        // TODO: Navigate to saved plans
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                    // Notification Icon with Badge
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          icon: SvgPicture.asset(
+                            'assets/notification.svg',
+                            width: 24,
+                            height: 24,
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                          onPressed: () {
+                            // TODO: Handle notification tap
+                          },
+                        ),
+                        // Notification Badge
+                        if (notificationCount > 0)
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFA0226),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              child: Text(
+                                _getNotificationCountText(notificationCount),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              // Banners - Horizontal Scroll with Peek Effect
+              SizedBox(
+                height: 160,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  itemCount: 2,
+                  itemBuilder: (context, index) {
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: index < 1 ? 12 : 0,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Stack(
+                          children: [
+                            // Banner Image
+                            Container(
+                              width: screenWidth * 0.85,
+                              height: 160,
+                              child: Image.network(
+                                index == 0
+                                    ? 'https://via.placeholder.com/600x160'
+                                    : 'https://via.placeholder.com/600x160/0099ff',
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    color: index == 0
+                                        ? innGreen.withOpacity(0.1)
+                                        : Colors.blue.withOpacity(0.1),
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.image,
+                                        size: 50,
+                                        color: Colors.grey.shade400,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            // Gradient Overlay
+                            Container(
+                              width: screenWidth * 0.85,
+                              height: 160,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withOpacity(0.3),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+              // Search Bar and rest of content
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Search Bar
+                    Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(27),
+                      ),
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText: 'Search plans...',
+                          hintStyle: TextStyle(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF8B8B8B)
+                                    : Colors.grey.shade500,
+                            fontSize: 16,
+                          ),
+                          prefixIcon: Padding(
+                            padding: const EdgeInsets.all(15),
+                            child: SvgPicture.asset(
+                              'assets/fi-rr-search.svg',
+                              width: 24,
+                              height: 24,
+                              colorFilter: ColorFilter.mode(
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF8B8B8B)
+                                    : Colors.grey.shade600,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Filter Chips
+                    SizedBox(
+                      height: 44,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          _FilterChip(
+                            label: 'Individual',
+                            icon: Icons.person_rounded,
+                            isSelected: true,
+                          ),
+                          const SizedBox(width: 12),
+                          _FilterChip(
+                            label: 'Couples',
+                            icon: Icons.favorite_rounded,
+                            isSelected: false,
+                          ),
+                          const SizedBox(width: 12),
+                          _FilterChip(
+                            label: 'Group Hangouts',
+                            icon: Icons.group_rounded,
+                            isSelected: false,
+                          ),
+                          const SizedBox(width: 12),
+                          _FilterChip(
+                            label: 'Solo Fun',
+                            icon: Icons.celebration_rounded,
+                            isSelected: false,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    // IN Plans Section
+                    Text(
+                      'IN Plans',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).textTheme.bodyLarge?.color,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+              // IN Plans Horizontal Scroll
+              SizedBox(
+                height: 360,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  itemCount: 3,
+                  itemBuilder: (context, index) {
+                    final plans = [
+                      {
+                        'title': 'Sunset Social & Dinner',
+                        'description':
+                            'A relaxed evening of good food and great company by the city\'s best spots.',
+                        'tags': ['Food', 'Drinks', 'Chill'],
+                        'isSaved': false,
+                      },
+                      {
+                        'title': 'Padel & Brunch Vibes',
+                        'description':
+                            'Get active with a fun padel match followed by a laid‑back brunch with friends.',
+                        'tags': ['Padel', 'Sports', 'Food'],
+                        'isSaved': true,
+                      },
+                      {
+                        'title': 'Football & Street Eats Night',
+                        'description':
+                            'Team up for a friendly football game then explore local street food favorites.',
+                        'tags': ['Football', 'Food', 'Outdoor'],
+                        'isSaved': false,
+                      },
+                    ];
+                    return Padding(
+                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
+                      child: SizedBox(
+                        width: MediaQuery.of(context).size.width * 0.75,
+                        child: _PlanCard(
+                          imageUrl: 'https://via.placeholder.com/400x200',
+                          title: plans[index]['title'] as String,
+                          description: plans[index]['description'] as String,
+                          tags: plans[index]['tags'] as List<String>,
+                          matchPercentage: 90 - (index * 5),
+                          isSaved: plans[index]['isSaved'] as bool,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+              // Public Plans Section
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Public Plans',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Public Plans Horizontal Scroll
+              SizedBox(
+                height: 380,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  itemCount: 3,
+                  itemBuilder: (context, index) {
+                    final publicPlans = [
+                      {
+                        'title': 'Sunset Social & Dinner',
+                        'description':
+                            'A relaxed evening of good food and great company by the city\'s best spots.',
+                        'tags': ['Food', 'Drinks', 'Chill'],
+                        'username': '@foodie_sarah',
+                        'isSaved': false,
+                      },
+                      {
+                        'title': 'Padel & Brunch Vibes',
+                        'description':
+                            'Get active with a fun padel match followed by a laid‑back brunch with friends.',
+                        'tags': ['Padel', 'Sports', 'Food'],
+                        'username': '@sports_mike',
+                        'isSaved': true,
+                      },
+                      {
+                        'title': 'Football & Street Eats Night',
+                        'description':
+                            'Team up for a friendly football game then explore local street food favorites.',
+                        'tags': ['Football', 'Food', 'Outdoor'],
+                        'username': '@outdoor_alex',
+                        'isSaved': false,
+                      },
+                    ];
+                    return Padding(
+                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
+                      child: SizedBox(
+                        width: MediaQuery.of(context).size.width * 0.75,
+                        child: _PlanCard(
+                          imageUrl: 'https://via.placeholder.com/400x200',
+                          title: publicPlans[index]['title'] as String,
+                          description:
+                              publicPlans[index]['description'] as String,
+                          tags: publicPlans[index]['tags'] as List<String>,
+                          matchPercentage: 85 - (index * 4),
+                          isSaved: publicPlans[index]['isSaved'] as bool,
+                          hostUsername:
+                              publicPlans[index]['username'] as String,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  children: [],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatefulWidget {
+  final String imageUrl;
+  final String title;
+  final String description;
+  final List<String> tags;
+  final int matchPercentage;
+  final bool isSaved;
+  final bool isSoldOut;
+  final String? hostUsername;
+
+  const _PlanCard({
+    required this.imageUrl,
+    required this.title,
+    required this.description,
+    required this.tags,
+    required this.matchPercentage,
+    required this.isSaved,
+    this.isSoldOut = false,
+    this.hostUsername,
+  });
+
+  @override
+  State<_PlanCard> createState() => _PlanCardState();
+}
+
+class _PlanCardState extends State<_PlanCard>
+    with SingleTickerProviderStateMixin {
+  late bool _isSaved;
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSaved = widget.isSaved;
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 200),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSave() {
+    setState(() {
+      _isSaved = !_isSaved;
+    });
+    // TODO: Save to backend
+  }
+
+  void _onCardTap() {
+    _animationController.forward().then((_) {
+      _animationController.reverse();
+    });
+    // TODO: Navigate to Plan Detail
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: GestureDetector(
+        onTap: widget.isSoldOut ? null : _onCardTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.1),
+                spreadRadius: 2,
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image with gradient overlay, match badge, and save icon
+              ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  topRight: Radius.circular(16),
+                ),
+                child: Stack(
+                  children: [
+                    // Plan Image
+                    Container(
+                      height: 200,
+                      width: double.infinity,
+                      color: Colors.grey.shade300,
+                      child: widget.imageUrl.startsWith('http')
+                          ? Image.network(
+                              widget.imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: Colors.grey.shade300,
+                                  child: Icon(
+                                    Icons.image_not_supported,
+                                    size: 50,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                );
+                              },
+                            )
+                          : Container(
+                              color: Colors.grey.shade300,
+                              child: Icon(
+                                Icons.image,
+                                size: 50,
+                                color: Colors.grey.shade500,
+                              ),
+                            ),
+                    ),
+                    // Gradient Overlay
+                    Container(
+                      height: 200,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.3),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Sold Out Overlay
+                    if (widget.isSoldOut)
+                      Container(
+                        height: 200,
+                        color: Colors.black.withOpacity(0.6),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.red,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'SOLD OUT',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Save Heart Icon
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: GestureDetector(
+                        onTap: _toggleSave,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            _isSaved ? Icons.favorite : Icons.favorite_border,
+                            color: _isSaved ? Colors.red : Colors.grey.shade700,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Content Section
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Title
+                    Text(
+                      widget.title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).textTheme.bodyLarge?.color,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    // Host Username (for Public Plans)
+                    if (widget.hostUsername != null) ...[
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: Colors.grey.shade300,
+                            backgroundImage: const NetworkImage(
+                              'https://via.placeholder.com/100',
+                            ),
+                            onBackgroundImageError: (_, __) {},
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.hostUsername!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    // Description
+                    Text(
+                      widget.description,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
+                        height: 1.4,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 12),
+                    // Tags
+                    SizedBox(
+                      height: 32,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount:
+                            widget.tags.length > 3 ? 3 : widget.tags.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: innGreen.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: innGreen.withOpacity(0.3),
+                              ),
+                            ),
+                            child: Text(
+                              widget.tags[index],
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: innGreen,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+
+  const _FilterChip({
     required this.label,
-    required this.value,
     required this.icon,
+    required this.isSelected,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        color: isSelected ? innGreen : Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.blue),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          Icon(
+            icon,
+            size: 20,
+            color: isSelected
+                ? Colors.white
+                : (Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF8B8B8B)
+                    : Colors.grey.shade700),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: isSelected
+                  ? Colors.white
+                  : (Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF8B8B8B)
+                      : Colors.grey.shade800),
+            ),
           ),
         ],
       ),
