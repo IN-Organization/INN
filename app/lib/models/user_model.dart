@@ -4,9 +4,12 @@ class AppUser {
   final String username;
   final String email;
   final String phoneNumber;
-  final String userType; // 'admin' or 'user'
+  final String userType; // 'admin', 'user', or 'vendor'
   final DateTime createdAt;
   final bool isVerified;
+  /// Vendor-only: business display name (e.g. "The Cozy Cafe")
+  final String? businessName;
+  final String? businessAddress;
 
   AppUser({
     required this.uid,
@@ -17,11 +20,13 @@ class AppUser {
     required this.userType,
     required this.createdAt,
     this.isVerified = false,
+    this.businessName,
+    this.businessAddress,
   });
 
   // Convert AppUser to a map for Firestore
   Map<String, dynamic> toMap() {
-    return {
+    final m = <String, dynamic>{
       'uid': uid,
       'name': name,
       'username': username,
@@ -31,6 +36,9 @@ class AppUser {
       'createdAt': createdAt,
       'isVerified': isVerified,
     };
+    if (businessName != null) m['businessName'] = businessName;
+    if (businessAddress != null) m['businessAddress'] = businessAddress;
+    return m;
   }
 
   // Create AppUser from Firestore document
@@ -44,6 +52,8 @@ class AppUser {
       userType: map['userType'] as String? ?? 'user',
       createdAt: (map['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
       isVerified: map['isVerified'] as bool? ?? false,
+      businessName: map['businessName'] as String?,
+      businessAddress: map['businessAddress'] as String?,
     );
   }
 
@@ -57,6 +67,8 @@ class AppUser {
     String? userType,
     DateTime? createdAt,
     bool? isVerified,
+    String? businessName,
+    String? businessAddress,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -67,6 +79,11 @@ class AppUser {
       userType: userType ?? this.userType,
       createdAt: createdAt ?? this.createdAt,
       isVerified: isVerified ?? this.isVerified,
+      businessName: businessName ?? this.businessName,
+      businessAddress: businessAddress ?? this.businessAddress,
     );
   }
+
+  /// Display name for vendor: business name if set, otherwise name.
+  String get vendorDisplayName => (businessName != null && businessName!.isNotEmpty) ? businessName! : name;
 }
