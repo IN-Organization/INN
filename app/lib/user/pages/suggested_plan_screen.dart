@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/models/user_model.dart';
+import 'package:app/models/plan_models.dart';
+import 'package:app/user/pages/host_plan_choice_screen.dart';
 
 class SuggestedPlanScreen extends StatefulWidget {
+  final AppUser? user;
   final Map<String, dynamic> answers;
   final void Function(Map<String, dynamic> plan) onPlanSaved;
 
   const SuggestedPlanScreen({
     Key? key,
+    this.user,
     required this.answers,
     required this.onPlanSaved,
   }) : super(key: key);
@@ -235,6 +240,41 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     }
   }
 
+  void _openHostPlan() {
+    if (widget.user == null) return;
+    HapticFeedback.lightImpact();
+    final parts = _activities.map((a) {
+      final timeParts = a.time.split(' \u2013 ');
+      final start = timeParts.isNotEmpty ? timeParts.first : '';
+      final end = timeParts.length > 1 ? timeParts.last : start;
+      return PlanActivity(
+        name: a.name,
+        time: start,
+        endTime: end,
+        location: a.location ?? '',
+        imageUrl: a.imageUrl,
+        needsReservation: a.type == ActivityType.bookable,
+      );
+    }).toList();
+    final template = PlanTemplate(
+      title: _planTitle,
+      description: 'Based on your preferences.',
+      tags: _planTags,
+      imageUrl: _activities.isNotEmpty && _activities.first.imageUrl != null
+          ? _activities.first.imageUrl!
+          : '',
+      activities: parts,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HostPlanChoiceScreen(
+          user: widget.user!,
+          template: template,
+        ),
+      ),
+    );
+  }
+
   void _savePlan() {
     HapticFeedback.mediumImpact();
     final plan = {
@@ -437,26 +477,61 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
                   ),
                 ),
               ),
-              child: GestureDetector(
-                onTap: _savePlan,
-                child: Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: innGreen,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'Save Plan',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.user != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GestureDetector(
+                        onTap: _openHostPlan,
+                        child: Container(
+                          width: double.infinity,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF2B2B2B)
+                                  : Colors.grey.shade200,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Host this plan',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  GestureDetector(
+                    onTap: _savePlan,
+                    child: Container(
+                      width: double.infinity,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: innGreen,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'Save Plan',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ],

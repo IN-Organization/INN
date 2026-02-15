@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/models/user_model.dart';
 import 'package:app/user/pages/suggested_plan_screen.dart';
 
 class CreatePlanScreen extends StatefulWidget {
+  final AppUser? user;
   final void Function(Map<String, dynamic> plan) onPlanCreated;
 
-  const CreatePlanScreen({Key? key, required this.onPlanCreated})
+  const CreatePlanScreen({Key? key, this.user, required this.onPlanCreated})
       : super(key: key);
 
   @override
@@ -135,6 +137,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => SuggestedPlanScreen(
+          user: widget.user,
           answers: answers,
           onPlanSaved: widget.onPlanCreated,
         ),

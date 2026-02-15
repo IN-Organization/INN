@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/create_plan_screen.dart';
+import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 
 class UserPlansScreen extends StatefulWidget {
   final AppUser user;
@@ -14,17 +17,18 @@ class UserPlansScreen extends StatefulWidget {
 }
 
 class _UserPlansScreenState extends State<UserPlansScreen> {
-  // Saved/created plans (would come from backend)
-  final List<Map<String, dynamic>> _myPlans = [];
+  final PlanService _planService = PlanService();
+  final List<Map<String, dynamic>> _createdPlans = [];
 
   void _openCreatePlan() {
     HapticFeedback.lightImpact();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CreatePlanScreen(
+          user: widget.user,
           onPlanCreated: (plan) {
             setState(() {
-              _myPlans.insert(0, plan);
+              _createdPlans.insert(0, plan);
             });
           },
         ),
@@ -95,9 +99,54 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             const SizedBox(height: 20),
             // Content
             Expanded(
-              child: _myPlans.isEmpty
-                  ? _buildEmptyState(isDark, textColor, secondaryColor)
-                  : _buildPlansList(isDark, textColor, secondaryColor),
+              child: StreamBuilder<List<HostedPlan>>(
+                stream: _planService.streamHostedPlansForUser(widget.user.uid),
+                builder: (context, snap) {
+                  final isLoading = snap.connectionState ==
+                          ConnectionState.waiting &&
+                      !snap.hasData;
+                  if (isLoading) {
+                    return Center(
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: innGreen,
+                        ),
+                      ),
+                    );
+                  }
+                  if (snap.hasError) {
+                    debugPrint('[MyPlans] stream error: ${snap.error}');
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          'Couldn\'t load plans.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: secondaryColor,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    );
+                  }
+                  final hosted = snap.data ?? [];
+                  final hasAny = hosted.isNotEmpty || _createdPlans.isNotEmpty;
+                  if (!hasAny) {
+                    return _buildEmptyState(isDark, textColor, secondaryColor);
+                  }
+                  return _buildPlansList(
+                    isDark,
+                    textColor,
+                    secondaryColor,
+                    hostedPlans: hosted,
+                    createdPlans: _createdPlans,
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -174,21 +223,137 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
   }
 
   Widget _buildPlansList(
-      bool isDark, Color textColor, Color secondaryColor) {
-    return ListView.separated(
+    bool isDark,
+    Color textColor,
+    Color secondaryColor, {
+    required List<HostedPlan> hostedPlans,
+    required List<Map<String, dynamic>> createdPlans,
+  }) {
+    return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      itemCount: _myPlans.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 14),
-      itemBuilder: (context, index) {
-        final plan = _myPlans[index];
-        return _PlanListItem(
-          plan: plan,
-          isDark: isDark,
-          textColor: textColor,
-          secondaryColor: secondaryColor,
-        );
-      },
+      children: [
+        ...hostedPlans.map((plan) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _HostedPlanTile(
+              hostedPlan: plan,
+              user: widget.user,
+              isDark: isDark,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+            ),
+          );
+        }),
+        ...createdPlans.map((plan) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _PlanListItem(
+                plan: plan,
+                isDark: isDark,
+                textColor: textColor,
+                secondaryColor: secondaryColor,
+              ),
+            )),
+      ],
+    );
+  }
+}
+
+class _HostedPlanTile extends StatelessWidget {
+  final HostedPlan hostedPlan;
+  final AppUser user;
+  final bool isDark;
+  final Color textColor;
+  final Color secondaryColor;
+
+  const _HostedPlanTile({
+    required this.hostedPlan,
+    required this.user,
+    required this.isDark,
+    required this.textColor,
+    required this.secondaryColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = hostedPlan.template;
+    return Material(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => HostedPlanDetailScreen(
+                user: user,
+                hostedPlanId: hostedPlan.id,
+              ),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t.title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: hostedPlan.isPublic
+                          ? innGreen.withOpacity(0.1)
+                          : Colors.grey.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      hostedPlan.isPublic ? 'Public' : 'Private',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: hostedPlan.isPublic ? innGreen : secondaryColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.list_rounded, size: 15, color: secondaryColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${t.activities.length} activities',
+                    style: TextStyle(fontSize: 12, color: secondaryColor),
+                  ),
+                  if (hostedPlan.maxParticipants != null) ...[
+                    const SizedBox(width: 14),
+                    Icon(Icons.people_outline_rounded,
+                        size: 15, color: secondaryColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Up to ${hostedPlan.maxParticipants}',
+                      style: TextStyle(fontSize: 12, color: secondaryColor),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

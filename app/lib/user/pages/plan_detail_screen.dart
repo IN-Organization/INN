@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/models/user_model.dart';
+import 'package:app/models/plan_models.dart';
+import 'package:app/user/pages/host_plan_choice_screen.dart';
 
 class PlanDetailScreen extends StatefulWidget {
   final String imageUrl;
@@ -10,6 +13,7 @@ class PlanDetailScreen extends StatefulWidget {
   final bool isSaved;
   final String? hostUsername;
   final String heroTag;
+  final AppUser? user;
 
   const PlanDetailScreen({
     Key? key,
@@ -20,6 +24,7 @@ class PlanDetailScreen extends StatefulWidget {
     required this.isSaved,
     this.hostUsername,
     required this.heroTag,
+    this.user,
   }) : super(key: key);
 
   @override
@@ -550,7 +555,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             child: GestureDetector(
               onTap: () {
                 HapticFeedback.mediumImpact();
-                _showJoinSheet();
+                if (widget.user != null) {
+                  _openHostPlanChoice();
+                } else {
+                  _showJoinSheet();
+                }
               },
               child: Container(
                 height: 50,
@@ -560,7 +569,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 ),
                 child: const Center(
                   child: Text(
-                    'Join Plan',
+                    'Host Plan',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -572,6 +581,35 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openHostPlanChoice() {
+    final activities = _activities
+        .map((a) => PlanActivity(
+              name: a.name,
+              time: a.time,
+              endTime: a.endTime,
+              location: a.location,
+              description: a.description,
+              imageUrl: a.imageUrl,
+              needsReservation: true,
+            ))
+        .toList();
+    final template = PlanTemplate(
+      title: widget.title,
+      description: widget.description,
+      tags: widget.tags,
+      imageUrl: widget.imageUrl,
+      activities: activities,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HostPlanChoiceScreen(
+          user: widget.user!,
+          template: template,
+        ),
       ),
     );
   }

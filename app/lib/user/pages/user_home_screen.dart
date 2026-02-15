@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_screen.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
+import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -18,18 +22,26 @@ class UserHomeScreen extends StatefulWidget {
 
 class _UserHomeScreenState extends State<UserHomeScreen> {
   int _currentIndex = 0;
+  late final List<Widget> _screens;
 
   @override
-  Widget build(BuildContext context) {
-    final List<Widget> screens = [
+  void initState() {
+    super.initState();
+    _screens = [
       _HomeTab(user: widget.user),
       UserPlansScreen(user: widget.user),
       UserCommunityScreen(user: widget.user),
       UserProfileScreen(user: widget.user),
     ];
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      body: screens[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
@@ -178,6 +190,7 @@ class _HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final int notificationCount =
         12; // TODO: Replace with actual notification count
 
@@ -466,6 +479,7 @@ class _HomeTab extends StatelessWidget {
                       child: SizedBox(
                         width: MediaQuery.of(context).size.width * 0.75,
                         child: _PlanCard(
+                          user: user,
                           imageUrl: 'https://via.placeholder.com/400x200',
                           title: plans[index]['title'] as String,
                           description: plans[index]['description'] as String,
@@ -479,7 +493,7 @@ class _HomeTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              // Public Plans Section
+              // Public Plans Section (already hosted – join, not host)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(
@@ -491,57 +505,120 @@ class _HomeTab extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              // Public Plans Horizontal Scroll
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Plans others are hosting. Tap to see details and join.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               SizedBox(
                 height: 380,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: 3,
-                  itemBuilder: (context, index) {
-                    final publicPlans = [
-                      {
-                        'title': 'Sunset Social & Dinner',
-                        'description':
-                            'A relaxed evening of good food and great company by the city\'s best spots.',
-                        'tags': ['Food', 'Drinks', 'Chill'],
-                        'username': '@foodie_sarah',
-                        'isSaved': false,
-                      },
-                      {
-                        'title': 'Padel & Brunch Vibes',
-                        'description':
-                            'Get active with a fun padel match followed by a laid‑back brunch with friends.',
-                        'tags': ['Padel', 'Sports', 'Food'],
-                        'username': '@sports_mike',
-                        'isSaved': true,
-                      },
-                      {
-                        'title': 'Football & Street Eats Night',
-                        'description':
-                            'Team up for a friendly football game then explore local street food favorites.',
-                        'tags': ['Football', 'Food', 'Outdoor'],
-                        'username': '@outdoor_alex',
-                        'isSaved': false,
-                      },
-                    ];
-                    return Padding(
-                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
-                      child: SizedBox(
-                        width: MediaQuery.of(context).size.width * 0.75,
-                        child: _PlanCard(
-                          imageUrl: 'https://via.placeholder.com/400x200',
-                          title: publicPlans[index]['title'] as String,
-                          description:
-                              publicPlans[index]['description'] as String,
-                          tags: publicPlans[index]['tags'] as List<String>,
-                          isSaved: publicPlans[index]['isSaved'] as bool,
-                          hostUsername:
-                              publicPlans[index]['username'] as String,
-                          heroTag: 'public_plan_$index',
+                child: StreamBuilder<List<HostedPlan>>(
+                  stream: PlanService().streamPublicHostedPlansSimple(),
+                  builder: (context, snap) {
+                    if (snap.hasError) {
+                      debugPrint(
+                          '[PublicPlans] stream error: ${snap.error}');
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            'Couldn\'t load public plans. Pull to refresh.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
+                      );
+                    }
+                    if (snap.connectionState == ConnectionState.waiting &&
+                        !snap.hasData) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: innGreen,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final publicPlans = snap.data ?? [];
+                    if (publicPlans.isEmpty) {
+                      return _PublicPlansEmptyState(
+                        isDark: isDark,
+                        onAddTestPlans: () async {
+                          try {
+                            final n =
+                                await PlanService().seedTestPublicPlans();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Added $n test plans. Swipe to see them.',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: innGreen,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed: $e'),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      );
+                    }
+                    return ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      itemCount: publicPlans.length,
+                      itemBuilder: (context, index) {
+                        final plan = publicPlans[index];
+                        final t = plan.template;
+                        final isMine = plan.hostUid == user.uid;
+                        return Padding(
+                          padding: EdgeInsets.only(
+                              right: index < publicPlans.length - 1 ? 16 : 0),
+                          child: SizedBox(
+                            width: MediaQuery.of(context).size.width * 0.75,
+                            child: _PlanCard(
+                              user: user,
+                              hostedPlanId: plan.id,
+                              isHostView: isMine,
+                              imageUrl: t.imageUrl.isNotEmpty
+                                  ? t.imageUrl
+                                  : 'https://via.placeholder.com/400x200',
+                              title: t.title,
+                              description: t.description,
+                              tags: t.tags,
+                              isSaved: false,
+                              heroTag: 'public_${plan.id}',
+                              hostUsername: isMine ? 'You' : null,
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
@@ -561,7 +638,75 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
+/// Empty state for Public Plans. Auto-seeds mock plans (as if by others) once per app run.
+class _PublicPlansEmptyState extends StatefulWidget {
+  final bool isDark;
+  final VoidCallback? onAddTestPlans;
+
+  const _PublicPlansEmptyState({
+    required this.isDark,
+    this.onAddTestPlans,
+  });
+
+  @override
+  State<_PublicPlansEmptyState> createState() => _PublicPlansEmptyStateState();
+}
+
+class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
+  static bool _didAutoSeed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_didAutoSeed) {
+      _didAutoSeed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          await PlanService().seedTestPublicPlans();
+        } catch (_) {}
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'No public plans yet. Host one from My Plans, or add test plans.',
+              style: TextStyle(
+                fontSize: 14,
+                color: widget.isDark
+                    ? Colors.grey.shade400
+                    : Colors.grey.shade600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            TextButton.icon(
+              onPressed: widget.onAddTestPlans,
+              icon: const Icon(Icons.add_circle_outline,
+                  size: 18, color: innGreen),
+              label: const Text('Add test plans'),
+              style: TextButton.styleFrom(
+                foregroundColor: innGreen,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PlanCard extends StatefulWidget {
+  final AppUser? user;
+  final String? hostedPlanId;
+  final bool isHostView;
   final String imageUrl;
   final String title;
   final String description;
@@ -572,6 +717,9 @@ class _PlanCard extends StatefulWidget {
   final String heroTag;
 
   const _PlanCard({
+    this.user,
+    this.hostedPlanId,
+    this.isHostView = false,
     required this.imageUrl,
     required this.title,
     required this.description,
@@ -622,12 +770,56 @@ class _PlanCardState extends State<_PlanCard>
     _animationController.forward().then((_) {
       _animationController.reverse();
     });
+    if (widget.hostedPlanId != null && widget.user != null) {
+      if (widget.isHostView) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HostedPlanDetailScreen(
+              user: widget.user!,
+              hostedPlanId: widget.hostedPlanId!,
+            ),
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 400),
+          reverseTransitionDuration: const Duration(milliseconds: 350),
+          pageBuilder: (context, animation, secondaryAnimation) {
+            return PublicPlanDetailScreen(
+              user: widget.user!,
+              hostedPlanId: widget.hostedPlanId!,
+            );
+          },
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curvedAnimation = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curvedAnimation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.05),
+                  end: Offset.zero,
+                ).animate(curvedAnimation),
+                child: child,
+              ),
+            );
+          },
+        ),
+      );
+      return;
+    }
     Navigator.of(context).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 400),
         reverseTransitionDuration: const Duration(milliseconds: 350),
         pageBuilder: (context, animation, secondaryAnimation) {
           return PlanDetailScreen(
+            user: widget.user,
             imageUrl: widget.imageUrl,
             title: widget.title,
             description: widget.description,
