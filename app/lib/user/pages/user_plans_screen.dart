@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/screens/user/create_plan_screen.dart';
+import 'package:app/user/pages/create_plan_screen.dart';
 
 class UserPlansScreen extends StatefulWidget {
   final AppUser user;

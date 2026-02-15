@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/screens/user/suggested_plan_screen.dart';
+import 'package:app/user/pages/suggested_plan_screen.dart';
 
 class CreatePlanScreen extends StatefulWidget {
   final void Function(Map<String, dynamic> plan) onPlanCreated;

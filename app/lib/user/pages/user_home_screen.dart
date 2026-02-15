@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/screens/user/user_plans_screen.dart';
-import 'package:app/screens/user/user_profile_screen.dart';
-import 'package:app/screens/user/user_community_screen.dart';
-import 'package:app/screens/user/plan_detail_screen.dart';
+import 'package:app/user/pages/user_plans_screen.dart';
+import 'package:app/user/pages/user_profile_screen.dart';
+import 'package:app/user/pages/user_community_screen.dart';
+import 'package:app/user/pages/plan_detail_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;

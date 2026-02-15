@@ -168,13 +168,12 @@ class AuthService {
         userType: 'vendor',
         createdAt: DateTime.now(),
         isVerified: false,
+        businessName: businessName,
+        businessAddress: businessAddress,
       );
 
       // Store user data with vendor-specific fields
       Map<String, dynamic> userData = appUser.toMap();
-      userData['businessName'] = businessName;
-      userData['businessAddress'] = businessAddress;
-
       await _firestore.collection('users').doc(firebaseUser.uid).set(userData);
 
       return appUser;
