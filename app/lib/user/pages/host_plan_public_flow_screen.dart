@@ -59,7 +59,11 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          _step == 0 ? 'Activity times' : _step == 1 ? 'Group size' : 'Publish',
+          _step == 0
+              ? 'Activity times'
+              : _step == 1
+                  ? 'Group size'
+                  : 'Publish',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -115,9 +119,7 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
           style: TextStyle(fontSize: 14, color: sub, height: 1.4),
         ),
         const SizedBox(height: 20),
-        ...widget.template.activities
-            .where((a) => a.needsReservation)
-            .map((a) {
+        ...widget.template.activities.where((a) => a.needsReservation).map((a) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Column(
@@ -178,7 +180,8 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
               borderSide: BorderSide.none,
             ),
           ),
-          onChanged: (v) => setState(() => _scheduledDate = v.isEmpty ? null : v),
+          onChanged: (v) =>
+              setState(() => _scheduledDate = v.isEmpty ? null : v),
         ),
       ],
     );
@@ -246,10 +249,14 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
 
   Widget _buildBottomButton(bool isDark, Color textColor) {
     String label;
-    if (_step == 0 && _hasTimeActivities) label = 'Next';
-    else if (_step == 0) label = 'Next';
-    else if (_step == 1) label = 'Next';
-    else label = 'Publish';
+    if (_step == 0 && _hasTimeActivities)
+      label = 'Next';
+    else if (_step == 0)
+      label = 'Next';
+    else if (_step == 1)
+      label = 'Next';
+    else
+      label = 'Publish';
 
     return Container(
       padding: EdgeInsets.only(
@@ -270,12 +277,12 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
         onTap: _isPublishing ? null : _onNextOrPublish,
         child: Container(
           width: double.infinity,
-          height: 50,
+          height: 54,
           decoration: BoxDecoration(
             color: _isPublishing
                 ? (isDark ? Colors.grey.shade800 : Colors.grey.shade300)
                 : innGreen,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(29),
           ),
           child: Center(
             child: _isPublishing
@@ -429,7 +436,8 @@ class _JoinRequestsView extends StatelessWidget {
         stream: planService.streamJoinRequestsForPlan(hostedPlanId),
         builder: (context, snap) {
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator(color: innGreen));
+            return const Center(
+                child: CircularProgressIndicator(color: innGreen));
           }
           final list = snap.data!;
 
@@ -443,7 +451,8 @@ class _JoinRequestsView extends StatelessWidget {
                     Icon(
                       Icons.person_add_alt_1_outlined,
                       size: 48,
-                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                      color:
+                          isDark ? Colors.grey.shade600 : Colors.grey.shade400,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -457,7 +466,11 @@ class _JoinRequestsView extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       'When someone requests to join, they\'ll show up here.',
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: isDark
+                              ? Colors.grey.shade400
+                              : Colors.grey.shade600),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -540,8 +553,7 @@ class _JoinRequestsView extends StatelessWidget {
                             ),
                             child: const Text('Confirm',
                                 style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600)),
+                                    fontSize: 13, fontWeight: FontWeight.w600)),
                           ),
                         ] else
                           Container(
@@ -588,12 +600,13 @@ class _JoinRequestsView extends StatelessWidget {
               );
             },
             child: Container(
-              height: 50,
+              height: 54,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(29),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
+                  color:
+                      isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
                 ),
               ),
               child: Center(

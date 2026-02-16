@@ -8,24 +8,64 @@ class VendorRevenueScreen extends StatelessWidget {
   const VendorRevenueScreen({Key? key, required this.vendor}) : super(key: key);
 
   static const List<_TransactionItem> _transactions = [
-    _TransactionItem(title: 'Lunch Special', date: 'Feb 14, 2026', amount: r'$120', guests: 4),
-    _TransactionItem(title: 'Dinner Reservation', date: 'Feb 14, 2026', amount: r'$85', guests: 2),
-    _TransactionItem(title: 'Happy Hour', date: 'Feb 14, 2026', amount: r'$180', guests: 6),
-    _TransactionItem(title: 'Breakfast Meeting', date: 'Feb 13, 2026', amount: r'$65', guests: 3),
-    _TransactionItem(title: 'Lunch Date', date: 'Feb 13, 2026', amount: r'$75', guests: 2),
-    _TransactionItem(title: 'Brunch', date: 'Feb 12, 2026', amount: r'$140', guests: 4),
-    _TransactionItem(title: 'Dinner Special', date: 'Feb 12, 2026', amount: r'$95', guests: 2),
-    _TransactionItem(title: 'Weekend Brunch', date: 'Feb 11, 2026', amount: r'$160', guests: 5),
+    _TransactionItem(
+        title: 'Lunch Special',
+        date: 'Feb 14, 2026',
+        amount: r'$120',
+        guests: 4),
+    _TransactionItem(
+        title: 'Dinner Reservation',
+        date: 'Feb 14, 2026',
+        amount: r'$85',
+        guests: 2),
+    _TransactionItem(
+        title: 'Happy Hour', date: 'Feb 14, 2026', amount: r'$180', guests: 6),
+    _TransactionItem(
+        title: 'Breakfast Meeting',
+        date: 'Feb 13, 2026',
+        amount: r'$65',
+        guests: 3),
+    _TransactionItem(
+        title: 'Lunch Date', date: 'Feb 13, 2026', amount: r'$75', guests: 2),
+    _TransactionItem(
+        title: 'Brunch', date: 'Feb 12, 2026', amount: r'$140', guests: 4),
+    _TransactionItem(
+        title: 'Dinner Special',
+        date: 'Feb 12, 2026',
+        amount: r'$95',
+        guests: 2),
+    _TransactionItem(
+        title: 'Weekend Brunch',
+        date: 'Feb 11, 2026',
+        amount: r'$160',
+        guests: 5),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Revenue',
+          style: TextStyle(
+            color: Colors.black87,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        centerTitle: false,
+      ),
       body: SafeArea(
-        top: true,
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -84,47 +124,10 @@ class VendorRevenueScreen extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: Colors.white.withOpacity(0.35),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.trending_up_rounded,
-                          color: const Color(0xFFC8E6C9),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Text.rich(
-                          TextSpan(
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            children: [
-                              const TextSpan(
-                                text: '+24%',
-                                style: TextStyle(color: Color(0xFFC8E6C9)),
-                              ),
-                              TextSpan(
-                                text: ' from last month',
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.95),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               // Summary cards
               Row(
                 children: [
@@ -156,7 +159,7 @@ class VendorRevenueScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               // Recent Transactions header
               Text(
                 'Recent Transactions',
@@ -187,10 +190,12 @@ class VendorRevenueScreen extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Download Report – coming soon')),
+                      const SnackBar(
+                          content: Text('Download Report – coming soon')),
                     );
                   },
-                  icon: Icon(Icons.download_rounded, size: 20, color: Colors.grey.shade800),
+                  icon: Icon(Icons.download_rounded,
+                      size: 20, color: Colors.grey.shade800),
                   label: Text(
                     'Download Report',
                     style: TextStyle(

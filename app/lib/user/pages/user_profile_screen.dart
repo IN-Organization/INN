@@ -5,7 +5,6 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/theme_provider.dart';
-import 'package:intl/intl.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -38,7 +37,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 16),
+              const SizedBox(height: 35),
 
               // Top bar with title and settings icon
               Padding(
@@ -84,11 +83,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               _buildProfileHeader(
                   isDark, textColor, secondaryTextColor, cardBg),
 
-              const SizedBox(height: 20),
-
-              // ── Stats Row ──
-              _buildStatsRow(isDark, textColor, secondaryTextColor, cardBg),
-
               const SizedBox(height: 24),
 
               // ── Appearance Toggle (Dark / Light Mode) ──
@@ -121,78 +115,21 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       },
                     ),
                     _MenuItem(
+                      icon: Icons.people_rounded,
+                      iconBgColor: Colors.blue.withOpacity(0.1),
+                      iconColor: Colors.blue,
+                      label: 'My Friends',
+                      onTap: () {
+                        // TODO: Navigate to friends list
+                      },
+                    ),
+                    _MenuItem(
                       icon: Icons.lock_rounded,
                       iconBgColor: Colors.orange.withOpacity(0.1),
                       iconColor: Colors.orange,
                       label: 'Change Password',
                       onTap: () {
                         // TODO: Navigate to change password
-                      },
-                    ),
-                    _MenuItem(
-                      icon: Icons.notifications_rounded,
-                      iconBgColor: Colors.blue.withOpacity(0.1),
-                      iconColor: Colors.blue,
-                      label: 'Notifications',
-                      trailing: _buildNotificationBadge(),
-                      onTap: () {
-                        // TODO: Navigate to notifications settings
-                      },
-                    ),
-                    _MenuItem(
-                      icon: Icons.favorite_rounded,
-                      iconBgColor: Colors.red.withOpacity(0.1),
-                      iconColor: Colors.red,
-                      label: 'Saved Plans',
-                      onTap: () {
-                        // TODO: Navigate to saved plans
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // ── Preferences Section ──
-              _buildSectionHeader('Preferences', textColor),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _buildMenuGroup(
-                  isDark: isDark,
-                  cardBg: cardBg,
-                  textColor: textColor,
-                  secondaryTextColor: secondaryTextColor,
-                  dividerColor: dividerColor,
-                  items: [
-                    _MenuItem(
-                      icon: Icons.language_rounded,
-                      iconBgColor: Colors.purple.withOpacity(0.1),
-                      iconColor: Colors.purple,
-                      label: 'Language',
-                      trailingText: 'English',
-                      onTap: () {
-                        // TODO: Language selection
-                      },
-                    ),
-                    _MenuItem(
-                      icon: Icons.location_on_rounded,
-                      iconBgColor: innGreen.withOpacity(0.1),
-                      iconColor: innGreen,
-                      label: 'Location',
-                      trailingText: 'Auto',
-                      onTap: () {
-                        // TODO: Location settings
-                      },
-                    ),
-                    _MenuItem(
-                      icon: Icons.tune_rounded,
-                      iconBgColor: Colors.teal.withOpacity(0.1),
-                      iconColor: Colors.teal,
-                      label: 'Plan Preferences',
-                      onTap: () {
-                        // TODO: Plan preference settings
                       },
                     ),
                   ],
@@ -252,20 +189,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 child: _buildLogoutButton(isDark, textColor),
               ),
 
-              const SizedBox(height: 16),
-
-              // Version info
-              Center(
-                child: Text(
-                  'INN v1.0.0',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? Colors.grey.shade700 : Colors.grey.shade400,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-
               const SizedBox(height: 32),
             ],
           ),
@@ -277,8 +200,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   // ─── Profile Header ───
   Widget _buildProfileHeader(
       bool isDark, Color textColor, Color secondaryTextColor, Color cardBg) {
-    final memberSince = DateFormat('MMMM yyyy').format(widget.user.createdAt);
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -385,77 +306,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 fontWeight: FontWeight.w600,
               ),
             ),
-
-            const SizedBox(height: 12),
-
-            // Member since & email pills
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                _InfoPill(
-                  icon: Icons.calendar_today_rounded,
-                  text: 'Member since $memberSince',
-                  isDark: isDark,
-                ),
-                _InfoPill(
-                  icon: Icons.email_rounded,
-                  text: widget.user.email,
-                  isDark: isDark,
-                ),
-              ],
-            ),
           ],
         ),
       ),
-    );
-  }
-
-  // ─── Stats Row ───
-  Widget _buildStatsRow(
-      bool isDark, Color textColor, Color secondaryTextColor, Color cardBg) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            _StatItem(
-              count: '3',
-              label: 'Plans Joined',
-              textColor: textColor,
-              secondaryTextColor: secondaryTextColor,
-            ),
-            _buildStatDivider(isDark),
-            _StatItem(
-              count: '7',
-              label: 'Saved',
-              textColor: textColor,
-              secondaryTextColor: secondaryTextColor,
-            ),
-            _buildStatDivider(isDark),
-            _StatItem(
-              count: '2',
-              label: 'Communities',
-              textColor: textColor,
-              secondaryTextColor: secondaryTextColor,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatDivider(bool isDark) {
-    return Container(
-      width: 1,
-      height: 36,
-      color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
     );
   }
 
@@ -613,12 +466,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     item.onTap?.call();
                   },
                   borderRadius: BorderRadius.vertical(
-                    top: index == 0
-                        ? const Radius.circular(14)
-                        : Radius.zero,
-                    bottom: isLast
-                        ? const Radius.circular(14)
-                        : Radius.zero,
+                    top: index == 0 ? const Radius.circular(14) : Radius.zero,
+                    bottom: isLast ? const Radius.circular(14) : Radius.zero,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -693,25 +542,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   // ─── Notification Badge ───
-  Widget _buildNotificationBadge() {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFA0226),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Text(
-        '3',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
   // ─── Logout Button ───
   Widget _buildLogoutButton(bool isDark, Color textColor) {
     return GestureDetector(
@@ -880,96 +710,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 }
 
 // ─── Supporting Widgets ───
-
-class _InfoPill extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final bool isDark;
-
-  const _InfoPill({
-    required this.icon,
-    required this.text,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withOpacity(0.06)
-            : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: isDark ? Colors.grey.shade400 : Colors.grey.shade500,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                fontWeight: FontWeight.w500,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  final String count;
-  final String label;
-  final Color textColor;
-  final Color secondaryTextColor;
-
-  const _StatItem({
-    required this.count,
-    required this.label,
-    required this.textColor,
-    required this.secondaryTextColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            count,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: secondaryTextColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _MenuItem {
   final IconData icon;

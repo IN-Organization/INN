@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 
 /// Sample/placeholder data when not stored on vendor yet.
 const String _sampleDescription =
     'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
-const String _sampleOperatingHours =
-    'Mon-Fri: 8am-8pm, Sat-Sun: 9am-6pm';
 const String _sampleDefaultCapacity = '50 guests';
 
 class VendorProfileScreen extends StatelessWidget {
@@ -59,12 +58,11 @@ class VendorProfileScreen extends StatelessWidget {
     final phone = vendor.phoneNumber.isNotEmpty
         ? vendor.phoneNumber
         : '+1 (555) 123-4567';
-    final email =
-        vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
-    final address = (vendor.businessAddress != null &&
-            vendor.businessAddress!.isNotEmpty)
-        ? vendor.businessAddress!
-        : '123 Main Street, Downtown';
+    final email = vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
+    final address =
+        (vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty)
+            ? vendor.businessAddress!
+            : '123 Main Street, Downtown';
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -182,7 +180,8 @@ class VendorProfileScreen extends StatelessWidget {
                                 onTap: () {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                          content: Text('Change cover – coming soon')));
+                                          content: Text(
+                                              'Change cover – coming soon')));
                                 },
                                 customBorder: const CircleBorder(),
                                 child: Container(
@@ -205,7 +204,8 @@ class VendorProfileScreen extends StatelessWidget {
                                 onTap: () {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                          content: Text('Edit profile – coming soon')));
+                                          content: Text(
+                                              'Edit profile – coming soon')));
                                 },
                                 borderRadius: BorderRadius.circular(10),
                                 child: Padding(
@@ -215,7 +215,8 @@ class VendorProfileScreen extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(Icons.edit_rounded,
-                                          size: 18, color: Colors.grey.shade700),
+                                          size: 18,
+                                          color: Colors.grey.shade700),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Edit',
@@ -275,58 +276,17 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: SizedBox(height: 24)),
-            // Operating Hours card
+            // Capacity per time slot card
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _ProfileCard(
-                  title: 'Operating Hours',
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.schedule_rounded,
-                          size: 18, color: Colors.grey.shade600),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Hours',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey.shade700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _sampleOperatingHours,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey.shade800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(child: SizedBox(height: 24)),
-            // Default Settings card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ProfileCard(
-                  title: 'Default Settings',
+                  title: 'Capacity per time slot',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Default Capacity',
+                        'Capacity',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -347,6 +307,53 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: SizedBox(height: 28)),
+            // Revenue
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  shadowColor: Colors.black.withOpacity(0.04),
+                  elevation: 2,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              VendorRevenueScreen(vendor: vendor),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      child: Row(
+                        children: [
+                          Icon(Icons.attach_money_rounded,
+                              size: 22, color: Colors.grey.shade700),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Revenue',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.chevron_right_rounded,
+                              color: Colors.grey.shade500, size: 24),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: 28)),
             // Change Password
             SliverToBoxAdapter(
               child: Padding(
@@ -358,9 +365,8 @@ class VendorProfileScreen extends StatelessWidget {
                   elevation: 2,
                   child: InkWell(
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Change Password – coming soon')));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text('Change Password – coming soon')));
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
@@ -402,11 +408,13 @@ class VendorProfileScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 14, horizontal: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.red.shade700, width: 1.5),
+                        border:
+                            Border.all(color: Colors.red.shade700, width: 1.5),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,

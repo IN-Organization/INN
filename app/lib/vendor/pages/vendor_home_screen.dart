@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_schedule_screen.dart';
-import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
 
 class VendorHomeScreen extends StatefulWidget {
@@ -23,8 +23,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   Widget build(BuildContext context) {
     final List<Widget> tabs = [
       _VendorHomeTab(vendor: widget.vendor),
-      VendorScheduleScreen(vendor: widget.vendor),
-      VendorRevenueScreen(vendor: widget.vendor),
+      _ScanTab(vendor: widget.vendor),
       VendorProfileScreen(
         vendor: widget.vendor,
         onLogout: () => _authService.signOut(),
@@ -32,138 +31,49 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     ];
 
     return Scaffold(
-      extendBody: true,
       body: tabs[_currentIndex],
-      floatingActionButton: _currentIndex == 0
-          ? _buildFAB(context)
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       bottomNavigationBar: _buildBottomNav(context),
     );
   }
 
-  Widget _buildFAB(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 72),
-      child: Material(
-        color: innGreen,
-        borderRadius: BorderRadius.circular(16),
-        elevation: 4,
-        shadowColor: innGreen.withOpacity(0.4),
-        child: InkWell(
-          onTap: () {
-            // TODO: Mark slot reserved flow
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Mark Slot Reserved – coming soon')),
-            );
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.add, color: Colors.white, size: 24),
-                const SizedBox(width: 10),
-                Text(
-                  'Mark Slot Reserved',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+  Widget _buildBottomNav(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: Colors.grey.shade300,
+            width: 1,
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildBottomNav(BuildContext context) {
-    const double qrButtonSize = 64;
-    const double qrButtonHalf = 32;
-    const double navBarContentHeight = 68;
-    const double translateUp = navBarContentHeight - qrButtonHalf;
-    return Material(
-      color: Colors.transparent,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-        Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isSelected: _currentIndex == 0,
-                    onTap: () => setState(() => _currentIndex = 0),
-                  ),
-                  _NavItem(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Schedule',
-                    isSelected: _currentIndex == 1,
-                    onTap: () => setState(() => _currentIndex = 1),
-                  ),
-                  SizedBox(width: qrButtonSize, height: qrButtonSize),
-                  _NavItem(
-                    icon: Icons.attach_money_rounded,
-                    label: 'Revenue',
-                    isSelected: _currentIndex == 2,
-                    onTap: () => setState(() => _currentIndex = 2),
-                  ),
-                  _NavItem(
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
-                    isSelected: _currentIndex == 3,
-                    onTap: () => setState(() => _currentIndex = 3),
-                  ),
-                ],
+      child: SafeArea(
+        child: Container(
+          height: 65,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _NavItem(
+                icon: Icons.calendar_today_rounded,
+                label: 'Bookings',
+                isSelected: _currentIndex == 0,
+                onTap: () => setState(() => _currentIndex = 0),
               ),
-            ),
+              _NavItem(
+                icon: Icons.qr_code_scanner_rounded,
+                label: 'Scan',
+                isSelected: _currentIndex == 1,
+                onTap: () => setState(() => _currentIndex = 1),
+              ),
+              _NavItem(
+                icon: Icons.more_horiz_rounded,
+                label: 'More',
+                isSelected: _currentIndex == 2,
+                onTap: () => setState(() => _currentIndex = 2),
+              ),
+            ],
           ),
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Center(
-            child: Transform.translate(
-              offset: const Offset(0, -translateUp),
-              child: _CenterQRButton(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('QR code – coming soon')),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-        ],
       ),
     );
   }
@@ -188,7 +98,7 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -197,7 +107,7 @@ class _NavItem extends StatelessWidget {
               size: 24,
               color: isSelected ? innGreen : Colors.grey.shade600,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
@@ -213,35 +123,45 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _CenterQRButton extends StatelessWidget {
-  final VoidCallback onTap;
+class _ScanTab extends StatelessWidget {
+  final AppUser vendor;
 
-  const _CenterQRButton({required this.onTap});
+  const _ScanTab({required this.vendor});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 64,
-        height: 64,
-        decoration: BoxDecoration(
-          color: innGreen,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-            BoxShadow(
-              color: innGreen.withOpacity(0.4),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    return Scaffold(
+      backgroundColor: Colors.grey.shade50,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.qr_code_scanner_rounded,
+                size: 120,
+                color: innGreen,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'QR Code Scanner',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.grey.shade800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Coming Soon',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
+          ),
         ),
-        child: const Icon(Icons.qr_code_rounded, color: Colors.white, size: 32),
       ),
     );
   }
@@ -252,25 +172,11 @@ class _VendorHomeTab extends StatelessWidget {
 
   const _VendorHomeTab({required this.vendor});
 
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
-  }
-
-  String _initials() {
-    final name = vendor.vendorDisplayName;
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    if (name.length >= 2) return name.substring(0, 2).toUpperCase();
-    return name.isNotEmpty ? name[0].toUpperCase() : 'V';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final int notificationCount =
+        5; // TODO: Replace with actual notification count
+
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       body: SafeArea(
@@ -280,137 +186,137 @@ class _VendorHomeTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Teal header background (no overlap – cards sit below so text is never hidden)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                decoration: BoxDecoration(
-                  color: innGreen,
-                  borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(24),
-                    bottomRight: Radius.circular(24),
-                  ),
-                ),
+              const SizedBox(height: 32),
+              // Header with app logo and notification
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // App Logo
+                    Image.asset(
+                      'assets/Logo.png',
+                      width: 120,
+                      height: 55,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    const Spacer(),
+                    // Notification Icon with Badge
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            Icons.notifications_outlined,
+                            size: 28,
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black87,
+                          ),
+                          onPressed: () {
+                            // TODO: Navigate to notifications screen
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('Notifications – coming soon')),
+                            );
+                          },
+                        ),
+                        // Notification Badge
+                        if (notificationCount > 0)
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              child: Text(
+                                notificationCount > 9
+                                    ? '+9'
+                                    : notificationCount.toString(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              // KPI cards
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _greeting(),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.white.withOpacity(0.9),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            vendor.vendorDisplayName,
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                      child: _KPICard(
+                        icon: Icons.calendar_today_rounded,
+                        value: '12',
+                        label: "Today's Bookings",
                       ),
                     ),
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: innGreen.withOpacity(0.85),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white24, width: 1),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _initials(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _KPICard(
+                        icon: Icons.people_rounded,
+                        value: '45',
+                        label: 'Total Guests',
                       ),
                     ),
                   ],
                 ),
               ),
-              // KPI cards below header (no overlap, no fixed height = no overflow)
+              const SizedBox(height: 35),
+              // Weekly Calendar with Time Slots
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 0, 0),
-                child: SizedBox(
-                  height: 88,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _KPICard(
-                        icon: Icons.calendar_today_rounded,
-                        value: '12',
-                        label: "Today's Bookings",
-                      ),
-                      const SizedBox(width: 12),
-                      _KPICard(
-                        icon: Icons.trending_up_rounded,
-                        value: '68%',
-                        label: 'Capacity Used',
-                      ),
-                      const SizedBox(width: 12),
-                      _KPICard(
-                        icon: Icons.people_rounded,
-                        value: '45',
-                        label: 'Total Guests',
-                      ),
-                      const SizedBox(width: 12),
-                      _KPICard(
-                        icon: Icons.star_rounded,
-                        value: '4.8',
-                        label: 'Rating',
-                      ),
-                      const SizedBox(width: 20),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Today's Activity
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Today's Activity",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.grey.shade800,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            // TODO: View all activity
-                          },
-                          child: Text(
-                            'View All',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: innGreen,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Weekly Schedule',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey.shade800,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const _CalendarWithTimeSlots(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 35),
+              // Today's Bookings
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Today's Bookings",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey.shade800,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _ActivityCard(
@@ -505,53 +411,45 @@ class _KPICard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 150,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Icon and number side by side (original design)
+          // Icon and label
           Row(
             children: [
-              Icon(icon, color: innGreen, size: 28),
-              const SizedBox(width: 10),
+              Icon(icon, color: innGreen, size: 24),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.black87,
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w500,
                   ),
-                  overflow: TextOverflow.ellipsis,
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
+            value,
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: Colors.black87,
             ),
-            maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            maxLines: 1,
           ),
         ],
       ),
@@ -582,8 +480,6 @@ class _ActivityCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      shadowColor: Colors.black.withOpacity(0.06),
-      elevation: 2,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -606,7 +502,8 @@ class _ActivityCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Icon(Icons.access_time_rounded, size: 16, color: Colors.grey.shade600),
+                        Icon(Icons.access_time_rounded,
+                            size: 16, color: Colors.grey.shade600),
                         const SizedBox(width: 6),
                         Text(
                           time,
@@ -617,7 +514,8 @@ class _ActivityCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Icon(Icons.people_rounded, size: 16, color: Colors.grey.shade600),
+                        Icon(Icons.people_rounded,
+                            size: 16, color: Colors.grey.shade600),
                         const SizedBox(width: 6),
                         Text(
                           '$participants',
@@ -633,9 +531,12 @@ class _ActivityCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isUpcoming ? innGreen.withOpacity(0.15) : Colors.grey.shade300,
+                  color: isUpcoming
+                      ? innGreen.withOpacity(0.15)
+                      : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -648,11 +549,464 @@ class _ActivityCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, color: Colors.grey.shade500, size: 24),
+              Icon(Icons.chevron_right_rounded,
+                  color: Colors.grey.shade500, size: 24),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+// Calendar with Time Slots Widget
+class _CalendarWithTimeSlots extends StatefulWidget {
+  const _CalendarWithTimeSlots();
+
+  @override
+  State<_CalendarWithTimeSlots> createState() => _CalendarWithTimeSlotsState();
+}
+
+class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
+  int _selectedDayIndex = 0;
+  bool _isSlotsExpanded = true;
+
+  // Time slots for the day
+  final List<String> _timeSlots = [
+    '9:00 AM',
+    '10:00 AM',
+    '11:00 AM',
+    '12:00 PM',
+    '1:00 PM',
+    '2:00 PM',
+    '3:00 PM',
+    '4:00 PM',
+    '5:00 PM',
+    '6:00 PM',
+    '7:00 PM',
+    '8:00 PM',
+    '9:00 PM',
+    '10:00 PM',
+    '11:00 PM',
+    '12:00 AM',
+    '1:00 AM',
+    '2:00 AM',
+    '3:00 AM',
+    '4:00 AM',
+    '5:00 AM',
+    '6:00 AM',
+    '7:00 AM',
+    '8:00 AM',
+  ];
+
+  // Mock booking data: Map<dayIndex, Map<timeSlot, bookingType>>
+  final Map<int, Map<String, String>> _bookings = {
+    0: {
+      // Today
+      '8:00 AM': 'IN',
+      '9:00 AM': 'IN',
+      '12:00 PM': 'IN',
+      '2:00 PM': 'External',
+      '5:00 PM': 'IN',
+      '7:00 PM': 'External',
+      '9:00 PM': 'IN',
+      '11:00 PM': 'External',
+      '1:00 AM': 'IN',
+      '3:00 AM': 'External',
+      '6:00 AM': 'IN',
+    },
+    1: {
+      // Tomorrow
+      '7:00 AM': 'IN',
+      '10:00 AM': 'External',
+      '1:00 PM': 'IN',
+      '3:00 PM': 'IN',
+      '6:00 PM': 'External',
+      '8:00 PM': 'IN',
+      '10:00 PM': 'IN',
+      '12:00 AM': 'External',
+      '2:00 AM': 'IN',
+      '5:00 AM': 'External',
+    },
+    2: {
+      '9:00 AM': 'IN',
+      '11:00 AM': 'External',
+      '1:00 PM': 'IN',
+      '4:00 PM': 'IN',
+      '7:00 PM': 'IN',
+      '10:00 PM': 'External',
+      '1:00 AM': 'IN',
+      '4:00 AM': 'External',
+    },
+    3: {
+      '8:00 AM': 'External',
+      '10:00 AM': 'IN',
+      '12:00 PM': 'External',
+      '3:00 PM': 'IN',
+      '5:00 PM': 'IN',
+      '8:00 PM': 'External',
+      '11:00 PM': 'IN',
+      '2:00 AM': 'External',
+      '5:00 AM': 'IN',
+    },
+    4: {
+      '7:00 AM': 'IN',
+      '9:00 AM': 'External',
+      '2:00 PM': 'IN',
+      '4:00 PM': 'IN',
+      '6:00 PM': 'IN',
+      '9:00 PM': 'External',
+      '12:00 AM': 'IN',
+      '3:00 AM': 'IN',
+      '6:00 AM': 'External',
+    },
+    5: {
+      '8:00 AM': 'External',
+      '11:00 AM': 'IN',
+      '1:00 PM': 'External',
+      '3:00 PM': 'IN',
+      '7:00 PM': 'External',
+      '10:00 PM': 'IN',
+      '1:00 AM': 'External',
+      '4:00 AM': 'IN',
+    },
+    6: {
+      '9:00 AM': 'IN',
+      '10:00 AM': 'IN',
+      '12:00 PM': 'IN',
+      '3:00 PM': 'External',
+      '5:00 PM': 'External',
+      '8:00 PM': 'IN',
+      '11:00 PM': 'IN',
+      '2:00 AM': 'External',
+      '5:00 AM': 'IN',
+    },
+  };
+
+  List<DateTime> _getWeekDays() {
+    final today = DateTime.now();
+    return List.generate(7, (index) => today.add(Duration(days: index)));
+  }
+
+  String _getDayLabel(DateTime date) {
+    final now = DateTime.now();
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
+      return 'Today';
+    }
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.weekday % 7];
+  }
+
+  Color _getSlotColor(String? bookingType) {
+    if (bookingType == null) return Colors.white;
+    if (bookingType == 'IN') return innGreen.withOpacity(0.15);
+    if (bookingType == 'External') return Color(0xFFE3137A).withOpacity(0.15);
+    return Colors.white;
+  }
+
+  Color _getSlotTextColor(String? bookingType) {
+    if (bookingType == null) return Colors.grey.shade700;
+    if (bookingType == 'IN') return innGreen;
+    if (bookingType == 'External') return Color(0xFFE3137A);
+    return Colors.grey.shade700;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final weekDays = _getWeekDays();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          // Day selector
+          SizedBox(
+            height: 70,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: 7,
+              itemBuilder: (context, index) {
+                final date = weekDays[index];
+                final isSelected = index == _selectedDayIndex;
+
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedDayIndex = index),
+                  child: Container(
+                    width: 50,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? innGreen : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _getDayLabel(date),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? Colors.white
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${date.day}',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: isSelected
+                                ? Colors.white
+                                : Colors.grey.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 32),
+          // Time slots header with toggle
+          GestureDetector(
+            onTap: () => setState(() => _isSlotsExpanded = !_isSlotsExpanded),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Time Slots for Selected Day',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.grey.shade800,
+                  ),
+                ),
+                Icon(
+                  _isSlotsExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                  color: Colors.grey.shade700,
+                  size: 24,
+                ),
+              ],
+            ),
+          ),
+          if (_isSlotsExpanded) ...[
+            const SizedBox(height: 16),
+            // Time slots grid
+            SizedBox(
+              height: 400,
+              child: GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  childAspectRatio: 1.5,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemCount: _timeSlots.length,
+                itemBuilder: (context, index) {
+                  final timeSlot = _timeSlots[index];
+                  final bookingType = _bookings[_selectedDayIndex]?[timeSlot];
+                  final slotColor = _getSlotColor(bookingType);
+                  final textColor = _getSlotTextColor(bookingType);
+
+                  final timeParts = timeSlot.split(' ');
+                  final time = timeParts[0]; // e.g., "9:00"
+                  final period = timeParts.length > 1
+                      ? timeParts[1]
+                      : ''; // e.g., "AM" or "PM"
+
+                  return GestureDetector(
+                    onTap: () {
+                      if (bookingType == 'IN') {
+                        // Show booking details modal for IN slots
+                        final weekDays = _getWeekDays();
+                        final selectedDate = weekDays[_selectedDayIndex];
+
+                        showVendorReservationInfoModal(
+                          context: context,
+                          customerName: 'John Doe',
+                          email: 'john.doe@email.com',
+                          plan: 'INN Booking',
+                          date: selectedDate,
+                          time: timeSlot,
+                          guests: 2,
+                          attendanceStatus: 'Confirmed',
+                        );
+                      } else if (bookingType == 'External') {
+                        // Show option to mark External slot as Available
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => CupertinoAlertDialog(
+                            title: Text('Mark as Available'),
+                            content: Text(
+                                'Do you want to mark this time slot as available?'),
+                            actions: [
+                              CupertinoDialogAction(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: Text('Cancel'),
+                              ),
+                              CupertinoDialogAction(
+                                onPressed: () {
+                                  setState(() {
+                                    _bookings[_selectedDayIndex]
+                                        ?.remove(timeSlot);
+                                  });
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            'Time slot marked as available')),
+                                  );
+                                },
+                                isDefaultAction: true,
+                                child: Text('Mark Available'),
+                              ),
+                            ],
+                          ),
+                        );
+                      } else {
+                        // Show option to mark Available slot as Reserved External
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => CupertinoAlertDialog(
+                            title: Text('Reserve Externally'),
+                            content: Text(
+                                'Do you want to mark this time slot as reserved for an external booking?'),
+                            actions: [
+                              CupertinoDialogAction(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: Text('Cancel'),
+                              ),
+                              CupertinoDialogAction(
+                                onPressed: () {
+                                  setState(() {
+                                    if (_bookings[_selectedDayIndex] == null) {
+                                      _bookings[_selectedDayIndex] = {};
+                                    }
+                                    _bookings[_selectedDayIndex]![timeSlot] =
+                                        'External';
+                                  });
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            'Time slot reserved as external')),
+                                  );
+                                },
+                                isDefaultAction: true,
+                                child: Text('Reserve External'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: slotColor,
+                        borderRadius: BorderRadius.circular(8),
+                        border: bookingType == null
+                            ? Border.all(
+                                color: Colors.grey.shade100, width: 1.5)
+                            : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            time,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            period,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: textColor.withOpacity(0.8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 2),
+            // Legend
+            Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                _LegendItem(
+                    color: innGreen.withOpacity(0.15),
+                    label: 'IN',
+                    borderColor: null),
+                const SizedBox(width: 16),
+                _LegendItem(
+                    color: Color(0xFFE3137A).withOpacity(0.15),
+                    label: 'External',
+                    borderColor: null),
+                const SizedBox(width: 16),
+                _LegendItem(
+                    color: Colors.white,
+                    label: 'Available',
+                    borderColor: Colors.grey.shade100),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  final Color color;
+  final String label;
+  final Color? borderColor;
+
+  const _LegendItem(
+      {required this.color, required this.label, this.borderColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+            border: borderColor != null
+                ? Border.all(color: borderColor!, width: 1.5)
+                : null,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade700,
+          ),
+        ),
+      ],
     );
   }
 }
