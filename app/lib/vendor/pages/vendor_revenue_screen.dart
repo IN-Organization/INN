@@ -49,19 +49,12 @@ class VendorRevenueScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.attach_money_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          ),
+                        const Icon(
+                          Icons.attach_money_rounded,
+                          color: Colors.white,
+                          size: 22,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 4),
                         Text(
                           'Total Revenue',
                           style: TextStyle(
@@ -72,7 +65,7 @@ class VendorRevenueScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 0),
                     const Text(
                       r'$920',
                       style: TextStyle(
@@ -82,7 +75,7 @@ class VendorRevenueScreen extends StatelessWidget {
                         letterSpacing: -0.5,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 0),
                     Text(
                       'This Month',
                       style: TextStyle(
@@ -91,13 +84,13 @@ class VendorRevenueScreen extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     Divider(
                       height: 1,
                       thickness: 1,
                       color: Colors.white.withOpacity(0.35),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Icon(
@@ -210,7 +203,7 @@ class VendorRevenueScreen extends StatelessWidget {
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.grey.shade800,
                     side: BorderSide(color: Colors.grey.shade300),
-                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    padding: const EdgeInsets.symmetric(vertical: 28),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
