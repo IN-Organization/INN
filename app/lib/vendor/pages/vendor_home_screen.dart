@@ -32,6 +32,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     ];
 
     return Scaffold(
+      extendBody: true,
       body: tabs[_currentIndex],
       floatingActionButton: _currentIndex == 0
           ? _buildFAB(context)
@@ -81,59 +82,88 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 
   Widget _buildBottomNav(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
+    const double qrButtonSize = 64;
+    const double qrButtonHalf = 32;
+    const double navBarContentHeight = 68;
+    const double translateUp = navBarContentHeight - qrButtonHalf;
+    return Material(
+      color: Colors.transparent,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+        Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.12),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _NavItem(
+                    icon: Icons.home_rounded,
+                    label: 'Home',
+                    isSelected: _currentIndex == 0,
+                    onTap: () => setState(() => _currentIndex = 0),
+                  ),
+                  _NavItem(
+                    icon: Icons.calendar_today_rounded,
+                    label: 'Schedule',
+                    isSelected: _currentIndex == 1,
+                    onTap: () => setState(() => _currentIndex = 1),
+                  ),
+                  SizedBox(width: qrButtonSize, height: qrButtonSize),
+                  _NavItem(
+                    icon: Icons.attach_money_rounded,
+                    label: 'Revenue',
+                    isSelected: _currentIndex == 2,
+                    onTap: () => setState(() => _currentIndex = 2),
+                  ),
+                  _NavItem(
+                    icon: Icons.person_rounded,
+                    label: 'Profile',
+                    isSelected: _currentIndex == 3,
+                    onTap: () => setState(() => _currentIndex = 3),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _NavItem(
-                icon: Icons.home_rounded,
-                label: 'Home',
-                isSelected: _currentIndex == 0,
-                onTap: () => setState(() => _currentIndex = 0),
-              ),
-              _NavItem(
-                icon: Icons.calendar_today_rounded,
-                label: 'Schedule',
-                isSelected: _currentIndex == 1,
-                onTap: () => setState(() => _currentIndex = 1),
-              ),
-              _CenterQRButton(
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Center(
+            child: Transform.translate(
+              offset: const Offset(0, -translateUp),
+              child: _CenterQRButton(
                 onTap: () {
-                  // TODO: QR scanner / display
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('QR code – coming soon')),
                   );
                 },
               ),
-              _NavItem(
-                icon: Icons.attach_money_rounded,
-                label: 'Revenue',
-                isSelected: _currentIndex == 2,
-                onTap: () => setState(() => _currentIndex = 2),
-              ),
-              _NavItem(
-                icon: Icons.person_rounded,
-                label: 'Profile',
-                isSelected: _currentIndex == 3,
-                onTap: () => setState(() => _currentIndex = 3),
-              ),
-            ],
+            ),
           ),
         ),
+        ],
       ),
     );
   }
@@ -193,20 +223,25 @@ class _CenterQRButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 56,
-        height: 56,
+        width: 64,
+        height: 64,
         decoration: BoxDecoration(
           color: innGreen,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: innGreen.withOpacity(0.4),
+              color: Colors.black.withOpacity(0.2),
               blurRadius: 12,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: innGreen.withOpacity(0.4),
+              blurRadius: 8,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: const Icon(Icons.qr_code_rounded, color: Colors.white, size: 28),
+        child: const Icon(Icons.qr_code_rounded, color: Colors.white, size: 32),
       ),
     );
   }
