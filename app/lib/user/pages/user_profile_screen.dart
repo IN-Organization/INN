@@ -5,6 +5,13 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/theme_provider.dart';
+import 'package:app/user/pages/profile/edit_profile_screen.dart';
+import 'package:app/user/pages/profile/change_password_screen.dart';
+import 'package:app/user/pages/profile/my_friends_screen.dart';
+import 'package:app/user/pages/profile/help_center_screen.dart';
+import 'package:app/user/pages/profile/terms_privacy_screen.dart';
+import 'package:app/user/pages/profile/about_screen.dart';
+import 'package:app/user/pages/profile/settings_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -57,7 +64,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        // TODO: Navigate to settings
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SettingsScreen(user: widget.user),
+                          ),
+                        );
                       },
                       child: Container(
                         width: 42,
@@ -111,7 +122,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: innGreen,
                       label: 'Edit Profile',
                       onTap: () {
-                        // TODO: Navigate to edit profile
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => EditProfileScreen(user: widget.user),
+                          ),
+                        );
                       },
                     ),
                     _MenuItem(
@@ -120,7 +135,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: Colors.blue,
                       label: 'My Friends',
                       onTap: () {
-                        // TODO: Navigate to friends list
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MyFriendsScreen(user: widget.user),
+                          ),
+                        );
                       },
                     ),
                     _MenuItem(
@@ -129,7 +148,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: Colors.orange,
                       label: 'Change Password',
                       onTap: () {
-                        // TODO: Navigate to change password
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ChangePasswordScreen(),
+                          ),
+                        );
                       },
                     ),
                   ],
@@ -156,7 +179,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: Colors.amber.shade700,
                       label: 'Help Center',
                       onTap: () {
-                        // TODO: Navigate to help
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const HelpCenterScreen(),
+                          ),
+                        );
                       },
                     ),
                     _MenuItem(
@@ -165,7 +192,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: Colors.grey,
                       label: 'Terms & Privacy',
                       onTap: () {
-                        // TODO: Navigate to terms
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const TermsPrivacyScreen(),
+                          ),
+                        );
                       },
                     ),
                     _MenuItem(
@@ -174,7 +205,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       iconColor: Colors.blueGrey,
                       label: 'About INN',
                       onTap: () {
-                        // TODO: Navigate to about
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AboutScreen(),
+                          ),
+                        );
                       },
                     ),
                   ],

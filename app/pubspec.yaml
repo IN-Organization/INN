@@ -43,7 +43,8 @@ dependencies:
   # UI
   cupertino_icons: ^1.0.6
   flutter_svg: ^2.0.10+1
-  google_fonts: ^8.0.0
+  # Use 6.2.x with Dart 3.4.x; switch to ^8.0.0 after Flutter upgrade
+  google_fonts: ^6.2.1
 
   # Utilities
   intl: ^0.19.0
