@@ -46,10 +46,11 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         final u = await _friendService.getUserByUid(uid);
         if (u != null) list.add(u);
       }
-      if (mounted) setState(() {
-        _friends = list;
-        _loadingFriends = false;
-      });
+      if (mounted)
+        setState(() {
+          _friends = list;
+          _loadingFriends = false;
+        });
     });
   }
 
@@ -101,7 +102,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         ),
         title: Text(
           'Who\'s in?',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
         ),
       ),
       body: Padding(
@@ -154,7 +156,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(29),
                     ),
                   ),
                   child: Text(_withFriends ? 'Next' : 'Create plan'),
@@ -191,7 +193,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       if (mounted) {
         setState(() => _isCreating = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
+          SnackBar(
+              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -209,7 +212,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         ),
         title: Text(
           'Select friends',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
         ),
       ),
       body: _loadingFriends
@@ -242,7 +246,9 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                               leading: CircleAvatar(
                                 backgroundColor: innGreen,
                                 child: Text(
-                                  f.name.isNotEmpty ? f.name[0].toUpperCase() : '?',
+                                  f.name.isNotEmpty
+                                      ? f.name[0].toUpperCase()
+                                      : '?',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w600,
@@ -257,10 +263,17 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                   color: textColor,
                                 ),
                               ),
-                              subtitle: Text('@${f.username}', style: TextStyle(fontSize: 13, color: sub)),
+                              subtitle: Text('@${f.username}',
+                                  style: TextStyle(fontSize: 13, color: sub)),
                               trailing: Icon(
-                                selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                color: selected ? innGreen : (isDark ? Colors.grey.shade600 : Colors.grey.shade400),
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                color: selected
+                                    ? innGreen
+                                    : (isDark
+                                        ? Colors.grey.shade600
+                                        : Colors.grey.shade400),
                                 size: 24,
                               ),
                               onTap: () {
@@ -287,11 +300,13 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             : () => _sendInvites(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
-                          disabledBackgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                          disabledBackgroundColor: isDark
+                              ? Colors.grey.shade800
+                              : Colors.grey.shade200,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(29),
                           ),
                         ),
                         child: _isCreating
@@ -303,7 +318,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : Text('Send invites (${_selectedFriendIds.length})'),
+                            : Text(
+                                'Send invites (${_selectedFriendIds.length})'),
                       ),
                     ),
                   ),
@@ -337,7 +353,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       if (mounted) {
         setState(() => _isCreating = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
+          SnackBar(
+              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -385,7 +402,9 @@ class _OptionTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: selected ? innGreen.withOpacity(0.15) : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
+                  color: selected
+                      ? innGreen.withOpacity(0.15)
+                      : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -399,13 +418,19 @@ class _OptionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textColor)),
+                    Text(title,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: textColor)),
                     const SizedBox(height: 2),
                     Text(subtitle, style: TextStyle(fontSize: 13, color: sub)),
                   ],
                 ),
               ),
-              if (selected) const Icon(Icons.check_circle_rounded, color: innGreen, size: 22),
+              if (selected)
+                const Icon(Icons.check_circle_rounded,
+                    color: innGreen, size: 22),
             ],
           ),
         ),
@@ -446,14 +471,16 @@ class _ChecklistView extends StatelessWidget {
         ),
         title: Text(
           'Who\'s in?',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
         ),
       ),
       body: StreamBuilder<List<PlanInvite>>(
         stream: planService.streamInvitesForPlan(hostedPlanId),
         builder: (context, snap) {
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator(color: innGreen));
+            return const Center(
+                child: CircularProgressIndicator(color: innGreen));
           }
           final invites = snap.data!;
           return ListView.builder(
@@ -467,7 +494,8 @@ class _ChecklistView extends StatelessWidget {
                     'Invited friends. Tap "View plan" when ready.',
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      color:
+                          isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                     ),
                   ),
                 );
@@ -494,7 +522,7 @@ class _ChecklistView extends StatelessWidget {
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(29),
               ),
             ),
             child: const Text('View plan in My Plans'),
@@ -578,14 +606,17 @@ class _InviteTile extends StatelessWidget {
                       '@$username',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
                       ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: statusColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),

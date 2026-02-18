@@ -330,7 +330,8 @@ class VendorProfileScreen extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(Icons.edit_rounded,
-                                          size: 18, color: Colors.grey.shade700),
+                                          size: 18,
+                                          color: Colors.grey.shade700),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Edit',
@@ -504,7 +505,7 @@ class VendorProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Default Capacity',
+                        'Capacity',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -525,6 +526,53 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: SizedBox(height: 28)),
+            // Revenue
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  shadowColor: Colors.black.withOpacity(0.04),
+                  elevation: 2,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              VendorRevenueScreen(vendor: vendor),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      child: Row(
+                        children: [
+                          Icon(Icons.attach_money_rounded,
+                              size: 22, color: Colors.grey.shade700),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Revenue',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.chevron_right_rounded,
+                              color: Colors.grey.shade500, size: 24),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: 28)),
             // Change Password
             SliverToBoxAdapter(
               child: Padding(
@@ -536,9 +584,8 @@ class VendorProfileScreen extends StatelessWidget {
                   elevation: 2,
                   child: InkWell(
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Change Password – coming soon')));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text('Change Password – coming soon')));
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
@@ -580,11 +627,13 @@ class VendorProfileScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 14, horizontal: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.red.shade700, width: 1.5),
+                        border:
+                            Border.all(color: Colors.red.shade700, width: 1.5),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,

@@ -40,16 +40,19 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
   }
 
   void _generateFromAnswers() {
-    final activities =
-        widget.answers['activities'] as List<String>? ?? [];
+    final activities = widget.answers['activities'] as List<String>? ?? [];
     final location = widget.answers['location'] as String? ?? 'Downtown';
-    final hasFood = activities.any(
-        (a) => a.toLowerCase().contains('food') || a.toLowerCase().contains('dining'));
-    final hasSports = activities.any(
-        (a) => a.toLowerCase().contains('sport') || a.toLowerCase().contains('activity'));
-    final hasOutdoors = activities.any((a) => a.toLowerCase().contains('outdoor'));
-    final hasNightlife = activities.any((a) => a.toLowerCase().contains('night'));
-    final hasWellness = activities.any((a) => a.toLowerCase().contains('wellness'));
+    final hasFood = activities.any((a) =>
+        a.toLowerCase().contains('food') || a.toLowerCase().contains('dining'));
+    final hasSports = activities.any((a) =>
+        a.toLowerCase().contains('sport') ||
+        a.toLowerCase().contains('activity'));
+    final hasOutdoors =
+        activities.any((a) => a.toLowerCase().contains('outdoor'));
+    final hasNightlife =
+        activities.any((a) => a.toLowerCase().contains('night'));
+    final hasWellness =
+        activities.any((a) => a.toLowerCase().contains('wellness'));
 
     _planTags = [];
     _activities = [];
@@ -90,7 +93,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
         time: hasSports ? '12:00 PM – 1:00 PM' : '10:00 AM – 11:30 AM',
         type: ActivityType.general,
         location: 'Zabeel Park, $location',
-        imageUrl: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
+        imageUrl:
+            'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
       ));
     }
 
@@ -98,10 +102,13 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
       _planTags.add('Food');
       _activities.add(_SuggestedActivity(
         name: hasSports || hasOutdoors ? 'Lunch' : 'Brunch',
-        time: hasSports || hasOutdoors ? '1:30 PM – 3:00 PM' : '11:00 AM – 12:30 PM',
+        time: hasSports || hasOutdoors
+            ? '1:30 PM – 3:00 PM'
+            : '11:00 AM – 12:30 PM',
         type: ActivityType.general,
         location: 'Salt, $location',
-        imageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400',
+        imageUrl:
+            'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400',
       ));
     }
 
@@ -112,7 +119,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
         time: '8:00 PM – 10:00 PM',
         type: ActivityType.general,
         location: 'Treehouse, $location',
-        imageUrl: 'https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400',
+        imageUrl:
+            'https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400',
       ));
     }
 
@@ -136,21 +144,24 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           time: '10:00 AM – 11:00 AM',
           type: ActivityType.general,
           location: '%Arabica, $location',
-          imageUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400',
         ),
         _SuggestedActivity(
           name: 'Explore the Area',
           time: '11:30 AM – 1:00 PM',
           type: ActivityType.general,
           location: '$location area',
-          imageUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=400',
         ),
         _SuggestedActivity(
           name: 'Lunch',
           time: '1:30 PM – 3:00 PM',
           type: ActivityType.general,
           location: 'The Maine, $location',
-          imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400',
         ),
       ];
     }
@@ -163,7 +174,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           name: 'Urban Padel Club',
           address: 'Near Mall of Emirates, Al Barsha',
           rating: 4.7,
-          imageUrl: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=400',
           slots: [
             _TimeSlot(time: '9:00 AM', occupancy: 0.3),
             _TimeSlot(time: '10:00 AM', occupancy: 0.6),
@@ -179,7 +191,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           name: 'Padel Pro Academy',
           address: 'Business Bay, $location',
           rating: 4.5,
-          imageUrl: 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
           slots: [
             _TimeSlot(time: '8:00 AM', occupancy: 0.1),
             _TimeSlot(time: '9:00 AM', occupancy: 0.4),
@@ -195,7 +208,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           name: 'PlayHub Sports',
           address: 'JLT Cluster D, $location',
           rating: 4.3,
-          imageUrl: 'https://images.unsplash.com/photo-1587280501635-68a0e82cd5ff?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1587280501635-68a0e82cd5ff?w=400',
           slots: [
             _TimeSlot(time: '9:00 AM', occupancy: 0.15),
             _TimeSlot(time: '10:00 AM', occupancy: 0.35),
@@ -214,7 +228,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           name: 'Serenity Spa',
           address: 'Jumeirah Beach Road, $location',
           rating: 4.8,
-          imageUrl: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400',
           slots: [
             _TimeSlot(time: '10:00 AM', occupancy: 0.2),
             _TimeSlot(time: '11:30 AM', occupancy: 0.5),
@@ -227,7 +242,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           name: 'The Retreat',
           address: 'DIFC Gate Village, $location',
           rating: 4.6,
-          imageUrl: 'https://images.unsplash.com/photo-1540555700478-4be289fbec6e?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1540555700478-4be289fbec6e?w=400',
           slots: [
             _TimeSlot(time: '9:00 AM', occupancy: 0.1),
             _TimeSlot(time: '11:00 AM', occupancy: 0.45),
@@ -319,8 +335,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final secondaryColor =
-        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     if (_isLoading) {
       return Scaffold(
@@ -471,9 +486,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
                 color: Theme.of(context).scaffoldBackgroundColor,
                 border: Border(
                   top: BorderSide(
-                    color: isDark
-                        ? const Color(0xFF2B2B2B)
-                        : Colors.grey.shade200,
+                    color:
+                        isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
                   ),
                 ),
               ),
@@ -487,10 +501,10 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
                         onTap: _openHostPlan,
                         child: Container(
                           width: double.infinity,
-                          height: 48,
+                          height: 54,
                           decoration: BoxDecoration(
                             color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(29),
                             border: Border.all(
                               color: isDark
                                   ? const Color(0xFF2B2B2B)
@@ -514,10 +528,10 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
                     onTap: _savePlan,
                     child: Container(
                       width: double.infinity,
-                      height: 52,
+                      height: 54,
                       decoration: BoxDecoration(
                         color: innGreen,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(29),
                       ),
                       child: const Center(
                         child: Text(
@@ -639,13 +653,15 @@ class _SuggestedActivityCard extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: hasVenueSelected || activity.type == ActivityType.general
+                      color: hasVenueSelected ||
+                              activity.type == ActivityType.general
                           ? innGreen.withOpacity(0.1)
                           : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(color: innGreen, width: 2),
                     ),
-                    child: hasVenueSelected || activity.type == ActivityType.general
+                    child: hasVenueSelected ||
+                            activity.type == ActivityType.general
                         ? const Icon(Icons.check, size: 14, color: innGreen)
                         : null,
                   ),
@@ -879,8 +895,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final secondaryColor =
-        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final venues = widget.activity.venues ?? [];
     final screenHeight = MediaQuery.of(context).size.height;
 
@@ -969,9 +984,8 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                         color: Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isVenueSelected
-                              ? innGreen
-                              : Colors.transparent,
+                          color:
+                              isVenueSelected ? innGreen : Colors.transparent,
                           width: 1.5,
                         ),
                       ),
@@ -991,8 +1005,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                     child: Image.network(
                                       venue.imageUrl,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          Container(
+                                      errorBuilder: (_, __, ___) => Container(
                                         color: isDark
                                             ? const Color(0xFF252525)
                                             : Colors.grey.shade200,
@@ -1078,8 +1091,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                               ),
                             ),
                             Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -1099,8 +1111,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                           : () {
                                               HapticFeedback.selectionClick();
                                               setState(() =>
-                                                  _selectedSlotIndex =
-                                                      sIndex);
+                                                  _selectedSlotIndex = sIndex);
                                             },
                                     );
                                   },
@@ -1126,13 +1137,10 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
               bottom: MediaQuery.of(context).padding.bottom + 16,
             ),
             child: GestureDetector(
-              onTap: (_selectedVenueIndex != null &&
-                      _selectedSlotIndex != null)
+              onTap: (_selectedVenueIndex != null && _selectedSlotIndex != null)
                   ? () {
-                      final venue =
-                          venues[_selectedVenueIndex!];
-                      final slot =
-                          venue.slots[_selectedSlotIndex!];
+                      final venue = venues[_selectedVenueIndex!];
+                      final slot = venue.slots[_selectedSlotIndex!];
                       widget.onVenueSelected(venue, slot);
                     }
                   : null,
@@ -1209,9 +1217,7 @@ class _TimeSlotChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? innGreen.withOpacity(0.1)
-              : (isDark
-                  ? const Color(0xFF1E1E1E)
-                  : Colors.grey.shade100),
+              : (isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected ? innGreen : Colors.transparent,
@@ -1240,9 +1246,8 @@ class _TimeSlotChip extends StatelessWidget {
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
                   value: slot.occupancy,
-                  backgroundColor: isDark
-                      ? const Color(0xFF2B2B2B)
-                      : Colors.grey.shade200,
+                  backgroundColor:
+                      isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
               ),
@@ -1281,9 +1286,7 @@ class _TagChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isSecondary
-            ? (isDark
-                ? Colors.white.withOpacity(0.06)
-                : Colors.grey.shade100)
+            ? (isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade100)
             : innGreen.withOpacity(0.1),
         borderRadius: BorderRadius.circular(10),
       ),

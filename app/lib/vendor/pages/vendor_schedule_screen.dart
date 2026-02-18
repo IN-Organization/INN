@@ -6,7 +6,8 @@ import 'package:intl/intl.dart';
 class VendorScheduleScreen extends StatefulWidget {
   final AppUser vendor;
 
-  const VendorScheduleScreen({Key? key, required this.vendor}) : super(key: key);
+  const VendorScheduleScreen({Key? key, required this.vendor})
+      : super(key: key);
 
   @override
   State<VendorScheduleScreen> createState() => _VendorScheduleScreenState();
@@ -17,12 +18,12 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   DateTime _currentMonth = DateTime(2026, 2, 1);
   DateTime _selectedDate = DateTime(2026, 2, 14);
 
-  // Sample dot indicators per day: IN (green), External (orange), Full (grey), Blocked (red)
+  // Sample dot indicators per day: IN (green), External (orange)
   final Map<int, List<ScheduleDotType>> _dotsByDay = {
     14: [ScheduleDotType.in_, ScheduleDotType.in_],
-    15: [ScheduleDotType.in_, ScheduleDotType.in_],
+    15: [ScheduleDotType.in_, ScheduleDotType.external],
     16: [ScheduleDotType.in_, ScheduleDotType.in_],
-    17: [ScheduleDotType.blocked],
+    17: [ScheduleDotType.external],
   };
 
   String get _monthYearLabel => DateFormat('MMMM yyyy').format(_currentMonth);
@@ -117,7 +118,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
               );
             });
           },
-          icon: Icon(Icons.chevron_left_rounded, color: Colors.grey.shade700, size: 28),
+          icon: Icon(Icons.chevron_left_rounded,
+              color: Colors.grey.shade700, size: 28),
         ),
         const SizedBox(width: 16),
         Text(
@@ -139,7 +141,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
               );
             });
           },
-          icon: Icon(Icons.chevron_right_rounded, color: Colors.grey.shade700, size: 28),
+          icon: Icon(Icons.chevron_right_rounded,
+              color: Colors.grey.shade700, size: 28),
         ),
       ],
     );
@@ -148,7 +151,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   Widget _buildCalendarGrid() {
     const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final first = DateTime(_currentMonth.year, _currentMonth.month, 1);
-    final daysInMonth = DateUtils.getDaysInMonth(_currentMonth.year, _currentMonth.month);
+    final daysInMonth =
+        DateUtils.getDaysInMonth(_currentMonth.year, _currentMonth.month);
     final startWeekday = first.weekday % 7; // Sun=0
     final leadingEmpty = startWeekday;
     final totalCells = leadingEmpty + daysInMonth;
@@ -201,7 +205,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                   if (day > daysInMonth) {
                     return const SizedBox(width: 36, height: 46);
                   }
-                  final date = DateTime(_currentMonth.year, _currentMonth.month, day);
+                  final date =
+                      DateTime(_currentMonth.year, _currentMonth.month, day);
                   final isSelected = _selectedDate.year == date.year &&
                       _selectedDate.month == date.month &&
                       _selectedDate.day == date.day;
@@ -228,10 +233,6 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
         _LegendItem(color: innGreen, label: 'IN'),
         const SizedBox(width: 16),
         _LegendItem(color: Colors.orange, label: 'External'),
-        const SizedBox(width: 16),
-        _LegendItem(color: Colors.grey, label: 'Full'),
-        const SizedBox(width: 16),
-        _LegendItem(color: Colors.red, label: 'Blocked'),
       ],
     );
   }
@@ -252,7 +253,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                 ),
               ),
             ),
-            Icon(Icons.keyboard_arrow_down_rounded, color: Colors.grey.shade600, size: 28),
+            Icon(Icons.keyboard_arrow_down_rounded,
+                color: Colors.grey.shade600, size: 28),
           ],
         ),
         const SizedBox(height: 16),
@@ -316,7 +318,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 }
 
-enum ScheduleDotType { in_, external, full, blocked }
+enum ScheduleDotType { in_, external }
 
 class _ScheduleTab extends StatelessWidget {
   final String label;
@@ -372,10 +374,6 @@ class _CalendarDayCell extends StatelessWidget {
         return innGreen;
       case ScheduleDotType.external:
         return Colors.orange;
-      case ScheduleDotType.full:
-        return Colors.grey;
-      case ScheduleDotType.blocked:
-        return Colors.red;
     }
   }
 
@@ -509,7 +507,8 @@ class _ScheduleBookingCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Icon(Icons.access_time_rounded, size: 16, color: Colors.grey.shade600),
+                        Icon(Icons.access_time_rounded,
+                            size: 16, color: Colors.grey.shade600),
                         const SizedBox(width: 6),
                         Text(
                           time,
@@ -520,7 +519,8 @@ class _ScheduleBookingCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        Icon(Icons.people_rounded, size: 16, color: Colors.grey.shade600),
+                        Icon(Icons.people_rounded,
+                            size: 16, color: Colors.grey.shade600),
                         const SizedBox(width: 6),
                         Text(
                           '$guests',
@@ -536,7 +536,8 @@ class _ScheduleBookingCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: innGreen.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
@@ -551,7 +552,8 @@ class _ScheduleBookingCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, color: Colors.grey.shade500, size: 24),
+              Icon(Icons.chevron_right_rounded,
+                  color: Colors.grey.shade500, size: 24),
             ],
           ),
         ),
@@ -680,7 +682,9 @@ class ReservationInfoModal extends StatelessWidget {
                 ),
                 child: Center(
                   child: Text(
-                    customerName.isNotEmpty ? customerName[0].toUpperCase() : '?',
+                    customerName.isNotEmpty
+                        ? customerName[0].toUpperCase()
+                        : '?',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,

@@ -10,6 +10,8 @@ import 'package:app/user/pages/user_community_screen.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
+import 'package:app/user/pages/user_notifications_screen.dart';
+import 'package:app/user/pages/user_favorite_plans_screen.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -230,7 +232,14 @@ class _HomeTab extends StatelessWidget {
                         ),
                       ),
                       onPressed: () {
-                        // TODO: Navigate to saved plans
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => UserFavoritePlansScreen(
+                              user: user,
+                            ),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(width: 12),
@@ -251,7 +260,13 @@ class _HomeTab extends StatelessWidget {
                             ),
                           ),
                           onPressed: () {
-                            // TODO: Handle notification tap
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const UserNotificationsScreen(),
+                              ),
+                            );
                           },
                         ),
                         // Notification Badge
@@ -523,8 +538,7 @@ class _HomeTab extends StatelessWidget {
                   stream: PlanService().streamPublicHostedPlansSimple(),
                   builder: (context, snap) {
                     if (snap.hasError) {
-                      debugPrint(
-                          '[PublicPlans] stream error: ${snap.error}');
+                      debugPrint('[PublicPlans] stream error: ${snap.error}');
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -563,8 +577,7 @@ class _HomeTab extends StatelessWidget {
                         isDark: isDark,
                         onAddTestPlans: () async {
                           try {
-                            final n =
-                                await PlanService().seedTestPublicPlans();
+                            final n = await PlanService().seedTestPublicPlans();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -680,9 +693,8 @@ class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
               'No public plans yet. Host one from My Plans, or add test plans.',
               style: TextStyle(
                 fontSize: 14,
-                color: widget.isDark
-                    ? Colors.grey.shade400
-                    : Colors.grey.shade600,
+                color:
+                    widget.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
               ),
               textAlign: TextAlign.center,
             ),

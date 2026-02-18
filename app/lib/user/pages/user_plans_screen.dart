@@ -41,8 +41,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final secondaryColor =
-        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -50,7 +49,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
+            const SizedBox(height: 35),
             // Header
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -79,7 +78,8 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                          Icon(Icons.add_rounded,
+                              size: 18, color: Colors.white),
                           SizedBox(width: 4),
                           Text(
                             'New Plan',
@@ -102,9 +102,9 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
               child: StreamBuilder<List<HostedPlan>>(
                 stream: _planService.streamHostedPlansForUser(widget.user.uid),
                 builder: (context, snap) {
-                  final isLoading = snap.connectionState ==
-                          ConnectionState.waiting &&
-                      !snap.hasData;
+                  final isLoading =
+                      snap.connectionState == ConnectionState.waiting &&
+                          !snap.hasData;
                   if (isLoading) {
                     return Center(
                       child: SizedBox(
@@ -154,8 +154,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
     );
   }
 
-  Widget _buildEmptyState(
-      bool isDark, Color textColor, Color secondaryColor) {
+  Widget _buildEmptyState(bool isDark, Color textColor, Color secondaryColor) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -311,7 +310,8 @@ class _HostedPlanTile extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: hostedPlan.isPublic
                           ? innGreen.withOpacity(0.1)
@@ -436,8 +436,7 @@ class _PlanListItem extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: secondaryColor),
               ),
               const SizedBox(width: 14),
-              Icon(Icons.location_on_outlined,
-                  size: 15, color: secondaryColor),
+              Icon(Icons.location_on_outlined, size: 15, color: secondaryColor),
               const SizedBox(width: 4),
               Text(
                 plan['location'] as String? ?? '',

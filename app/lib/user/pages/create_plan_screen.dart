@@ -114,13 +114,14 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
 
   void _generatePlan() {
     // Build the answers map
-    final selectedActivityLabels = _selectedActivities
-        .map((i) => _activityOptions[i].label)
-        .toList();
-    final groupLabel =
-        _selectedGroupSize != null ? _groupOptions[_selectedGroupSize!].label : '';
-    final locationLabel =
-        _selectedLocation != null ? _locationOptions[_selectedLocation!].label : '';
+    final selectedActivityLabels =
+        _selectedActivities.map((i) => _activityOptions[i].label).toList();
+    final groupLabel = _selectedGroupSize != null
+        ? _groupOptions[_selectedGroupSize!].label
+        : '';
+    final locationLabel = _selectedLocation != null
+        ? _locationOptions[_selectedLocation!].label
+        : '';
     final budgetLabel =
         _selectedBudget != null ? _budgetOptions[_selectedBudget!].label : '';
     final dateLabel =
@@ -207,8 +208,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     child: _buildList(
                       options: _groupOptions,
                       selectedIndex: _selectedGroupSize,
-                      onSelect: (i) =>
-                          setState(() => _selectedGroupSize = i),
+                      onSelect: (i) => setState(() => _selectedGroupSize = i),
                       isDark: isDark,
                       textColor: textColor,
                     ),
@@ -233,8 +233,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     child: _buildList(
                       options: _budgetOptions,
                       selectedIndex: _selectedBudget,
-                      onSelect: (i) =>
-                          setState(() => _selectedBudget = i),
+                      onSelect: (i) => setState(() => _selectedBudget = i),
                       isDark: isDark,
                       textColor: textColor,
                     ),
@@ -245,8 +244,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                     child: _buildList(
                       options: _dateOptions,
                       selectedIndex: _selectedDate,
-                      onSelect: (i) =>
-                          setState(() => _selectedDate = i),
+                      onSelect: (i) => setState(() => _selectedDate = i),
                       isDark: isDark,
                       textColor: textColor,
                     ),
@@ -256,40 +254,37 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             ),
 
             // Bottom button
-            Padding(
-              padding: EdgeInsets.only(
-                left: 24,
-                right: 24,
-                bottom: MediaQuery.of(context).padding.bottom + 16,
-                top: 12,
-              ),
-              child: GestureDetector(
-                onTap: _canProceed ? _next : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: _canProceed
-                        ? innGreen
-                        : (isDark
-                            ? const Color(0xFF1E1E1E)
-                            : Colors.grey.shade200),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Center(
-                    child: Text(
-                      _currentStep == _totalSteps - 1
-                          ? 'Generate Plan'
-                          : 'Continue',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _canProceed
-                            ? Colors.white
-                            : (isDark
-                                ? Colors.grey.shade600
-                                : Colors.grey.shade400),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                child: GestureDetector(
+                  onTap: _canProceed ? _next : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: double.infinity,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: _canProceed
+                          ? innGreen
+                          : (isDark
+                              ? const Color(0xFF1E1E1E)
+                              : Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(29),
+                    ),
+                    child: Center(
+                      child: Text(
+                        _currentStep == _totalSteps - 1
+                            ? 'Generate Plan'
+                            : 'Continue',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _canProceed
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.grey.shade600
+                                  : Colors.grey.shade400),
+                        ),
                       ),
                     ),
                   ),
@@ -357,7 +352,9 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                 Icon(
                   options[index].icon,
                   size: 20,
-                  color: selected ? innGreen : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
+                  color: selected
+                      ? innGreen
+                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -419,7 +416,9 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                 Icon(
                   options[index].icon,
                   size: 22,
-                  color: selected ? innGreen : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
+                  color: selected
+                      ? innGreen
+                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
                 ),
                 const SizedBox(width: 14),
                 Text(
@@ -524,9 +523,7 @@ class _ProgressBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: i <= current
                     ? innGreen
-                    : (isDark
-                        ? const Color(0xFF2B2B2B)
-                        : Colors.grey.shade200),
+                    : (isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

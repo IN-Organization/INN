@@ -1,10 +1,13 @@
+// User Community Screen - Frontend Implementation Only
+// This screen uses mock data for demonstration purposes
+// No backend services or API calls are integrated
+// All actions (friend requests, search, etc.) update local state only
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/services/friend_service.dart';
 
 class UserCommunityScreen extends StatefulWidget {
   final AppUser user;
@@ -15,350 +18,204 @@ class UserCommunityScreen extends StatefulWidget {
   State<UserCommunityScreen> createState() => _UserCommunityScreenState();
 }
 
-class _UserCommunityScreenState extends State<UserCommunityScreen> {
-  final FriendService _friendService = FriendService();
+class _UserCommunityScreenState extends State<UserCommunityScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  int _currentTab = 0;
-  bool _isSearchActive = false;
+  TabController? _tabController;
   List<AppUser> _searchResults = [];
   bool _isSearchLoading = false;
   Timer? _debounce;
 
   List<AppUser> _friends = [];
-  List<Map<String, dynamic>> _receivedRequests = [];
-  List<Map<String, dynamic>> _sentRequests = [];
-  final Map<String, AppUser> _userCache = {};
+  List<AppUser> _receivedRequests = [];
+  List<AppUser> _sentRequests = [];
+  List<AppUser> _suggestedUsers = [];
 
-  final Set<String> _recentlySentTo = {};
-  final Set<String> _recentlyAccepted = {};
-  final Set<String> _recentlyDeclined = {};
-
-  StreamSubscription? _friendsSub;
-  StreamSubscription? _receivedSub;
-  StreamSubscription? _sentSub;
-
-  // ── Mock data so the screen looks populated ──
+  // Mock data for demonstration (Frontend only - no backend integration)
   static final _mockFriends = [
-    AppUser(uid: 'm1', name: 'Omar Al-Rashid', username: 'omar.rashid', email: 'omar@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 3, 12)),
-    AppUser(uid: 'm2', name: 'Sarah Ahmed', username: 'sarah_a', email: 'sarah@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 6, 1)),
-    AppUser(uid: 'm3', name: 'Khalid Hassan', username: 'khalid.h', email: 'khalid@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 8, 20)),
-    AppUser(uid: 'm4', name: 'Lina Farouk', username: 'lina.f', email: 'lina@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 11, 5)),
-    AppUser(uid: 'm5', name: 'Ahmed Nasser', username: 'ahmed.n99', email: 'ahmed@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 9, 15)),
-    AppUser(uid: 'm6', name: 'Nora Al-Sayed', username: 'nora_sayed', email: 'nora@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2024, 12, 1)),
-    AppUser(uid: 'm7', name: 'Yusuf Ibrahim', username: 'yusuf.ib', email: 'yusuf@mail.com', phoneNumber: '', userType: 'user', createdAt: DateTime(2025, 7, 8)),
+    AppUser(
+      uid: 'm1',
+      name: 'Omar Al-Rashid',
+      username: 'omar.rashid',
+      email: 'omar@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 3, 12),
+    ),
+    AppUser(
+      uid: 'm2',
+      name: 'Sarah Ahmed',
+      username: 'sarah_a',
+      email: 'sarah@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 6, 1),
+    ),
+    AppUser(
+      uid: 'm3',
+      name: 'Khalid Hassan',
+      username: 'khalid.h',
+      email: 'khalid@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 8, 20),
+    ),
   ];
 
-  static final _mockSuggestions = [
-    AppUser(uid: 's1', name: 'Maya Saleh', username: 'maya.s', email: '', phoneNumber: '', userType: 'user', createdAt: DateTime.now()),
-    AppUser(uid: 's2', name: 'Tariq Mahmoud', username: 'tariq_m', email: '', phoneNumber: '', userType: 'user', createdAt: DateTime.now()),
-    AppUser(uid: 's3', name: 'Reem Hassan', username: 'reem.h', email: '', phoneNumber: '', userType: 'user', createdAt: DateTime.now()),
-    AppUser(uid: 's4', name: 'Faisal Omar', username: 'faisal.o', email: '', phoneNumber: '', userType: 'user', createdAt: DateTime.now()),
-    AppUser(uid: 's5', name: 'Hana Ali', username: 'hana_ali', email: '', phoneNumber: '', userType: 'user', createdAt: DateTime.now()),
+  // Mock incoming friend requests
+  static final _mockReceivedRequests = [
+    AppUser(
+      uid: 'r1',
+      name: 'Fatima Al-Zahrani',
+      username: 'fatima.z',
+      email: 'fatima@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 10, 5),
+    ),
+    AppUser(
+      uid: 'r2',
+      name: 'Ahmed Mohamed',
+      username: 'ahmed_m',
+      email: 'ahmed@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 11, 2),
+    ),
   ];
 
-  static const _avatarColors = [
-    Color(0xFF5B6ABF),
-    Color(0xFFE8784E),
-    Color(0xFF3EAF8E),
-    Color(0xFFD45D79),
-    Color(0xFF6B8EC4),
-    Color(0xFFCB8B3E),
-    Color(0xFF7C6DAF),
-    Color(0xFF4EADB5),
-    Color(0xFFB85C5C),
-    Color(0xFF5A8F6A),
+  // Mock sent friend requests
+  static final _mockSentRequests = [
+    AppUser(
+      uid: 's1',
+      name: 'Nora Abdullah',
+      username: 'nora.a',
+      email: 'nora@mail.com',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime(2025, 9, 15),
+    ),
   ];
-
-  // ── Which display friends to show ──
-  List<AppUser> get _displayFriends =>
-      _friends.isNotEmpty ? _friends : _mockFriends;
 
   @override
   void initState() {
     super.initState();
-    _searchFocusNode.addListener(_onSearchFocusChanged);
-    _searchController.addListener(_onSearchTextChanged);
-    _setupStreams();
+    _tabController = TabController(length: 3, vsync: this);
+    // Initialize mock data (Frontend only - no backend calls)
+    _friends = List.from(_mockFriends);
+    _receivedRequests = List.from(_mockReceivedRequests);
+    _sentRequests = List.from(_mockSentRequests);
+    _suggestedUsers = List.from(_mockFriends);
   }
 
   @override
   void dispose() {
+    _tabController?.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _debounce?.cancel();
-    _friendsSub?.cancel();
-    _receivedSub?.cancel();
-    _sentSub?.cancel();
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Streams
-  // ─────────────────────────────────────────────────────────────────
-
-  void _setupStreams() {
-    _friendsSub =
-        _friendService.getFriendsStream(widget.user.uid).listen((uids) async {
-      final friends = <AppUser>[];
-      for (final uid in uids) {
-        final user = _userCache[uid] ?? await _friendService.getUserByUid(uid);
-        if (user != null) {
-          _userCache[uid] = user;
-          friends.add(user);
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _friends = friends;
-        });
-      }
-    }, onError: (_) {});
-
-    _receivedSub = _friendService
-        .getReceivedRequestsStream(widget.user.uid)
-        .listen((requests) async {
-      for (final req in requests) {
-        final uid = req['fromUid'] as String;
-        if (!_userCache.containsKey(uid)) {
-          final user = await _friendService.getUserByUid(uid);
-          if (user != null) _userCache[uid] = user;
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _receivedRequests = requests;
-          _recentlyDeclined.clear();
-        });
-      }
-    });
-
-    _sentSub = _friendService
-        .getSentRequestsStream(widget.user.uid)
-        .listen((requests) async {
-      for (final req in requests) {
-        final uid = req['toUid'] as String;
-        if (!_userCache.containsKey(uid)) {
-          final user = await _friendService.getUserByUid(uid);
-          if (user != null) _userCache[uid] = user;
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _sentRequests = requests;
-          _recentlySentTo.clear();
-        });
-      }
-    });
-  }
-
-  // ─────────────────────────────────────────────────────────────────
-  // Search
-  // ─────────────────────────────────────────────────────────────────
-
-  void _onSearchFocusChanged() {
-    setState(() {
-      _isSearchActive =
-          _searchFocusNode.hasFocus || _searchController.text.isNotEmpty;
-    });
-  }
-
-  void _onSearchTextChanged() {
-    _debounce?.cancel();
-    final query = _searchController.text.trim();
+  void _performSearch(String query) {
     if (query.isEmpty) {
       setState(() {
         _searchResults = [];
         _isSearchLoading = false;
-        _isSearchActive = _searchFocusNode.hasFocus;
       });
       return;
     }
+
     setState(() {
-      _isSearchActive = true;
       _isSearchLoading = true;
     });
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      _performSearch(query);
-    });
-  }
 
-  Future<void> _performSearch(String query) async {
-    final results = await _friendService.searchUsers(query, widget.user.uid);
-    if (mounted && _searchController.text.trim() == query) {
+    // Mock search with debounce (Frontend only - no API calls)
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
       setState(() {
-        _searchResults = results;
+        // Search across all mock users (friends + suggested users)
+        final allUsers = [
+          ..._mockFriends,
+          ..._mockReceivedRequests,
+          ..._mockSentRequests
+        ];
+        _searchResults = allUsers
+            .where((user) =>
+                user.name.toLowerCase().contains(query.toLowerCase()) ||
+                user.username.toLowerCase().contains(query.toLowerCase()))
+            .toList();
         _isSearchLoading = false;
       });
-    }
-  }
-
-  void _cancelSearch() {
-    _searchController.clear();
-    _searchFocusNode.unfocus();
-    setState(() {
-      _isSearchActive = false;
-      _searchResults = [];
     });
   }
 
-  // ─────────────────────────────────────────────────────────────────
-  // Actions
-  // ─────────────────────────────────────────────────────────────────
-
-  String _getRelationshipStatus(String otherUid) {
-    if (_friends.any((f) => f.uid == otherUid) ||
-        _recentlyAccepted.contains(otherUid)) return 'friends';
-    if (_sentRequests.any((r) => r['toUid'] == otherUid) ||
-        _recentlySentTo.contains(otherUid)) return 'requested';
-    if (_receivedRequests.any((r) => r['fromUid'] == otherUid)) return 'received';
-    return 'none';
+  void _showSearchSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _buildSearchSheet(),
+    );
   }
 
-  Future<void> _sendRequest(String toUid) async {
-    HapticFeedback.lightImpact();
-    setState(() => _recentlySentTo.add(toUid));
-    try {
-      await _friendService.sendFriendRequest(
-          fromUid: widget.user.uid, toUid: toUid);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _recentlySentTo.remove(toUid));
-        _showSnack('Could not send request');
-      }
-    }
+  void _showProfilePreview(AppUser user) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _buildProfilePreview(user),
+    );
   }
 
-  Future<void> _acceptRequest(String requestId, String fromUid) async {
-    HapticFeedback.mediumImpact();
-    setState(() => _recentlyAccepted.add(fromUid));
-    try {
-      await _friendService.acceptFriendRequest(requestId);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _recentlyAccepted.remove(fromUid));
-        _showSnack('Could not accept request');
-      }
-    }
-  }
-
-  Future<void> _declineRequest(String requestId, String fromUid) async {
-    HapticFeedback.lightImpact();
-    setState(() => _recentlyDeclined.add(fromUid));
-    try {
-      await _friendService.cancelFriendRequest(requestId);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _recentlyDeclined.remove(fromUid));
-        _showSnack('Could not decline request');
-      }
-    }
-  }
-
-  Future<void> _cancelSentRequest(String requestId) async {
-    HapticFeedback.lightImpact();
-    try {
-      await _friendService.cancelFriendRequest(requestId);
-    } catch (_) {
-      if (mounted) _showSnack('Could not cancel request');
-    }
-  }
-
-  Future<void> _removeFriend(AppUser friend) async {
-    final confirmed = await _showRemoveFriendSheet(friend);
-    if (confirmed == true) {
-      HapticFeedback.mediumImpact();
-      try {
-        await _friendService.removeFriend(widget.user.uid, friend.uid);
-      } catch (_) {
-        if (mounted) _showSnack('Could not remove friend');
-      }
-    }
-  }
-
-  void _showSnack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      margin: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-    ));
-  }
-
-  // ─────────────────────────────────────────────────────────────────
-  // Helpers
-  // ─────────────────────────────────────────────────────────────────
-
-  String _getInitials(String name) {
-    if (name.isEmpty) return '?';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return parts[0][0].toUpperCase();
-  }
-
-  Color _getAvatarColor(String uid) =>
-      _avatarColors[uid.hashCode.abs() % _avatarColors.length];
-
-  int get _requestBadgeCount => _receivedRequests
-      .where((r) =>
-          !_recentlyAccepted.contains(r['fromUid']) &&
-          !_recentlyDeclined.contains(r['fromUid']))
-      .length;
-
-  // ─────────────────────────────────────────────────────────────────
-  // BUILD
-  // ─────────────────────────────────────────────────────────────────
+  int get _pendingRequestsCount => _receivedRequests.length;
 
   @override
   Widget build(BuildContext context) {
+    // Wait for TabController to initialize
+    if (_tabController == null) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final cardBg = Theme.of(context).cardColor;
-    final divider = isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
+    final secondaryTextColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 35),
+
+            // Top Bar
+            _buildTopBar(isDark, textColor, secondaryTextColor),
+
+            const SizedBox(height: 20),
+
+            // Tab Bar
+            _buildTabBar(isDark, textColor, secondaryTextColor),
+
             const SizedBox(height: 16),
 
-            // ── Title ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'Community',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: textColor,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Search ──
-            _buildSearchBar(isDark, cardBg, sub),
-
-            const SizedBox(height: 14),
-
-            // ── Tabs (hidden when searching) ──
-            if (!_isSearchActive) ...[
-              _buildUnderlineTabs(isDark, textColor, sub, divider),
-            ],
-
-            // ── Content ──
+            // Tab Content
             Expanded(
-              child: _isSearchActive
-                  ? _buildSearchContent(isDark, textColor, sub, cardBg)
-                  : _currentTab == 0
-                      ? _buildFriendsTab(isDark, textColor, sub, divider)
-                      : _buildRequestsTab(isDark, textColor, sub, divider),
+              child: TabBarView(
+                controller: _tabController!,
+                children: [
+                  _buildFriendsTab(isDark, textColor, secondaryTextColor),
+                  _buildRequestsTab(isDark, textColor, secondaryTextColor),
+                  _buildDiscoverTab(isDark, textColor, secondaryTextColor),
+                ],
+              ),
             ),
           ],
         ),
@@ -366,267 +223,233 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  SEARCH BAR  (matches the Home screen search)
-  // ═══════════════════════════════════════════════════════════════
-
-  Widget _buildSearchBar(bool isDark, Color cardBg, Color hint) {
+  // Top Bar with Title, Search Icon, and Requests Badge
+  Widget _buildTopBar(bool isDark, Color textColor, Color secondaryTextColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         children: [
-          Expanded(
+          Text(
+            'Community',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+            ),
+          ),
+          const Spacer(),
+          // Search Icon
+          GestureDetector(
+            onTap: _showSearchSheet,
             child: Container(
-              height: 50,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(25),
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                textInputAction: TextInputAction.search,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: isDark ? Colors.white : Colors.black,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Search by username...',
-                  hintStyle: TextStyle(
-                    color: isDark
-                        ? const Color(0xFF8B8B8B)
-                        : Colors.grey.shade500,
-                    fontSize: 15,
-                  ),
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: SvgPicture.asset(
-                      'assets/fi-rr-search.svg',
-                      width: 22,
-                      height: 22,
-                      colorFilter: ColorFilter.mode(
-                        _isSearchActive
-                            ? innGreen
-                            : (isDark
-                                ? const Color(0xFF8B8B8B)
-                                : Colors.grey.shade500),
-                        BlendMode.srcIn,
-                      ),
+              child: Icon(
+                Icons.search_rounded,
+                size: 22,
+                color: secondaryTextColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          // Requests Indicator
+          GestureDetector(
+            onTap: () {
+              _tabController?.animateTo(1);
+            },
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Stack(
+                children: [
+                  Center(
+                    child: Icon(
+                      Icons.notifications_rounded,
+                      size: 22,
+                      color: secondaryTextColor,
                     ),
                   ),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? GestureDetector(
-                          onTap: () => _searchController.clear(),
-                          child: Icon(Icons.close_rounded,
-                              size: 20,
-                              color: isDark
-                                  ? Colors.grey.shade500
-                                  : Colors.grey.shade400),
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                ),
+                  if (_pendingRequestsCount > 0)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFA0226),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            _pendingRequestsCount > 9
+                                ? '9+'
+                                : '$_pendingRequestsCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          if (_isSearchActive)
-            GestureDetector(
-              onTap: _cancelSearch,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 14),
-                child: Text(
-                  'Cancel',
-                  style: TextStyle(
-                    color: innGreen,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  UNDERLINE TABS
-  // ═══════════════════════════════════════════════════════════════
-
-  Widget _buildUnderlineTabs(
-      bool isDark, Color textColor, Color sub, Color divider) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
-            children: [
-              _tabLabel('Friends', 0, textColor, sub),
-              const SizedBox(width: 28),
-              _tabLabel(
-                _requestBadgeCount > 0
-                    ? 'Requests  $_requestBadgeCount'
-                    : 'Requests',
-                1,
-                textColor,
-                sub,
-              ),
-            ],
-          ),
+  // Custom Tab Bar
+  Widget _buildTabBar(bool isDark, Color textColor, Color secondaryTextColor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(12),
         ),
-        const SizedBox(height: 10),
-        Container(height: 0.5, color: divider),
-      ],
-    );
-  }
-
-  Widget _tabLabel(String text, int index, Color active, Color inactive) {
-    final selected = _currentTab == index;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _currentTab = index);
-      },
-      child: Column(
-        children: [
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? active : inactive,
-            ),
+        child: TabBar(
+          controller: _tabController!,
+          indicator: BoxDecoration(
+            color: innGreen,
+            borderRadius: BorderRadius.circular(10),
           ),
-          const SizedBox(height: 10),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 2,
-            width: selected ? text.length * 7.0 + 10 : 0,
-            decoration: BoxDecoration(
-              color: innGreen,
-              borderRadius: BorderRadius.circular(1),
-            ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          dividerColor: Colors.transparent,
+          labelColor: Colors.white,
+          unselectedLabelColor: secondaryTextColor,
+          labelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
           ),
-        ],
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+          tabs: const [
+            Tab(text: 'Friends'),
+            Tab(text: 'Requests'),
+            Tab(text: 'Discover'),
+          ],
+        ),
       ),
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  FRIENDS TAB
-  // ═══════════════════════════════════════════════════════════════
-
+  // Friends Tab
   Widget _buildFriendsTab(
-      bool isDark, Color textColor, Color sub, Color divider) {
-    final friends = _displayFriends;
+      bool isDark, Color textColor, Color secondaryTextColor) {
+    if (_friends.isEmpty) {
+      return _buildEmptyState(
+        icon: Icons.people_outline_rounded,
+        title: 'Start connecting with people',
+        buttonText: 'Discover People',
+        onPressed: () => _tabController?.animateTo(2),
+        isDark: isDark,
+        textColor: textColor,
+        secondaryTextColor: secondaryTextColor,
+      );
+    }
 
-    return ListView(
-      key: const ValueKey('friends_tab'),
-      padding: const EdgeInsets.only(bottom: 32),
-      physics: const BouncingScrollPhysics(),
-      children: [
-        const SizedBox(height: 18),
-
-        // ── Suggestions row ──
-        _buildSuggestionsRow(isDark, textColor, sub),
-
-        const SizedBox(height: 6),
-
-        // ── Friend list ──
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 10),
-          child: Text(
-            '${friends.length} friends',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: sub,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ),
-        ...List.generate(friends.length, (i) {
-          final f = friends[i];
-          return Column(
-            children: [
-              _buildFriendRow(f, isDark, textColor, sub),
-              if (i < friends.length - 1)
-                Padding(
-                  padding: const EdgeInsets.only(left: 82),
-                  child: Divider(height: 1, thickness: 0.5, color: divider),
-                ),
-            ],
-          );
-        }),
-      ],
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      itemCount: _friends.length,
+      itemBuilder: (context, index) {
+        final friend = _friends[index];
+        return _buildFriendCard(friend, isDark, textColor, secondaryTextColor);
+      },
     );
   }
 
-  Widget _buildFriendRow(
-      AppUser user, bool isDark, Color textColor, Color sub) {
-    final color = _getAvatarColor(user.uid);
-
-    return InkWell(
-      onTap: () => HapticFeedback.lightImpact(),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+  // Friend Card
+  Widget _buildFriendCard(
+      AppUser friend, bool isDark, Color textColor, Color secondaryTextColor) {
+    return GestureDetector(
+      onTap: () => _showProfilePreview(friend),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Row(
           children: [
-            // Avatar
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  _getInitials(user.name),
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+            // Profile Picture
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: innGreen,
+              child: Text(
+                friend.name[0].toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
             ),
             const SizedBox(width: 14),
-            // Info
+            // Name and Status
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    user.name,
+                    friend.name,
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                       color: textColor,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
-                    '@${user.username}',
-                    style: TextStyle(fontSize: 13, color: sub),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    'Last active 2h ago',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: secondaryTextColor,
+                    ),
                   ),
                 ],
               ),
             ),
-            // Trailing
-            GestureDetector(
-              onTap: () => _removeFriend(user),
-              child: Icon(
-                Icons.more_horiz,
-                size: 22,
-                color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+            // Three Dot Menu
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert_rounded, color: secondaryTextColor),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
+              onSelected: (value) {
+                if (value == 'remove') {
+                  _showRemoveFriendDialog(friend);
+                } else if (value == 'block') {
+                  _showBlockUserDialog(friend);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'remove',
+                  child: Text('Remove Friend'),
+                ),
+                const PopupMenuItem(
+                  value: 'block',
+                  child: Text('Block User'),
+                ),
+              ],
             ),
           ],
         ),
@@ -634,335 +457,89 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  SUGGESTIONS ROW  ("People you may know")
-  // ═══════════════════════════════════════════════════════════════
-
-  Widget _buildSuggestionsRow(bool isDark, Color textColor, Color sub) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  // Requests Tab
+  Widget _buildRequestsTab(
+      bool isDark, Color textColor, Color secondaryTextColor) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'Suggested for you',
+        // Incoming Requests Section
+        if (_receivedRequests.isNotEmpty) ...[
+          Text(
+            'Incoming Requests',
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
               color: textColor,
             ),
           ),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 188,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            itemCount: _mockSuggestions.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final s = _mockSuggestions[index];
-              final color = _getAvatarColor(s.uid);
-              final isSent = _recentlySentTo.contains(s.uid);
-
-              return Container(
-                width: 130,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF2B2B2B)
-                        : Colors.grey.shade200,
-                    width: 0.5,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          _getInitials(s.name),
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      s.name.split(' ').first,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '@${s.username}',
-                      style: TextStyle(fontSize: 11, color: sub),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 10),
-                    GestureDetector(
-                      onTap: isSent ? null : () => _sendRequest(s.uid),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSent ? Colors.transparent : innGreen,
-                          borderRadius: BorderRadius.circular(8),
-                          border: isSent
-                              ? Border.all(
-                                  color: isDark
-                                      ? Colors.grey.shade700
-                                      : Colors.grey.shade300,
-                                )
-                              : null,
-                        ),
-                        child: Text(
-                          isSent ? 'Sent' : 'Add',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: isSent ? sub : Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  REQUESTS TAB
-  // ═══════════════════════════════════════════════════════════════
-
-  Widget _buildRequestsTab(
-      bool isDark, Color textColor, Color sub, Color divider) {
-    final visibleReceived = _receivedRequests
-        .where((r) =>
-            !_recentlyAccepted.contains(r['fromUid']) &&
-            !_recentlyDeclined.contains(r['fromUid']))
-        .toList();
-    final cardBg = Theme.of(context).cardColor;
-
-    if (visibleReceived.isEmpty && _sentRequests.isEmpty) {
-      return Center(
-        key: const ValueKey('empty_req'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 48),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.person_add_alt_1_outlined,
-                  size: 56,
-                  color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-              const SizedBox(height: 16),
-              Text(
-                'No requests yet',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Requests sent to you and requests you\'ve sent will appear here.',
-                style: TextStyle(fontSize: 14, color: sub, height: 1.5),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ListView(
-      key: const ValueKey('req_list'),
-      padding: EdgeInsets.only(
-        top: 16,
-        bottom: 32,
-        left: MediaQuery.of(context).size.width > 360 ? 24 : 16,
-        right: MediaQuery.of(context).size.width > 360 ? 24 : 16,
-      ),
-      physics: const BouncingScrollPhysics(),
-      children: [
-        // ── Requests to you ──
-        if (visibleReceived.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Icon(Icons.inbox_rounded,
-                    size: 18, color: innGreen),
-                const SizedBox(width: 8),
-                Text(
-                  'Requests to you',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: innGreen.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${visibleReceived.length}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: innGreen,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ...visibleReceived.map((req) {
-            final uid = req['fromUid'] as String;
-            final user = _userCache[uid];
-            if (user == null) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _buildReceivedRequestCard(
-                user,
-                isDark,
-                textColor,
-                sub,
-                cardBg,
-                onAccept: () => _acceptRequest(req['id'] as String, uid),
-                onDecline: () => _declineRequest(req['id'] as String, uid),
-              ),
-            );
-          }),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          ..._receivedRequests.map((user) {
+            return _buildIncomingRequestCard(
+                user, isDark, textColor, secondaryTextColor);
+          }).toList(),
+          const SizedBox(height: 24),
         ],
-        // ── Sent by you ──
+
+        // Sent Requests Section
         if (_sentRequests.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Icon(Icons.send_rounded,
-                    size: 18, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                const SizedBox(width: 8),
-                Text(
-                  'Sent by you',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (isDark ? Colors.grey.shade700 : Colors.grey.shade200).withOpacity(0.8),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${_sentRequests.length}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: sub,
-                    ),
-                  ),
-                ),
-              ],
+          Text(
+            'Sent Requests',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: textColor,
             ),
           ),
-          ..._sentRequests.map((req) {
-            final uid = req['toUid'] as String;
-            final user = _userCache[uid];
-            if (user == null) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _buildSentRequestCard(
-                user,
-                isDark,
-                textColor,
-                sub,
-                cardBg,
-                onCancel: () => _cancelSentRequest(req['id'] as String),
-              ),
-            );
-          }),
+          const SizedBox(height: 12),
+          ..._sentRequests.map((user) {
+            return _buildSentRequestCard(
+                user, isDark, textColor, secondaryTextColor);
+          }).toList(),
         ],
+
+        // Empty State
+        if (_receivedRequests.isEmpty && _sentRequests.isEmpty)
+          _buildEmptyState(
+            icon: Icons.inbox_rounded,
+            title: 'No pending requests',
+            buttonText: null,
+            onPressed: null,
+            isDark: isDark,
+            textColor: textColor,
+            secondaryTextColor: secondaryTextColor,
+          ),
       ],
     );
   }
 
-  Widget _buildReceivedRequestCard(
-    AppUser user,
-    bool isDark,
-    Color textColor,
-    Color sub,
-    Color cardBg, {
-    required VoidCallback onAccept,
-    required VoidCallback onDecline,
-  }) {
+  // Incoming Request Card
+  Widget _buildIncomingRequestCard(
+      AppUser user, bool isDark, Color textColor, Color secondaryTextColor) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardBg,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
-          width: 0.5,
-        ),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: _getAvatarColor(user.uid),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    _getInitials(user.name),
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white),
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: innGreen,
+                child: Text(
+                  user.name[0].toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -970,18 +547,18 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     Text(
                       user.name,
                       style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: textColor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
-                      '@${user.username}',
-                      style: TextStyle(fontSize: 13, color: sub),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      '3 mutual friends',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: secondaryTextColor,
+                      ),
                     ),
                   ],
                 ),
@@ -992,48 +569,21 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: onAccept,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: innGreen,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Confirm',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white),
-                      ),
-                    ),
-                  ),
+                child: _buildActionButton(
+                  label: 'Accept',
+                  onTap: () => _acceptRequest(user.uid),
+                  backgroundColor: innGreen,
+                  textColor: Colors.white,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
-                child: GestureDetector(
-                  onTap: onDecline,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.grey.shade800
-                          : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text(
-                        'Delete',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: textColor),
-                      ),
-                    ),
-                  ),
+                child: _buildActionButton(
+                  label: 'Decline',
+                  onTap: () => _declineRequest(user.uid),
+                  backgroundColor:
+                      isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                  textColor: textColor,
                 ),
               ),
             ],
@@ -1043,44 +593,31 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     );
   }
 
+  // Sent Request Card
   Widget _buildSentRequestCard(
-    AppUser user,
-    bool isDark,
-    Color textColor,
-    Color sub,
-    Color cardBg, {
-    required VoidCallback onCancel,
-  }) {
+      AppUser user, bool isDark, Color textColor, Color secondaryTextColor) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardBg,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
-          width: 0.5,
-        ),
       ),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: _getAvatarColor(user.uid),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                _getInitials(user.name),
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white),
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: innGreen,
+            child: Text(
+              user.name[0].toUpperCase(),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1088,68 +625,30 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                 Text(
                   user.name,
                   style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: textColor),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '@${user.username}',
-                        style: TextStyle(fontSize: 13, color: sub),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: (isDark ? Colors.grey.shade700 : Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Pending',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: sub,
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  'Pending',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: secondaryTextColor,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: GestureDetector(
-              onTap: onCancel,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                      color: isDark
-                          ? Colors.grey.shade600
-                          : Colors.grey.shade400),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Text(
-                    'Cancel',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: sub),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+          TextButton(
+            onPressed: () => _cancelRequest(user.uid),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: secondaryTextColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -1158,94 +657,411 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  SEARCH RESULTS
-  // ═══════════════════════════════════════════════════════════════
-
-  Widget _buildSearchContent(
-      bool isDark, Color textColor, Color sub, Color cardBg) {
-    if (_isSearchLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.only(top: 48),
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(
-                strokeWidth: 2.5, color: innGreen),
+  // Discover Tab
+  Widget _buildDiscoverTab(
+      bool isDark, Color textColor, Color secondaryTextColor) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      children: [
+        // Suggested For You Section
+        Text(
+          '🔥 Suggested For You',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: textColor,
           ),
         ),
-      );
-    }
+        const SizedBox(height: 12),
+        ..._suggestedUsers.map((user) {
+          return _buildSuggestedUserCard(
+              user, isDark, textColor, secondaryTextColor);
+        }).toList(),
+        const SizedBox(height: 24),
 
-    if (_searchController.text.isEmpty) {
-      return Padding(
-        key: const ValueKey('search_hint'),
-        padding: const EdgeInsets.only(top: 64),
-        child: Center(
-          child: Text(
-            'Try searching for a username',
-            style: TextStyle(fontSize: 14, color: sub),
+        // Attending Same Plans Section
+        Text(
+          '👥 Attending Same Plans',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: textColor,
           ),
         ),
-      );
-    }
-
-    if (_searchResults.isEmpty) {
-      return Padding(
-        key: const ValueKey('no_res'),
-        padding: const EdgeInsets.only(top: 64),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.person_off_outlined,
-                  size: 40,
-                  color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-              const SizedBox(height: 12),
-              Text('No results for "${_searchController.text}"',
-                  style: TextStyle(fontSize: 14, color: sub)),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ListView.builder(
-      key: const ValueKey('search_res'),
-      padding: const EdgeInsets.only(top: 12, bottom: 32),
-      physics: const BouncingScrollPhysics(),
-      itemCount: _searchResults.length,
-      itemBuilder: (context, i) {
-        final user = _searchResults[i];
-        final status = _getRelationshipStatus(user.uid);
-        return _buildSearchRow(user, status, isDark, textColor, sub);
-      },
+        const SizedBox(height: 12),
+        ..._suggestedUsers.map((user) {
+          return _buildAttendingSamePlanCard(
+              user, isDark, textColor, secondaryTextColor);
+        }).toList(),
+      ],
     );
   }
 
-  Widget _buildSearchRow(
-      AppUser user, String status, bool isDark, Color textColor, Color sub) {
-    return InkWell(
-      onTap: () => HapticFeedback.lightImpact(),
+  // Suggested User Card
+  Widget _buildSuggestedUserCard(
+      AppUser user, bool isDark, Color textColor, Color secondaryTextColor) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: innGreen,
+            child: Text(
+              user.name[0].toUpperCase(),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.name,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    _buildInterestTag('Sports', isDark),
+                    _buildInterestTag('Food', isDark),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '5 mutual friends',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: secondaryTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildAddFriendButton(() => _sendFriendRequest(user.uid)),
+        ],
+      ),
+    );
+  }
+
+  // Attending Same Plan Card
+  Widget _buildAttendingSamePlanCard(
+      AppUser user, bool isDark, Color textColor, Color secondaryTextColor) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: innGreen,
+            child: Text(
+              user.name[0].toUpperCase(),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.name,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: innGreen.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'Beach Volleyball',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: innGreen,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildAddFriendButton(() => _sendFriendRequest(user.uid)),
+        ],
+      ),
+    );
+  }
+
+  // Interest Tag
+  Widget _buildInterestTag(String label, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+        ),
+      ),
+    );
+  }
+
+  // Add Friend Button
+  Widget _buildAddFriendButton(VoidCallback onTap) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: innGreen,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Text(
+          'Add',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Action Button (Accept/Decline)
+  Widget _buildActionButton({
+    required String label,
+    required VoidCallback onTap,
+    required Color backgroundColor,
+    required Color textColor,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Empty State
+  Widget _buildEmptyState({
+    required IconData icon,
+    required String title,
+    String? buttonText,
+    VoidCallback? onPressed,
+    required bool isDark,
+    required Color textColor,
+    required Color secondaryTextColor,
+  }) {
+    return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 80,
+              color: secondaryTextColor.withOpacity(0.5),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (buttonText != null && onPressed != null) ...[
+              const SizedBox(height: 24),
+              GestureDetector(
+                onTap: onPressed,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: innGreen,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    buttonText,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Search Sheet
+  Widget _buildSearchSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final secondaryTextColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.9,
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          // Handle
+          Container(
+            margin: const EdgeInsets.only(top: 12, bottom: 20),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          // Search Bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: TextField(
+              controller: _searchController,
+              autofocus: true,
+              onChanged: _performSearch,
+              decoration: InputDecoration(
+                hintText: 'Search by name or username',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: Theme.of(context).cardColor,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Search Results
+          Expanded(
+            child: _isSearchLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _searchResults.isEmpty
+                    ? Center(
+                        child: Text(
+                          _searchController.text.isEmpty
+                              ? 'Start typing to search'
+                              : 'No users found',
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        itemCount: _searchResults.length,
+                        itemBuilder: (context, index) {
+                          final user = _searchResults[index];
+                          return _buildSearchResultCard(
+                              user, isDark, textColor, secondaryTextColor);
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Search Result Card
+  Widget _buildSearchResultCard(
+      AppUser user, bool isDark, Color textColor, Color secondaryTextColor) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.pop(context);
+        _showProfilePreview(user);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Row(
           children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: _getAvatarColor(user.uid),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  _getInitials(user.name),
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white),
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: innGreen,
+              child: Text(
+                user.name[0].toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -1254,197 +1070,344 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(user.name,
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: textColor),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    user.name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text('@${user.username}',
-                      style: TextStyle(fontSize: 13, color: sub)),
+                  Text(
+                    '@${user.username}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '2 mutual friends',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: secondaryTextColor.withOpacity(0.7),
+                    ),
+                  ),
                 ],
               ),
             ),
-            _buildStatusButton(status, user.uid, isDark, textColor, sub),
+            _buildAddFriendButton(() => _sendFriendRequest(user.uid)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusButton(
-      String status, String uid, bool isDark, Color textColor, Color sub) {
-    switch (status) {
-      case 'friends':
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            border: Border.all(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text('Friends',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: sub)),
-        );
-      case 'requested':
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            border: Border.all(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text('Requested',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: sub)),
-        );
-      case 'received':
-        return GestureDetector(
-          onTap: () {
-            final req = _receivedRequests
-                .firstWhere((r) => r['fromUid'] == uid, orElse: () => {});
-            if (req.isNotEmpty) _acceptRequest(req['id'] as String, uid);
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+  // Profile Preview Bottom Sheet
+  Widget _buildProfilePreview(AppUser user) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final secondaryTextColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          // Handle
+          Container(
+            margin: const EdgeInsets.only(top: 12, bottom: 20),
+            width: 40,
+            height: 4,
             decoration: BoxDecoration(
-              color: innGreen,
-              borderRadius: BorderRadius.circular(8),
+              color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
             ),
-            child: const Text('Confirm',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
           ),
-        );
-      default:
-        return GestureDetector(
-          onTap: () => _sendRequest(uid),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-            decoration: BoxDecoration(
-              color: innGreen,
-              borderRadius: BorderRadius.circular(8),
+          // Profile Content
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                children: [
+                  // Large Profile Picture
+                  CircleAvatar(
+                    radius: 60,
+                    backgroundColor: innGreen,
+                    child: Text(
+                      user.name[0].toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Name
+                  Text(
+                    user.name,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // Username
+                  Text(
+                    '@${user.username}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Bio
+                  Text(
+                    'Coffee enthusiast ☕️ | Love outdoor adventures 🏔️ | Always up for new experiences',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: textColor,
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  // Interests Tags
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      _buildInterestTag('Sports', isDark),
+                      _buildInterestTag('Food', isDark),
+                      _buildInterestTag('Travel', isDark),
+                      _buildInterestTag('Music', isDark),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  // Stats
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildStatItem(
+                          '15', 'Plans', textColor, secondaryTextColor),
+                      Container(
+                        width: 1,
+                        height: 40,
+                        margin: const EdgeInsets.symmetric(horizontal: 24),
+                        color: isDark
+                            ? Colors.grey.shade800
+                            : Colors.grey.shade300,
+                      ),
+                      _buildStatItem(
+                          '5', 'Mutual Friends', textColor, secondaryTextColor),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  // Action Buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.pop(context);
+                            _sendFriendRequest(user.uid);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: innGreen,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Center(
+                              child: Text(
+                                'Add Friend',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      GestureDetector(
+                        onTap: () {
+                          _showBlockUserDialog(user);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.block_rounded,
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            child: const Text('Add',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
           ),
-        );
-    }
+        ],
+      ),
+    );
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  REMOVE FRIEND SHEET
-  // ═══════════════════════════════════════════════════════════════
+  // Stat Item for Profile Preview
+  Widget _buildStatItem(
+      String value, String label, Color textColor, Color secondaryTextColor) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: textColor,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: secondaryTextColor,
+          ),
+        ),
+      ],
+    );
+  }
 
-  Future<bool?> _showRemoveFriendSheet(AppUser friend) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return showModalBottomSheet<bool>(
+  // Dialog Methods
+  void _showRemoveFriendDialog(AppUser user) {
+    showDialog(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 24,
-          bottom: MediaQuery.of(ctx).padding.bottom + 24,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: _getAvatarColor(friend.uid),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  _getInitials(friend.name),
-                  style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Remove ${friend.name}?',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(ctx).textTheme.bodyLarge?.color)),
-            const SizedBox(height: 6),
-            Text(
-              'They won\'t be notified. You can\nadd them back anytime.',
-              style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                  height: 1.4),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            GestureDetector(
-              onTap: () => Navigator.of(ctx).pop(true),
-              child: Container(
-                width: double.infinity,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEB4D3D),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                  child: Text('Remove',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () => Navigator.of(ctx).pop(false),
-              child: Container(
-                width: double.infinity,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: Theme.of(ctx).cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Text('Cancel',
-                      style: TextStyle(
-                          color: Theme.of(ctx).textTheme.bodyLarge?.color,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ),
-          ],
-        ),
+      builder: (context) => AlertDialog(
+        title: const Text('Remove Friend'),
+        content: Text('Are you sure you want to remove ${user.name}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _removeFriend(user.uid);
+            },
+            child: const Text('Remove', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
+    );
+  }
+
+  void _showBlockUserDialog(AppUser user) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Block User'),
+        content: Text('Are you sure you want to block ${user.name}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(context); // Close profile preview if open
+              _blockUser(user.uid);
+            },
+            child: const Text('Block', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Action Methods (Mock data only - Frontend implementation)
+  void _acceptRequest(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      final request = _receivedRequests.firstWhere((r) => r.uid == userId);
+      _friends.add(request);
+      _receivedRequests.removeWhere((r) => r.uid == userId);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Friend request accepted')),
+    );
+  }
+
+  void _declineRequest(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _receivedRequests.removeWhere((r) => r.uid == userId);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Friend request declined')),
+    );
+  }
+
+  void _cancelRequest(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _sentRequests.removeWhere((r) => r.uid == userId);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Friend request cancelled')),
+    );
+  }
+
+  void _sendFriendRequest(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      final user = _suggestedUsers.firstWhere((u) => u.uid == userId,
+          orElse: () => _searchResults.firstWhere((u) => u.uid == userId));
+      if (!_sentRequests.any((r) => r.uid == userId)) {
+        _sentRequests.add(user);
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Friend request sent')),
+    );
+  }
+
+  void _removeFriend(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _friends.removeWhere((friend) => friend.uid == userId);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Friend removed')),
+    );
+  }
+
+  void _blockUser(String userId) {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _friends.removeWhere((friend) => friend.uid == userId);
+      _receivedRequests.removeWhere((r) => r.uid == userId);
+      _sentRequests.removeWhere((r) => r.uid == userId);
+      _suggestedUsers.removeWhere((u) => u.uid == userId);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('User blocked')),
     );
   }
 }
