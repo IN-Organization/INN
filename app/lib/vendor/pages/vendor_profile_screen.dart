@@ -1,22 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/vendor/pages/vendor_revenue_screen.dart';
-
-/// Sample/placeholder data when not stored on vendor yet.
-const String _sampleDescription =
-    'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
-const String _sampleDefaultCapacity = '50 guests';
+import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
 
 class VendorProfileScreen extends StatelessWidget {
   final AppUser vendor;
   final VoidCallback onLogout;
+  final void Function(AppUser updatedVendor)? onVendorUpdated;
 
   const VendorProfileScreen({
     Key? key,
     required this.vendor,
     required this.onLogout,
+    this.onVendorUpdated,
   }) : super(key: key);
+
+  static String _timeToDisplay(String? time) {
+    if (time == null || time.isEmpty) return '--';
+    final parts = time.split(':');
+    if (parts.length < 2) return time;
+    final h = int.tryParse(parts[0]) ?? 0;
+    final m = int.tryParse(parts[1]) ?? 0;
+    final hour12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+    final period = h < 12 ? 'AM' : 'PM';
+    return '$hour12:${m.toString().padLeft(2, '0')} $period';
+  }
 
   String _initials() {
     final name = vendor.vendorDisplayName;
@@ -26,6 +35,27 @@ class VendorProfileScreen extends StatelessWidget {
     }
     if (name.length >= 2) return name.substring(0, 2).toUpperCase();
     return name.isNotEmpty ? name[0].toUpperCase() : 'V';
+  }
+
+  Widget _buildAddPhotoPlaceholder() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade300, width: 1.5, style: BorderStyle.solid),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_photo_alternate_outlined, size: 36, color: Colors.grey.shade400),
+          const SizedBox(height: 6),
+          Text(
+            'Add photo',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -54,15 +84,22 @@ class VendorProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final businessName = vendor.vendorDisplayName;
-    final description = _sampleDescription;
+    final description = (vendor.description != null && vendor.description!.isNotEmpty)
+        ? vendor.description!
+        : 'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
     final phone = vendor.phoneNumber.isNotEmpty
         ? vendor.phoneNumber
         : '+1 (555) 123-4567';
-    final email = vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
-    final address =
-        (vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty)
-            ? vendor.businessAddress!
-            : '123 Main Street, Downtown';
+    final email =
+        vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
+    final address = (vendor.businessAddress != null &&
+            vendor.businessAddress!.isNotEmpty)
+        ? vendor.businessAddress!
+        : '123 Main Street, Downtown';
+    final hoursMap = vendor.effectiveOperatingHours;
+    final defaultCapacity = vendor.defaultCapacity != null
+        ? '${vendor.defaultCapacity} guests'
+        : '50 guests';
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -75,12 +112,30 @@ class VendorProfileScreen extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // Cover block (no border radius)
-                  Container(
-                    width: double.infinity,
-                    height: 140,
-                    decoration: const BoxDecoration(
-                      color: innGreen,
+                  // Cover block (editable: tap camera to open edit)
+                  GestureDetector(
+                    onTap: onVendorUpdated != null
+                        ? () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => VendorProfileEditScreen(
+                                  vendor: vendor,
+                                  onSaved: onVendorUpdated!,
+                                ),
+                              ),
+                            )
+                        : null,
+                    child: Container(
+                      width: double.infinity,
+                      height: 140,
+                      decoration: BoxDecoration(
+                        color: innGreen,
+                        image: vendor.coverPhotoUrl != null && vendor.coverPhotoUrl!.isNotEmpty
+                            ? DecorationImage(
+                                image: NetworkImage(vendor.coverPhotoUrl!),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
                     ),
                   ),
                   // Profile area overlapping cover
@@ -89,50 +144,93 @@ class VendorProfileScreen extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        // Rounded-square logo with initials
+                        // Profile/logo (editable: tap camera to open edit)
                         Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            Container(
-                              width: 88,
-                              height: 88,
-                              decoration: BoxDecoration(
-                                color: innGreen,
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.12),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Text(
-                                  _initials(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                            GestureDetector(
+                              onTap: onVendorUpdated != null
+                                  ? () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => VendorProfileEditScreen(
+                                            vendor: vendor,
+                                            onSaved: onVendorUpdated!,
+                                          ),
+                                        ),
+                                      )
+                                  : null,
+                              child: Container(
+                                width: 88,
+                                height: 88,
+                                decoration: BoxDecoration(
+                                  color: innGreen,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.12),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
                                 ),
+                                child: vendor.profilePhotoUrl != null && vendor.profilePhotoUrl!.isNotEmpty
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: Image.network(
+                                          vendor.profilePhotoUrl!,
+                                          fit: BoxFit.cover,
+                                          width: 88,
+                                          height: 88,
+                                          errorBuilder: (_, __, ___) => Center(
+                                            child: Text(
+                                              _initials(),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 32,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: Text(
+                                          _initials(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 32,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
                               ),
                             ),
                             Positioned(
                               right: -4,
                               bottom: -4,
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: innGreen,
-                                  shape: BoxShape.circle,
-                                  border:
-                                      Border.all(color: Colors.white, width: 2),
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt_rounded,
-                                  color: Colors.white,
-                                  size: 16,
+                              child: GestureDetector(
+                                onTap: onVendorUpdated != null
+                                    ? () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => VendorProfileEditScreen(
+                                              vendor: vendor,
+                                              onSaved: onVendorUpdated!,
+                                            ),
+                                          ),
+                                        )
+                                    : null,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: innGreen,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
                                 ),
                               ),
                             ),
@@ -177,12 +275,19 @@ class VendorProfileScreen extends StatelessWidget {
                               elevation: 2,
                               shadowColor: Colors.black.withOpacity(0.15),
                               child: InkWell(
-                                onTap: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                          content: Text(
-                                              'Change cover – coming soon')));
-                                },
+                                onTap: onVendorUpdated != null
+                                    ? () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => VendorProfileEditScreen(
+                                              vendor: vendor,
+                                              onSaved: onVendorUpdated!,
+                                            ),
+                                          ),
+                                        )
+                                    : () {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(content: Text('Edit profile to change cover')));
+                                      },
                                 customBorder: const CircleBorder(),
                                 child: Container(
                                   width: 36,
@@ -201,12 +306,22 @@ class VendorProfileScreen extends StatelessWidget {
                               color: Colors.grey.shade200,
                               borderRadius: BorderRadius.circular(10),
                               child: InkWell(
-                                onTap: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                          content: Text(
-                                              'Edit profile – coming soon')));
-                                },
+                                onTap: onVendorUpdated == null
+                                    ? () {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                                content: Text('Edit profile – coming soon')));
+                                      }
+                                    : () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => VendorProfileEditScreen(
+                                              vendor: vendor,
+                                              onSaved: onVendorUpdated!,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                 borderRadius: BorderRadius.circular(10),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -276,12 +391,116 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: SizedBox(height: 24)),
-            // Capacity per time slot card
+            // Place photos (always 4 slots; fixed height to avoid overflow)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _ProfileCard(
-                  title: 'Capacity per time slot',
+                  title: 'Photos',
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const spacing = 10.0;
+                      const rowCount = 2;
+                      final cellWidth = (constraints.maxWidth - spacing) / 2;
+                      final cellHeight = 130.0;
+                      final gridHeight = rowCount * cellHeight + spacing;
+                      final ratio = cellWidth / cellHeight;
+                      return SizedBox(
+                        height: gridHeight,
+                        child: GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: spacing,
+                          crossAxisSpacing: spacing,
+                          childAspectRatio: ratio,
+                          children: List.generate(4, (i) {
+                            final urls = vendor.placePhotoUrls ?? [];
+                            final url = i < urls.length ? urls[i] : null;
+                            final hasPhoto = url != null && url.isNotEmpty;
+                            return GestureDetector(
+                              onTap: onVendorUpdated != null
+                                  ? () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => VendorProfileEditScreen(
+                                            vendor: vendor,
+                                            onSaved: onVendorUpdated!,
+                                          ),
+                                        ),
+                                      )
+                                  : null,
+                              child: hasPhoto
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.network(
+                                        url,
+                                        fit: BoxFit.cover,
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        errorBuilder: (_, __, ___) => _buildAddPhotoPlaceholder(),
+                                      ),
+                                    )
+                                  : _buildAddPhotoPlaceholder(),
+                            );
+                          }),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: 24)),
+            // Operating Hours card
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ProfileCard(
+                  title: 'Operating Hours',
+                  child: Column(
+                    children: [
+                      for (final day in kWeekdayKeys) ...[
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 88,
+                              child: Text(
+                                kWeekdayLabels[day]!,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade800,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                hoursMap[day]!.isOpen
+                                    ? '${_timeToDisplay(hoursMap[day]!.openTime)} – ${_timeToDisplay(hoursMap[day]!.closeTime)}'
+                                    : 'Closed',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: hoursMap[day]!.isOpen ? Colors.grey.shade800 : Colors.grey.shade600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (day != kWeekdayKeys.last)
+                          Divider(height: 20, color: Colors.grey.shade300.withOpacity(0.6)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: 24)),
+            // Default Settings card
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ProfileCard(
+                  title: 'Default Settings',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -295,7 +514,7 @@ class VendorProfileScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _sampleDefaultCapacity,
+                        defaultCapacity,
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade800,

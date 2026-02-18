@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/operating_hours.dart';
 
 class AuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -312,6 +313,41 @@ class AuthService {
       }
     } catch (e) {
       throw Exception('Profile update error: $e');
+    }
+  }
+
+  /// Update vendor profile (business info + operating hours + photos + phone).
+  Future<void> updateVendorProfile({
+    required String uid,
+    String? businessName,
+    String? businessAddress,
+    String? description,
+    int? defaultCapacity,
+    String? phoneNumber,
+    String? coverPhotoUrl,
+    String? profilePhotoUrl,
+    List<String>? placePhotoUrls,
+    Map<String, DayHours>? operatingHours,
+  }) async {
+    try {
+      final Map<String, dynamic> updateData = {};
+      if (businessName != null) updateData['businessName'] = businessName;
+      if (businessAddress != null) updateData['businessAddress'] = businessAddress;
+      if (description != null) updateData['description'] = description;
+      if (defaultCapacity != null) updateData['defaultCapacity'] = defaultCapacity;
+      if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
+      if (coverPhotoUrl != null) updateData['coverPhotoUrl'] = coverPhotoUrl;
+      if (profilePhotoUrl != null) updateData['profilePhotoUrl'] = profilePhotoUrl;
+      if (placePhotoUrls != null) updateData['placePhotoUrls'] = placePhotoUrls;
+      if (operatingHours != null) {
+        updateData['operatingHours'] = operatingHours.map((k, v) => MapEntry(k, v.toMap()));
+      }
+
+      if (updateData.isNotEmpty) {
+        await _firestore.collection('users').doc(uid).update(updateData);
+      }
+    } catch (e) {
+      throw Exception('Vendor profile update error: $e');
     }
   }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "620885067595",
+    "project_id": "inn-project-74005",
+    "storage_bucket": "inn-project-74005.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:620885067595:android:eba4c7f3074d18d5b6cace",
+        "android_client_info": {
+          "package_name": "com.example.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJmbgY9GELQxXRkX7UC8WNp5ysmyS8emg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

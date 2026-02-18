@@ -18,6 +18,19 @@ class VendorHomeScreen extends StatefulWidget {
 class _VendorHomeScreenState extends State<VendorHomeScreen> {
   int _currentIndex = 0;
   final AuthService _authService = AuthService();
+  late AppUser _vendor;
+
+  @override
+  void initState() {
+    super.initState();
+    _vendor = widget.vendor;
+  }
+
+  @override
+  void didUpdateWidget(covariant VendorHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.vendor.uid != oldWidget.vendor.uid) _vendor = widget.vendor;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +38,9 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
       _VendorHomeTab(vendor: widget.vendor),
       _ScanTab(vendor: widget.vendor),
       VendorProfileScreen(
-        vendor: widget.vendor,
+        vendor: _vendor,
         onLogout: () => _authService.signOut(),
+        onVendorUpdated: (updated) => setState(() => _vendor = updated),
       ),
     ];
 
@@ -101,6 +115,7 @@ class _NavItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
