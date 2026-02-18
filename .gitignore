@@ -1,6 +1,17 @@
-# Flutter/Dart generated files
+# Flutter / Dart
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/pubspec.lock
+.dart_tool/
+*.iml
+
+# Flutter generated (ephemeral)
 app/ios/Flutter/Generated.xcconfig
 app/ios/Flutter/flutter_export_environment.sh
+app/ios/Flutter/ephemeral/
 app/ios/Runner/GeneratedPluginRegistrant.*
 app/macos/Flutter/GeneratedPluginRegistrant.swift
 app/macos/Flutter/ephemeral/
@@ -9,44 +20,69 @@ app/linux/flutter/generated_plugins.cmake
 app/windows/flutter/generated_plugin_registrant.*
 app/windows/flutter/generated_plugins.cmake
 
-# Build directories
-app/build/
-app/.dart_tool/
-app/.flutter-plugins
-app/.flutter-plugins-dependencies
-app/.pub-cache/
-app/.pub/
-build/
-.dart_tool/
+# Android
+app/android/app/debug/
+app/android/app/profile/
+app/android/app/release/
+app/android/.gradle/
+app/android/local.properties
+app/android/**/GeneratedPluginRegistrant.java
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# iOS / macOS
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/Flutter.podspec
+**/Podfile.lock
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.moved-aside
+*.hmap
+*.ipa
 
 # IDE
-app/.idea/
-app/*.iml
-*.iml
-.vscode/
 .idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
 
-# Misc
-app/.DS_Store
-app/.metadata
-.DS_Store
-
-# Pubspec lock file
-pubspec.lock
-
-# Environment variables
+# Env / secrets
 .env
 .env.*
 !.env.example
+.env.local
+.env.*.local
 
-# Firebase generated files
-google-services.json
-GoogleService-Info.plist
+# Firebase (generated config – keep out of repo if it has secrets)
+# Uncomment if you don’t commit these:
+# app/android/app/google-services.json
+# app/ios/Runner/GoogleService-Info.plist
 
 # OS
 .DS_Store
-thumbs.db
+Thumbs.db
+*.swp
+*.swo
+*~
 
-# Project-specific
-.env.local
-.env.*.local
+# Logs / misc
+*.log
+app/.metadata
+app/.pub-cache/
+app/.pub/
+
+# Symbolication / obfuscation
+app.*.symbols
+app.*.map.json

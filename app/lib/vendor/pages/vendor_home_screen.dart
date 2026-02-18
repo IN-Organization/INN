@@ -18,16 +18,30 @@ class VendorHomeScreen extends StatefulWidget {
 class _VendorHomeScreenState extends State<VendorHomeScreen> {
   int _currentIndex = 0;
   final AuthService _authService = AuthService();
+  late AppUser _vendor;
+
+  @override
+  void initState() {
+    super.initState();
+    _vendor = widget.vendor;
+  }
+
+  @override
+  void didUpdateWidget(covariant VendorHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.vendor.uid != oldWidget.vendor.uid) _vendor = widget.vendor;
+  }
 
   @override
   Widget build(BuildContext context) {
     final List<Widget> tabs = [
-      _VendorHomeTab(vendor: widget.vendor),
-      VendorScheduleScreen(vendor: widget.vendor),
-      VendorRevenueScreen(vendor: widget.vendor),
+      _VendorHomeTab(vendor: _vendor),
+      VendorScheduleScreen(vendor: _vendor),
+      VendorRevenueScreen(vendor: _vendor),
       VendorProfileScreen(
-        vendor: widget.vendor,
+        vendor: _vendor,
         onLogout: () => _authService.signOut(),
+        onVendorUpdated: (updated) => setState(() => _vendor = updated),
       ),
     ];
 
@@ -112,35 +126,15 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
             ),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isSelected: _currentIndex == 0,
-                    onTap: () => setState(() => _currentIndex = 0),
-                  ),
-                  _NavItem(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Schedule',
-                    isSelected: _currentIndex == 1,
-                    onTap: () => setState(() => _currentIndex = 1),
-                  ),
+                  Expanded(child: _NavItem(icon: Icons.home_rounded, label: 'Home', isSelected: _currentIndex == 0, onTap: () => setState(() => _currentIndex = 0))),
+                  Expanded(child: _NavItem(icon: Icons.calendar_today_rounded, label: 'Schedule', isSelected: _currentIndex == 1, onTap: () => setState(() => _currentIndex = 1))),
                   SizedBox(width: qrButtonSize, height: qrButtonSize),
-                  _NavItem(
-                    icon: Icons.attach_money_rounded,
-                    label: 'Revenue',
-                    isSelected: _currentIndex == 2,
-                    onTap: () => setState(() => _currentIndex = 2),
-                  ),
-                  _NavItem(
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
-                    isSelected: _currentIndex == 3,
-                    onTap: () => setState(() => _currentIndex = 3),
-                  ),
+                  Expanded(child: _NavItem(icon: Icons.attach_money_rounded, label: 'Revenue', isSelected: _currentIndex == 2, onTap: () => setState(() => _currentIndex = 2))),
+                  Expanded(child: _NavItem(icon: Icons.person_rounded, label: 'Profile', isSelected: _currentIndex == 3, onTap: () => setState(() => _currentIndex = 3))),
                 ],
               ),
             ),
@@ -188,22 +182,22 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 24,
-              color: isSelected ? innGreen : Colors.grey.shade600,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? innGreen : Colors.grey.shade600,
+            Icon(icon, size: 22, color: isSelected ? innGreen : Colors.grey.shade600),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? innGreen : Colors.grey.shade600,
+                ),
               ),
             ),
           ],
