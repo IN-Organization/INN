@@ -3,6 +3,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
+import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 
 class VendorProfileScreen extends StatelessWidget {
   final AppUser vendor;
