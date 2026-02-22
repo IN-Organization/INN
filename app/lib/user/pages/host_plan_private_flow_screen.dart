@@ -6,6 +6,55 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 
+/// Display names for mock friend UIDs (used in invite checklist when user doc is not in Firestore).
+const Map<String, String> _mockFriendDisplayNames = {
+  'MOCK_FRIEND_1': 'Alex',
+  'MOCK_FRIEND_2': 'Sam',
+  'MOCK_FRIEND_3': 'Jordan',
+  'MOCK_FRIEND_4': 'Taylor',
+};
+
+/// Mock friends shown in "Select friends" for testing private plan invites.
+/// Only used in the UI; no backend seed. Remove or replace with real data later.
+List<AppUser> get _mockFriendsForInvite => [
+  AppUser(
+    uid: 'MOCK_FRIEND_1',
+    name: 'Alex',
+    username: 'alex',
+    email: 'alex@example.com',
+    phoneNumber: '',
+    userType: 'user',
+    createdAt: DateTime.now().subtract(const Duration(days: 30)),
+  ),
+  AppUser(
+    uid: 'MOCK_FRIEND_2',
+    name: 'Sam',
+    username: 'sam',
+    email: 'sam@example.com',
+    phoneNumber: '',
+    userType: 'user',
+    createdAt: DateTime.now().subtract(const Duration(days: 25)),
+  ),
+  AppUser(
+    uid: 'MOCK_FRIEND_3',
+    name: 'Jordan',
+    username: 'jordan',
+    email: 'jordan@example.com',
+    phoneNumber: '',
+    userType: 'user',
+    createdAt: DateTime.now().subtract(const Duration(days: 14)),
+  ),
+  AppUser(
+    uid: 'MOCK_FRIEND_4',
+    name: 'Taylor',
+    username: 'taylor',
+    email: 'taylor@example.com',
+    phoneNumber: '',
+    userType: 'user',
+    createdAt: DateTime.now().subtract(const Duration(days: 7)),
+  ),
+];
+
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
   final PlanTemplate template;
@@ -45,6 +94,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       for (final uid in uids) {
         final u = await _friendService.getUserByUid(uid);
         if (u != null) list.add(u);
+      }
+      // Merge mock friends for testing so you can try "invite friends" without real friends
+      for (final m in _mockFriendsForInvite) {
+        if (!list.any((f) => f.uid == m.uid)) list.add(m);
       }
       if (mounted)
         setState(() {
@@ -554,8 +607,10 @@ class _InviteTile extends StatelessWidget {
       future: friendService.getUserByUid(invite.inviteeUid),
       builder: (context, snap) {
         final u = snap.data;
-        final name = u?.name ?? 'Unknown';
-        final username = u?.username ?? '';
+        final name = u?.name ??
+            _mockFriendDisplayNames[invite.inviteeUid] ??
+            'Unknown';
+        final username = u?.username ?? _mockFriendDisplayNames[invite.inviteeUid]?.toLowerCase() ?? '';
         final status = invite.status;
         Color statusColor;
         String statusText;

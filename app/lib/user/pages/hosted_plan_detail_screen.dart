@@ -115,7 +115,8 @@ class HostedPlanDetailScreen extends StatelessWidget {
                 const SizedBox(height: 24),
                 Divider(
                   height: 1,
-                  color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
+                  color:
+                      isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -277,10 +278,8 @@ class _PublicParticipantsList extends StatelessWidget {
           );
         }
         final requests = snap.data!;
-        final pending =
-            requests.where((r) => r.status == 'pending').toList();
-        final approved =
-            requests.where((r) => r.status == 'approved').toList();
+        final pending = requests.where((r) => r.status == 'pending').toList();
+        final approved = requests.where((r) => r.status == 'approved').toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,10 +495,12 @@ class _PrivateParticipantsList extends StatelessWidget {
                 labelColor = innGreen;
               } else if (inv.status == 'declined') {
                 label = 'Out';
-                labelColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+                labelColor =
+                    isDark ? Colors.grey.shade500 : Colors.grey.shade600;
               } else {
                 label = 'Pending';
-                labelColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+                labelColor =
+                    isDark ? Colors.grey.shade500 : Colors.grey.shade600;
               }
               return _UserTile(
                 uid: inv.inviteeUid,
@@ -588,7 +589,8 @@ class _UserTile extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: labelColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),

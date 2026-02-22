@@ -21,10 +21,12 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final cardBg = Theme.of(context).cardColor;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final dividerColor = isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
+    final dividerColor =
+        isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
 
     return ProfileScaffold(
       title: 'Settings',

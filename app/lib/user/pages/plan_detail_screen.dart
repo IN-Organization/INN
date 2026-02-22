@@ -80,7 +80,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'The Olive Garden Lounge',
           description:
               'Arrive and meet the group at the lounge entrance. Complimentary welcome drinks will be served.',
-          imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400',
         ),
         _Activity(
           name: 'Sunset Viewing',
@@ -89,7 +90,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Skyline Terrace, 12th Floor',
           description:
               'Head to the open-air terrace for golden hour views over the city skyline.',
-          imageUrl: 'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=400',
         ),
         _Activity(
           name: 'Dinner',
@@ -98,7 +100,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Nara Restaurant',
           description:
               'Three-course set menu with vegetarian and dietary options available. Drinks not included.',
-          imageUrl: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400',
         ),
         _Activity(
           name: 'Wrap Up & Socials',
@@ -107,7 +110,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Nara Lounge Area',
           description:
               'Wind down with dessert and coffee. Exchange contacts and plan your next outing.',
-          imageUrl: 'https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400',
         ),
       ];
     } else if (lower.contains('padel') || lower.contains('brunch')) {
@@ -119,7 +123,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Urban Padel Club',
           description:
               'Quick warm-up session and team formation. All skill levels welcome, equipment provided.',
-          imageUrl: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=400',
         ),
         _Activity(
           name: 'Padel Matches',
@@ -128,7 +133,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Courts 3 & 4, Urban Padel Club',
           description:
               'Round-robin format so everyone plays. Water and towels provided courtside.',
-          imageUrl: 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
         ),
         _Activity(
           name: 'Brunch',
@@ -137,7 +143,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'The Hamptons Cafe',
           description:
               'Laid-back brunch spread with avocado toast, fresh juices, and more. Dine-in seating reserved.',
-          imageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400',
         ),
       ];
     } else {
@@ -149,7 +156,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Al Barsha Sports Complex',
           description:
               'Check in at the front desk, pick up your jersey, and get warmed up on the pitch.',
-          imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?w=400',
         ),
         _Activity(
           name: 'Friendly Match',
@@ -158,7 +166,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Pitch 2, Al Barsha Sports Complex',
           description:
               'Two 30-minute halves with a short break. Mixed ability teams, referee provided.',
-          imageUrl: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400',
         ),
         _Activity(
           name: 'Street Food Tour',
@@ -167,7 +176,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: '2nd December Street',
           description:
               'Walk through the local food stalls and try shawarma, manakish, and fresh juices from three vendors.',
-          imageUrl: 'https://images.unsplash.com/photo-1504544750208-dc0358e63f7f?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1504544750208-dc0358e63f7f?w=400',
         ),
         _Activity(
           name: 'Chai & Chill',
@@ -176,7 +186,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           location: 'Karak House',
           description:
               'End the night with traditional karak chai and casual conversation.',
-          imageUrl: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=400',
+          imageUrl:
+              'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=400',
         ),
       ];
     }
@@ -187,8 +198,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final secondaryColor =
-        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final screenWidth = MediaQuery.of(context).size.width;
     final imageHeight = (screenWidth * 0.7).clamp(250.0, 400.0);
 
@@ -317,15 +327,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 44),
 
                         // Tags
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children: widget.tags
-                              .map((t) => _Tag(label: t))
-                              .toList(),
+                          children:
+                              widget.tags.map((t) => _Tag(label: t)).toList(),
                         ),
                         const SizedBox(height: 14),
 
@@ -351,8 +360,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                                     ? const Color(0xFF2A2A2A)
                                     : Colors.grey.shade200,
                                 child: Icon(Icons.person,
-                                    size: 18,
-                                    color: secondaryColor),
+                                    size: 18, color: secondaryColor),
                               ),
                               const SizedBox(width: 8),
                               Text(
@@ -452,8 +460,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 
                         // Bottom padding for the sticky bar
                         SizedBox(
-                          height: 100 +
-                              MediaQuery.of(context).padding.bottom,
+                          height: 100 + MediaQuery.of(context).padding.bottom,
                         ),
                       ],
                     ),
@@ -991,7 +998,8 @@ class _ActivityCard extends StatelessWidget {
                               ),
                               // Large image
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 12, 14, 0),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
                                   child: AspectRatio(
@@ -1014,7 +1022,8 @@ class _ActivityCard extends StatelessWidget {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 10, 14, 14),
                                 child: Text(
                                   activity.description,
                                   style: TextStyle(

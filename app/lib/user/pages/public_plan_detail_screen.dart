@@ -67,9 +67,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
               final isPending = myRequest?.status == 'pending';
               final canJoin = !isHost && !isApproved && !isPending;
 
-              final horizontalPadding = MediaQuery.of(context).size.width > 360
-                  ? 24.0
-                  : 16.0;
+              final horizontalPadding =
+                  MediaQuery.of(context).size.width > 360 ? 24.0 : 16.0;
               return SingleChildScrollView(
                 padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                 child: Column(
@@ -155,7 +154,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                       textColor: textColor,
                       isDark: isDark,
                     ),
-                    SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
+                    SizedBox(
+                        height: MediaQuery.of(context).padding.bottom + 24),
                   ],
                 ),
               );
@@ -385,7 +385,8 @@ class _WhoIsInList extends StatelessWidget {
         }
         final requests = snap.data!;
         final approved = requests.where((r) => r.status == 'approved').toList();
-        final participantUids = [hostUid] + approved.map((r) => r.requesterUid).toList();
+        final participantUids =
+            [hostUid] + approved.map((r) => r.requesterUid).toList();
 
         if (participantUids.isEmpty) {
           return Padding(
@@ -404,7 +405,9 @@ class _WhoIsInList extends StatelessWidget {
               uid: uid,
               friendService: friendService,
               label: isHost ? 'Host' : 'In',
-              labelColor: isHost ? innGreen : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              labelColor: isHost
+                  ? innGreen
+                  : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
               isDark: isDark,
               textColor: textColor,
               sub: sub,
@@ -486,7 +489,8 @@ class _ParticipantTile extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: labelColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
