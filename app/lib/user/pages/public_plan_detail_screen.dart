@@ -109,15 +109,6 @@ class PublicPlanDetailScreen extends StatelessWidget {
                             .toList(),
                       ),
                     const SizedBox(height: 16),
-                    Text(
-                      template.description,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: sub,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
                     Divider(
                       height: 1,
                       color: isDark
