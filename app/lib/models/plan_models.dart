@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 /// Snapshot of plan info when hosting (from detail or questionnaire).
 class PlanTemplate {
   final String title;
@@ -111,7 +109,7 @@ class HostedPlan {
         'scheduledDate': scheduledDate,
         'activityTimes': activityTimes,
         'status': status,
-        'createdAt': Timestamp.fromDate(createdAt),
+        'createdAt': createdAt.toIso8601String(),
       };
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
@@ -125,22 +123,33 @@ class HostedPlan {
             imageUrl: '',
             activities: [],
           );
-    final createdAt = map['createdAt'];
+    final createdAt = _parseDateTime(map['createdAt']);
     return HostedPlan(
       id: id,
-      hostUid: map['hostUid'] as String? ?? '',
+      hostUid: map['hostUid'] as String? ?? map['host_user_id'] as String? ?? '',
       template: template,
-      isPublic: map['isPublic'] as bool? ?? false,
-      maxParticipants: map['maxParticipants'] as int?,
-      scheduledDate: map['scheduledDate'] as String?,
+      isPublic: map['isPublic'] as bool? ?? map['is_public'] as bool? ?? false,
+      maxParticipants: (map['maxParticipants'] ?? map['max_participants']) as int?,
+      scheduledDate: map['scheduledDate'] as String? ?? map['scheduled_at'] as String?,
       activityTimes: map['activityTimes'] != null
           ? Map<String, String>.from(map['activityTimes'] as Map)
-          : null,
+          : (map['activity_times'] != null
+              ? Map<String, String>.from(map['activity_times'] as Map)
+              : null),
       status: map['status'] as String? ?? 'draft',
-      createdAt: createdAt is Timestamp
-          ? createdAt.toDate()
-          : (createdAt as DateTime? ?? DateTime.now()),
+      createdAt: createdAt,
     );
+  }
+
+  static DateTime _parseDateTime(dynamic v) {
+    if (v == null) return DateTime.now();
+    if (v is DateTime) return v;
+    if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
+    if (v is Map && (v['seconds'] != null || v['_seconds'] != null)) {
+      final s = (v['seconds'] ?? v['_seconds']) as int? ?? 0;
+      return DateTime.fromMillisecondsSinceEpoch(s * 1000);
+    }
+    return DateTime.now();
   }
 
   HostedPlan copyWith({
@@ -186,16 +195,15 @@ class PlanInvite {
   });
 
   static PlanInvite fromMap(String id, Map<String, dynamic> map) {
-    final respondedAt = map['respondedAt'];
+    final respondedAt = HostedPlan._parseDateTime(map['respondedAt'] ?? map['responded_at']);
+    final hasResponded = map['respondedAt'] != null || map['responded_at'] != null;
     return PlanInvite(
       id: id,
-      hostedPlanId: map['hostedPlanId'] as String? ?? '',
-      inviterUid: map['inviterUid'] as String? ?? '',
-      inviteeUid: map['inviteeUid'] as String? ?? '',
+      hostedPlanId: map['hostedPlanId'] as String? ?? map['hosted_plan_id'] as String? ?? '',
+      inviterUid: map['inviterUid'] as String? ?? map['inviter_uid'] as String? ?? '',
+      inviteeUid: map['inviteeUid'] as String? ?? map['invitee_uid'] as String? ?? '',
       status: map['status'] as String? ?? 'pending',
-      respondedAt: respondedAt is Timestamp
-          ? respondedAt.toDate()
-          : respondedAt as DateTime?,
+      respondedAt: hasResponded ? respondedAt : null,
     );
   }
 }
@@ -217,15 +225,13 @@ class PlanJoinRequest {
   });
 
   static PlanJoinRequest fromMap(String id, Map<String, dynamic> map) {
-    final createdAt = map['createdAt'];
+    final createdAt = HostedPlan._parseDateTime(map['createdAt'] ?? map['created_at']);
     return PlanJoinRequest(
       id: id,
-      hostedPlanId: map['hostedPlanId'] as String? ?? '',
-      requesterUid: map['requesterUid'] as String? ?? '',
+      hostedPlanId: map['hostedPlanId'] as String? ?? map['hosted_plan_id'] as String? ?? '',
+      requesterUid: map['requesterUid'] as String? ?? map['requester_uid'] as String? ?? '',
       status: map['status'] as String? ?? 'pending',
-      createdAt: createdAt is Timestamp
-          ? createdAt.toDate()
-          : (createdAt as DateTime? ?? DateTime.now()),
+      createdAt: createdAt,
     );
   }
 }

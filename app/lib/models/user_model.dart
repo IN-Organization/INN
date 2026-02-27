@@ -69,31 +69,43 @@ class AppUser {
     return m;
   }
 
-  // Create AppUser from Firestore document
+  /// Create AppUser from API/backend map (supports camelCase and snake_case).
   factory AppUser.fromMap(Map<String, dynamic> map, String uid) {
     Map<String, DayHours>? hours;
-    final oh = map['operatingHours'];
+    final oh = map['operatingHours'] ?? map['operating_hours'];
     if (oh is Map<String, dynamic>) {
       hours = oh.map((k, v) => MapEntry(k, DayHours.fromMap(v is Map<String, dynamic> ? v : null)));
     }
+    final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
     return AppUser(
       uid: uid,
-      name: map['name'] as String? ?? '',
+      name: (map['name'] ?? map['full_name']) as String? ?? '',
       username: map['username'] as String? ?? '',
       email: map['email'] as String? ?? '',
-      phoneNumber: map['phoneNumber'] as String? ?? '',
-      userType: map['userType'] as String? ?? 'user',
-      createdAt: (map['createdAt'] as dynamic)?.toDate() ?? DateTime.now(),
-      isVerified: map['isVerified'] as bool? ?? false,
-      businessName: map['businessName'] as String?,
-      businessAddress: map['businessAddress'] as String?,
+      phoneNumber: (map['phoneNumber'] ?? map['phone_number']) as String? ?? '',
+      userType: (map['userType'] ?? map['user_type']) as String? ?? 'user',
+      createdAt: createdAt,
+      isVerified: map['isVerified'] as bool? ?? map['is_verified'] as bool? ?? false,
+      businessName: (map['businessName'] ?? map['business_name']) as String?,
+      businessAddress: (map['businessAddress'] ?? map['business_address']) as String?,
       description: map['description'] as String?,
-      defaultCapacity: (map['defaultCapacity'] as num?)?.toInt(),
+      defaultCapacity: _intFrom(map['defaultCapacity'] ?? map['default_capacity']),
       operatingHours: hours,
-      coverPhotoUrl: map['coverPhotoUrl'] as String?,
-      profilePhotoUrl: map['profilePhotoUrl'] as String?,
-      placePhotoUrls: (map['placePhotoUrls'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
+      coverPhotoUrl: (map['coverPhotoUrl'] ?? map['cover_photo_url']) as String?,
+      profilePhotoUrl: (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
+      placePhotoUrls: _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
     );
+  }
+
+  static DateTime _parseDateTime(dynamic v) {
+    if (v == null) return DateTime.now();
+    if (v is DateTime) return v;
+    if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
+    if (v is Map && (v['seconds'] != null || v['_seconds'] != null)) {
+      final s = (v['seconds'] ?? v['_seconds']) as int? ?? 0;
+      return DateTime.fromMillisecondsSinceEpoch(s * 1000);
+    }
+    return DateTime.now();
   }
 
   // Create a copy of AppUser with some fields replaced
@@ -133,6 +145,18 @@ class AppUser {
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       placePhotoUrls: placePhotoUrls ?? this.placePhotoUrls,
     );
+  }
+
+  static int? _intFrom(dynamic v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return null;
+  }
+
+  static List<String>? _stringListFrom(dynamic v) {
+    if (v == null || v is! List) return null;
+    return v.map((e) => e.toString()).toList();
   }
 
   /// Display name for vendor: business name if set, otherwise name.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
 
@@ -51,7 +52,8 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-
+      // Print Firebase ID token to console so you can copy it (e.g. for Postman/backend testing)
+      await ApiClient.printFirebaseIdTokenForCopy();
       widget.onLoginSuccess();
     } catch (e) {
       setState(() {

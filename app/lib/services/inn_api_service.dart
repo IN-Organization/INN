@@ -1,0 +1,183 @@
+import 'package:app/services/api_client.dart';
+
+/// All backend API calls for INN. Backend verifies Firebase ID token and uses uid.
+/// Source of truth for app data is PostgreSQL; this service does not use Firestore.
+class InnApiService {
+  final ApiClient _client = ApiClient();
+
+  // ─── Users ─────────────────────────────────────────────────────────────
+
+  /// GET /api/users/me — current user (uid from token).
+  Future<Map<String, dynamic>> getCurrentUser() async {
+    return _client.get('/api/users/me');
+  }
+
+  /// GET /api/users/:uid
+  Future<Map<String, dynamic>> getUser(String uid) async {
+    return _client.get('/api/users/$uid');
+  }
+
+  /// POST /api/users — create user (call after Firebase signup; body has uid from token or passed).
+  Future<Map<String, dynamic>> createUser(Map<String, dynamic> body) async {
+    return _client.post('/api/users', body: body);
+  }
+
+  /// PATCH /api/users/:uid — update user profile (name, phoneNumber, etc.)
+  Future<void> updateUser(String uid, Map<String, dynamic> body) async {
+    await _client.patch('/api/users/$uid', body: body);
+  }
+
+  /// PATCH /api/vendors/:uid — update vendor profile (businessName, operatingHours, photos, etc.)
+  Future<void> updateVendor(String uid, Map<String, dynamic> body) async {
+    await _client.patch('/api/vendors/$uid', body: body);
+  }
+
+  /// GET /api/admin/validate-key?key=... — validate admin key.
+  Future<Map<String, dynamic>> validateAdminKey(String key) async {
+    return _client.get('/api/admin/validate-key?key=${Uri.encodeComponent(key)}');
+  }
+
+  /// GET /api/users/username-available?username=...
+  Future<Map<String, dynamic>> usernameAvailable(String username) async {
+    return _client.get('/api/users/username-available?username=${Uri.encodeComponent(username)}');
+  }
+
+  /// GET /api/users/email-available?email=...
+  Future<Map<String, dynamic>> emailAvailable(String email) async {
+    return _client.get('/api/users/email-available?email=${Uri.encodeComponent(email)}');
+  }
+
+  // ─── Plans ──────────────────────────────────────────────────────────────
+
+  /// POST /api/plans — create hosted plan. Returns { "id": "..." }.
+  Future<Map<String, dynamic>> createPlan(Map<String, dynamic> body) async {
+    return _client.post('/api/plans', body: body);
+  }
+
+  /// PATCH /api/plans/:id
+  Future<void> updatePlan(String id, Map<String, dynamic> body) async {
+    await _client.patch('/api/plans/$id', body: body);
+  }
+
+  /// GET /api/plans/:id
+  Future<Map<String, dynamic>> getPlan(String id) async {
+    return _client.get('/api/plans/$id');
+  }
+
+  /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
+  Future<Map<String, dynamic>> getPlansByHost(String hostUserId) async {
+    return _client.get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
+  }
+
+  /// GET /api/plans/public?excludeHostUserId=... — public discover plans.
+  Future<Map<String, dynamic>> getPublicPlans({String? excludeHostUserId}) async {
+    final q = excludeHostUserId != null
+        ? '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId)}'
+        : '';
+    return _client.get('/api/plans/public$q');
+  }
+
+  /// GET /api/plans/:planId/join-requests/me — my join request for a plan (if any).
+  Future<Map<String, dynamic>?> getMyJoinRequest(String planId) async {
+    try {
+      return await _client.get('/api/plans/$planId/join-requests/me');
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// POST /api/plans/:planId/invites — create invites (body: { "inviteeUids": [...] }).
+  Future<void> createInvites(String planId, List<String> inviteeUids) async {
+    await _client.post('/api/plans/$planId/invites', body: {'inviteeUids': inviteeUids});
+  }
+
+  /// GET /api/plans/:planId/invites
+  Future<List<dynamic>> getInvitesForPlan(String planId) async {
+    final res = await _client.get('/api/plans/$planId/invites');
+    return (res['items'] as List<dynamic>?) ?? (res['invites'] as List<dynamic>?) ?? [];
+  }
+
+  /// PATCH /api/plans/invites/:inviteId — respond (body: { "status": "accepted"|"declined" }).
+  Future<void> respondToInvite(String inviteId, String status) async {
+    await _client.patch('/api/plans/invites/$inviteId', body: {'status': status});
+  }
+
+  /// POST /api/plans/:planId/join-requests — create join request (requester from token).
+  Future<void> createJoinRequest(String planId) async {
+    await _client.post('/api/plans/$planId/join-requests');
+  }
+
+  /// GET /api/plans/:planId/join-requests
+  Future<List<dynamic>> getJoinRequestsForPlan(String planId) async {
+    final res = await _client.get('/api/plans/$planId/join-requests');
+    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+  }
+
+  /// PATCH /api/plans/join-requests/:requestId — approve (body: { "status": "approved" }).
+  Future<void> approveJoinRequest(String requestId) async {
+    await _client.patch('/api/plans/join-requests/$requestId', body: {'status': 'approved'});
+  }
+
+  /// PATCH /api/plans/join-requests/:requestId — reject (body: { "status": "rejected" }).
+  Future<void> rejectJoinRequest(String requestId) async {
+    await _client.patch('/api/plans/join-requests/$requestId', body: {'status': 'rejected'});
+  }
+
+  /// GET /api/plans/count-by-host?hostUserId=:uid — count hosted plans (e.g. for profile).
+  Future<Map<String, dynamic>> getHostedPlansCount(String hostUserId) async {
+    return _client.get('/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
+  }
+
+  // ─── Friends ────────────────────────────────────────────────────────────
+
+  /// GET /api/friends/search?q=... — search users by username prefix.
+  Future<List<dynamic>> searchUsers(String query) async {
+    final res = await _client.get('/api/friends/search?q=${Uri.encodeComponent(query)}');
+    return (res['items'] as List<dynamic>?) ?? (res['users'] as List<dynamic>?) ?? [];
+  }
+
+  /// POST /api/friends/requests — send request (body: { "toUserId": "..." }).
+  Future<void> sendFriendRequest(String toUserId) async {
+    await _client.post('/api/friends/requests', body: {'toUserId': toUserId});
+  }
+
+  /// POST /api/friends/requests/:requestId/accept
+  Future<void> acceptFriendRequest(String requestId) async {
+    await _client.post('/api/friends/requests/$requestId/accept');
+  }
+
+  /// DELETE /api/friends/requests/:requestId — cancel or decline.
+  Future<void> cancelFriendRequest(String requestId) async {
+    await _client.delete('/api/friends/requests/$requestId');
+  }
+
+  /// DELETE /api/friends/:otherUserId — remove friendship.
+  Future<void> removeFriend(String otherUserId) async {
+    await _client.delete('/api/friends/$otherUserId');
+  }
+
+  /// GET /api/friends/check?userId=:otherUserId — are we friends? Returns { "friends": true|false }.
+  Future<bool> areFriends(String otherUserId) async {
+    final res = await _client.get('/api/friends/check?userId=${Uri.encodeComponent(otherUserId)}');
+    return res['friends'] as bool? ?? false;
+  }
+
+  /// GET /api/friends — list friend user IDs or summaries.
+  Future<List<dynamic>> getFriends() async {
+    final res = await _client.get('/api/friends');
+    return (res['items'] as List<dynamic>?) ?? (res['friends'] as List<dynamic>?) ?? [];
+  }
+
+  /// GET /api/friends/requests/received
+  Future<List<dynamic>> getReceivedRequests() async {
+    final res = await _client.get('/api/friends/requests/received');
+    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+  }
+
+  /// GET /api/friends/requests/sent
+  Future<List<dynamic>> getSentRequests() async {
+    final res = await _client.get('/api/friends/requests/sent');
+    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+  }
+}

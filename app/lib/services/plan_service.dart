@@ -1,10 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
 import 'package:app/models/plan_models.dart';
+import 'package:app/services/inn_api_service.dart';
 
 class PlanService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  // ─── Hosted plans ─────────────────────────────────────────────────────
+  final InnApiService _api = InnApiService();
+  static const Duration _pollInterval = Duration(seconds: 8);
 
   Future<String> createHostedPlan({
     required String hostUid,
@@ -15,20 +15,17 @@ class PlanService {
     Map<String, String>? activityTimes,
     String? status,
   }) async {
-    final ref = _firestore.collection('hosted_plans').doc();
-    final plan = HostedPlan(
-      id: ref.id,
-      hostUid: hostUid,
-      template: template,
-      isPublic: isPublic,
-      maxParticipants: maxParticipants,
-      scheduledDate: scheduledDate,
-      activityTimes: activityTimes,
-      status: status ?? 'published',
-      createdAt: DateTime.now(),
-    );
-    await ref.set(plan.toMap());
-    return ref.id;
+    final body = <String, dynamic>{
+      'hostUid': hostUid,
+      'template': template.toMap(),
+      'isPublic': isPublic,
+      if (maxParticipants != null) 'maxParticipants': maxParticipants,
+      if (scheduledDate != null) 'scheduledDate': scheduledDate,
+      if (activityTimes != null) 'activityTimes': activityTimes,
+      'status': status ?? 'published',
+    };
+    final res = await _api.createPlan(body);
+    return res['id'] as String? ?? res['planId'] as String? ?? '';
   }
 
   Future<void> updateHostedPlan(
@@ -44,159 +41,128 @@ class PlanService {
     if (activityTimes != null) data['activityTimes'] = activityTimes;
     if (status != null) data['status'] = status;
     if (data.isEmpty) return;
-    await _firestore.collection('hosted_plans').doc(id).update(data);
+    await _api.updatePlan(id, data);
   }
 
-  /// Mark a hosted plan as cancelled (host only). Cancelled plans are hidden from lists.
   Future<void> cancelHostedPlan(String id) async {
     await updateHostedPlan(id, status: 'cancelled');
   }
 
   Future<HostedPlan?> getHostedPlan(String id) async {
-    final doc = await _firestore.collection('hosted_plans').doc(id).get();
-    if (!doc.exists) return null;
-    return HostedPlan.fromMap(doc.id, doc.data()!);
-  }
-
-  /// My hosted plans (no orderBy in query to avoid composite index; sort in Dart).
-  Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) {
-    return _firestore
-        .collection('hosted_plans')
-        .where('hostUid', isEqualTo: uid)
-        .snapshots()
-        .map((snap) {
-          final list = snap.docs
-              .map((d) => HostedPlan.fromMap(d.id, d.data()))
-              .where((p) => p.status != 'cancelled')
-              .toList();
-          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          return list;
-        });
-  }
-
-  /// Public plans (discover): isPublic true, published, optionally exclude one host.
-  Stream<List<HostedPlan>> streamPublicHostedPlans({String? excludeHostUid}) {
-    var query = _firestore
-        .collection('hosted_plans')
-        .where('isPublic', isEqualTo: true)
-        .where('status', isEqualTo: 'published');
-    if (excludeHostUid != null) {
-      query = query.where('hostUid', isNotEqualTo: excludeHostUid);
+    try {
+      final data = await _api.getPlan(id);
+      final idStr = data['id'] as String? ?? id;
+      return HostedPlan.fromMap(idStr, data);
+    } catch (_) {
+      return null;
     }
-    return query
-        .orderBy('hostUid')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => HostedPlan.fromMap(d.id, d.data()))
-            .toList());
   }
 
-  /// Public plans: no orderBy in query to avoid composite index; filter & sort in Dart.
+  Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) {
+    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+      final res = await _api.getPlansByHost(uid);
+      final list = _plansFromResponse(res);
+      return list.where((p) => p.status != 'cancelled').toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    });
+  }
+
+  Stream<List<HostedPlan>> streamPublicHostedPlans({String? excludeHostUid}) {
+    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+      final res = await _api.getPublicPlans(excludeHostUserId: excludeHostUid);
+      return _plansFromResponse(res);
+    });
+  }
+
   Stream<List<HostedPlan>> streamPublicHostedPlansSimple() {
-    return _firestore
-        .collection('hosted_plans')
-        .where('isPublic', isEqualTo: true)
-        .snapshots()
-        .map((snap) {
-          final list = snap.docs
-              .map((d) => HostedPlan.fromMap(d.id, d.data()))
-              .where((p) => p.status == 'published')
-              .toList();
-          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          return list;
-        });
+    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+      final res = await _api.getPublicPlans();
+      final list = _plansFromResponse(res);
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
   }
 
-  /// Current user's join request for a public plan (if any).
+  List<HostedPlan> _plansFromResponse(Map<String, dynamic> res) {
+    final items = res['items'] as List<dynamic>? ?? res['plans'] as List<dynamic>? ?? [];
+    return items
+        .map((e) {
+          final map = Map<String, dynamic>.from(e as Map);
+          final id = map['id'] as String? ?? '';
+          return HostedPlan.fromMap(id, map);
+        })
+        .toList();
+  }
+
   Future<PlanJoinRequest?> getMyJoinRequest({
     required String hostedPlanId,
     required String requesterUid,
   }) async {
-    final id = '${hostedPlanId}_$requesterUid';
-    final doc = await _firestore.collection('plan_join_requests').doc(id).get();
-    if (!doc.exists) return null;
-    return PlanJoinRequest.fromMap(doc.id, doc.data()!);
+    final data = await _api.getMyJoinRequest(hostedPlanId);
+    if (data == null || data.isEmpty) return null;
+    final id = data['id'] as String? ?? '${hostedPlanId}_$requesterUid';
+    return PlanJoinRequest.fromMap(id, data);
   }
-
-  // ─── Private invites ──────────────────────────────────────────────────
 
   Future<void> createInvites({
     required String hostedPlanId,
     required String inviterUid,
     required List<String> inviteeUids,
   }) async {
-    final batch = _firestore.batch();
-    for (final uid in inviteeUids) {
-      final ref = _firestore
-          .collection('plan_invites')
-          .doc('${hostedPlanId}_$uid');
-      batch.set(ref, {
-        'hostedPlanId': hostedPlanId,
-        'inviterUid': inviterUid,
-        'inviteeUid': uid,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    }
-    await batch.commit();
+    await _api.createInvites(hostedPlanId, inviteeUids);
   }
 
   Stream<List<PlanInvite>> streamInvitesForPlan(String hostedPlanId) {
-    return _firestore
-        .collection('plan_invites')
-        .where('hostedPlanId', isEqualTo: hostedPlanId)
-        .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => PlanInvite.fromMap(d.id, d.data()))
-            .toList());
-  }
-
-  Future<void> respondToInvite(String inviteId, String status) async {
-    await _firestore.collection('plan_invites').doc(inviteId).update({
-      'status': status,
-      'respondedAt': FieldValue.serverTimestamp(),
+    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+      final items = await _api.getInvitesForPlan(hostedPlanId);
+      return items.map((e) {
+        final map = Map<String, dynamic>.from(e as Map);
+        final id = map['id'] as String? ?? '';
+        return PlanInvite.fromMap(id, map);
+      }).toList();
     });
   }
 
-  // ─── Public join requests ────────────────────────────────────────────
+  Future<void> respondToInvite(String inviteId, String status) async {
+    await _api.respondToInvite(inviteId, status);
+  }
 
   Future<void> createJoinRequest({
     required String hostedPlanId,
     required String requesterUid,
   }) async {
-    final id = '${hostedPlanId}_$requesterUid';
-    await _firestore.collection('plan_join_requests').doc(id).set({
-      'hostedPlanId': hostedPlanId,
-      'requesterUid': requesterUid,
-      'status': 'pending',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    await _api.createJoinRequest(hostedPlanId);
   }
 
   Stream<List<PlanJoinRequest>> streamJoinRequestsForPlan(String hostedPlanId) {
-    return _firestore
-        .collection('plan_join_requests')
-        .where('hostedPlanId', isEqualTo: hostedPlanId)
-        .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => PlanJoinRequest.fromMap(d.id, d.data()))
-            .toList());
+    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+      final items = await _api.getJoinRequestsForPlan(hostedPlanId);
+      return items.map((e) {
+        final map = Map<String, dynamic>.from(e as Map);
+        final id = map['id'] as String? ?? '';
+        return PlanJoinRequest.fromMap(id, map);
+      }).toList();
+    });
   }
 
   Future<void> approveJoinRequest(String requestId) async {
-    await _firestore.collection('plan_join_requests').doc(requestId).update({
-      'status': 'approved',
-    });
+    await _api.approveJoinRequest(requestId);
   }
 
   Future<void> rejectJoinRequest(String requestId) async {
-    await _firestore.collection('plan_join_requests').doc(requestId).update({
-      'status': 'rejected',
-    });
+    await _api.rejectJoinRequest(requestId);
   }
 
-  /// Seed a few public plans as if hosted by someone else (for testing).
+  /// One-time count of hosted plans for a user (e.g. profile stats).
+  Future<int> getHostedPlansCountForUser(String uid) async {
+    try {
+      final res = await _api.getHostedPlansCount(uid);
+      return (res['count'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static const String testHostUid = 'TEST_HOST_SEED';
 
   Future<int> seedTestPublicPlans() async {

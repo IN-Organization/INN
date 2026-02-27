@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/my_friends_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
@@ -21,6 +21,7 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final AuthService _authService = AuthService();
   final FriendService _friendService = FriendService();
+  final PlanService _planService = PlanService();
 
   int _friendsCount = 0;
   int _plansCount = 0;
@@ -33,19 +34,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   void _loadStats() {
-    // Live friends count
     _friendsSub =
         _friendService.getFriendsStream(widget.user.uid).listen((friends) {
       if (mounted) setState(() => _friendsCount = friends.length);
     });
-
-    // Plans count (one-time fetch)
-    FirebaseFirestore.instance
-        .collection('hosted_plans')
-        .where('hostUid', isEqualTo: widget.user.uid)
-        .get()
-        .then((snap) {
-      if (mounted) setState(() => _plansCount = snap.size);
+    _planService.getHostedPlansCountForUser(widget.user.uid).then((count) {
+      if (mounted) setState(() => _plansCount = count);
     }).catchError((_) {});
   }
 
