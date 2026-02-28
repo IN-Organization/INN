@@ -79,7 +79,7 @@ class AppUser {
     final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
     return AppUser(
       uid: uid,
-      name: (map['name'] ?? map['full_name']) as String? ?? '',
+      name: (map['name'] ?? map['full_name'] ?? map['fullName']) as String? ?? '',
       username: map['username'] as String? ?? '',
       email: map['email'] as String? ?? '',
       phoneNumber: (map['phoneNumber'] ?? map['phone_number']) as String? ?? '',

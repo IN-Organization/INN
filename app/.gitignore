@@ -1,3 +1,6 @@
+# Optional: add .env here if you change it for device testing and don't want to commit your local IP
+# .env
+
 # Miscellaneous
 *.class
 *.log

@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
@@ -22,11 +22,14 @@ class AuthService {
   }
 
   Stream<AppUser?> authStateChanges() {
-    return _firebaseAuth
-        .authStateChanges()
-        .asyncMap((User? firebaseUser) async {
+    return _firebaseAuth.authStateChanges().asyncMap((User? firebaseUser) async {
       if (firebaseUser == null) return null;
-      return await _getUserDataOrCreateFromFirebase(firebaseUser);
+      try {
+        return await _getUserDataOrCreateFromFirebase(firebaseUser);
+      } catch (e) {
+        debugPrint('INN Auth: stream backend fetch failed, staying on login: $e');
+        return null; // Stay on login screen; login() will show error in form
+      }
     });
   }
 
@@ -46,20 +49,51 @@ class AuthService {
     }
   }
 
+  /// Throws with a user-friendly message for 401/403, 5xx, timeout, or network/other errors.
+  Never _throwApiError(ApiException e) {
+    if (e.statusCode == 0) {
+      // Timeout or connection failure
+      throw Exception(e.message);
+    }
+    if (e.statusCode == 401 || e.statusCode == 403) {
+      throw Exception('Invalid or expired session. Please sign in again.');
+    }
+    if (e.statusCode >= 500) {
+      throw Exception('Server error. Please try again later.');
+    }
+    throw Exception(e.message);
+  }
+
+  /// Throws with a network/unreachable message for non-API failures.
+  Never _throwNetworkError() {
+    throw Exception(
+      'Cannot reach server. Check your network and that the backend URL is correct.',
+    );
+  }
+
   /// Fetch user from backend; if 404 (user not in Postgres), create from Firebase and retry.
   /// Use for login/auth so existing Firebase users get a row in Postgres on first API-backed login.
+  /// Throws on 401/403/5xx or network errors with a clear message.
   Future<AppUser?> _getUserDataOrCreateFromFirebase(User firebaseUser) async {
+    debugPrint('INN Auth: fetching user from backend for uid=${firebaseUser.uid}');
     try {
       final res = await _api.getUser(firebaseUser.uid);
+      debugPrint('INN Auth: backend returned user data');
       return AppUser.fromMap(res, firebaseUser.uid);
     } on ApiException catch (e) {
+      debugPrint('INN Auth: backend error ${e.statusCode} ${e.message}');
       if (e.statusCode == 404) {
         try {
+          final email = firebaseUser.email ?? '';
           final map = <String, dynamic>{
             'uid': firebaseUser.uid,
-            'email': firebaseUser.email ?? '',
-            'name': firebaseUser.displayName ?? firebaseUser.email ?? '',
-            'username': firebaseUser.email?.split('@').first ?? 'user${firebaseUser.uid.substring(0, 8)}',
+            'email': email.isNotEmpty ? email : '${firebaseUser.uid}@inn.local',
+            'name': (firebaseUser.displayName ?? firebaseUser.email ?? 'User').toString().trim().isEmpty
+                ? 'User'
+                : (firebaseUser.displayName ?? firebaseUser.email ?? 'User'),
+            'username': firebaseUser.email != null && firebaseUser.email!.isNotEmpty
+                ? firebaseUser.email!.split('@').first
+                : 'user${firebaseUser.uid.substring(0, 8)}',
             'phoneNumber': firebaseUser.phoneNumber ?? '',
             'userType': 'user',
             'isVerified': firebaseUser.emailVerified,
@@ -68,13 +102,17 @@ class AuthService {
           await _api.createUser(map);
           final res = await _api.getUser(firebaseUser.uid);
           return AppUser.fromMap(res, firebaseUser.uid);
+        } on ApiException catch (innerE) {
+          _throwApiError(innerE);
         } catch (_) {
-          return null;
+          _throwNetworkError();
         }
       }
-      return null;
-    } catch (_) {
-      return null;
+      _throwApiError(e);
+    } catch (e) {
+      debugPrint('INN Auth: unexpected error $e');
+      if (e is ApiException) rethrow;
+      _throwNetworkError();
     }
   }
 

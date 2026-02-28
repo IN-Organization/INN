@@ -38,29 +38,38 @@ class ApiClient {
     }
   }
 
-  /// Throws on non-2xx. Returns decoded JSON body.
+  static const Duration _timeout = Duration(seconds: 15);
+
+  /// Throws on non-2xx or timeout. Returns decoded JSON body.
   Future<Map<String, dynamic>> get(String path) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    final response = await http.get(
-      uri,
-      headers: _headers(token),
-    );
+    debugPrint('INN API GET $uri');
+    final response = await http
+        .get(uri, headers: _headers(token))
+        .timeout(_timeout, onTimeout: () {
+      throw ApiException(0, 'Request timed out. Is the backend running at $_baseUrl?');
+    });
     return _handleResponse(response);
   }
 
-  /// Throws on non-2xx. Returns decoded JSON body.
+  /// Throws on non-2xx or timeout. Returns decoded JSON body.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
   }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    final response = await http.post(
-      uri,
-      headers: _headers(token),
-      body: body != null ? jsonEncode(body) : null,
-    );
+    debugPrint('INN API POST $uri');
+    final response = await http
+        .post(
+          uri,
+          headers: _headers(token),
+          body: body != null ? jsonEncode(body) : null,
+        )
+        .timeout(_timeout, onTimeout: () {
+      throw ApiException(0, 'Request timed out. Is the backend running at $_baseUrl?');
+    });
     return _handleResponse(response);
   }
 

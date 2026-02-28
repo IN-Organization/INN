@@ -36,10 +36,10 @@ class QuestionnaireQuestion {
   factory QuestionnaireQuestion.fromJson(Map<String, dynamic> json) {
     final opts = json['options'];
     final list = opts is List
-        ? (opts)
-            .map((e) => QuestionnaireOption.fromJson(
-                e is Map<String, dynamic> ? e : <String, dynamic>{}))
-            .toList()
+        ? (opts).map((e) {
+            if (e is Map<String, dynamic>) return QuestionnaireOption.fromJson(e);
+            return QuestionnaireOption(label: e?.toString() ?? '');
+          }).toList()
         : <QuestionnaireOption>[];
     return QuestionnaireQuestion(
       id: (json['id'] ?? '').toString(),

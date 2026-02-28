@@ -37,6 +37,12 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Extracts a user-facing message from any error (auth, server, or network).
+  static String _userFacingMessage(Object e) {
+    final s = e.toString();
+    return s.replaceFirst(RegExp(r'^Exception:\s*'), '');
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -57,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onLoginSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _errorMessage = _userFacingMessage(e);
       });
     } finally {
       setState(() {
@@ -94,7 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onLoginSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _errorMessage = _userFacingMessage(e);
       });
     } finally {
       setState(() {

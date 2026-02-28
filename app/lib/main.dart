@@ -11,14 +11,22 @@ import 'package:app/vendor/pages/vendor_signup_screen.dart';
 import 'package:app/user/pages/user_home_screen.dart';
 import 'package:app/vendor/pages/vendor_home_screen.dart';
 import 'package:app/admin/pages/admin_home_screen.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:app/theme_provider.dart';
+import 'package:app/config/api_config.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (_) {
+    // .env missing (e.g. fresh clone); app will use --dart-define or default URL
+  }
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  debugPrint('INN API URL: $kInnApiBaseUrl');
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeProvider(),
@@ -96,6 +104,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return StreamBuilder<AppUser?>(
       stream: _authStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          debugPrint('INN Auth stream error: ${snapshot.error}');
+          return _buildAuthScreen();
+        }
         // User is logged in
         if (snapshot.connectionState == ConnectionState.active) {
           if (snapshot.hasData && snapshot.data != null) {
