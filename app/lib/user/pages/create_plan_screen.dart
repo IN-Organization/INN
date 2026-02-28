@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/questionnaire_model.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/suggested_plan_screen.dart';
 
 class CreatePlanScreen extends StatefulWidget {
@@ -17,17 +19,29 @@ class CreatePlanScreen extends StatefulWidget {
 
 class _CreatePlanScreenState extends State<CreatePlanScreen> {
   final PageController _pageController = PageController();
-  int _currentStep = 0;
-  static const int _totalSteps = 5;
+  final InnApiService _api = InnApiService();
 
-  // Answers
+  bool _loadingQuestionnaire = true;
+  Questionnaire? _questionnaire;
+
+  int _currentStep = 0;
+  int get _totalSteps =>
+      _questionnaire != null && _questionnaire!.questions.isNotEmpty
+          ? _questionnaire!.questions.length
+          : _fallbackTotalSteps;
+
+  static const int _fallbackTotalSteps = 5;
+
+  // Dynamic flow: questionId -> selected indices (List for multi, single int for single)
+  final Map<String, dynamic> _dynamicSelections = {};
+
+  // Fallback static flow
   final Set<int> _selectedActivities = {};
   int? _selectedGroupSize;
   int? _selectedLocation;
   int? _selectedBudget;
   int? _selectedDate;
 
-  // Step data
   static const _activityOptions = [
     _Option(icon: Icons.restaurant_rounded, label: 'Food & Dining'),
     _Option(icon: Icons.sports_tennis_rounded, label: 'Sports & Activity'),
@@ -36,14 +50,12 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     _Option(icon: Icons.spa_rounded, label: 'Wellness & Chill'),
     _Option(icon: Icons.shopping_bag_rounded, label: 'Shopping'),
   ];
-
   static const _groupOptions = [
     _Option(icon: Icons.person_rounded, label: 'Just me'),
     _Option(icon: Icons.people_rounded, label: '2 people'),
     _Option(icon: Icons.group_rounded, label: '3 – 5 people'),
     _Option(icon: Icons.groups_rounded, label: '6+ people'),
   ];
-
   static const _locationOptions = [
     _Option(icon: Icons.location_city_rounded, label: 'Downtown'),
     _Option(icon: Icons.beach_access_rounded, label: 'JBR & Marina'),
@@ -52,14 +64,12 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     _Option(icon: Icons.villa_rounded, label: 'Jumeirah'),
     _Option(icon: Icons.explore_rounded, label: 'Anywhere'),
   ];
-
   static const _budgetOptions = [
     _Option(icon: Icons.money_off_rounded, label: 'Free'),
     _Option(icon: Icons.attach_money_rounded, label: 'Under 100 AED'),
     _Option(icon: Icons.paid_rounded, label: '100 – 300 AED'),
     _Option(icon: Icons.diamond_rounded, label: '300+ AED'),
   ];
-
   static const _dateOptions = [
     _Option(icon: Icons.today_rounded, label: 'Today'),
     _Option(icon: Icons.event_rounded, label: 'Tomorrow'),
@@ -69,6 +79,16 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
   ];
 
   bool get _canProceed {
+    if (_questionnaire != null && _questionnaire!.questions.isNotEmpty) {
+      final q = _questionnaire!.questions[_currentStep];
+      final sel = _dynamicSelections[q.id];
+      if (q.isMulti) {
+        final list = sel is List ? sel as List<int> : <int>[];
+        return list.isNotEmpty;
+      } else {
+        return sel != null && sel is int;
+      }
+    }
     switch (_currentStep) {
       case 0:
         return _selectedActivities.isNotEmpty;
@@ -85,10 +105,37 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     }
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _loadQuestionnaire();
+  }
+
+  Future<void> _loadQuestionnaire() async {
+    try {
+      final data = await _api.getQuestionnaire();
+      if (mounted && data != null) {
+        final q = Questionnaire.fromJson(data);
+        if (q.questions.isNotEmpty) {
+          setState(() {
+            _questionnaire = q;
+            _loadingQuestionnaire = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _questionnaire = null;
+        _loadingQuestionnaire = false;
+      });
+    }
+  }
+
   void _next() {
     if (!_canProceed) return;
     HapticFeedback.lightImpact();
-
     if (_currentStep < _totalSteps - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
@@ -112,28 +159,26 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     }
   }
 
-  void _generatePlan() {
-    // Build the answers map
-    final selectedActivityLabels =
-        _selectedActivities.map((i) => _activityOptions[i].label).toList();
-    final groupLabel = _selectedGroupSize != null
-        ? _groupOptions[_selectedGroupSize!].label
-        : '';
-    final locationLabel = _selectedLocation != null
-        ? _locationOptions[_selectedLocation!].label
-        : '';
-    final budgetLabel =
-        _selectedBudget != null ? _budgetOptions[_selectedBudget!].label : '';
-    final dateLabel =
-        _selectedDate != null ? _dateOptions[_selectedDate!].label : '';
+  Map<String, dynamic> _buildAnswersFromDynamic() {
+    final answers = <String, dynamic>{};
+    if (_questionnaire == null) return answers;
+    for (final q in _questionnaire!.questions) {
+      final sel = _dynamicSelections[q.id];
+      final opts = q.options;
+      if (q.isMulti && sel is List) {
+        final indices = sel as List<int>;
+        answers[q.id] = indices.map((i) => i < opts.length ? opts[i].label : '').where((s) => s.isNotEmpty).toList();
+      } else if (!q.isMulti && sel is int && sel < opts.length) {
+        answers[q.id] = opts[sel].label;
+      }
+    }
+    return answers;
+  }
 
-    final answers = {
-      'activities': selectedActivityLabels,
-      'groupSize': groupLabel,
-      'location': locationLabel,
-      'budget': budgetLabel,
-      'date': dateLabel,
-    };
+  void _generatePlan() {
+    final answers = _questionnaire != null && _questionnaire!.questions.isNotEmpty
+        ? _buildAnswersFromDynamic()
+        : _buildAnswersFromFallback();
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -146,6 +191,18 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     );
   }
 
+  Map<String, dynamic> _buildAnswersFromFallback() {
+    final selectedActivityLabels =
+        _selectedActivities.map((i) => _activityOptions[i].label).toList();
+    return {
+      'activities': selectedActivityLabels,
+      'groupSize': _selectedGroupSize != null ? _groupOptions[_selectedGroupSize!].label : '',
+      'location': _selectedLocation != null ? _locationOptions[_selectedLocation!].label : '',
+      'budget': _selectedBudget != null ? _budgetOptions[_selectedBudget!].label : '',
+      'date': _selectedDate != null ? _dateOptions[_selectedDate!].label : '',
+    };
+  }
+
   @override
   void dispose() {
     _pageController.dispose();
@@ -154,6 +211,13 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadingQuestionnaire) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: const Center(child: CircularProgressIndicator(color: innGreen)),
+      );
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
@@ -163,14 +227,12 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 20, 0),
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.arrow_back_rounded,
-                        color: textColor, size: 22),
+                    icon: Icon(Icons.arrow_back_rounded, color: textColor, size: 22),
                     onPressed: _back,
                   ),
                   const SizedBox(width: 4),
@@ -184,76 +246,13 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                 ],
               ),
             ),
-
-            // Pages
             Expanded(
               child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _StepPage(
-                    title: 'What are you in the\nmood for?',
-                    subtitle: 'Pick one or more',
-                    child: _buildGrid(
-                      options: _activityOptions,
-                      selectedIndices: _selectedActivities,
-                      multiSelect: true,
-                      isDark: isDark,
-                      textColor: textColor,
-                    ),
-                  ),
-                  _StepPage(
-                    title: 'How many people?',
-                    subtitle: 'Including yourself',
-                    child: _buildList(
-                      options: _groupOptions,
-                      selectedIndex: _selectedGroupSize,
-                      onSelect: (i) => setState(() => _selectedGroupSize = i),
-                      isDark: isDark,
-                      textColor: textColor,
-                    ),
-                  ),
-                  _StepPage(
-                    title: 'Where do you want\nto go?',
-                    subtitle: 'Choose an area',
-                    child: _buildGrid(
-                      options: _locationOptions,
-                      selectedIndices:
-                          _selectedLocation != null ? {_selectedLocation!} : {},
-                      multiSelect: false,
-                      isDark: isDark,
-                      textColor: textColor,
-                      onSingleSelect: (i) =>
-                          setState(() => _selectedLocation = i),
-                    ),
-                  ),
-                  _StepPage(
-                    title: 'What\'s your budget?',
-                    subtitle: 'Per person',
-                    child: _buildList(
-                      options: _budgetOptions,
-                      selectedIndex: _selectedBudget,
-                      onSelect: (i) => setState(() => _selectedBudget = i),
-                      isDark: isDark,
-                      textColor: textColor,
-                    ),
-                  ),
-                  _StepPage(
-                    title: 'When are you\nplanning to go?',
-                    subtitle: 'Pick a day',
-                    child: _buildList(
-                      options: _dateOptions,
-                      selectedIndex: _selectedDate,
-                      onSelect: (i) => setState(() => _selectedDate = i),
-                      isDark: isDark,
-                      textColor: textColor,
-                    ),
-                  ),
-                ],
+                children: _buildStepPages(isDark, textColor),
               ),
             ),
-
-            // Bottom button
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
@@ -297,7 +296,169 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     );
   }
 
-  // ── Grid layout (activities, locations) ──
+  List<Widget> _buildStepPages(bool isDark, Color textColor) {
+    if (_questionnaire != null && _questionnaire!.questions.isNotEmpty) {
+      return _questionnaire!.questions.map((q) {
+        final opts = q.options
+            .map((o) => _Option(
+                  icon: _iconFromName(o.icon),
+                  label: o.label,
+                ))
+            .toList();
+        final sel = _dynamicSelections[q.id];
+        final selectedSet = q.isMulti && sel is List
+            ? (sel as List<int>).toSet()
+            : (sel is int ? {sel} : <int>{});
+        final selectedIndex = sel is int ? sel : null;
+
+        Widget child;
+        if (q.isMulti || opts.length > 4) {
+          child = _buildGrid(
+            options: opts,
+            selectedIndices: selectedSet,
+            multiSelect: q.isMulti,
+            isDark: isDark,
+            textColor: textColor,
+            onSingleSelect: q.isMulti
+                ? null
+                : (i) => setState(() => _dynamicSelections[q.id] = i),
+            onMultiToggle: q.isMulti
+                ? (i) {
+                    setState(() {
+                      final list = List<int>.from(
+                          (_dynamicSelections[q.id] is List
+                              ? (_dynamicSelections[q.id] as List).cast<int>()
+                              : []));
+                      if (list.contains(i)) {
+                        list.remove(i);
+                      } else {
+                        list.add(i);
+                      }
+                      _dynamicSelections[q.id] = list;
+                    });
+                  }
+                : null,
+          );
+        } else {
+          child = _buildList(
+            options: opts,
+            selectedIndex: selectedIndex,
+            onSelect: (i) => setState(() => _dynamicSelections[q.id] = i),
+            isDark: isDark,
+            textColor: textColor,
+          );
+        }
+        return _StepPage(
+          title: q.title,
+          subtitle: q.subtitle ?? '',
+          child: child,
+        );
+      }).toList();
+    }
+
+    return [
+      _StepPage(
+        title: 'What are you in the\nmood for?',
+        subtitle: 'Pick one or more',
+        child: _buildGrid(
+          options: _activityOptions,
+          selectedIndices: _selectedActivities,
+          multiSelect: true,
+          isDark: isDark,
+          textColor: textColor,
+          onMultiToggle: (i) {
+            setState(() {
+              if (_selectedActivities.contains(i)) {
+                _selectedActivities.remove(i);
+              } else {
+                _selectedActivities.add(i);
+              }
+            });
+          },
+        ),
+      ),
+      _StepPage(
+        title: 'How many people?',
+        subtitle: 'Including yourself',
+        child: _buildList(
+          options: _groupOptions,
+          selectedIndex: _selectedGroupSize,
+          onSelect: (i) => setState(() => _selectedGroupSize = i),
+          isDark: isDark,
+          textColor: textColor,
+        ),
+      ),
+      _StepPage(
+        title: 'Where do you want\nto go?',
+        subtitle: 'Choose an area',
+        child: _buildGrid(
+          options: _locationOptions,
+          selectedIndices:
+              _selectedLocation != null ? {_selectedLocation!} : {},
+          multiSelect: false,
+          isDark: isDark,
+          textColor: textColor,
+          onSingleSelect: (i) => setState(() => _selectedLocation = i),
+        ),
+      ),
+      _StepPage(
+        title: 'What\'s your budget?',
+        subtitle: 'Per person',
+        child: _buildList(
+          options: _budgetOptions,
+          selectedIndex: _selectedBudget,
+          onSelect: (i) => setState(() => _selectedBudget = i),
+          isDark: isDark,
+          textColor: textColor,
+        ),
+      ),
+      _StepPage(
+        title: 'When are you\nplanning to go?',
+        subtitle: 'Pick a day',
+        child: _buildList(
+          options: _dateOptions,
+          selectedIndex: _selectedDate,
+          onSelect: (i) => setState(() => _selectedDate = i),
+          isDark: isDark,
+          textColor: textColor,
+        ),
+      ),
+    ];
+  }
+
+  static IconData _iconFromName(String? name) {
+    if (name == null || name.isEmpty) return Icons.circle_rounded;
+    final n = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
+    const map = {
+      'restaurant': Icons.restaurant_rounded,
+      'sports_tennis': Icons.sports_tennis_rounded,
+      'park': Icons.park_rounded,
+      'nightlife': Icons.nightlife_rounded,
+      'spa': Icons.spa_rounded,
+      'shopping_bag': Icons.shopping_bag_rounded,
+      'person': Icons.person_rounded,
+      'people': Icons.people_rounded,
+      'group': Icons.group_rounded,
+      'groups': Icons.groups_rounded,
+      'location_city': Icons.location_city_rounded,
+      'beach_access': Icons.beach_access_rounded,
+      'landscape': Icons.landscape_rounded,
+      'storefront': Icons.storefront_rounded,
+      'villa': Icons.villa_rounded,
+      'explore': Icons.explore_rounded,
+      'money_off': Icons.money_off_rounded,
+      'attach_money': Icons.attach_money_rounded,
+      'paid': Icons.paid_rounded,
+      'diamond': Icons.diamond_rounded,
+      'today': Icons.today_rounded,
+      'event': Icons.event_rounded,
+      'weekend': Icons.weekend_rounded,
+      'date_range': Icons.date_range_rounded,
+      'edit_calendar': Icons.edit_calendar_rounded,
+    };
+    return map[n] ?? Icons.circle_rounded;
+  }
+
   Widget _buildGrid({
     required List<_Option> options,
     required Set<int> selectedIndices,
@@ -305,6 +466,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     required bool isDark,
     required Color textColor,
     void Function(int)? onSingleSelect,
+    void Function(int)? onMultiToggle,
   }) {
     return GridView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -323,13 +485,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
           onTap: () {
             HapticFeedback.selectionClick();
             if (multiSelect) {
-              setState(() {
-                if (selected) {
-                  _selectedActivities.remove(index);
-                } else {
-                  _selectedActivities.add(index);
-                }
-              });
+              onMultiToggle?.call(index);
             } else {
               onSingleSelect?.call(index);
             }
@@ -377,7 +533,6 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
     );
   }
 
-  // ── List layout (group size, budget, date) ──
   Widget _buildList({
     required List<_Option> options,
     required int? selectedIndex,
@@ -421,15 +576,16 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                       : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
                 ),
                 const SizedBox(width: 14),
-                Text(
-                  options[index].label,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? innGreen : textColor,
+                Expanded(
+                  child: Text(
+                    options[index].label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? innGreen : textColor,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 if (selected)
                   const Icon(Icons.check_circle_rounded,
                       size: 22, color: innGreen),
@@ -442,7 +598,6 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
   }
 }
 
-// ── Step page wrapper ──
 class _StepPage extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -456,10 +611,7 @@ class _StepPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       child: Column(
@@ -473,7 +625,7 @@ class _StepPage extends StatelessWidget {
               style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
-                color: textColor,
+                color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black,
                 height: 1.2,
               ),
             ),
@@ -498,7 +650,6 @@ class _StepPage extends StatelessWidget {
   }
 }
 
-// ── Progress bar ──
 class _ProgressBar extends StatelessWidget {
   final int current;
   final int total;
@@ -534,7 +685,6 @@ class _ProgressBar extends StatelessWidget {
   }
 }
 
-// ── Option data ──
 class _Option {
   final IconData icon;
   final String label;

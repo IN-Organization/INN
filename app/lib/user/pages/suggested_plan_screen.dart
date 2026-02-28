@@ -40,8 +40,34 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
   }
 
   void _generateFromAnswers() {
-    final activities = widget.answers['activities'] as List<String>? ?? [];
-    final location = widget.answers['location'] as String? ?? 'Downtown';
+    // Support both legacy keys (from fallback questionnaire) and dynamic keys (from admin questionnaire)
+    Map<String, dynamic> answers = Map<String, dynamic>.from(widget.answers);
+    if (!answers.containsKey('activities')) {
+      // Dynamic questionnaire: collect first list as activities, first strings as location/budget/date/groupSize
+      List<String> firstList = [];
+      String? locationVal;
+      String? budgetVal;
+      String? dateVal;
+      String? groupVal;
+      for (final entry in answers.entries) {
+        final v = entry.value;
+        if (v is List && firstList.isEmpty) {
+          firstList = v.map((e) => e.toString()).toList();
+        } else if (v is String) {
+          if (locationVal == null) locationVal = v;
+          else if (budgetVal == null) budgetVal = v;
+          else if (dateVal == null) dateVal = v;
+          else if (groupVal == null) groupVal = v;
+        }
+      }
+      answers['activities'] = firstList;
+      if (locationVal != null) answers['location'] = locationVal;
+      if (budgetVal != null) answers['budget'] = budgetVal;
+      if (dateVal != null) answers['date'] = dateVal;
+      if (groupVal != null) answers['groupSize'] = groupVal;
+    }
+    final activities = answers['activities'] as List<String>? ?? [];
+    final location = answers['location'] as String? ?? 'Downtown';
     final hasFood = activities.any((a) =>
         a.toLowerCase().contains('food') || a.toLowerCase().contains('dining'));
     final hasSports = activities.any((a) =>

@@ -129,6 +129,19 @@ class InnApiService {
     return _client.get('/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
+  // ─── Questionnaire (create-plan flow) ────────────────────────────────────
+
+  /// GET /api/questionnaire — active questionnaire with questions (for dynamic create-plan steps).
+  /// Returns null if no active questionnaire (404).
+  Future<Map<String, dynamic>?> getQuestionnaire() async {
+    try {
+      return await _client.get('/api/questionnaire');
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   // ─── Friends ────────────────────────────────────────────────────────────
 
   /// GET /api/friends/search?q=... — search users by username prefix.
