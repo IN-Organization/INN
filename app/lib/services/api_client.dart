@@ -38,7 +38,7 @@ class ApiClient {
     }
   }
 
-  static const Duration _timeout = Duration(seconds: 15);
+  static const Duration _timeout = Duration(seconds: 30);
 
   /// Throws on non-2xx or timeout. Returns decoded JSON body.
   Future<Map<String, dynamic>> get(String path) async {

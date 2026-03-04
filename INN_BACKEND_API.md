@@ -44,7 +44,63 @@ This document describes the REST API that the **INN Flutter app** (in `app/`) ca
 Vendor-only: `business_name`/`businessName`, `business_address`/`businessAddress`, `description`, `default_capacity`/`defaultCapacity`, `operating_hours`/`operatingHours` (map day → `{ isOpen, openTime, closeTime }`), `cover_photo_url`/`coverPhotoUrl`, `profile_photo_url`/`profilePhotoUrl`, `place_photo_urls`/`placePhotoUrls` (array).
 
 **POST /api/users body (create user):**  
-`uid` (Firebase UID), `email`, `name`, `username`, `phoneNumber`, `userType` (`user` \| `vendor` \| `admin`), `isVerified`?, `createdAt`? (ISO8601). For vendors also: `businessName`, `businessAddress`, and optionally other vendor fields above.
+The app **always sends `userType`** so the backend can store it and create a vendor row when `userType === 'vendor'`. Body fields:
+
+| Field                                                                                                    | Type    | Required | Description                                                   |
+| -------------------------------------------------------------------------------------------------------- | ------- | -------- | ------------------------------------------------------------- |
+| `uid`                                                                                                    | string  | Yes      | Firebase Auth UID (use as `users.id` in Postgres).            |
+| `email`                                                                                                  | string  | Yes      | User email.                                                   |
+| `name`                                                                                                   | string  | Yes      | Display name.                                                 |
+| `username`                                                                                               | string  | Yes      | Unique username.                                              |
+| `phoneNumber`                                                                                            | string  | Yes      | Phone (can be empty string).                                  |
+| `userType`                                                                                               | string  | Yes      | One of: `user`, `vendor`, `admin`. Backend must persist this. |
+| `isVerified`                                                                                             | boolean | No       | Default false.                                                |
+| `createdAt`                                                                                              | string  | Yes      | ISO8601 date.                                                 |
+| `businessName`                                                                                           | string  | No       | Vendor only.                                                  |
+| `businessAddress`                                                                                        | string  | No       | Vendor only.                                                  |
+| `description`, `defaultCapacity`, `operatingHours`, `coverPhotoUrl`, `profilePhotoUrl`, `placePhotoUrls` | —       | No       | Vendor only (see User object above).                          |
+
+**Example request (regular user):**
+
+```http
+POST /api/users
+Authorization: Bearer <Firebase_ID_token>
+Content-Type: application/json
+
+{
+  "uid": "hgWvPJNcMRVFg8FoPqN7A5aqblm2",
+  "email": "user@example.com",
+  "name": "Jane Doe",
+  "username": "jane",
+  "phoneNumber": "+1234567890",
+  "userType": "user",
+  "isVerified": false,
+  "createdAt": "2026-02-27T12:00:00.000Z"
+}
+```
+
+**Example request (vendor):**
+
+```http
+POST /api/users
+Authorization: Bearer <Firebase_ID_token>
+Content-Type: application/json
+
+{
+  "uid": "abc123vendor",
+  "email": "vendor@example.com",
+  "name": "John",
+  "username": "johnvendor",
+  "phoneNumber": "",
+  "userType": "vendor",
+  "isVerified": false,
+  "createdAt": "2026-02-27T12:00:00.000Z",
+  "businessName": "The Cozy Cafe",
+  "businessAddress": "123 Main St"
+}
+```
+
+Backend: verify the token and ensure `body.uid` matches the token’s `uid`. Insert into `users` (and into `vendors` when `userType === 'vendor'` if your schema has a separate vendors table).
 
 ---
 
