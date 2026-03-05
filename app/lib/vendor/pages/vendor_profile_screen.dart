@@ -306,7 +306,17 @@ class VendorProfileScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () => _showSettingsMenu(context),
+                                onPressed: onVendorUpdated == null
+                                    ? null
+                                    : () => Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                VendorProfileEditScreen(
+                                              vendor: vendor,
+                                              onSaved: onVendorUpdated!,
+                                            ),
+                                          ),
+                                        ),
                                 icon: Icon(
                                   Icons.edit_outlined,
                                   size: 18,

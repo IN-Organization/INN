@@ -32,11 +32,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
 
   late Map<String, DayHours> _operatingHours;
   bool _isSaving = false;
-  String? _coverPhotoUrl;
   String? _profilePhotoUrl;
   final List<String?> _placePhotoUrls = [null, null, null, null];
   final List<bool> _placeUploading = [false, false, false, false];
-  bool _coverUploading = false;
   bool _profileUploading = false;
 
   @override
@@ -48,7 +46,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _emailController.text = widget.vendor.email;
     _addressController.text = widget.vendor.businessAddress ?? '';
     _defaultCapacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
-    _coverPhotoUrl = widget.vendor.coverPhotoUrl;
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
     for (var i = 0; i < 4 && i < placeUrls.length; i++) _placePhotoUrls[i] = placeUrls[i];
@@ -66,24 +63,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _addressController.dispose();
     _defaultCapacityController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickAndUploadCover() async {
-    if (_coverUploading) return;
-    setState(() => _coverUploading = true);
-    try {
-      final url = await _storageService.pickAndUploadCover(widget.vendor.uid);
-      if (mounted && url != null) setState(() => _coverPhotoUrl = url);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cover photo updated')));
-    } catch (e) {
-      if (mounted) {
-        final msg = '$e'.contains('object-not-found') || '$e'.contains('permission-denied')
-            ? 'Upload failed. In Firebase Console → Storage → Rules, allow write to vendors/{userId} for authenticated users.'
-            : 'Upload failed: $e';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
-      }
-    }
-    if (mounted) setState(() => _coverUploading = false);
   }
 
   Future<void> _pickAndUploadProfile() async {
@@ -165,7 +144,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         defaultCapacity: capacity,
         phoneNumber: _phoneController.text.trim(),
-        coverPhotoUrl: _coverPhotoUrl,
         profilePhotoUrl: _profilePhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
@@ -176,7 +154,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         defaultCapacity: capacity ?? widget.vendor.defaultCapacity,
         phoneNumber: _phoneController.text.trim(),
-        coverPhotoUrl: _coverPhotoUrl,
         profilePhotoUrl: _profilePhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
@@ -218,33 +195,18 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
           children: [
-            _sectionTitle('Cover & profile'),
+            _sectionTitle('Profile photo'),
             const SizedBox(height: 8),
             Text(
-              'Choose images from your phone. They will upload when you tap the buttons below.',
+              'Choose an image from your phone. It will upload when you tap below.',
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _ImagePickCard(
-                    label: 'Cover photo',
-                    imageUrl: _coverPhotoUrl,
-                    isLoading: _coverUploading,
-                    onTap: _pickAndUploadCover,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ImagePickCard(
-                    label: 'Profile photo',
-                    imageUrl: _profilePhotoUrl,
-                    isLoading: _profileUploading,
-                    onTap: _pickAndUploadProfile,
-                  ),
-                ),
-              ],
+            _ImagePickCard(
+              label: 'Profile photo',
+              imageUrl: _profilePhotoUrl,
+              isLoading: _profileUploading,
+              onTap: _pickAndUploadProfile,
             ),
             const SizedBox(height: 24),
             _sectionTitle('Place photos (up to 4)'),
