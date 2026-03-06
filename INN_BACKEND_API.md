@@ -41,7 +41,7 @@ This document describes the REST API that the **INN Flutter app** (in `app/`) ca
 
 **User object (camelCase or snake_case):**  
 `id`/`uid`, `full_name`/`name`, `username`, `email`, `phone_number`/`phoneNumber`, `user_type`/`userType`, `is_verified`/`isVerified`, `created_at`/`createdAt` (ISO8601 or timestamp).  
-Vendor-only: `business_name`/`businessName`, `business_address`/`businessAddress`, `description`, `default_capacity`/`defaultCapacity`, `operating_hours`/`operatingHours` (map day → `{ isOpen, openTime, closeTime }`), `cover_photo_url`/`coverPhotoUrl`, `profile_photo_url`/`profilePhotoUrl`, `place_photo_urls`/`placePhotoUrls` (array).
+Vendor-only: `business_name`/`businessName`, `business_address`/`businessAddress`, `description`, `default_capacity`/`defaultCapacity`, `operating_hours`/`operatingHours` (map day → `{ isOpen, openTime, closeTime }`), `cover_photo_url`/`coverPhotoUrl`, `profile_photo_url`/`profilePhotoUrl`, `place_photo_urls`/`placePhotoUrls` (array), `is_reservable`/`isReservable` (boolean), `reservation_slot_minutes`/`reservationSlotMinutes` (integer, minutes per slot).
 
 **POST /api/users body (create user):**  
 The app **always sends `userType`** so the backend can store it and create a vendor row when `userType === 'vendor'`. Body fields:
@@ -106,9 +106,14 @@ Backend: verify the token and ensure `body.uid` matches the token’s `uid`. Ins
 
 ## 2. Vendors
 
-| Method | Path                | Description                            | Request body                                                                                                                                              | Response |
-| ------ | ------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| PATCH  | `/api/vendors/:uid` | Update vendor profile (uid = users.id) | Partial vendor (businessName, businessAddress, description, defaultCapacity, phoneNumber, coverPhotoUrl, profilePhotoUrl, placePhotoUrls, operatingHours) | 200      |
+| Method | Path                | Description                            | Request body                                                                                                                                                                                            | Response |
+| ------ | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| PATCH  | `/api/vendors/:uid` | Update vendor profile (uid = users.id) | Partial vendor (businessName, businessAddress, description, defaultCapacity, phoneNumber, coverPhotoUrl, profilePhotoUrl, placePhotoUrls, operatingHours, **isReservable**, **reservationSlotMinutes**) | 200      |
+
+**Reservation fields (vendor app):**
+
+- `isReservable` (boolean): whether the venue accepts reservations.
+- `reservationSlotMinutes` (integer, optional): duration of each reservation slot in minutes (e.g. 30, 45, 60, 90, 120). Sent only when `isReservable` is true; backend can store `null` when reservable is false.
 
 The app uploads images to **Firebase Storage** (paths like `vendors/{uid}/cover.jpg`, `profile.jpg`, `place_0.jpg`), then sends the returned URLs in this PATCH so you store them in Postgres (e.g. `vendors.logo_url`, `cover_photo_url`, `place_photo_urls`).
 

@@ -286,6 +286,8 @@ class AuthService {
     String? profilePhotoUrl,
     List<String>? placePhotoUrls,
     Map<String, DayHours>? operatingHours,
+    bool? isReservable,
+    int? reservationSlotMinutes,
   }) async {
     final updateData = <String, dynamic>{};
     if (businessName != null) updateData['businessName'] = businessName;
@@ -299,6 +301,8 @@ class AuthService {
     if (operatingHours != null) {
       updateData['operatingHours'] = operatingHours.map((k, v) => MapEntry(k, v.toMap()));
     }
+    if (isReservable != null) updateData['isReservable'] = isReservable;
+    if (reservationSlotMinutes != null) updateData['reservationSlotMinutes'] = reservationSlotMinutes;
     if (updateData.isNotEmpty) await _api.updateVendor(uid, updateData);
   }
 
@@ -362,6 +366,8 @@ class AuthService {
     if (u.coverPhotoUrl != null) m['coverPhotoUrl'] = u.coverPhotoUrl;
     if (u.profilePhotoUrl != null) m['profilePhotoUrl'] = u.profilePhotoUrl;
     if (u.placePhotoUrls != null) m['placePhotoUrls'] = u.placePhotoUrls;
+    if (u.isReservable != null) m['isReservable'] = u.isReservable;
+    if (u.reservationSlotMinutes != null) m['reservationSlotMinutes'] = u.reservationSlotMinutes;
     return m;
   }
 }

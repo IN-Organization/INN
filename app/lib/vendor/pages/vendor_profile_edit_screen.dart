@@ -36,6 +36,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final List<String?> _placePhotoUrls = [null, null, null, null];
   final List<bool> _placeUploading = [false, false, false, false];
   bool _profileUploading = false;
+  bool _isReservable = false;
+  int _reservationSlotMinutes = 60;
+
+  /// Available reservation slot durations (minutes, label)
+  static const List<({String label, int minutes})> _slotOptions = [
+    (label: '30 minutes', minutes: 30),
+    (label: '1 hour', minutes: 60),
+    (label: '1.5 hours', minutes: 90),
+    (label: '2 hours', minutes: 120),
+  ];
 
   @override
   void initState() {
@@ -52,6 +62,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _operatingHours = Map.fromEntries(
       kWeekdayKeys.map((k) => MapEntry(k, widget.vendor.effectiveOperatingHours[k] ?? const DayHours())),
     );
+    _isReservable = widget.vendor.isReservable ?? false;
+    final slot = widget.vendor.reservationSlotMinutes ?? 60;
+    _reservationSlotMinutes = _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
   }
 
   @override
@@ -105,6 +118,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     setState(() => _placePhotoUrls[index] = null);
   }
 
+  void _removeProfilePhoto() {
+    // Set to empty string so it is treated as "no image" in UI and sent to backend on save.
+    setState(() => _profilePhotoUrl = '');
+  }
+
   String _formatTimeForDisplay(String? time) {
     if (time == null || time.isEmpty) return '--:--';
     final parts = time.split(':');
@@ -147,6 +165,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         profilePhotoUrl: _profilePhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
+        isReservable: _isReservable,
+        reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
       );
       final updated = widget.vendor.copyWith(
         businessName: _businessNameController.text.trim().isEmpty ? widget.vendor.businessName : _businessNameController.text.trim(),
@@ -157,6 +177,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         profilePhotoUrl: _profilePhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
+        isReservable: _isReservable,
+        reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
       );
       if (mounted) {
         widget.onSaved(updated);
@@ -207,6 +229,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               imageUrl: _profilePhotoUrl,
               isLoading: _profileUploading,
               onTap: _pickAndUploadProfile,
+              onRemove: (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty) ? _removeProfilePhoto : null,
             ),
             const SizedBox(height: 24),
             _sectionTitle('Place photos (up to 4)'),
@@ -339,6 +362,83 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       ),
                       if (i < kWeekdayKeys.length - 1)
                         Divider(height: 1, indent: 16, endIndent: 16, color: Colors.grey.shade300),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            _sectionTitle('Reservations'),
+            const SizedBox(height: 6),
+            Text(
+              'Allow customers to reserve time slots. Slot duration defines the length of each reservation.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.3),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 2))],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Accept reservations',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _isReservable ? 'Customers can book time slots' : 'Reservations are disabled',
+                                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _isReservable,
+                            onChanged: (v) => setState(() => _isReservable = v),
+                            activeColor: innGreen,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_isReservable) ...[
+                      Divider(height: 1, indent: 16, endIndent: 16, color: Colors.grey.shade300),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Slot duration per reservation',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<int>(
+                              value: _reservationSlotMinutes,
+                              decoration: const InputDecoration(
+                                border: OutlineInputBorder(),
+                                filled: true,
+                                fillColor: Colors.white,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              ),
+                              items: _slotOptions.map((o) => DropdownMenuItem<int>(value: o.minutes, child: Text(o.label))).toList(),
+                              onChanged: (v) => setState(() => _reservationSlotMinutes = v ?? 60),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ],
                 ),
