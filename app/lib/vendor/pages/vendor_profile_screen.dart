@@ -20,6 +20,14 @@ class VendorProfileScreen extends StatelessWidget {
     this.onVendorUpdated,
   }) : super(key: key);
 
+  static String _slotLabel(int minutes) {
+    if (minutes == 30) return '30 min';
+    if (minutes == 60) return '1 hour';
+    if (minutes == 90) return '1.5 hours';
+    if (minutes == 120) return '2 hours';
+    return '$minutes min';
+  }
+
   static String _timeToDisplay(String? time) {
     if (time == null || time.isEmpty) return '--';
     final parts = time.split(':');
@@ -299,6 +307,33 @@ class VendorProfileScreen extends StatelessWidget {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (vendor.isReservable == true) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Reservable',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: innGreen,
+                                ),
+                              ),
+                              if (vendor.reservationSlotMinutes != null && vendor.reservationSlotMinutes! > 0) ...[
+                                Text(
+                                  ' • ${_slotLabel(vendor.reservationSlotMinutes!)} slots',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         // Edit Profile and Share buttons
                         Row(

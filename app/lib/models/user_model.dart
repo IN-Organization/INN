@@ -24,6 +24,10 @@ class AppUser {
   final String? profilePhotoUrl;
   /// Vendor-only: up to 4 place photos (URLs)
   final List<String>? placePhotoUrls;
+  /// Vendor-only: whether this venue accepts reservations
+  final bool? isReservable;
+  /// Vendor-only: duration of each reservation slot in minutes (e.g. 30, 60)
+  final int? reservationSlotMinutes;
 
   AppUser({
     required this.uid,
@@ -42,6 +46,8 @@ class AppUser {
     this.coverPhotoUrl,
     this.profilePhotoUrl,
     this.placePhotoUrls,
+    this.isReservable,
+    this.reservationSlotMinutes,
   });
 
   // Convert AppUser to a map for Firestore
@@ -66,6 +72,8 @@ class AppUser {
     if (coverPhotoUrl != null) m['coverPhotoUrl'] = coverPhotoUrl;
     if (profilePhotoUrl != null) m['profilePhotoUrl'] = profilePhotoUrl;
     if (placePhotoUrls != null) m['placePhotoUrls'] = placePhotoUrls;
+    if (isReservable != null) m['isReservable'] = isReservable;
+    if (reservationSlotMinutes != null) m['reservationSlotMinutes'] = reservationSlotMinutes;
     return m;
   }
 
@@ -94,6 +102,8 @@ class AppUser {
       coverPhotoUrl: (map['coverPhotoUrl'] ?? map['cover_photo_url']) as String?,
       profilePhotoUrl: (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
       placePhotoUrls: _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
+      isReservable: map['isReservable'] as bool? ?? map['is_reservable'] as bool?,
+      reservationSlotMinutes: _intFrom(map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
     );
   }
 
@@ -126,6 +136,8 @@ class AppUser {
     String? coverPhotoUrl,
     String? profilePhotoUrl,
     List<String>? placePhotoUrls,
+    bool? isReservable,
+    int? reservationSlotMinutes,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -144,6 +156,8 @@ class AppUser {
       coverPhotoUrl: coverPhotoUrl ?? this.coverPhotoUrl,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       placePhotoUrls: placePhotoUrls ?? this.placePhotoUrls,
+      isReservable: isReservable ?? this.isReservable,
+      reservationSlotMinutes: reservationSlotMinutes ?? this.reservationSlotMinutes,
     );
   }
 
