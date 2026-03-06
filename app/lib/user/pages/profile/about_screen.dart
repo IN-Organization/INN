@@ -13,7 +13,7 @@ class AboutScreen extends StatelessWidget {
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return ProfileScaffold(
-      title: 'About INN',
+      title: 'About IN',
       child: Column(
         children: [
           const SizedBox(height: 16),
@@ -27,7 +27,7 @@ class AboutScreen extends StatelessWidget {
               ),
               child: const Center(
                 child: Text(
-                  'INN',
+                  'IN',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
@@ -39,7 +39,7 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'INN',
+            'IN',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -62,7 +62,7 @@ class AboutScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'INN helps you discover plans—dinners, sports, outings—and connect with people who want to do the same. Join plans created by others or host your own, and keep everything in one place.',
+                  'IN helps you discover plans—dinners, sports, outings—and connect with people who want to do the same. Join plans created by others or host your own, and keep everything in one place.',
                   style: TextStyle(
                     fontSize: 14,
                     color: secondaryColor,
@@ -75,7 +75,7 @@ class AboutScreen extends StatelessWidget {
                     Icon(Icons.copyright_rounded, size: 16, color: secondaryColor),
                     const SizedBox(width: 6),
                     Text(
-                      'INN. All rights reserved.',
+                      'IN. All rights reserved.',
                       style: TextStyle(fontSize: 13, color: secondaryColor),
                     ),
                   ],

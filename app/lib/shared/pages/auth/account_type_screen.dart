@@ -23,7 +23,7 @@ class AccountTypeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 32),
-              // INN logo
+              // IN logo
               Align(
                 alignment: Alignment.centerLeft,
                 child: Image.asset(

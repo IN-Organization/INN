@@ -31,7 +31,7 @@ class RoleSelectionScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const Text(
-              'INN Application',
+              'IN',
               style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,

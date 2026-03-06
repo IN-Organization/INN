@@ -27,7 +27,7 @@ class AuthService {
       try {
         return await _getUserDataOrCreateFromFirebase(firebaseUser);
       } catch (e) {
-        debugPrint('INN Auth: stream backend fetch failed, staying on login: $e');
+        debugPrint('IN Auth: stream backend fetch failed, staying on login: $e');
         return null; // Stay on login screen; login() will show error in form
       }
     });
@@ -75,13 +75,13 @@ class AuthService {
   /// Use for login/auth so existing Firebase users get a row in Postgres on first API-backed login.
   /// Throws on 401/403/5xx or network errors with a clear message.
   Future<AppUser?> _getUserDataOrCreateFromFirebase(User firebaseUser) async {
-    debugPrint('INN Auth: fetching user from backend for uid=${firebaseUser.uid}');
+    debugPrint('IN Auth: fetching user from backend for uid=${firebaseUser.uid}');
     try {
       final res = await _api.getUser(firebaseUser.uid);
-      debugPrint('INN Auth: backend returned user data');
+      debugPrint('IN Auth: backend returned user data');
       return AppUser.fromMap(res, firebaseUser.uid);
     } on ApiException catch (e) {
-      debugPrint('INN Auth: backend error ${e.statusCode} ${e.message}');
+      debugPrint('IN Auth: backend error ${e.statusCode} ${e.message}');
       if (e.statusCode == 404) {
         try {
           final email = firebaseUser.email ?? '';
@@ -110,7 +110,7 @@ class AuthService {
       }
       _throwApiError(e);
     } catch (e) {
-      debugPrint('INN Auth: unexpected error $e');
+      debugPrint('IN Auth: unexpected error $e');
       if (e is ApiException) rethrow;
       _throwNetworkError();
     }

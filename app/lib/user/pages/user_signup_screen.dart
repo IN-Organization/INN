@@ -165,10 +165,10 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 32),
-                // INN logo
+                // IN logo
                 Center(
                   child: Text(
-                    'INN',
+                    'IN',
                     style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,

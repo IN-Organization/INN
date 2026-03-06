@@ -44,7 +44,7 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String path) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    debugPrint('INN API GET $uri');
+    debugPrint('IN API GET $uri');
     final response = await http
         .get(uri, headers: _headers(token))
         .timeout(_timeout, onTimeout: () {
@@ -60,7 +60,7 @@ class ApiClient {
   }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    debugPrint('INN API POST $uri');
+    debugPrint('IN API POST $uri');
     final response = await http
         .post(
           uri,

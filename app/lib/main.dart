@@ -27,7 +27,7 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  debugPrint('INN API URL: $kInnApiBaseUrl');
+  debugPrint('IN API URL: $kInnApiBaseUrl');
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeProvider(),
@@ -44,7 +44,7 @@ class MyApp extends StatelessWidget {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
         return MaterialApp(
-          title: 'INN Application',
+          title: 'IN',
           debugShowCheckedModeBanner: false,
           themeMode: themeProvider.themeMode,
           themeAnimationDuration: const Duration(milliseconds: 350),
@@ -108,7 +108,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
       stream: _authStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          debugPrint('INN Auth stream error: ${snapshot.error}');
+          debugPrint('IN Auth stream error: ${snapshot.error}');
           return _buildAuthScreen();
         }
         // User is logged in

@@ -1,6 +1,6 @@
 import 'package:app/services/api_client.dart';
 
-/// All backend API calls for INN. Backend verifies Firebase ID token and uses uid.
+/// All backend API calls for IN. Backend verifies Firebase ID token and uses uid.
 /// Source of truth for app data is PostgreSQL; this service does not use Firestore.
 class InnApiService {
   final ApiClient _client = ApiClient();

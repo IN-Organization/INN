@@ -1,6 +1,6 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-/// Backend API base URL for INN (no trailing slash).
+/// Backend API base URL for IN (no trailing slash).
 /// Loaded from .env (INN_API_URL) when you run the app; edit .env for device/emulator (use your PC IP).
 ///
 /// - Same machine / desktop: http://localhost:3000

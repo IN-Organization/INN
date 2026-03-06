@@ -22,7 +22,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       icon: Icons.movie_filter_outlined,
     ),
     _OnboardPageData(
-      title: 'Plan Together\nchoose INN or OUT ?',
+      title: 'Plan Together\nchoose IN or OUT ?',
       subtitle:
           'Invite your friends and get instant IN/OUT responses. Everyone stays aligned without endless messaging or confusion.',
       icon: Icons.thumb_up_alt_outlined,
@@ -65,7 +65,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 18),
               Center(
                 child: Text(
-                  'INN',
+                  'IN',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,

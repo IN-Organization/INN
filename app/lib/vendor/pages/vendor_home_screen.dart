@@ -851,7 +851,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           context: context,
                           customerName: 'John Doe',
                           email: 'john.doe@email.com',
-                          plan: 'INN Booking',
+                          plan: 'IN Booking',
                           date: selectedDate,
                           time: timeSlot,
                           guests: 2,

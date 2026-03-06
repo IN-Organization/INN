@@ -174,17 +174,17 @@ class _SegmentedButton extends StatelessWidget {
 }
 
 const List<String> _termsParagraphs = [
-  'By using INN you agree to these terms. INN is a platform for discovering and joining social plans (events and activities) and for hosting your own.',
-  'You must be at least 18 years old to use INN. You are responsible for your account and for any plans you create. Do not post false or misleading information, harass others, or use the service for illegal purposes.',
-  'Plans you join or host are between you and other participants. INN is not responsible for the conduct of users or what happens at third-party venues. You attend and host at your own risk.',
-  'We may change these terms from time to time. Continued use of INN after changes means you accept the updated terms. For questions, contact support@inn.app.',
+  'By using IN you agree to these terms. IN is a platform for discovering and joining social plans (events and activities) and for hosting your own.',
+  'You must be at least 18 years old to use IN. You are responsible for your account and for any plans you create. Do not post false or misleading information, harass others, or use the service for illegal purposes.',
+  'Plans you join or host are between you and other participants. IN is not responsible for the conduct of users or what happens at third-party venues. You attend and host at your own risk.',
+  'We may change these terms from time to time. Continued use of IN after changes means you accept the updated terms. For questions, contact support@inn.app.',
 ];
 
 const List<String> _privacyParagraphs = [
-  'INN collects information you provide (profile, plans, messages) and usage data (device, app interactions) to run the service, personalize your experience, and improve the product.',
+  'IN collects information you provide (profile, plans, messages) and usage data (device, app interactions) to run the service, personalize your experience, and improve the product.',
   'We use your data to show you relevant plans, notify you about reminders and messages, and to enforce our terms and policies. We do not sell your personal data to third parties for advertising.',
   'You can update or delete your account and data from profile settings. Some data may be retained where required by law or for legitimate business purposes (e.g. fraud prevention).',
-  'We use industry-standard security and may share data with service providers that help us operate INN. By using INN you consent to this policy. For details or requests, contact privacy@inn.app.',
+  'We use industry-standard security and may share data with service providers that help us operate IN. By using IN you consent to this policy. For details or requests, contact privacy@inn.app.',
 ];
 
 class _LegalBody extends StatelessWidget {

@@ -46,7 +46,7 @@ class _SplashScreenState extends State<SplashScreen> {
         ),
         child: Center(
           child: Text(
-            'INN',
+            'IN',
             style: TextStyle(
               fontSize: 56,
               fontWeight: FontWeight.w800,
