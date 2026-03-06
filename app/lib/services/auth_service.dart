@@ -178,7 +178,7 @@ class AuthService {
     required String username,
     required String phoneNumber,
     required String businessName,
-    required String businessAddress,
+    String? businessAddress,
   }) async {
     final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
       email: email,
@@ -288,6 +288,10 @@ class AuthService {
     Map<String, DayHours>? operatingHours,
     bool? isReservable,
     int? reservationSlotMinutes,
+    List<String>? activityCategories,
+    String? venueLocation,
+    int? priceRangeMin,
+    int? priceRangeMax,
   }) async {
     final updateData = <String, dynamic>{};
     if (businessName != null) updateData['businessName'] = businessName;
@@ -303,6 +307,10 @@ class AuthService {
     }
     if (isReservable != null) updateData['isReservable'] = isReservable;
     if (reservationSlotMinutes != null) updateData['reservationSlotMinutes'] = reservationSlotMinutes;
+    if (activityCategories != null) updateData['activityCategories'] = activityCategories;
+    if (venueLocation != null) updateData['venueLocation'] = venueLocation;
+    if (priceRangeMin != null) updateData['priceRangeMin'] = priceRangeMin;
+    if (priceRangeMax != null) updateData['priceRangeMax'] = priceRangeMax;
     if (updateData.isNotEmpty) await _api.updateVendor(uid, updateData);
   }
 
@@ -368,6 +376,10 @@ class AuthService {
     if (u.placePhotoUrls != null) m['placePhotoUrls'] = u.placePhotoUrls;
     if (u.isReservable != null) m['isReservable'] = u.isReservable;
     if (u.reservationSlotMinutes != null) m['reservationSlotMinutes'] = u.reservationSlotMinutes;
+    if (u.activityCategories != null) m['activityCategories'] = u.activityCategories;
+    if (u.venueLocation != null) m['venueLocation'] = u.venueLocation;
+    if (u.priceRangeMin != null) m['priceRangeMin'] = u.priceRangeMin;
+    if (u.priceRangeMax != null) m['priceRangeMax'] = u.priceRangeMax;
     return m;
   }
 }

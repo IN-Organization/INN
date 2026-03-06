@@ -4,6 +4,7 @@ import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/storage_service.dart';
+import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 
 class VendorProfileEditScreen extends StatefulWidget {
   final AppUser vendor;
@@ -26,11 +27,13 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
-  final _addressController = TextEditingController();
   final _defaultCapacityController = TextEditingController();
+  final _priceRangeMinController = TextEditingController();
   final _storageService = StorageService();
 
   late Map<String, DayHours> _operatingHours;
+  late Set<String> _selectedCategories;
+  String? _selectedLocation;
   bool _isSaving = false;
   String? _profilePhotoUrl;
   final List<String?> _placePhotoUrls = [null, null, null, null];
@@ -54,7 +57,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _descriptionController.text = widget.vendor.description ?? '';
     _phoneController.text = widget.vendor.phoneNumber;
     _emailController.text = widget.vendor.email;
-    _addressController.text = widget.vendor.businessAddress ?? '';
     _defaultCapacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
@@ -65,6 +67,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _isReservable = widget.vendor.isReservable ?? false;
     final slot = widget.vendor.reservationSlotMinutes ?? 60;
     _reservationSlotMinutes = _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
+    _selectedCategories = Set.from(widget.vendor.activityCategories ?? []);
+    _selectedLocation = widget.vendor.venueLocation;
+    if (widget.vendor.priceRangeMin != null) _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
   }
 
   @override
@@ -73,8 +78,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _descriptionController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
-    _addressController.dispose();
     _defaultCapacityController.dispose();
+    _priceRangeMinController.dispose();
     super.dispose();
   }
 
@@ -158,7 +163,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       await _authService.updateVendorProfile(
         uid: widget.vendor.uid,
         businessName: _businessNameController.text.trim().isEmpty ? null : _businessNameController.text.trim(),
-        businessAddress: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         defaultCapacity: capacity,
         phoneNumber: _phoneController.text.trim(),
@@ -167,10 +171,12 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
+        activityCategories: _selectedCategories.isEmpty ? null : (List<String>.from(_selectedCategories)..sort()),
+        venueLocation: _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
       final updated = widget.vendor.copyWith(
         businessName: _businessNameController.text.trim().isEmpty ? widget.vendor.businessName : _businessNameController.text.trim(),
-        businessAddress: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
         description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
         defaultCapacity: capacity ?? widget.vendor.defaultCapacity,
         phoneNumber: _phoneController.text.trim(),
@@ -179,6 +185,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
+        activityCategories: _selectedCategories.isEmpty ? null : (List<String>.from(_selectedCategories)..sort()),
+        venueLocation: _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
       if (mounted) {
         widget.onSaved(updated);
@@ -312,15 +321,59 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               keyboardType: TextInputType.emailAddress,
               readOnly: true,
             ),
+            const SizedBox(height: 28),
+            _sectionTitle('Discovery & filtering'),
+            const SizedBox(height: 6),
+            Text(
+              'Used in the user app to filter and find your venue.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _addressController,
+            Text('Activity categories', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade800)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: kActivityCategories.map((cat) {
+                final selected = _selectedCategories.contains(cat);
+                return FilterChip(
+                  label: Text(cat, style: const TextStyle(fontSize: 13)),
+                  selected: selected,
+                  onSelected: (v) {
+                    setState(() {
+                      if (v) _selectedCategories.add(cat);
+                      else _selectedCategories.remove(cat);
+                    });
+                  },
+                  selectedColor: innGreen.withOpacity(0.3),
+                  checkmarkColor: innGreen,
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedLocation != null && kVenueLocationOptions.contains(_selectedLocation) ? _selectedLocation : null,
               decoration: const InputDecoration(
-                labelText: 'Address',
+                labelText: 'Location (area)',
                 border: OutlineInputBorder(),
                 filled: true,
                 fillColor: Colors.white,
               ),
+              items: kVenueLocationOptions.map((loc) => DropdownMenuItem(value: loc, child: Text(loc))).toList(),
+              onChanged: (v) => setState(() => _selectedLocation = v),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _priceRangeMinController,
+              decoration: const InputDecoration(
+                labelText: 'Price (starting from)',
+                hintText: '0',
+                border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+                prefixText: 'EGP ',
+              ),
+              keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 28),
             _sectionTitle('Operating Hours'),

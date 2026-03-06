@@ -8,6 +8,7 @@ import 'package:app/shared/pages/auth/login_screen.dart';
 import 'package:app/shared/pages/auth/account_type_screen.dart';
 import 'package:app/user/pages/user_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_signup_screen.dart';
+import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/user/pages/user_home_screen.dart';
 import 'package:app/vendor/pages/vendor_home_screen.dart';
 import 'package:app/admin/pages/admin_home_screen.dart';
@@ -92,6 +93,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
   late Stream<AppUser?> _authStream;
   String _currentScreen =
       'login'; // 'login', 'account_type', 'user_signup', or 'vendor_signup'
+  /// After vendor completes onboarding, hold updated vendor until next rebuild.
+  AppUser? _cachedVendor;
 
   @override
   void initState() {
@@ -116,7 +119,18 @@ class _AuthWrapperState extends State<AuthWrapper> {
             if (user.userType == 'admin') {
               return AdminHomeScreen(admin: user);
             } else if (user.userType == 'vendor') {
-              return VendorHomeScreen(vendor: user);
+              final vendor = (_cachedVendor != null && _cachedVendor!.uid == user.uid)
+                  ? _cachedVendor!
+                  : user;
+              if (!VendorOnboardingScreen.isComplete(vendor)) {
+                return VendorOnboardingScreen(
+                  vendor: vendor,
+                  onComplete: (updated) {
+                    setState(() => _cachedVendor = updated);
+                  },
+                );
+              }
+              return VendorHomeScreen(vendor: vendor);
             } else {
               return UserHomeScreen(user: user);
             }

@@ -28,6 +28,14 @@ class AppUser {
   final bool? isReservable;
   /// Vendor-only: duration of each reservation slot in minutes (e.g. 30, 60)
   final int? reservationSlotMinutes;
+  /// Vendor-only: activity categories for filtering (e.g. Restaurants, Cafés, Padel)
+  final List<String>? activityCategories;
+  /// Vendor-only: venue location area (e.g. "5th Settlement", "Zayd")
+  final String? venueLocation;
+  /// Vendor-only: price range min (e.g. starting price)
+  final int? priceRangeMin;
+  /// Vendor-only: price range max (optional)
+  final int? priceRangeMax;
 
   AppUser({
     required this.uid,
@@ -48,6 +56,10 @@ class AppUser {
     this.placePhotoUrls,
     this.isReservable,
     this.reservationSlotMinutes,
+    this.activityCategories,
+    this.venueLocation,
+    this.priceRangeMin,
+    this.priceRangeMax,
   });
 
   // Convert AppUser to a map for Firestore
@@ -74,6 +86,10 @@ class AppUser {
     if (placePhotoUrls != null) m['placePhotoUrls'] = placePhotoUrls;
     if (isReservable != null) m['isReservable'] = isReservable;
     if (reservationSlotMinutes != null) m['reservationSlotMinutes'] = reservationSlotMinutes;
+    if (activityCategories != null) m['activityCategories'] = activityCategories;
+    if (venueLocation != null) m['venueLocation'] = venueLocation;
+    if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
+    if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
     return m;
   }
 
@@ -104,6 +120,10 @@ class AppUser {
       placePhotoUrls: _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
       isReservable: map['isReservable'] as bool? ?? map['is_reservable'] as bool?,
       reservationSlotMinutes: _intFrom(map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
+      activityCategories: _stringListFrom(map['activityCategories'] ?? map['activity_categories']),
+      venueLocation: (map['venueLocation'] ?? map['venue_location']) as String?,
+      priceRangeMin: _intFrom(map['priceRangeMin'] ?? map['price_range_min']),
+      priceRangeMax: _intFrom(map['priceRangeMax'] ?? map['price_range_max']),
     );
   }
 
@@ -138,6 +158,10 @@ class AppUser {
     List<String>? placePhotoUrls,
     bool? isReservable,
     int? reservationSlotMinutes,
+    List<String>? activityCategories,
+    String? venueLocation,
+    int? priceRangeMin,
+    int? priceRangeMax,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -158,6 +182,10 @@ class AppUser {
       placePhotoUrls: placePhotoUrls ?? this.placePhotoUrls,
       isReservable: isReservable ?? this.isReservable,
       reservationSlotMinutes: reservationSlotMinutes ?? this.reservationSlotMinutes,
+      activityCategories: activityCategories ?? this.activityCategories,
+      venueLocation: venueLocation ?? this.venueLocation,
+      priceRangeMin: priceRangeMin ?? this.priceRangeMin,
+      priceRangeMax: priceRangeMax ?? this.priceRangeMax,
     );
   }
 

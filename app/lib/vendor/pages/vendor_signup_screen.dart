@@ -25,7 +25,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _businessNameController = TextEditingController();
-  final _businessAddressController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
@@ -43,7 +42,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _businessNameController.dispose();
-    _businessAddressController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -67,7 +65,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
         username: _usernameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
         businessName: _businessNameController.text.trim(),
-        businessAddress: _businessAddressController.text.trim(),
       );
 
       widget.onSignUpSuccess();
@@ -241,17 +238,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Business name is required';
-                    }
-                    return null;
-                  },
-                ),
-                CustomTextField(
-                  label: 'Business Address',
-                  hintText: 'Enter your business address',
-                  controller: _businessAddressController,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Business address is required';
                     }
                     return null;
                   },
