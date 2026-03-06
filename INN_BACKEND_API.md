@@ -41,7 +41,7 @@ This document describes the REST API that the **INN Flutter app** (in `app/`) ca
 
 **User object (camelCase or snake_case):**  
 `id`/`uid`, `full_name`/`name`, `username`, `email`, `phone_number`/`phoneNumber`, `user_type`/`userType`, `is_verified`/`isVerified`, `created_at`/`createdAt` (ISO8601 or timestamp).  
-Vendor-only: `business_name`/`businessName`, `business_address`/`businessAddress`, `description`, `default_capacity`/`defaultCapacity`, `operating_hours`/`operatingHours` (map day → `{ isOpen, openTime, closeTime }`), `cover_photo_url`/`coverPhotoUrl`, `profile_photo_url`/`profilePhotoUrl`, `place_photo_urls`/`placePhotoUrls` (array), `is_reservable`/`isReservable` (boolean), `reservation_slot_minutes`/`reservationSlotMinutes` (integer, minutes per slot).
+Vendor-only: `business_name`/`businessName`, `business_address`/`businessAddress`, `description`, `default_capacity`/`defaultCapacity`, `operating_hours`/`operatingHours` (map day → `{ isOpen, openTime, closeTime }`), `cover_photo_url`/`coverPhotoUrl`, `profile_photo_url`/`profilePhotoUrl`, `place_photo_urls`/`placePhotoUrls` (array), `is_reservable`/`isReservable` (boolean), `reservation_slot_minutes`/`reservationSlotMinutes` (integer), `activity_categories`/`activityCategories` (array of strings, e.g. "Restaurants", "Cafés", "Padel"), `venue_location`/`venueLocation` (string: "5th Settlement" or "Zayd"), `price_range_min`/`priceRangeMin` (integer), `price_range_max`/`priceRangeMax` (integer, optional).
 
 **POST /api/users body (create user):**  
 The app **always sends `userType`** so the backend can store it and create a vendor row when `userType === 'vendor'`. Body fields:
@@ -106,9 +106,16 @@ Backend: verify the token and ensure `body.uid` matches the token’s `uid`. Ins
 
 ## 2. Vendors
 
-| Method | Path                | Description                            | Request body                                                                                                                                                                                            | Response |
-| ------ | ------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| PATCH  | `/api/vendors/:uid` | Update vendor profile (uid = users.id) | Partial vendor (businessName, businessAddress, description, defaultCapacity, phoneNumber, coverPhotoUrl, profilePhotoUrl, placePhotoUrls, operatingHours, **isReservable**, **reservationSlotMinutes**) | 200      |
+| Method | Path                | Description                            | Request body                                                                                                                                                                                                                                                                     | Response |
+| ------ | ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| PATCH  | `/api/vendors/:uid` | Update vendor profile (uid = users.id) | Partial vendor (businessName, businessAddress, description, defaultCapacity, phoneNumber, coverPhotoUrl, profilePhotoUrl, placePhotoUrls, operatingHours, isReservable, reservationSlotMinutes, **activityCategories**, **venueLocation**, **priceRangeMin**, **priceRangeMax**) | 200      |
+
+**Discovery/filtering (vendor app, post-signup onboarding):**
+
+- `activityCategories` (array of strings): e.g. `["Restaurants", "Cafés", "Padel"]`. Allowed values: Restaurants, Cafés, Dessert, Padel, Football, Gym, Bowling, Billiards, Cinema, Gaming / VR, Escape Room, Parks / Outdoor, Boat Trip.
+- `venueLocation` (string): one of `"5th Settlement"` or `"Zayd"`.
+- `priceRangeMin` (integer): starting price (e.g. EGP).
+- `priceRangeMax` (integer, optional): max price.
 
 **Reservation fields (vendor app):**
 

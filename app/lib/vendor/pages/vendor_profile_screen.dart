@@ -421,6 +421,72 @@ class VendorProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            // Location, categories & price (discovery details)
+            if ((vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty) ||
+                (vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) ||
+                (vendor.priceRangeMin != null)) ...[
+              SliverToBoxAdapter(child: SizedBox(height: 24)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: _ProfileCard(
+                    title: 'Venue details',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty) ...[
+                          Row(
+                            children: [
+                              Icon(Icons.location_on_outlined, size: 20, color: innGreen),
+                              const SizedBox(width: 10),
+                              Text(
+                                vendor.venueLocation!,
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                              ),
+                            ],
+                          ),
+                          if ((vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) || vendor.priceRangeMin != null)
+                            Divider(height: 20, color: Colors.grey.shade300.withOpacity(0.6)),
+                        ],
+                        if (vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) ...[
+                          Text(
+                            'Categories',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: vendor.activityCategories!.map((c) => Chip(
+                              label: Text(c, style: const TextStyle(fontSize: 12)),
+                              backgroundColor: innGreen.withOpacity(0.12),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            )).toList(),
+                          ),
+                          if (vendor.priceRangeMin != null)
+                            Divider(height: 20, color: Colors.grey.shade300.withOpacity(0.6)),
+                        ],
+                        if (vendor.priceRangeMin != null) ...[
+                          Row(
+                            children: [
+                              Icon(Icons.payments_outlined, size: 20, color: innGreen),
+                              const SizedBox(width: 10),
+                              Text(
+                                'From EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
             // Place photos (carousel with max 4 photos)
             SliverToBoxAdapter(
               child: Padding(
