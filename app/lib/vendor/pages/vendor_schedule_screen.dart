@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:intl/intl.dart';
 
 class VendorScheduleScreen extends StatefulWidget {
@@ -17,6 +18,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   int _selectedTabIndex = 0; // 0 = Calendar, 1 = Bookings
   DateTime _currentMonth = DateTime(2026, 2, 1);
   DateTime _selectedDate = DateTime(2026, 2, 14);
+  int _bookingsRefreshKey = 0;
 
   // Sample dot indicators per day: IN (green), External (orange)
   final Map<int, List<ScheduleDotType>> _dotsByDay = {
@@ -238,65 +240,95 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildBookingsForDateSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return KeyedSubtree(
+      key: ValueKey(_bookingsRefreshKey),
+      child: FutureBuilder<List<dynamic>>(
+        future: InnApiService().getVendorReservations(widget.vendor.uid),
+        builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator(color: innGreen)),
+          );
+        }
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'Could not load bookings',
+              style: TextStyle(color: Colors.grey.shade700),
+            ),
+          );
+        }
+        final items = snap.data ?? [];
+        if (items.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No reservations yet.',
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                'Bookings for $_bookingsDateLabel',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
-                ),
+            Text(
+              'Bookings',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.grey.shade800,
               ),
             ),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                color: Colors.grey.shade600, size: 28),
+            const SizedBox(height: 16),
+            ...items.map((e) {
+              final map = Map<String, dynamic>.from(e as Map);
+              final bookingId = (map['id'] ?? map['bookingId'] ?? map['booking_id'])?.toString() ?? '';
+              final planTitle = map['planTitle'] ?? map['plan_title'] ?? map['plan'] ?? 'Plan';
+              final activityName = map['activityName'] ?? map['activity_name'] ?? map['activity'] ?? '';
+              final activityTime = map['activityTime'] ?? map['activity_time'] ?? map['time'] ?? '';
+              final userFullName = map['userFullName'] ?? map['user_full_name'] ?? map['userName'] ?? map['customerName'] ?? 'Guest';
+              final userEmail = map['userEmail'] ?? map['user_email'] ?? map['email'] ?? '';
+              final status = (map['status'] ?? 'pending').toString();
+              final title = activityName.isNotEmpty ? '$planTitle — $activityName' : planTitle.toString();
+              final displayTime = activityTime.isNotEmpty ? activityTime : '—';
+              final statusLabel = status == 'confirmed'
+                  ? 'Confirmed'
+                  : status == 'cancelled'
+                      ? 'Cancelled'
+                      : 'Pending';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ScheduleBookingCard(
+                  time: displayTime,
+                  title: title,
+                  guests: 1,
+                  status: statusLabel,
+                  onTap: () => _showReservationInfo(
+                    context,
+                    bookingId: bookingId,
+                    customerName: userFullName.toString(),
+                    email: userEmail.toString(),
+                    plan: title,
+                    date: _selectedDate,
+                    time: displayTime,
+                    guests: 1,
+                    attendanceStatus: statusLabel,
+                  ),
+                ),
+              );
+            }),
           ],
-        ),
-        const SizedBox(height: 16),
-        _ScheduleBookingCard(
-          time: '12:30 PM',
-          title: 'Lunch Special',
-          guests: 4,
-          status: 'Upcoming',
-          onTap: () => _showReservationInfo(
-            context,
-            customerName: 'Sarah Johnson',
-            email: 'sarah.j@email.com',
-            plan: 'Lunch Special',
-            date: _selectedDate,
-            time: '12:30 PM',
-            guests: 4,
-            attendanceStatus: 'Confirmed',
-          ),
-        ),
-        const SizedBox(height: 12),
-        _ScheduleBookingCard(
-          time: '7:00 PM',
-          title: 'Dinner Reservation',
-          guests: 2,
-          status: 'Upcoming',
-          onTap: () => _showReservationInfo(
-            context,
-            customerName: 'Mike Chen',
-            email: 'mike.chen@email.com',
-            plan: 'Dinner Reservation',
-            date: _selectedDate,
-            time: '7:00 PM',
-            guests: 2,
-            attendanceStatus: 'Confirmed',
-          ),
-        ),
-      ],
+        );
+        },
+      ),
     );
   }
 
   void _showReservationInfo(
     BuildContext context, {
+    String bookingId = '',
     required String customerName,
     required String email,
     required String plan,
@@ -307,6 +339,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }) {
     showVendorReservationInfoModal(
       context: context,
+      vendorUid: widget.vendor.uid,
+      bookingId: bookingId,
       customerName: customerName,
       email: email,
       plan: plan,
@@ -314,6 +348,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
       time: time,
       guests: guests,
       attendanceStatus: attendanceStatus,
+      onStatusUpdated: () => setState(() => _bookingsRefreshKey++),
     );
   }
 }
@@ -563,6 +598,7 @@ class _ScheduleBookingCard extends StatelessWidget {
 }
 
 /// Shows the Reservation Info bottom sheet when a booking is tapped. Reusable from Schedule and Home.
+/// When [bookingId] and [vendorUid] are set, shows Confirm / Cancel reservation (API) instead of Checked In / No Show.
 void showVendorReservationInfoModal({
   required BuildContext context,
   required String customerName,
@@ -572,6 +608,9 @@ void showVendorReservationInfoModal({
   required String time,
   required int guests,
   required String attendanceStatus,
+  String vendorUid = '',
+  String bookingId = '',
+  VoidCallback? onStatusUpdated,
 }) {
   showModalBottomSheet(
     context: context,
@@ -585,7 +624,10 @@ void showVendorReservationInfoModal({
       time: time,
       guests: guests,
       attendanceStatus: attendanceStatus,
+      vendorUid: vendorUid,
+      bookingId: bookingId,
       onClose: () => Navigator.pop(ctx),
+      onStatusUpdated: onStatusUpdated,
       onMarkCheckedIn: () {
         Navigator.pop(ctx);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -611,7 +653,10 @@ class ReservationInfoModal extends StatelessWidget {
   final String time;
   final int guests;
   final String attendanceStatus;
+  final String vendorUid;
+  final String bookingId;
   final VoidCallback onClose;
+  final VoidCallback? onStatusUpdated;
   final VoidCallback onMarkCheckedIn;
   final VoidCallback onMarkNoShow;
 
@@ -624,7 +669,10 @@ class ReservationInfoModal extends StatelessWidget {
     required this.time,
     required this.guests,
     required this.attendanceStatus,
+    this.vendorUid = '',
+    this.bookingId = '',
     required this.onClose,
+    this.onStatusUpdated,
     required this.onMarkCheckedIn,
     required this.onMarkNoShow,
   }) : super(key: key);
@@ -749,50 +797,135 @@ class ReservationInfoModal extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 28),
-          // Mark as Checked In
-          SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              onPressed: onMarkCheckedIn,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: innGreen,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          if (bookingId.isNotEmpty && vendorUid.isNotEmpty) ...[
+            // Confirm / Cancel reservation (API)
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                onPressed: attendanceStatus.toLowerCase() == 'confirmed'
+                    ? null
+                    : () async {
+                        try {
+                          await InnApiService()
+                              .updateVendorReservationStatus(vendorUid, bookingId, 'confirmed');
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            onStatusUpdated?.call();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Reservation confirmed')),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e')),
+                            );
+                          }
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: innGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-              ),
-              child: const Text(
-                'Mark as Checked In',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                child: const Text(
+                  'Confirm',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          // Mark as No Show
-          SizedBox(
-            height: 52,
-            child: OutlinedButton(
-              onPressed: onMarkNoShow,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red.shade700,
-                side: BorderSide(color: Colors.red.shade300),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                onPressed: attendanceStatus.toLowerCase() == 'cancelled'
+                    ? null
+                    : () async {
+                        try {
+                          await InnApiService()
+                              .updateVendorReservationStatus(vendorUid, bookingId, 'cancelled');
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            onStatusUpdated?.call();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Reservation cancelled')),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e')),
+                            );
+                          }
+                        }
+                      },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  side: BorderSide(color: Colors.red.shade300),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-              ),
-              child: const Text(
-                'Mark as No Show',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                child: const Text(
+                  'Cancel reservation',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
+          ] else ...[
+            // Mark as Checked In
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                onPressed: onMarkCheckedIn,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: innGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Mark as Checked In',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 52,
+              child: OutlinedButton(
+                onPressed: onMarkNoShow,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  side: BorderSide(color: Colors.red.shade300),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Mark as No Show',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

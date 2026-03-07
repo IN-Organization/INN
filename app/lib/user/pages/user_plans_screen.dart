@@ -335,7 +335,9 @@ class _HostedPlanTile extends StatelessWidget {
                   Icon(Icons.list_rounded, size: 15, color: secondaryColor),
                   const SizedBox(width: 4),
                   Text(
-                    '${t.activities.length} activities',
+                    t.activities.isEmpty
+                        ? 'View details'
+                        : '${t.activities.length} activities',
                     style: TextStyle(fontSize: 12, color: secondaryColor),
                   ),
                   if (hostedPlan.maxParticipants != null) ...[

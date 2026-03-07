@@ -112,6 +112,70 @@ class HostedPlanDetailScreen extends StatelessWidget {
                     height: 1.5,
                   ),
                 ),
+                if (template.activities.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Activities',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...template.activities.map((activity) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF2B2B2B)
+                                  : Colors.grey.shade200,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                activity.name,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded,
+                                      size: 14, color: sub),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '${activity.time}${activity.endTime.isNotEmpty ? ' – ${activity.endTime}' : ''}',
+                                    style: TextStyle(fontSize: 13, color: sub),
+                                  ),
+                                  if (activity.location.isNotEmpty) ...[
+                                    const SizedBox(width: 12),
+                                    Icon(Icons.place_rounded, size: 14, color: sub),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        activity.location,
+                                        style: TextStyle(fontSize: 13, color: sub),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      )),
+                ],
                 const SizedBox(height: 24),
                 Divider(
                   height: 1,
@@ -150,9 +214,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                     HapticFeedback.mediumImpact();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text(
-                          'Payment will be available soon. Your plan is saved.',
-                        ),
+                        content: const Text('Your plan is saved.'),
                         behavior: SnackBarBehavior.floating,
                         backgroundColor: innGreen,
                       ),

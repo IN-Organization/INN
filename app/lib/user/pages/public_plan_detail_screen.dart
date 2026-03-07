@@ -108,6 +108,155 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                 ))
                             .toList(),
                       ),
+                    if (template.description.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        template.description,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: sub,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Text(
+                      'Activities',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ...template.activities.map((activity) {
+                      final status = activity.bookingStatus?.toLowerCase();
+                      final isReserved = status == 'pending' || status == 'confirmed';
+                      // Show Reserve when activity has backend id and is not already reserved
+                      final canReserve = !isReserved &&
+                          (activity.id != null && activity.id!.isNotEmpty);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF2B2B2B)
+                                  : Colors.grey.shade200,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                activity.name,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded,
+                                      size: 14, color: sub),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '${activity.time}${activity.endTime.isNotEmpty ? ' – ${activity.endTime}' : ''}',
+                                    style: TextStyle(fontSize: 13, color: sub),
+                                  ),
+                                  if (activity.location.isNotEmpty) ...[
+                                    const SizedBox(width: 12),
+                                    Icon(Icons.place_rounded,
+                                        size: 14, color: sub),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        activity.location,
+                                        style: TextStyle(
+                                            fontSize: 13, color: sub),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              if (isReserved)
+                                Row(
+                                  children: [
+                                    Icon(
+                                      status == 'confirmed'
+                                          ? Icons.check_circle_rounded
+                                          : Icons.schedule_rounded,
+                                      size: 18,
+                                      color: innGreen,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      status == 'confirmed'
+                                          ? 'Reserved (Confirmed)'
+                                          : 'Reserved (Pending)',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: innGreen,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (activity.bookingId != null &&
+                                        activity.bookingId!.isNotEmpty)
+                                      TextButton(
+                                        onPressed: () => _cancelReservation(
+                                          context,
+                                          activity.bookingId!,
+                                        ),
+                                        child: Text(
+                                          'Cancel',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.red.shade700,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              else if (canReserve)
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: TextButton(
+                                    onPressed: () => _reserveActivity(
+                                      context,
+                                      hostedPlanId,
+                                      activity.id!,
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: innGreen,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Reserve',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 16),
                     Divider(
                       height: 1,
@@ -302,6 +451,73 @@ class PublicPlanDetailScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _reserveActivity(
+      BuildContext context, String planId, String activityId) async {
+    HapticFeedback.mediumImpact();
+    try {
+      await PlanService().reserveActivity(planId, activityId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reserved.'),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: innGreen,
+          ),
+        );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => PublicPlanDetailScreen(
+              user: user,
+              hostedPlanId: hostedPlanId,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not reserve: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelReservation(
+      BuildContext context, String bookingId) async {
+    HapticFeedback.mediumImpact();
+    try {
+      await PlanService().cancelReservation(bookingId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reservation cancelled.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => PublicPlanDetailScreen(
+              user: user,
+              hostedPlanId: hostedPlanId,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not cancel: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _requestToJoin(BuildContext context) async {

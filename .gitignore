@@ -86,3 +86,4 @@ app/.pub/
 # Symbolication / obfuscation
 app.*.symbols
 app.*.map.json
+

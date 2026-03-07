@@ -129,6 +129,36 @@ class InnApiService {
     return _client.get('/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
+  // ─── Activity reservations ───────────────────────────────────────────────
+
+  /// POST /api/plans/:planId/activities/:activityId/reservations
+  Future<Map<String, dynamic>> reserveActivity(String planId, String activityId) async {
+    return _client.post('/api/plans/$planId/activities/$activityId/reservations');
+  }
+
+  /// GET /api/plans/me/reservations
+  Future<List<dynamic>> getMyReservations() async {
+    final res = await _client.get('/api/plans/me/reservations');
+    return (res['items'] as List<dynamic>?) ?? [];
+  }
+
+  /// PATCH /api/plans/reservations/:bookingId (cancel: backend sets status to cancelled)
+  Future<void> cancelReservation(String bookingId) async {
+    await _client.patch('/api/plans/reservations/$bookingId');
+  }
+
+  /// GET /api/vendors/:uid/reservations (vendor only)
+  Future<List<dynamic>> getVendorReservations(String vendorUid) async {
+    final res = await _client.get('/api/vendors/$vendorUid/reservations');
+    return (res['items'] as List<dynamic>?) ?? [];
+  }
+
+  /// PATCH /api/vendors/:uid/reservations/:bookingId — body: { "status": "confirmed"|"cancelled"|"pending" }
+  Future<void> updateVendorReservationStatus(
+      String vendorUid, String bookingId, String status) async {
+    await _client.patch('/api/vendors/$vendorUid/reservations/$bookingId', body: {'status': status});
+  }
+
   // ─── Questionnaire (create-plan flow) ────────────────────────────────────
 
   /// GET /api/questionnaire — active questionnaire with questions (for dynamic create-plan steps).

@@ -51,11 +51,26 @@ class PlanService {
   Future<HostedPlan?> getHostedPlan(String id) async {
     try {
       final data = await _api.getPlan(id);
-      final idStr = data['id'] as String? ?? id;
+      final idStr = data['id']?.toString() ?? id;
       return HostedPlan.fromMap(idStr, data);
     } catch (_) {
       return null;
     }
+  }
+
+  /// Reserve an activity on a plan (user flow).
+  Future<Map<String, dynamic>> reserveActivity(String planId, String activityId) async {
+    return _api.reserveActivity(planId, activityId);
+  }
+
+  /// Current user's activity reservations.
+  Future<List<dynamic>> getMyReservations() async {
+    return _api.getMyReservations();
+  }
+
+  /// Cancel user's reservation (bookingId from activity.bookingId).
+  Future<void> cancelReservation(String bookingId) async {
+    await _api.cancelReservation(bookingId);
   }
 
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) {
@@ -88,7 +103,7 @@ class PlanService {
     return items
         .map((e) {
           final map = Map<String, dynamic>.from(e as Map);
-          final id = map['id'] as String? ?? '';
+          final id = map['id']?.toString() ?? '';
           return HostedPlan.fromMap(id, map);
         })
         .toList();

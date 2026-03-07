@@ -38,6 +38,8 @@ class PlanTemplate {
 }
 
 class PlanActivity {
+  /// Activity UUID from backend (for reserve/cancel).
+  final String? id;
   final String name;
   final String time;
   final String endTime;
@@ -45,8 +47,13 @@ class PlanActivity {
   final String? description;
   final String? imageUrl;
   final bool needsReservation;
+  /// Current user's booking id, if any.
+  final String? bookingId;
+  /// 'pending' | 'confirmed' | 'cancelled'
+  final String? bookingStatus;
 
   const PlanActivity({
+    this.id,
     required this.name,
     required this.time,
     required this.endTime,
@@ -54,9 +61,12 @@ class PlanActivity {
     this.description,
     this.imageUrl,
     this.needsReservation = false,
+    this.bookingId,
+    this.bookingStatus,
   });
 
   Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
         'name': name,
         'time': time,
         'endTime': endTime,
@@ -64,17 +74,29 @@ class PlanActivity {
         'description': description,
         'imageUrl': imageUrl,
         'needsReservation': needsReservation,
+        if (bookingId != null) 'bookingId': bookingId,
+        if (bookingStatus != null) 'bookingStatus': bookingStatus,
       };
 
-  static PlanActivity fromMap(Map<String, dynamic> map) => PlanActivity(
-        name: map['name'] as String? ?? '',
-        time: map['time'] as String? ?? '',
-        endTime: map['endTime'] as String? ?? '',
-        location: map['location'] as String? ?? '',
-        description: map['description'] as String?,
-        imageUrl: map['imageUrl'] as String?,
-        needsReservation: map['needsReservation'] as bool? ?? false,
-      );
+  static PlanActivity fromMap(Map<String, dynamic> map) {
+    final idVal = map['id'];
+    final bookingIdVal = map['bookingId'] ?? map['booking_id'];
+    final bookingStatusVal = map['bookingStatus'] ?? map['booking_status'];
+    return PlanActivity(
+      id: idVal != null ? idVal.toString() : null,
+      name: map['name'] as String? ?? '',
+      time: map['time'] as String? ?? map['start_time'] as String? ?? '',
+      endTime: map['endTime'] as String? ?? map['end_time'] as String? ?? '',
+      location: map['location'] as String? ?? '',
+      description: map['description'] as String?,
+      imageUrl: map['imageUrl'] as String? ?? map['image_url'] as String?,
+      needsReservation: map['needsReservation'] as bool? ??
+          map['needs_reservation'] as bool? ??
+          false,
+      bookingId: bookingIdVal != null ? bookingIdVal.toString() : null,
+      bookingStatus: bookingStatusVal as String?,
+    );
+  }
 }
 
 /// A plan instance hosted by a user (public or private).
@@ -114,23 +136,43 @@ class HostedPlan {
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
     final t = map['template'];
-    final template = t is Map<String, dynamic>
-        ? PlanTemplate.fromMap(t)
-        : PlanTemplate(
-            title: '',
-            description: '',
-            tags: [],
-            imageUrl: '',
-            activities: [],
-          );
-    final createdAt = _parseDateTime(map['createdAt']);
+    PlanTemplate template;
+    if (t is Map<String, dynamic>) {
+      template = PlanTemplate.fromMap(t);
+    } else {
+      // Backend returns flat plan (no nested template): build from top-level fields.
+      final acts = (map['activities'] as List<dynamic>?)
+              ?.map((e) =>
+                  PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          [];
+      template = PlanTemplate(
+        title: map['title'] as String? ?? '',
+        description: map['description'] as String? ?? '',
+        tags: List<String>.from(map['tags'] as List? ?? []),
+        imageUrl: map['imageUrl'] as String? ?? map['image_url'] as String? ?? '',
+        activities: acts,
+      );
+    }
+    final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
+    final scheduledRaw = map['scheduledDate'] ?? map['scheduled_date'] ?? map['scheduled_at'];
+    String? scheduledDateStr;
+    if (scheduledRaw == null) {
+      scheduledDateStr = null;
+    } else if (scheduledRaw is String) {
+      scheduledDateStr = scheduledRaw;
+    } else if (scheduledRaw is DateTime) {
+      scheduledDateStr = scheduledRaw.toIso8601String().split('T').first;
+    } else {
+      scheduledDateStr = scheduledRaw.toString();
+    }
     return HostedPlan(
       id: id,
       hostUid: map['hostUid'] as String? ?? map['host_user_id'] as String? ?? '',
       template: template,
       isPublic: map['isPublic'] as bool? ?? map['is_public'] as bool? ?? false,
       maxParticipants: (map['maxParticipants'] ?? map['max_participants']) as int?,
-      scheduledDate: map['scheduledDate'] as String? ?? map['scheduled_at'] as String?,
+      scheduledDate: scheduledDateStr,
       activityTimes: map['activityTimes'] != null
           ? Map<String, String>.from(map['activityTimes'] as Map)
           : (map['activity_times'] != null
