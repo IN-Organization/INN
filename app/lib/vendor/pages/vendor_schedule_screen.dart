@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:intl/intl.dart';
 
 class VendorScheduleScreen extends StatefulWidget {
   final AppUser vendor;
+  /// When set, the Calendar tab shows this widget (e.g. old vendor home UI) instead of the API calendar.
+  final Widget? calendarTab;
 
-  const VendorScheduleScreen({Key? key, required this.vendor})
+  const VendorScheduleScreen({Key? key, required this.vendor, this.calendarTab})
       : super(key: key);
 
   @override
@@ -15,19 +18,69 @@ class VendorScheduleScreen extends StatefulWidget {
 
 class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   int _selectedTabIndex = 0; // 0 = Calendar, 1 = Bookings
-  DateTime _currentMonth = DateTime(2026, 2, 1);
-  DateTime _selectedDate = DateTime(2026, 2, 14);
+  late DateTime _currentMonth;
+  late DateTime _selectedDate;
+  List<Map<String, dynamic>> _bookings = [];
+  bool _loading = true;
+  String? _error;
 
-  // Sample dot indicators per day: IN (green), External (orange)
-  final Map<int, List<ScheduleDotType>> _dotsByDay = {
-    14: [ScheduleDotType.in_, ScheduleDotType.in_],
-    15: [ScheduleDotType.in_, ScheduleDotType.external],
-    16: [ScheduleDotType.in_, ScheduleDotType.in_],
-    17: [ScheduleDotType.external],
-  };
+  final PlanService _planService = PlanService();
 
   String get _monthYearLabel => DateFormat('MMMM yyyy').format(_currentMonth);
   String get _bookingsDateLabel => DateFormat('d MMM').format(_selectedDate);
+
+  /// Dots per day of month for current calendar month (from API bookings).
+  Map<int, List<ScheduleDotType>> get _dotsByDay {
+    final map = <int, List<ScheduleDotType>>{};
+    for (final b in _bookings) {
+      final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      if (dt != null &&
+          dt.year == _currentMonth.year &&
+          dt.month == _currentMonth.month) {
+        map.putIfAbsent(dt.day, () => []).add(ScheduleDotType.in_);
+      }
+    }
+    return map;
+  }
+
+  static DateTime? _parseDate(dynamic v) {
+    if (v == null) return null;
+    if (v is String) return DateTime.tryParse(v);
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _currentMonth = DateTime(now.year, now.month, 1);
+    _selectedDate = now;
+    _loadBookings();
+  }
+
+  Future<void> _loadBookings() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await _planService.getVendorBookings();
+      final maps = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (mounted) {
+        setState(() {
+          _bookings = maps;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +91,6 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            // Title
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
@@ -51,7 +103,6 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            // Tab bar: Calendar | Bookings
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
@@ -72,12 +123,85 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
             ),
             const SizedBox(height: 24),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                child: _selectedTabIndex == 0
-                    ? _buildCalendarTab()
-                    : _buildBookingsTab(),
-              ),
+              child: _selectedTabIndex == 0 && widget.calendarTab != null
+                  ? widget.calendarTab!
+                  : _selectedTabIndex == 0
+                      ? (_loading
+                          ? const Center(
+                              child: CircularProgressIndicator(color: innGreen),
+                            )
+                          : _error != null
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Could not load bookings.',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade700,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextButton(
+                                          onPressed: _loadBookings,
+                                          child: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: _loadBookings,
+                                  color: innGreen,
+                                  child: SingleChildScrollView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        20, 0, 20, 24),
+                                    child: _buildCalendarTab(),
+                                  ),
+                                ))
+                      : (_loading
+                          ? const Center(
+                              child: CircularProgressIndicator(color: innGreen),
+                            )
+                          : _error != null
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Could not load bookings.',
+                                          style: TextStyle(
+                                            color: Colors.grey.shade700,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextButton(
+                                          onPressed: _loadBookings,
+                                          child: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: _loadBookings,
+                                  color: innGreen,
+                                  child: SingleChildScrollView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        20, 0, 20, 24),
+                                    child: _buildBookingsTab(),
+                                  ),
+                                )),
             ),
           ],
         ),
@@ -100,8 +224,73 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     );
   }
 
+  List<Map<String, dynamic>> _bookingsForDate(DateTime date) {
+    return _bookings.where((b) {
+      final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      return dt != null &&
+          dt.year == date.year &&
+          dt.month == date.month &&
+          dt.day == date.day;
+    }).toList();
+  }
+
+  static String _formatBookingTime(Map<String, dynamic> b) {
+    final start = b['scheduledStart'] ?? b['scheduled_start'];
+    final end = b['scheduledEnd'] ?? b['scheduled_end'];
+    if (start == null) return '—';
+    final startDt = start is String ? DateTime.tryParse(start) : null;
+    if (startDt == null) return start.toString();
+    final timeStr = DateFormat('h:mm a').format(startDt);
+    if (end != null) {
+      final endDt = end is String ? DateTime.tryParse(end as String) : null;
+      if (endDt != null) {
+        return '$timeStr – ${DateFormat('h:mm a').format(endDt)}';
+      }
+    }
+    return timeStr;
+  }
+
+  static String _guestName(Map<String, dynamic> b) =>
+      b['guestName']?.toString() ?? b['guest_name']?.toString() ?? 'Guest';
+  static String _guestEmail(Map<String, dynamic> b) =>
+      b['guestEmail']?.toString() ?? b['guest_email']?.toString() ?? '';
+  static String _planTitle(Map<String, dynamic> b) =>
+      b['planTitle']?.toString() ?? b['plan_title']?.toString() ?? 'Plan';
+  static String _activityName(Map<String, dynamic> b) =>
+      b['activityName']?.toString() ?? b['activity_name']?.toString() ?? 'Activity';
+  static String _bookingStatus(Map<String, dynamic> b) =>
+      b['bookingStatus']?.toString() ?? b['booking_status']?.toString() ?? 'Confirmed';
+
   Widget _buildBookingsTab() {
-    return _buildBookingsForDateSection();
+    if (_bookings.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'No bookings yet.',
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'All bookings',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.grey.shade800,
+          ),
+        ),
+        const SizedBox(height: 16),
+        ..._bookings.map((b) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildBookingCard(b),
+            )),
+      ],
+    );
   }
 
   Widget _buildMonthNavigation() {
@@ -238,82 +427,62 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildBookingsForDateSection() {
+    final forDate = _bookingsForDate(_selectedDate);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Bookings for $_bookingsDateLabel',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
-                ),
-              ),
-            ),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                color: Colors.grey.shade600, size: 28),
-          ],
+        Text(
+          'Bookings for $_bookingsDateLabel',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.grey.shade800,
+          ),
         ),
         const SizedBox(height: 16),
-        _ScheduleBookingCard(
-          time: '12:30 PM',
-          title: 'Lunch Special',
-          guests: 4,
-          status: 'Upcoming',
-          onTap: () => _showReservationInfo(
-            context,
-            customerName: 'Sarah Johnson',
-            email: 'sarah.j@email.com',
-            plan: 'Lunch Special',
-            date: _selectedDate,
-            time: '12:30 PM',
-            guests: 4,
-            attendanceStatus: 'Confirmed',
-          ),
-        ),
-        const SizedBox(height: 12),
-        _ScheduleBookingCard(
-          time: '7:00 PM',
-          title: 'Dinner Reservation',
-          guests: 2,
-          status: 'Upcoming',
-          onTap: () => _showReservationInfo(
-            context,
-            customerName: 'Mike Chen',
-            email: 'mike.chen@email.com',
-            plan: 'Dinner Reservation',
-            date: _selectedDate,
-            time: '7:00 PM',
-            guests: 2,
-            attendanceStatus: 'Confirmed',
-          ),
-        ),
+        if (forDate.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No bookings on this day.',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          )
+        else
+          ...forDate.map((b) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildBookingCard(b),
+              )),
       ],
     );
   }
 
-  void _showReservationInfo(
-    BuildContext context, {
-    required String customerName,
-    required String email,
-    required String plan,
-    required DateTime date,
-    required String time,
-    required int guests,
-    required String attendanceStatus,
-  }) {
-    showVendorReservationInfoModal(
-      context: context,
-      customerName: customerName,
-      email: email,
-      plan: plan,
-      date: date,
-      time: time,
-      guests: guests,
-      attendanceStatus: attendanceStatus,
+  Widget _buildBookingCard(Map<String, dynamic> b) {
+    final startDt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+    final timeStr = _formatBookingTime(b);
+    final activityName = _activityName(b);
+    final status = _bookingStatus(b);
+    return _ScheduleBookingCard(
+      time: timeStr,
+      title: activityName,
+      guests: 1,
+      status: status,
+      onTap: () {
+        final date = startDt ?? _selectedDate;
+        showVendorReservationInfoModal(
+          context: context,
+          customerName: _guestName(b),
+          email: _guestEmail(b),
+          plan: _planTitle(b),
+          date: date,
+          time: timeStr,
+          guests: 1,
+          attendanceStatus: status,
+        );
+      },
     );
   }
 }

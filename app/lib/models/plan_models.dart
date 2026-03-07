@@ -23,7 +23,8 @@ class PlanTemplate {
       };
 
   static PlanTemplate fromMap(Map<String, dynamic> map) {
-    final acts = (map['activities'] as List<dynamic>?)
+    final rawActs = map['activities'] ?? map['plan_activities'];
+    final acts = (rawActs as List<dynamic>?)
             ?.map((e) => PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList() ??
         [];
@@ -38,6 +39,8 @@ class PlanTemplate {
 }
 
 class PlanActivity {
+  /// Plan-activity UUID (for booking).
+  final String? id;
   final String name;
   final String time;
   final String endTime;
@@ -45,8 +48,17 @@ class PlanActivity {
   final String? description;
   final String? imageUrl;
   final bool needsReservation;
+  /// ISO8601 or parseable date-time string from backend.
+  final String? scheduledStart;
+  final String? scheduledEnd;
+  final String? vendorId;
+  /// 'pending' | 'confirmed' | 'cancelled' (when user has a booking for this activity).
+  final String? bookingStatus;
+  /// When true, Reserve button can be shown. Backend may set this; else derive from my bookings.
+  final bool? isAvailable;
 
   const PlanActivity({
+    this.id,
     required this.name,
     required this.time,
     required this.endTime,
@@ -54,9 +66,15 @@ class PlanActivity {
     this.description,
     this.imageUrl,
     this.needsReservation = false,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.vendorId,
+    this.bookingStatus,
+    this.isAvailable,
   });
 
   Map<String, dynamic> toMap() => {
+        if (id != null) 'id': id,
         'name': name,
         'time': time,
         'endTime': endTime,
@@ -64,17 +82,42 @@ class PlanActivity {
         'description': description,
         'imageUrl': imageUrl,
         'needsReservation': needsReservation,
+        if (scheduledStart != null) 'scheduledStart': scheduledStart,
+        if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
+        if (vendorId != null) 'vendorId': vendorId,
+        if (bookingStatus != null) 'bookingStatus': bookingStatus,
+        if (isAvailable != null) 'isAvailable': isAvailable,
       };
 
-  static PlanActivity fromMap(Map<String, dynamic> map) => PlanActivity(
-        name: map['name'] as String? ?? '',
-        time: map['time'] as String? ?? '',
-        endTime: map['endTime'] as String? ?? '',
-        location: map['location'] as String? ?? '',
-        description: map['description'] as String?,
-        imageUrl: map['imageUrl'] as String?,
-        needsReservation: map['needsReservation'] as bool? ?? false,
-      );
+  static PlanActivity fromMap(Map<String, dynamic> map) {
+    final start = map['scheduledStart'] ?? map['scheduled_start'];
+    final end = map['scheduledEnd'] ?? map['scheduled_end'];
+    String timeStr = map['time'] as String? ?? '';
+    String endTimeStr = map['endTime'] as String? ?? map['end_time'] as String? ?? '';
+    if (timeStr.isEmpty && start != null) {
+      final d = start is String ? DateTime.tryParse(start) : null;
+      if (d != null) timeStr = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+    if (endTimeStr.isEmpty && end != null) {
+      final d = end is String ? DateTime.tryParse(end as String) : null;
+      if (d != null) endTimeStr = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+    return PlanActivity(
+      id: map['id']?.toString(),
+      name: map['name'] as String? ?? '',
+      time: timeStr,
+      endTime: endTimeStr,
+      location: map['location'] as String? ?? '',
+      description: map['description'] as String?,
+      imageUrl: map['imageUrl'] as String? ?? map['image_url'] as String?,
+      needsReservation: map['needsReservation'] as bool? ?? map['needs_reservation'] as bool? ?? false,
+      scheduledStart: start?.toString(),
+      scheduledEnd: end?.toString(),
+      vendorId: map['vendorId']?.toString() ?? map['vendor_id']?.toString(),
+      bookingStatus: map['bookingStatus'] as String? ?? map['booking_status'] as String?,
+      isAvailable: map['isAvailable'] as bool? ?? map['is_available'] as bool?,
+    );
+  }
 }
 
 /// A plan instance hosted by a user (public or private).
@@ -114,16 +157,44 @@ class HostedPlan {
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
     final t = map['template'];
-    final template = t is Map<String, dynamic>
-        ? PlanTemplate.fromMap(t)
-        : PlanTemplate(
-            title: '',
-            description: '',
-            tags: [],
-            imageUrl: '',
-            activities: [],
+    PlanTemplate template;
+    // Backend may send template as nested object; accept any Map (jsonDecode can yield Map from nested objects).
+    if (t != null && t is Map) {
+      final templateMap = Map<String, dynamic>.from(t);
+      template = PlanTemplate.fromMap(templateMap);
+      // If template has no activities but plan has top-level activities, use those (backend may duplicate only at top level).
+      if (template.activities.isEmpty) {
+        final rawActs = map['activities'] ?? map['plan_activities'] ?? templateMap['activities'] ?? templateMap['plan_activities'];
+        final list = rawActs as List<dynamic>?;
+        if (list != null && list.isNotEmpty) {
+          final acts = list
+              .map((e) => PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
+              .toList();
+          template = PlanTemplate(
+            title: template.title,
+            description: template.description,
+            tags: template.tags,
+            imageUrl: template.imageUrl,
+            activities: acts,
           );
-    final createdAt = _parseDateTime(map['createdAt']);
+        }
+      }
+    } else {
+      // Backend returns flat plan: no template key; use top-level title, description, tags, imageUrl, activities.
+      final rawActs = map['activities'] ?? map['plan_activities'];
+      final acts = (rawActs as List<dynamic>?)
+              ?.map((e) => PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          [];
+      template = PlanTemplate(
+        title: map['title'] as String? ?? '',
+        description: map['description'] as String? ?? '',
+        tags: List<String>.from(map['tags'] as List? ?? []),
+        imageUrl: map['imageUrl'] as String? ?? map['image_url'] as String? ?? '',
+        activities: acts,
+      );
+    }
+    final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
     return HostedPlan(
       id: id,
       hostUid: map['hostUid'] as String? ?? map['host_user_id'] as String? ?? '',

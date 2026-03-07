@@ -50,12 +50,36 @@ class PlanService {
 
   Future<HostedPlan?> getHostedPlan(String id) async {
     try {
-      final data = await _api.getPlan(id);
-      final idStr = data['id'] as String? ?? id;
+      final raw = await _api.getPlan(id);
+      // Backend may wrap plan in "data" or "plan"
+      final data = (raw['data'] ?? raw['plan']) is Map<String, dynamic>
+          ? Map<String, dynamic>.from((raw['data'] ?? raw['plan']) as Map)
+          : raw;
+      final idStr = data['id']?.toString() ?? id;
       return HostedPlan.fromMap(idStr, data);
     } catch (_) {
       return null;
     }
+  }
+
+  /// Reserve a slot (POST /api/bookings). Throws on 409 = slot already reserved.
+  Future<Map<String, dynamic>> createBooking(String planActivityId) async {
+    return _api.createBooking(planActivityId);
+  }
+
+  /// Cancel a reservation (PATCH /api/bookings/:id). Only the user who booked can cancel.
+  Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
+    return _api.cancelBooking(bookingId);
+  }
+
+  /// Current user's reservations (GET /api/users/me/bookings).
+  Future<List<dynamic>> getMyBookings() async {
+    return _api.getMyBookings();
+  }
+
+  /// Current vendor's reservations (GET /api/vendors/me/bookings).
+  Future<List<dynamic>> getVendorBookings() async {
+    return _api.getVendorBookings();
   }
 
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) {
@@ -74,21 +98,29 @@ class PlanService {
     });
   }
 
+  /// All public (discover) plans. Backend must return every plan where isPublic && status != 'cancelled', from any host.
   Stream<List<HostedPlan>> streamPublicHostedPlansSimple() {
     return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
       final res = await _api.getPublicPlans();
       final list = _plansFromResponse(res);
+      list.removeWhere((p) => p.status == 'cancelled');
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return list;
     });
   }
 
   List<HostedPlan> _plansFromResponse(Map<String, dynamic> res) {
-    final items = res['items'] as List<dynamic>? ?? res['plans'] as List<dynamic>? ?? [];
+    dynamic raw = res['items'] ?? res['plans'];
+    if (raw == null && res['data'] != null) {
+      final d = res['data'];
+      if (d is List) raw = d;
+      else if (d is Map) raw = (d as Map)['items'] ?? (d as Map)['plans'];
+    }
+    final items = (raw as List<dynamic>?) ?? [];
     return items
         .map((e) {
           final map = Map<String, dynamic>.from(e as Map);
-          final id = map['id'] as String? ?? '';
+          final id = map['id']?.toString() ?? '';
           return HostedPlan.fromMap(id, map);
         })
         .toList();

@@ -35,7 +35,10 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> tabs = [
-      _VendorHomeTab(vendor: widget.vendor),
+      VendorScheduleScreen(
+        vendor: widget.vendor,
+        calendarTab: _VendorHomeTab(vendor: widget.vendor),
+      ),
       _ScanTab(vendor: widget.vendor),
       VendorProfileScreen(
         vendor: _vendor,

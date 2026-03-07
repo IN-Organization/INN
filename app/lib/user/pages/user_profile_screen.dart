@@ -8,6 +8,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/my_friends_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
+import 'package:app/user/pages/my_reservations_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -120,6 +121,42 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               _buildProfileHeader(
                   isDark, textColor, secondaryTextColor, cardBg),
 
+              const SizedBox(height: 24),
+
+              // ── My reservations ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'My reservations',
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: textColor),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MyReservationsScreen(
+                              user: widget.user,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Text(
+                        'See all',
+                        style: TextStyle(
+                            fontSize: 15,
+                            color: innGreen,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
 
               // ── Friends Section ──

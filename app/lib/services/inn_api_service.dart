@@ -69,12 +69,14 @@ class InnApiService {
     return _client.get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
-  /// GET /api/plans/public?excludeHostUserId=... — public discover plans.
+  /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
+  /// Do not pass excludeHostUserId so the backend returns every public plan.
   Future<Map<String, dynamic>> getPublicPlans({String? excludeHostUserId}) async {
-    final q = excludeHostUserId != null
-        ? '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId)}'
-        : '';
-    return _client.get('/api/plans/public$q');
+    if (excludeHostUserId != null && excludeHostUserId!.isNotEmpty) {
+      final q = '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId!)}';
+      return _client.get('/api/plans/public$q');
+    }
+    return _client.get('/api/plans/public');
   }
 
   /// GET /api/plans/:planId/join-requests/me — my join request for a plan (if any).
@@ -127,6 +129,44 @@ class InnApiService {
   /// GET /api/plans/count-by-host?hostUserId=:uid — count hosted plans (e.g. for profile).
   Future<Map<String, dynamic>> getHostedPlansCount(String hostUserId) async {
     return _client.get('/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
+  }
+
+  // ─── Bookings (reservation slots) ─────────────────────────────────────────
+
+  /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
+  Future<Map<String, dynamic>> createBooking(String planActivityId) async {
+    return _client.post('/api/bookings', body: {'planActivityId': planActivityId});
+  }
+
+  /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
+  Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
+    return _client.patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
+  }
+
+  /// GET /api/users/me/bookings — current user's reservations.
+  Future<List<dynamic>> getMyBookings() async {
+    final res = await _client.get('/api/users/me/bookings');
+    return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
+  }
+
+  /// GET /api/vendors/me/bookings — current vendor's reservations.
+  /// Backend must return all bookings where plan_activity.vendor_id = current user uid (the vendor).
+  Future<List<dynamic>> getVendorBookings() async {
+    final res = await _client.get('/api/vendors/me/bookings');
+    return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
+  }
+
+  static List<dynamic> _listFromResponse(Map<String, dynamic> res,
+      {List<String> keys = const ['items']}) {
+    for (final k in keys) {
+      final v = res[k];
+      if (v is List) return v;
+      if (v is Map && (v['items'] != null || v['bookings'] != null)) {
+        final list = v['items'] ?? v['bookings'];
+        if (list is List) return list;
+      }
+    }
+    return [];
   }
 
   // ─── Questionnaire (create-plan flow) ────────────────────────────────────

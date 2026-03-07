@@ -5,6 +5,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/api_client.dart';
 
 /// Shown when user taps a plan from the Public Plans section (join flow).
 class PublicPlanDetailScreen extends StatelessWidget {
@@ -55,61 +56,255 @@ class PublicPlanDetailScreen extends StatelessWidget {
           final plan = planSnap.data!;
           final template = plan.template;
 
-          return FutureBuilder<PlanJoinRequest?>(
-            future: planService.getMyJoinRequest(
-              hostedPlanId: hostedPlanId,
-              requesterUid: user.uid,
-            ),
-            builder: (context, reqSnap) {
-              final myRequest = reqSnap.data;
-              final isHost = plan.hostUid == user.uid;
-              final isApproved = myRequest?.status == 'approved';
-              final isPending = myRequest?.status == 'pending';
-              final canJoin = !isHost && !isApproved && !isPending;
+          return FutureBuilder<List<dynamic>>(
+            future: planService.getMyBookings(),
+            builder: (context, bookingsSnap) {
+              final myBookings = bookingsSnap.data ?? [];
+              final reservedPlanActivityIds = <String>{};
+              final activityIdToBookingId = <String, String>{};
+              for (final b in myBookings) {
+                final m = Map<String, dynamic>.from(b as Map);
+                final planId = m['planId']?.toString() ?? m['plan_id']?.toString();
+                if (planId == hostedPlanId) {
+                  final paId = m['planActivityId']?.toString() ?? m['plan_activity_id']?.toString();
+                  final bid = m['id']?.toString() ?? m['booking_id']?.toString();
+                  if (paId != null && paId.isNotEmpty) {
+                    reservedPlanActivityIds.add(paId);
+                    if (bid != null && bid.isNotEmpty) activityIdToBookingId[paId] = bid;
+                  }
+                }
+              }
 
-              final horizontalPadding =
-                  MediaQuery.of(context).size.width > 360 ? 24.0 : 16.0;
-              return SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    Text(
-                      template.title,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (template.tags.isNotEmpty)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: template.tags
-                            .take(4)
-                            .map((t) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: innGreen.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    t,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: innGreen,
+              return FutureBuilder<PlanJoinRequest?>(
+                future: planService.getMyJoinRequest(
+                  hostedPlanId: hostedPlanId,
+                  requesterUid: user.uid,
+                ),
+                builder: (context, reqSnap) {
+                  final myRequest = reqSnap.data;
+                  final isHost = plan.hostUid == user.uid;
+                  final isApproved = myRequest?.status == 'approved';
+                  final isPending = myRequest?.status == 'pending';
+                  final canJoin = !isHost && !isApproved && !isPending;
+
+                  final horizontalPadding =
+                      MediaQuery.of(context).size.width > 360 ? 24.0 : 16.0;
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 8),
+                        Text(
+                          template.title,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (template.tags.isNotEmpty)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: template.tags
+                                .take(4)
+                                .map((t) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: innGreen.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        t,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: innGreen,
+                                        ),
+                                      ),
+                                    ))
+                                .toList(),
+                          ),
+                        if (template.description.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            template.description,
+                            style: TextStyle(fontSize: 14, color: sub, height: 1.4),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        Text(
+                          'Activities',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ...template.activities.map((activity) {
+                          final isReservedByMe = activity.id != null &&
+                              reservedPlanActivityIds.contains(activity.id);
+                          // Only show "Booked" when backend explicitly says slot is taken (isAvailable === false).
+                          // Do not use bookingStatus here — backend may send it for other reasons; trust isAvailable.
+                          final isBookedBySomeoneElse = activity.id != null &&
+                              activity.needsReservation &&
+                              !isReservedByMe &&
+                              activity.isAvailable == false;
+                          final canReserve = activity.needsReservation &&
+                              activity.id != null &&
+                              activity.id!.isNotEmpty &&
+                              !isReservedByMe &&
+                              !isBookedBySomeoneElse;
+                          final timeLabel = _formatActivityTime(
+                              activity.scheduledStart, activity.scheduledEnd,
+                              activity.time, activity.endTime);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF2B2B2B)
+                                      : Colors.grey.shade200,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    activity.name,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor,
                                     ),
                                   ),
-                                ))
-                            .toList(),
-                      ),
-                    const SizedBox(height: 16),
-                    Divider(
+                                  if (activity.description != null &&
+                                      activity.description!.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      activity.description!,
+                                      style: TextStyle(fontSize: 13, color: sub),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.schedule_rounded, size: 14, color: sub),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        timeLabel,
+                                        style: TextStyle(fontSize: 13, color: sub),
+                                      ),
+                                      if (activity.location.isNotEmpty) ...[
+                                        const SizedBox(width: 12),
+                                        Icon(Icons.place_rounded, size: 14, color: sub),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            activity.location,
+                                            style: TextStyle(fontSize: 13, color: sub),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (isReservedByMe) ...[
+                                    Row(
+                                      children: [
+                                        Icon(Icons.check_circle_rounded,
+                                            size: 18, color: innGreen),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Reserved',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: innGreen,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (activity.id != null &&
+                                        activityIdToBookingId[activity.id] != null) ...[
+                                      const SizedBox(height: 8),
+                                      TextButton(
+                                        onPressed: () => _cancelReservation(
+                                          context,
+                                          bookingId: activityIdToBookingId[activity.id]!,
+                                          user: user,
+                                          hostedPlanId: hostedPlanId,
+                                        ),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: Colors.red.shade700,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 4),
+                                        ),
+                                        child: const Text('Cancel reservation'),
+                                      ),
+                                    ],
+                                  ]
+                                  else if (isBookedBySomeoneElse)
+                                    Row(
+                                      children: [
+                                        Icon(Icons.block_rounded,
+                                            size: 18, color: sub),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Booked',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: sub,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  else if (canReserve)
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: TextButton(
+                                        onPressed: () => _reserveSlot(
+                                            context, activity.id!),
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: innGreen,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 10),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Reserve',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    )
+                                  else if (activity.needsReservation &&
+                                      (activity.id == null ||
+                                          activity.id!.isEmpty))
+                                    Text(
+                                      'Reservation not available',
+                                      style: TextStyle(fontSize: 12, color: sub),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 16),
+                        Divider(
                       height: 1,
                       color: isDark
                           ? const Color(0xFF2B2B2B)
@@ -150,11 +345,152 @@ class PublicPlanDetailScreen extends StatelessWidget {
                   ],
                 ),
               );
+                },
+              );
             },
           );
         },
       ),
     );
+  }
+
+  static String _formatActivityTime(String? scheduledStart, String? scheduledEnd,
+      String fallbackTime, String fallbackEndTime) {
+    if (scheduledStart != null && scheduledStart.isNotEmpty) {
+      final start = DateTime.tryParse(scheduledStart);
+      if (start != null) {
+        final timeStr =
+            '${start.day} ${_month(start.month)} ${start.year}, ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+        if (scheduledEnd != null && scheduledEnd.isNotEmpty) {
+          final end = DateTime.tryParse(scheduledEnd);
+          if (end != null) {
+            return '$timeStr – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
+          }
+        }
+        return timeStr;
+      }
+    }
+    if (fallbackTime.isNotEmpty) {
+      return fallbackEndTime.isNotEmpty
+          ? '$fallbackTime – $fallbackEndTime'
+          : fallbackTime;
+    }
+    return '—';
+  }
+
+  static String _month(int m) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return months[m - 1];
+  }
+
+  Future<void> _reserveSlot(BuildContext context, String planActivityId) async {
+    HapticFeedback.mediumImpact();
+    try {
+      await PlanService().createBooking(planActivityId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reserved!'),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: innGreen,
+          ),
+        );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => PublicPlanDetailScreen(
+              user: user,
+              hostedPlanId: hostedPlanId,
+            ),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.statusCode == 409
+                  ? 'This slot is already reserved.'
+                  : e.message,
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not reserve: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelReservation(
+    BuildContext context, {
+    required String bookingId,
+    required AppUser user,
+    required String hostedPlanId,
+  }) async {
+    HapticFeedback.lightImpact();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel reservation?'),
+        content: const Text(
+          'This slot will become available for others. You can\'t undo this.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Keep', style: TextStyle(color: innGreen)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Cancel reservation',
+              style: TextStyle(color: Colors.red.shade700),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await PlanService().cancelBooking(bookingId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reservation cancelled'),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: innGreen,
+          ),
+        );
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => PublicPlanDetailScreen(
+              user: user,
+              hostedPlanId: hostedPlanId,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not cancel: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildBottomAction(
