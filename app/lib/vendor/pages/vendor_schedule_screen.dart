@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 class VendorScheduleScreen extends StatefulWidget {
   final AppUser vendor;
+
   /// When set, the Calendar tab shows this widget (e.g. old vendor home UI) instead of the API calendar.
   final Widget? calendarTab;
 
@@ -65,7 +66,8 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     });
     try {
       final list = await _planService.getVendorBookings();
-      final maps = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final maps =
+          list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       if (mounted) {
         setState(() {
           _bookings = maps;
@@ -84,6 +86,11 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // When calendarTab is provided, show it directly without header/tabs
+    if (widget.calendarTab != null) {
+      return widget.calendarTab!;
+    }
+
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       body: SafeArea(
@@ -123,85 +130,81 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
             ),
             const SizedBox(height: 24),
             Expanded(
-              child: _selectedTabIndex == 0 && widget.calendarTab != null
-                  ? widget.calendarTab!
-                  : _selectedTabIndex == 0
-                      ? (_loading
-                          ? const Center(
-                              child: CircularProgressIndicator(color: innGreen),
-                            )
-                          : _error != null
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Could not load bookings.',
-                                          style: TextStyle(
-                                            color: Colors.grey.shade700,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextButton(
-                                          onPressed: _loadBookings,
-                                          child: const Text('Retry'),
-                                        ),
-                                      ],
+              child: _selectedTabIndex == 0
+                  ? (_loading
+                      ? const Center(
+                          child: CircularProgressIndicator(color: innGreen),
+                        )
+                      : _error != null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Could not load bookings.',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade700,
+                                      ),
+                                      textAlign: TextAlign.center,
                                     ),
-                                  ),
-                                )
-                              : RefreshIndicator(
-                                  onRefresh: _loadBookings,
-                                  color: innGreen,
-                                  child: SingleChildScrollView(
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.fromLTRB(
-                                        20, 0, 20, 24),
-                                    child: _buildCalendarTab(),
-                                  ),
-                                ))
-                      : (_loading
-                          ? const Center(
-                              child: CircularProgressIndicator(color: innGreen),
-                            )
-                          : _error != null
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Could not load bookings.',
-                                          style: TextStyle(
-                                            color: Colors.grey.shade700,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextButton(
-                                          onPressed: _loadBookings,
-                                          child: const Text('Retry'),
-                                        ),
-                                      ],
+                                    const SizedBox(height: 12),
+                                    TextButton(
+                                      onPressed: _loadBookings,
+                                      child: const Text('Retry'),
                                     ),
-                                  ),
-                                )
-                              : RefreshIndicator(
-                                  onRefresh: _loadBookings,
-                                  color: innGreen,
-                                  child: SingleChildScrollView(
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.fromLTRB(
-                                        20, 0, 20, 24),
-                                    child: _buildBookingsTab(),
-                                  ),
-                                )),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _loadBookings,
+                              color: innGreen,
+                              child: SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                child: _buildCalendarTab(),
+                              ),
+                            ))
+                  : (_loading
+                      ? const Center(
+                          child: CircularProgressIndicator(color: innGreen),
+                        )
+                      : _error != null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Could not load bookings.',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade700,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextButton(
+                                      onPressed: _loadBookings,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _loadBookings,
+                              color: innGreen,
+                              child: SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                                child: _buildBookingsTab(),
+                              ),
+                            )),
             ),
           ],
         ),
@@ -257,9 +260,13 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   static String _planTitle(Map<String, dynamic> b) =>
       b['planTitle']?.toString() ?? b['plan_title']?.toString() ?? 'Plan';
   static String _activityName(Map<String, dynamic> b) =>
-      b['activityName']?.toString() ?? b['activity_name']?.toString() ?? 'Activity';
+      b['activityName']?.toString() ??
+      b['activity_name']?.toString() ??
+      'Activity';
   static String _bookingStatus(Map<String, dynamic> b) =>
-      b['bookingStatus']?.toString() ?? b['booking_status']?.toString() ?? 'Confirmed';
+      b['bookingStatus']?.toString() ??
+      b['booking_status']?.toString() ??
+      'Confirmed';
 
   Widget _buildBookingsTab() {
     if (_bookings.isEmpty) {

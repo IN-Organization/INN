@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/shared/pages/onboarding/onboarding_screen.dart';
 import 'package:app/shared/pages/auth/login_screen.dart';
 import 'package:app/shared/pages/auth/account_type_screen.dart';
 import 'package:app/user/pages/user_signup_screen.dart';
@@ -74,10 +76,67 @@ class MyApp extends StatelessWidget {
             ),
             useMaterial3: true,
           ),
-          home: const AuthWrapper(),
+          home: const AppStartupWrapper(),
         );
       },
     );
+  }
+}
+
+class AppStartupWrapper extends StatefulWidget {
+  const AppStartupWrapper({super.key});
+
+  @override
+  State<AppStartupWrapper> createState() => _AppStartupWrapperState();
+}
+
+class _AppStartupWrapperState extends State<AppStartupWrapper> {
+  bool _showOnboarding = false;
+  bool _checkingOnboarding = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkOnboardingStatus();
+  }
+
+  Future<void> _checkOnboardingStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+
+    setState(() {
+      _showOnboarding = !hasSeenOnboarding;
+      _checkingOnboarding = false;
+    });
+  }
+
+  Future<void> _onOnboardingFinished() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('hasSeenOnboarding', true);
+
+    setState(() {
+      _showOnboarding = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checkingOnboarding) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF02c0a7),
+        body: Center(
+          child: CircularProgressIndicator(
+            color: Colors.white,
+          ),
+        ),
+      );
+    }
+
+    if (_showOnboarding) {
+      return OnboardingScreen(onFinished: _onOnboardingFinished);
+    }
+
+    return const AuthWrapper();
   }
 }
 
@@ -119,9 +178,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
             if (user.userType == 'admin') {
               return AdminHomeScreen(admin: user);
             } else if (user.userType == 'vendor') {
-              final vendor = (_cachedVendor != null && _cachedVendor!.uid == user.uid)
-                  ? _cachedVendor!
-                  : user;
+              final vendor =
+                  (_cachedVendor != null && _cachedVendor!.uid == user.uid)
+                      ? _cachedVendor!
+                      : user;
               if (!VendorOnboardingScreen.isComplete(vendor)) {
                 return VendorOnboardingScreen(
                   vendor: vendor,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/app_colors.dart';
@@ -185,10 +186,17 @@ class _ScanTab extends StatelessWidget {
   }
 }
 
-class _VendorHomeTab extends StatelessWidget {
+class _VendorHomeTab extends StatefulWidget {
   final AppUser vendor;
 
   const _VendorHomeTab({required this.vendor});
+
+  @override
+  State<_VendorHomeTab> createState() => _VendorHomeTabState();
+}
+
+class _VendorHomeTabState extends State<_VendorHomeTab> {
+  int _selectedTabIndex = 0; // 0 = Calendar, 1 = Bookings
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +221,7 @@ class _VendorHomeTab extends StatelessWidget {
                   children: [
                     // App Logo
                     Image.asset(
-                      'assets/Logo.png',
+                      'assets/Partner-Logo.png',
                       width: 120,
                       height: 55,
                       fit: BoxFit.contain,
@@ -225,13 +233,16 @@ class _VendorHomeTab extends StatelessWidget {
                       clipBehavior: Clip.none,
                       children: [
                         IconButton(
-                          icon: Icon(
-                            Icons.notifications_outlined,
-                            size: 28,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black87,
+                          icon: SvgPicture.asset(
+                            'assets/notification.svg',
+                            width: 28,
+                            height: 28,
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87,
+                              BlendMode.srcIn,
+                            ),
                           ),
                           onPressed: () {
                             // TODO: Navigate to notifications screen
@@ -301,113 +312,156 @@ class _VendorHomeTab extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 35),
-              // Weekly Calendar with Time Slots
+              const SizedBox(height: 24),
+              // Calendar/Bookings Toggle Tabs
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      'Weekly Schedule',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.grey.shade800,
-                      ),
+                    _ScheduleTab(
+                      label: 'Calendar',
+                      isSelected: _selectedTabIndex == 0,
+                      onTap: () => setState(() => _selectedTabIndex = 0),
                     ),
-                    const SizedBox(height: 16),
-                    const _CalendarWithTimeSlots(),
+                    const SizedBox(width: 12),
+                    _ScheduleTab(
+                      label: 'Bookings',
+                      isSelected: _selectedTabIndex == 1,
+                      onTap: () => setState(() => _selectedTabIndex = 1),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 35),
-              // Today's Bookings
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Today's Bookings",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.grey.shade800,
+              const SizedBox(height: 24),
+              // Show Calendar or Bookings based on selection
+              if (_selectedTabIndex == 0) ...[
+                // Weekly Calendar with Time Slots
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: const _CalendarWithTimeSlots(),
+                ),
+              ] else ...[
+                // Today's Bookings
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Today's Bookings",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.grey.shade800,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    _ActivityCard(
-                      title: 'Lunch Special',
-                      time: '12:30 PM',
-                      participants: 4,
-                      status: ActivityStatus.upcoming,
-                      onTap: () => showVendorReservationInfoModal(
-                        context: context,
-                        customerName: 'Sarah Johnson',
-                        email: 'sarah.j@email.com',
-                        plan: 'Lunch Special',
-                        date: DateTime.now(),
+                      const SizedBox(height: 16),
+                      _ActivityCard(
+                        title: 'Lunch Special',
                         time: '12:30 PM',
-                        guests: 4,
-                        attendanceStatus: 'Confirmed',
+                        participants: 4,
+                        status: ActivityStatus.upcoming,
+                        onTap: () => showVendorReservationInfoModal(
+                          context: context,
+                          customerName: 'Sarah Johnson',
+                          email: 'sarah.j@email.com',
+                          plan: 'Lunch Special',
+                          date: DateTime.now(),
+                          time: '12:30 PM',
+                          guests: 4,
+                          attendanceStatus: 'Confirmed',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _ActivityCard(
-                      title: 'Dinner Reservation',
-                      time: '7:00 PM',
-                      participants: 2,
-                      status: ActivityStatus.upcoming,
-                      onTap: () => showVendorReservationInfoModal(
-                        context: context,
-                        customerName: 'Mike Chen',
-                        email: 'mike.chen@email.com',
-                        plan: 'Dinner Reservation',
-                        date: DateTime.now(),
+                      const SizedBox(height: 12),
+                      _ActivityCard(
+                        title: 'Dinner Reservation',
                         time: '7:00 PM',
-                        guests: 2,
-                        attendanceStatus: 'Confirmed',
+                        participants: 2,
+                        status: ActivityStatus.upcoming,
+                        onTap: () => showVendorReservationInfoModal(
+                          context: context,
+                          customerName: 'Mike Chen',
+                          email: 'mike.chen@email.com',
+                          plan: 'Dinner Reservation',
+                          date: DateTime.now(),
+                          time: '7:00 PM',
+                          guests: 2,
+                          attendanceStatus: 'Confirmed',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _ActivityCard(
-                      title: 'Happy Hour',
-                      time: '5:30 PM',
-                      participants: 6,
-                      status: ActivityStatus.upcoming,
-                      onTap: () => showVendorReservationInfoModal(
-                        context: context,
-                        customerName: 'Alex Rivera',
-                        email: 'alex.r@email.com',
-                        plan: 'Happy Hour',
-                        date: DateTime.now(),
+                      const SizedBox(height: 12),
+                      _ActivityCard(
+                        title: 'Happy Hour',
                         time: '5:30 PM',
-                        guests: 6,
-                        attendanceStatus: 'Confirmed',
+                        participants: 6,
+                        status: ActivityStatus.upcoming,
+                        onTap: () => showVendorReservationInfoModal(
+                          context: context,
+                          customerName: 'Alex Rivera',
+                          email: 'alex.r@email.com',
+                          plan: 'Happy Hour',
+                          date: DateTime.now(),
+                          time: '5:30 PM',
+                          guests: 6,
+                          attendanceStatus: 'Confirmed',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _ActivityCard(
-                      title: 'Breakfast Meeting',
-                      time: '9:00 AM',
-                      participants: 3,
-                      status: ActivityStatus.completed,
-                      onTap: () => showVendorReservationInfoModal(
-                        context: context,
-                        customerName: 'Jordan Lee',
-                        email: 'jordan.lee@email.com',
-                        plan: 'Breakfast Meeting',
-                        date: DateTime.now(),
+                      const SizedBox(height: 12),
+                      _ActivityCard(
+                        title: 'Breakfast Meeting',
                         time: '9:00 AM',
-                        guests: 3,
-                        attendanceStatus: 'Completed',
+                        participants: 3,
+                        status: ActivityStatus.completed,
+                        onTap: () => showVendorReservationInfoModal(
+                          context: context,
+                          customerName: 'Jordan Lee',
+                          email: 'jordan.lee@email.com',
+                          plan: 'Breakfast Meeting',
+                          date: DateTime.now(),
+                          time: '9:00 AM',
+                          guests: 3,
+                          attendanceStatus: 'Completed',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScheduleTab extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ScheduleTab({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? innGreen : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : Colors.grey.shade700,
           ),
         ),
       ),

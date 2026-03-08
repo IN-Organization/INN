@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -161,40 +162,42 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 32),
+                const SizedBox(height: 48),
                 // IN logo
-                Center(
-                  child: Text(
-                    'IN',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: innGreen,
-                      letterSpacing: 1.2,
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    height: 56,
+                    child: Image.asset(
+                      'assets/Logo.png',
+                      fit: BoxFit.fitHeight,
+                      alignment: Alignment.centerLeft,
                     ),
                   ),
                 ),
                 const SizedBox(height: 48),
-                // Create a vendor account
-                const Text(
-                  'Create a vendor account',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
+                // Create a partner account
+                Text(
+                  'Create a partner account',
+                  style: GoogleFonts.poppins(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
                     color: Colors.black,
+                    height: 1.2,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Join us as a property vendor',
-                  style: TextStyle(
-                    fontSize: 20,
+                  'Join us as a property partner',
+                  style: GoogleFonts.poppins(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
                     color: Colors.grey.shade600,
                   ),
                 ),
@@ -266,8 +269,8 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                       _obscurePassword
                           ? 'assets/password eye closed.svg'
                           : 'assets/password eye opned.svg',
-                      width: 24,
-                      height: 24,
+                      width: 18,
+                      height: 18,
                       colorFilter: const ColorFilter.mode(
                         Color(0xFF9CA3AF),
                         BlendMode.srcIn,
@@ -291,8 +294,8 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                       _obscureConfirmPassword
                           ? 'assets/password eye closed.svg'
                           : 'assets/password eye opned.svg',
-                      width: 24,
-                      height: 24,
+                      width: 18,
+                      height: 18,
                       colorFilter: const ColorFilter.mode(
                         Color(0xFF9CA3AF),
                         BlendMode.srcIn,
