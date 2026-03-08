@@ -237,10 +237,8 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                             'assets/notification.svg',
                             width: 28,
                             height: 28,
-                            colorFilter: ColorFilter.mode(
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? Colors.white
-                                  : Colors.black87,
+                            colorFilter: const ColorFilter.mode(
+                              Color(0xFF8B8B8B),
                               BlendMode.srcIn,
                             ),
                           ),
