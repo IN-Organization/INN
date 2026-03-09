@@ -141,110 +141,121 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // ─── Logout Bottom Sheet ───
-  void _showLogoutSheet(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
+  // ─── Logout Confirmation Dialog (iOS-style) ───
+  void _showLogoutDialog(BuildContext context) {
+    showDialog(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 32,
-          bottom: MediaQuery.of(ctx).padding.bottom + 24,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withOpacity(0.4),
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
         ),
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.logout_rounded,
-                  color: Colors.red.shade400, size: 30),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Log Out?',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(ctx).textTheme.bodyLarge?.color,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Are you sure you want to log out of your account?',
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                height: 1.4,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            GestureDetector(
-              onTap: () {
-                Navigator.of(ctx).pop();
-                AuthService().signOut();
-              },
-              child: Container(
-                width: double.infinity,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.circular(29),
-                ),
-                child: const Center(
-                  child: Text('Yes, Log Out',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () => Navigator.of(ctx).pop(),
-              child: Container(
-                width: double.infinity,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: Theme.of(ctx).cardColor,
-                  borderRadius: BorderRadius.circular(29),
-                ),
-                child: Center(
-                  child: Text(
-                    'Cancel',
+            // Title and message section
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+              child: Column(
+                children: [
+                  const Text(
+                    'Log Out',
                     style: TextStyle(
-                      color: Theme.of(ctx).textTheme.bodyLarge?.color,
-                      fontSize: 16,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
+                      color: Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Are you sure you want to log out?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.black.withOpacity(0.6),
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            // Horizontal divider
+            Container(
+              height: 0.5,
+              color: const Color(0xFFD1D1D6),
+            ),
+            // Buttons row
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  // Cancel button
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF007AFF),
+                        backgroundColor: Colors.transparent,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(14),
+                          ),
+                        ),
+                        padding: EdgeInsets.zero,
+                        splashFactory: NoSplash.splashFactory,
+                      ),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  // Vertical divider
+                  Container(
+                    width: 0.5,
+                    height: 44,
+                    color: const Color(0xFFD1D1D6),
+                  ),
+                  // Log Out button
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop(); // Close dialog
+                        // Pop all nested navigation back to root
+                        Navigator.of(context, rootNavigator: true)
+                            .popUntil((route) => route.isFirst);
+                        // Sign out - this will trigger AuthWrapper to show login
+                        await AuthService().signOut();
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFFF3B30),
+                        backgroundColor: Colors.transparent,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.only(
+                            bottomRight: Radius.circular(14),
+                          ),
+                        ),
+                        padding: EdgeInsets.zero,
+                        splashFactory: NoSplash.splashFactory,
+                      ),
+                      child: const Text(
+                        'Log Out',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -344,7 +355,7 @@ class SettingsScreen extends StatelessWidget {
 
           // ── Logout Button ──
           GestureDetector(
-            onTap: () => _showLogoutSheet(context),
+            onTap: () => _showLogoutDialog(context),
             child: Container(
               width: double.infinity,
               height: 52,

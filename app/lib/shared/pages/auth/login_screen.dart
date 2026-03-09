@@ -26,8 +26,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _googleLoading = false;
   bool _obscurePassword = true;
-  String? _errorMessage;
+  String? _credentialErrorMessage;
+  bool _showEmailError = false;
+  bool _showPasswordError = false;
 
   final AuthService _authService = AuthService();
 
@@ -51,7 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _credentialErrorMessage = null;
+      _showEmailError = false;
+      _showPasswordError = false;
     });
 
     try {
@@ -63,8 +68,23 @@ class _LoginScreenState extends State<LoginScreen> {
       await ApiClient.printFirebaseIdTokenForCopy();
       widget.onLoginSuccess();
     } catch (e) {
+      final errorMessage = _userFacingMessage(e);
+      // Check if it's a credential error (wrong email/password)
+      final isCredentialError = errorMessage.contains('password') ||
+          errorMessage.contains('email') ||
+          errorMessage.contains('incorrect') ||
+          errorMessage.toLowerCase().contains('invalid');
+
       setState(() {
-        _errorMessage = _userFacingMessage(e);
+        if (isCredentialError) {
+          _credentialErrorMessage =
+              'Incorrect email or password. Please try again.';
+          _showEmailError = true;
+          _showPasswordError = true;
+        } else {
+          _credentialErrorMessage = errorMessage;
+          _showPasswordError = true;
+        }
       });
     } finally {
       setState(() {
@@ -92,8 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _loginWithGoogle() async {
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
+      _googleLoading = true;
+      _credentialErrorMessage = null;
+      _showEmailError = false;
+      _showPasswordError = false;
     });
 
     try {
@@ -101,11 +123,12 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onLoginSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = _userFacingMessage(e);
+        _credentialErrorMessage = _userFacingMessage(e);
+        _showPasswordError = true;
       });
     } finally {
       setState(() {
-        _isLoading = false;
+        _googleLoading = false;
       });
     }
   }
@@ -168,27 +191,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 32),
-                      if (_errorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade100,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.red.shade300),
-                          ),
-                          child: Text(
-                            _errorMessage!,
-                            style: TextStyle(color: Colors.red.shade700),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
                       CustomTextField(
                         label: 'Email Address',
                         hintText: 'example@email.com',
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         validator: _validateEmail,
+                        hasError: _showEmailError,
+                        onChanged: (_) {
+                          if (_showEmailError) {
+                            setState(() {
+                              _showEmailError = false;
+                              _credentialErrorMessage = null;
+                            });
+                          }
+                        },
                       ),
                       CustomTextField(
                         label: 'Password',
@@ -214,6 +231,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                         ),
                         validator: _validatePassword,
+                        hasError: _showPasswordError,
+                        errorMessage: _credentialErrorMessage,
+                        onChanged: (_) {
+                          if (_showPasswordError) {
+                            setState(() {
+                              _showPasswordError = false;
+                              _credentialErrorMessage = null;
+                            });
+                          }
+                        },
                       ),
                       const SizedBox(height: 10),
                       Align(
@@ -244,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       GoogleSignInButton(
                         label: 'Login with Google',
                         onPressed: _loginWithGoogle,
-                        isLoading: _isLoading,
+                        isLoading: _googleLoading,
                       ),
                       const SizedBox(height: 12),
                       SocialSignInButton(

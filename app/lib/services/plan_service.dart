@@ -113,17 +113,16 @@ class PlanService {
     dynamic raw = res['items'] ?? res['plans'];
     if (raw == null && res['data'] != null) {
       final d = res['data'];
-      if (d is List) raw = d;
+      if (d is List)
+        raw = d;
       else if (d is Map) raw = (d as Map)['items'] ?? (d as Map)['plans'];
     }
     final items = (raw as List<dynamic>?) ?? [];
-    return items
-        .map((e) {
-          final map = Map<String, dynamic>.from(e as Map);
-          final id = map['id']?.toString() ?? '';
-          return HostedPlan.fromMap(id, map);
-        })
-        .toList();
+    return items.map((e) {
+      final map = Map<String, dynamic>.from(e as Map);
+      final id = map['id']?.toString() ?? '';
+      return HostedPlan.fromMap(id, map);
+    }).toList();
   }
 
   Future<PlanJoinRequest?> getMyJoinRequest({
@@ -202,9 +201,10 @@ class PlanService {
       PlanTemplate(
         title: 'Beach day at JBR',
         description:
-            'Sun, sand and good vibes. We\'ll meet at the beach, grab lunch and maybe try some water sports.',
+            'Sun, sand and good vibes. Join us for a day at the beach.',
         tags: ['Outdoors', 'Beach', 'Food'],
-        imageUrl: '',
+        imageUrl:
+            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
         activities: [
           const PlanActivity(
             name: 'Meet at JBR Beach',
@@ -223,9 +223,10 @@ class PlanService {
       PlanTemplate(
         title: 'Downtown food crawl',
         description:
-            'Try the best bites in Downtown Dubai. Walking tour with 4 stops.',
+            'Try the best bites in Downtown Dubai. Walking tour included.',
         tags: ['Food', 'Downtown', 'Walking'],
-        imageUrl: '',
+        imageUrl:
+            'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
         activities: [
           const PlanActivity(
             name: 'Start at Dubai Mall',
@@ -243,9 +244,10 @@ class PlanService {
       ),
       PlanTemplate(
         title: 'Weekend brunch & pool',
-        description: 'Chill brunch followed by pool time. Max 8 people.',
+        description: 'Chill brunch followed by pool time. Limited spots.',
         tags: ['Brunch', 'Pool', 'Weekend'],
-        imageUrl: '',
+        imageUrl:
+            'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
         activities: [
           const PlanActivity(
             name: 'Brunch',

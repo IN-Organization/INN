@@ -64,13 +64,17 @@ class PublicPlanDetailScreen extends StatelessWidget {
               final activityIdToBookingId = <String, String>{};
               for (final b in myBookings) {
                 final m = Map<String, dynamic>.from(b as Map);
-                final planId = m['planId']?.toString() ?? m['plan_id']?.toString();
+                final planId =
+                    m['planId']?.toString() ?? m['plan_id']?.toString();
                 if (planId == hostedPlanId) {
-                  final paId = m['planActivityId']?.toString() ?? m['plan_activity_id']?.toString();
-                  final bid = m['id']?.toString() ?? m['booking_id']?.toString();
+                  final paId = m['planActivityId']?.toString() ??
+                      m['plan_activity_id']?.toString();
+                  final bid =
+                      m['id']?.toString() ?? m['booking_id']?.toString();
                   if (paId != null && paId.isNotEmpty) {
                     reservedPlanActivityIds.add(paId);
-                    if (bid != null && bid.isNotEmpty) activityIdToBookingId[paId] = bid;
+                    if (bid != null && bid.isNotEmpty)
+                      activityIdToBookingId[paId] = bid;
                   }
                 }
               }
@@ -90,7 +94,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                   final horizontalPadding =
                       MediaQuery.of(context).size.width > 360 ? 24.0 : 16.0;
                   return SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    padding:
+                        EdgeInsets.symmetric(horizontal: horizontalPadding),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -132,7 +137,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text(
                             template.description,
-                            style: TextStyle(fontSize: 14, color: sub, height: 1.4),
+                            style: TextStyle(
+                                fontSize: 14, color: sub, height: 1.4),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -160,8 +166,10 @@ class PublicPlanDetailScreen extends StatelessWidget {
                               !isReservedByMe &&
                               !isBookedBySomeoneElse;
                           final timeLabel = _formatActivityTime(
-                              activity.scheduledStart, activity.scheduledEnd,
-                              activity.time, activity.endTime);
+                              activity.scheduledStart,
+                              activity.scheduledEnd,
+                              activity.time,
+                              activity.endTime);
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Container(
@@ -191,26 +199,31 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                     const SizedBox(height: 4),
                                     Text(
                                       activity.description!,
-                                      style: TextStyle(fontSize: 13, color: sub),
+                                      style:
+                                          TextStyle(fontSize: 13, color: sub),
                                     ),
                                   ],
                                   const SizedBox(height: 6),
                                   Row(
                                     children: [
-                                      Icon(Icons.schedule_rounded, size: 14, color: sub),
+                                      Icon(Icons.schedule_rounded,
+                                          size: 14, color: sub),
                                       const SizedBox(width: 6),
                                       Text(
                                         timeLabel,
-                                        style: TextStyle(fontSize: 13, color: sub),
+                                        style:
+                                            TextStyle(fontSize: 13, color: sub),
                                       ),
                                       if (activity.location.isNotEmpty) ...[
                                         const SizedBox(width: 12),
-                                        Icon(Icons.place_rounded, size: 14, color: sub),
+                                        Icon(Icons.place_rounded,
+                                            size: 14, color: sub),
                                         const SizedBox(width: 4),
                                         Expanded(
                                           child: Text(
                                             activity.location,
-                                            style: TextStyle(fontSize: 13, color: sub),
+                                            style: TextStyle(
+                                                fontSize: 13, color: sub),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -235,12 +248,14 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                       ],
                                     ),
                                     if (activity.id != null &&
-                                        activityIdToBookingId[activity.id] != null) ...[
+                                        activityIdToBookingId[activity.id] !=
+                                            null) ...[
                                       const SizedBox(height: 8),
                                       TextButton(
                                         onPressed: () => _cancelReservation(
                                           context,
-                                          bookingId: activityIdToBookingId[activity.id]!,
+                                          bookingId: activityIdToBookingId[
+                                              activity.id]!,
                                           user: user,
                                           hostedPlanId: hostedPlanId,
                                         ),
@@ -252,8 +267,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                         child: const Text('Cancel reservation'),
                                       ),
                                     ],
-                                  ]
-                                  else if (isBookedBySomeoneElse)
+                                  ] else if (isBookedBySomeoneElse)
                                     Row(
                                       children: [
                                         Icon(Icons.block_rounded,
@@ -273,15 +287,16 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                     SizedBox(
                                       width: double.infinity,
                                       child: TextButton(
-                                        onPressed: () => _reserveSlot(
-                                            context, activity.id!),
+                                        onPressed: () =>
+                                            _reserveSlot(context, activity.id!),
                                         style: TextButton.styleFrom(
                                           backgroundColor: innGreen,
                                           foregroundColor: Colors.white,
                                           padding: const EdgeInsets.symmetric(
                                               vertical: 10),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
                                           ),
                                         ),
                                         child: const Text(
@@ -296,7 +311,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                           activity.id!.isEmpty))
                                     Text(
                                       'Reservation not available',
-                                      style: TextStyle(fontSize: 12, color: sub),
+                                      style:
+                                          TextStyle(fontSize: 12, color: sub),
                                     ),
                                 ],
                               ),
@@ -305,46 +321,46 @@ class PublicPlanDetailScreen extends StatelessWidget {
                         }),
                         const SizedBox(height: 16),
                         Divider(
-                      height: 1,
-                      color: isDark
-                          ? const Color(0xFF2B2B2B)
-                          : Colors.grey.shade200,
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF2B2B2B)
+                              : Colors.grey.shade200,
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Who\'s in',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _WhoIsInList(
+                          hostedPlanId: hostedPlanId,
+                          hostUid: plan.hostUid,
+                          planService: planService,
+                          friendService: friendService,
+                          isDark: isDark,
+                          textColor: textColor,
+                          sub: sub,
+                        ),
+                        const SizedBox(height: 28),
+                        _buildBottomAction(
+                          context,
+                          isHost: isHost,
+                          isApproved: isApproved,
+                          isPending: isPending,
+                          canJoin: canJoin,
+                          plan: plan,
+                          textColor: textColor,
+                          isDark: isDark,
+                        ),
+                        SizedBox(
+                            height: MediaQuery.of(context).padding.bottom + 24),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Who\'s in',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _WhoIsInList(
-                      hostedPlanId: hostedPlanId,
-                      hostUid: plan.hostUid,
-                      planService: planService,
-                      friendService: friendService,
-                      isDark: isDark,
-                      textColor: textColor,
-                      sub: sub,
-                    ),
-                    const SizedBox(height: 28),
-                    _buildBottomAction(
-                      context,
-                      isHost: isHost,
-                      isApproved: isApproved,
-                      isPending: isPending,
-                      canJoin: canJoin,
-                      plan: plan,
-                      textColor: textColor,
-                      isDark: isDark,
-                    ),
-                    SizedBox(
-                        height: MediaQuery.of(context).padding.bottom + 24),
-                  ],
-                ),
-              );
+                  );
                 },
               );
             },
@@ -354,8 +370,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
     );
   }
 
-  static String _formatActivityTime(String? scheduledStart, String? scheduledEnd,
-      String fallbackTime, String fallbackEndTime) {
+  static String _formatActivityTime(String? scheduledStart,
+      String? scheduledEnd, String fallbackTime, String fallbackEndTime) {
     if (scheduledStart != null && scheduledStart.isNotEmpty) {
       final start = DateTime.tryParse(scheduledStart);
       if (start != null) {
@@ -380,8 +396,18 @@ class PublicPlanDetailScreen extends StatelessWidget {
 
   static String _month(int m) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return months[m - 1];
   }

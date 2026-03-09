@@ -78,10 +78,12 @@ class HostedPlanDetailScreen extends StatelessWidget {
                 if (planId == hostedPlanId) {
                   final paId = m['planActivityId']?.toString() ??
                       m['plan_activity_id']?.toString();
-                  final bid = m['id']?.toString() ?? m['booking_id']?.toString();
+                  final bid =
+                      m['id']?.toString() ?? m['booking_id']?.toString();
                   if (paId != null && paId.isNotEmpty) {
                     reservedPlanActivityIds.add(paId);
-                    if (bid != null && bid.isNotEmpty) activityIdToBookingId[paId] = bid;
+                    if (bid != null && bid.isNotEmpty)
+                      activityIdToBookingId[paId] = bid;
                   }
                 }
               }
@@ -193,8 +195,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   activity.description!,
-                                  style:
-                                      TextStyle(fontSize: 13, color: sub),
+                                  style: TextStyle(fontSize: 13, color: sub),
                                 ),
                               ],
                               const SizedBox(height: 6),
@@ -205,8 +206,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     timeLabel,
-                                    style:
-                                        TextStyle(fontSize: 13, color: sub),
+                                    style: TextStyle(fontSize: 13, color: sub),
                                   ),
                                   if (activity.location.isNotEmpty) ...[
                                     const SizedBox(width: 12),
@@ -216,9 +216,8 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         activity.location,
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            color: sub),
+                                        style:
+                                            TextStyle(fontSize: 13, color: sub),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -243,12 +242,14 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                   ],
                                 ),
                                 if (activity.id != null &&
-                                    activityIdToBookingId[activity.id] != null) ...[
+                                    activityIdToBookingId[activity.id] !=
+                                        null) ...[
                                   const SizedBox(height: 8),
                                   TextButton(
                                     onPressed: () => _cancelReservation(
                                       context,
-                                      bookingId: activityIdToBookingId[activity.id]!,
+                                      bookingId:
+                                          activityIdToBookingId[activity.id]!,
                                     ),
                                     style: TextButton.styleFrom(
                                       foregroundColor: Colors.red.shade700,
@@ -258,8 +259,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                     child: const Text('Cancel reservation'),
                                   ),
                                 ],
-                              ]
-                              else if (isBookedBySomeoneElse)
+                              ] else if (isBookedBySomeoneElse)
                                 Row(
                                   children: [
                                     Icon(Icons.block_rounded,
@@ -287,8 +287,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                       padding: const EdgeInsets.symmetric(
                                           vertical: 10),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
                                     child: const Text(
@@ -299,12 +298,10 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                   ),
                                 )
                               else if (activity.needsReservation &&
-                                  (activity.id == null ||
-                                      activity.id!.isEmpty))
+                                  (activity.id == null || activity.id!.isEmpty))
                                 Text(
                                   'Reservation not available',
-                                  style: TextStyle(
-                                      fontSize: 12, color: sub),
+                                  style: TextStyle(fontSize: 12, color: sub),
                                 ),
                             ],
                           ),
@@ -327,57 +324,58 @@ class HostedPlanDetailScreen extends StatelessWidget {
                         color: textColor,
                       ),
                     ),
-                const SizedBox(height: 12),
-                plan.isPublic
-                    ? _PublicParticipantsList(
-                        hostedPlanId: hostedPlanId,
-                        hostUid: plan.hostUid,
-                        isDark: isDark,
-                        textColor: textColor,
-                        sub: sub,
-                      )
-                    : _PrivateParticipantsList(
-                        hostedPlanId: hostedPlanId,
-                        hostUid: plan.hostUid,
-                        currentUser: user,
-                        isDark: isDark,
-                        textColor: textColor,
-                        sub: sub,
-                      ),
-                const SizedBox(height: 32),
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text(
-                          'Payment will be available soon. Your plan is saved.',
+                    const SizedBox(height: 12),
+                    plan.isPublic
+                        ? _PublicParticipantsList(
+                            hostedPlanId: hostedPlanId,
+                            hostUid: plan.hostUid,
+                            isDark: isDark,
+                            textColor: textColor,
+                            sub: sub,
+                          )
+                        : _PrivateParticipantsList(
+                            hostedPlanId: hostedPlanId,
+                            hostUid: plan.hostUid,
+                            currentUser: user,
+                            isDark: isDark,
+                            textColor: textColor,
+                            sub: sub,
+                          ),
+                    const SizedBox(height: 32),
+                    GestureDetector(
+                      onTap: () {
+                        HapticFeedback.mediumImpact();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: const Text(
+                              'Payment will be available soon. Your plan is saved.',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: innGreen,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        decoration: BoxDecoration(
+                          color: innGreen,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: innGreen,
-                      ),
-                    );
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: innGreen,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Confirm registration',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                        child: const Center(
+                          child: Text(
+                            'Confirm registration',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
+                    SizedBox(
+                        height: MediaQuery.of(context).padding.bottom + 24),
                   ],
                 ),
               );
@@ -388,8 +386,8 @@ class HostedPlanDetailScreen extends StatelessWidget {
     );
   }
 
-  static String _formatActivityTime(String? scheduledStart, String? scheduledEnd,
-      String fallbackTime, String fallbackEndTime) {
+  static String _formatActivityTime(String? scheduledStart,
+      String? scheduledEnd, String fallbackTime, String fallbackEndTime) {
     if (scheduledStart != null && scheduledStart.isNotEmpty) {
       final start = DateTime.tryParse(scheduledStart);
       if (start != null) {
@@ -414,8 +412,18 @@ class HostedPlanDetailScreen extends StatelessWidget {
 
   static String _month(int m) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return months[m - 1];
   }
@@ -465,7 +473,8 @@ class HostedPlanDetailScreen extends StatelessWidget {
     });
   }
 
-  Future<void> _cancelReservation(BuildContext context, {required String bookingId}) async {
+  Future<void> _cancelReservation(BuildContext context,
+      {required String bookingId}) async {
     HapticFeedback.lightImpact();
     final confirmed = await showDialog<bool>(
       context: context,

@@ -4,6 +4,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/services/friend_service.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_screen.dart';
@@ -368,50 +369,22 @@ class _HomeTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              // Search Bar and rest of content
+              // IN Plans Section
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Search Bar
-                    Container(
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(27),
-                      ),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Search plans...',
-                          hintStyle: TextStyle(
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF8B8B8B)
-                                    : Colors.grey.shade500,
-                            fontSize: 16,
-                          ),
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.all(15),
-                            child: SvgPicture.asset(
-                              'assets/fi-rr-search.svg',
-                              width: 24,
-                              height: 24,
-                              colorFilter: ColorFilter.mode(
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF8B8B8B)
-                                    : Colors.grey.shade600,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                          ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 16),
-                        ),
+                    // IN Plans Title
+                    Text(
+                      'IN Plans',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).textTheme.bodyLarge?.color,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     // Filter Chips
                     SizedBox(
                       height: 44,
@@ -444,23 +417,13 @@ class _HomeTab extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    // IN Plans Section
-                    Text(
-                      'IN Plans',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).textTheme.bodyLarge?.color,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
               // IN Plans Horizontal Scroll
               SizedBox(
-                height: 360,
+                height: 325,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -501,13 +464,16 @@ class _HomeTab extends StatelessWidget {
                           tags: plans[index]['tags'] as List<String>,
                           isSaved: plans[index]['isSaved'] as bool,
                           heroTag: 'in_plan_$index',
+                          hostUsername: 'IN',
+                          hostImageUrl: 'assets/splash logo.png',
+                          isInOfficial: true,
                         ),
                       ),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 40),
               // Public Plans Section (already hosted – join, not host)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -532,106 +498,77 @@ class _HomeTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              // Public Plans Horizontal Scroll (Mock Data)
               SizedBox(
-                height: 380,
-                child: StreamBuilder<List<HostedPlan>>(
-                  stream: PlanService().streamPublicHostedPlansSimple(),
-                  builder: (context, snap) {
-                    if (snap.hasError) {
-                      debugPrint('[PublicPlans] stream error: ${snap.error}');
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32),
-                          child: Text(
-                            'Couldn\'t load public plans. Pull to refresh.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isDark
-                                  ? Colors.grey.shade400
-                                  : Colors.grey.shade600,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      );
-                    }
-                    if (snap.connectionState == ConnectionState.waiting &&
-                        !snap.hasData) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: innGreen,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    final publicPlans = snap.data ?? [];
-                    if (publicPlans.isEmpty) {
-                      return _PublicPlansEmptyState(
-                        isDark: isDark,
-                        onAddTestPlans: () async {
-                          try {
-                            final n = await PlanService().seedTestPublicPlans();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Added $n test plans. Swipe to see them.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: innGreen,
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Failed: $e'),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          }
-                        },
-                      );
-                    }
-                    return ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      itemCount: publicPlans.length,
-                      itemBuilder: (context, index) {
-                        final plan = publicPlans[index];
-                        final t = plan.template;
-                        final isMine = plan.hostUid == user.uid;
-                        return Padding(
-                          padding: EdgeInsets.only(
-                              right: index < publicPlans.length - 1 ? 16 : 0),
-                          child: SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.75,
-                            child: _PlanCard(
-                              user: user,
-                              hostedPlanId: plan.id,
-                              isHostView: isMine,
-                              imageUrl: t.imageUrl.isNotEmpty
-                                  ? t.imageUrl
-                                  : 'https://via.placeholder.com/400x200',
-                              title: t.title,
-                              description: t.description,
-                              tags: t.tags,
-                              isSaved: false,
-                              heroTag: 'public_${plan.id}',
-                              hostUsername: isMine ? 'You' : null,
-                            ),
-                          ),
-                        );
+                height: 355,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  itemCount: 3,
+                  itemBuilder: (context, index) {
+                    final mockPublicPlans = [
+                      {
+                        'title': 'Beach day at JBR',
+                        'description':
+                            'Sun, sand and good vibes. Join us for a day at the beach.',
+                        'tags': ['Outdoors', 'Beach', 'Food'],
+                        'imageUrl':
+                            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+                        'hostName': 'Ahmed Taha',
+                        'hostImage':
+                            'https://randomuser.me/api/portraits/men/1.jpg',
                       },
+                      {
+                        'title': 'Downtown food crawl',
+                        'description':
+                            'Try the best bites in Downtown Dubai. Walking tour included.',
+                        'tags': ['Food', 'Downtown', 'Walking'],
+                        'imageUrl':
+                            'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
+                        'hostName': 'Sara Mohamed',
+                        'hostImage':
+                            'https://randomuser.me/api/portraits/women/2.jpg',
+                      },
+                      {
+                        'title': 'Weekend brunch & pool',
+                        'description':
+                            'Chill brunch followed by pool time. Limited spots.',
+                        'tags': ['Brunch', 'Pool', 'Weekend'],
+                        'imageUrl':
+                            'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
+                        'hostName': 'Khaled Ali',
+                        'hostImage':
+                            'https://randomuser.me/api/portraits/men/3.jpg',
+                      },
+                    ];
+
+                    final plan = mockPublicPlans[index];
+
+                    // Generate mock participants (2-6 users)
+                    final participantCount = 2 + (index * 2);
+                    final mockParticipants = List.generate(
+                      participantCount,
+                      (i) =>
+                          'https://randomuser.me/api/portraits/${i % 2 == 0 ? 'men' : 'women'}/${i + 10}.jpg',
+                    );
+
+                    return Padding(
+                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
+                      child: SizedBox(
+                        width: MediaQuery.of(context).size.width * 0.75,
+                        child: _PlanCard(
+                          user: user,
+                          imageUrl: plan['imageUrl'] as String,
+                          title: plan['title'] as String,
+                          description: plan['description'] as String,
+                          tags: plan['tags'] as List<String>,
+                          isSaved: false,
+                          heroTag: 'public_plan_$index',
+                          hostUsername: plan['hostName'] as String,
+                          hostImageUrl: plan['hostImage'] as String,
+                          mockParticipantImages: mockParticipants,
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -715,6 +652,68 @@ class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
   }
 }
 
+/// Wrapper widget that fetches host info for public plans
+class _PublicPlanCardWithHost extends StatelessWidget {
+  final AppUser user;
+  final HostedPlan plan;
+  final String heroTag;
+
+  const _PublicPlanCardWithHost({
+    required this.user,
+    required this.plan,
+    required this.heroTag,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<AppUser?>(
+      future: FriendService().getUserByUid(plan.hostUid),
+      builder: (context, snapshot) {
+        final hostUser = snapshot.data;
+        final t = plan.template;
+
+        // Mock participant images for demonstration (2-6 users who joined)
+        final mockParticipants = _generateMockParticipants(plan.id.hashCode);
+
+        return _PlanCard(
+          user: user,
+          hostedPlanId: plan.id,
+          isHostView: false,
+          imageUrl: t.imageUrl.isNotEmpty
+              ? t.imageUrl
+              : 'https://via.placeholder.com/400x200',
+          title: t.title,
+          description: t.description,
+          tags: t.tags,
+          isSaved: false,
+          heroTag: heroTag,
+          hostUsername: hostUser?.name ?? 'Creator',
+          hostImageUrl: hostUser?.profilePhotoUrl,
+          hostUid: plan.hostUid,
+          mockParticipantImages: mockParticipants,
+        );
+      },
+    );
+  }
+
+  /// Generate mock participant avatar URLs based on plan ID hash
+  List<String?> _generateMockParticipants(int seed) {
+    final random = seed % 10;
+    final count = 2 + (random % 5); // 2-6 participants
+
+    final mockAvatars = [
+      'https://randomuser.me/api/portraits/men/1.jpg',
+      'https://randomuser.me/api/portraits/women/2.jpg',
+      'https://randomuser.me/api/portraits/men/3.jpg',
+      'https://randomuser.me/api/portraits/women/4.jpg',
+      'https://randomuser.me/api/portraits/men/5.jpg',
+      'https://randomuser.me/api/portraits/women/6.jpg',
+    ];
+
+    return List.generate(count, (i) => mockAvatars[i % mockAvatars.length]);
+  }
+}
+
 class _PlanCard extends StatefulWidget {
   final AppUser? user;
   final String? hostedPlanId;
@@ -726,7 +725,11 @@ class _PlanCard extends StatefulWidget {
   final bool isSaved;
   final bool isSoldOut;
   final String? hostUsername;
+  final String? hostImageUrl;
+  final String? hostUid;
   final String heroTag;
+  final List<String?>? mockParticipantImages;
+  final bool isInOfficial;
 
   const _PlanCard({
     this.user,
@@ -739,7 +742,11 @@ class _PlanCard extends StatefulWidget {
     required this.isSaved,
     this.isSoldOut = false,
     this.hostUsername,
+    this.hostImageUrl,
+    this.hostUid,
     required this.heroTag,
+    this.mockParticipantImages,
+    this.isInOfficial = false,
   });
 
   @override
@@ -959,13 +966,6 @@ class _PlanCardState extends State<_PlanCard>
                           decoration: BoxDecoration(
                             color: Colors.white.withOpacity(0.9),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
                           ),
                           child: Icon(
                             _isSaved ? Icons.favorite : Icons.favorite_border,
@@ -983,6 +983,74 @@ class _PlanCardState extends State<_PlanCard>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Host Username / Creator (for Public Plans) - Above Title
+                      if (widget.hostUsername != null) ...[
+                        Row(
+                          children: [
+                            // Creator Avatar or Logo
+                            if (widget.isInOfficial)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.asset(
+                                  widget.hostImageUrl ??
+                                      'assets/splash logo.png',
+                                  width: 32,
+                                  height: 32,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            else
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: Colors.grey.shade300,
+                                backgroundImage: widget.hostImageUrl != null &&
+                                        widget.hostImageUrl!.isNotEmpty
+                                    ? NetworkImage(widget.hostImageUrl!)
+                                    : null,
+                                onBackgroundImageError:
+                                    widget.hostImageUrl != null &&
+                                            widget.hostImageUrl!.isNotEmpty
+                                        ? (_, __) {}
+                                        : null,
+                                child: widget.hostImageUrl == null ||
+                                        widget.hostImageUrl!.isEmpty
+                                    ? Icon(
+                                        Icons.person,
+                                        size: 16,
+                                        color: Colors.grey.shade600,
+                                      )
+                                    : null,
+                              ),
+                            const SizedBox(width: 8),
+                            // Creator Name with "by" prefix
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Text(
+                                    'by ${widget.hostUsername!}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade700,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  if (widget.isInOfficial) ...[
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.verified,
+                                      size: 16,
+                                      color: innGreen,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       // Title
                       Text(
                         widget.title,
@@ -994,34 +1062,7 @@ class _PlanCardState extends State<_PlanCard>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 6),
-                      // Host Username (for Public Plans)
-                      if (widget.hostUsername != null) ...[
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 10,
-                              backgroundColor: Colors.grey.shade300,
-                              backgroundImage: const NetworkImage(
-                                'https://via.placeholder.com/100',
-                              ),
-                              onBackgroundImageError: (_, __) {},
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              widget.hostUsername!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                      ],
+                      const SizedBox(height: 4),
                       // Description
                       Text(
                         widget.description,
@@ -1034,40 +1075,13 @@ class _PlanCardState extends State<_PlanCard>
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 12),
-                      // Tags
-                      SizedBox(
-                        height: 28,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: widget.tags.length > 3
-                              ? 3
-                              : widget.tags.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(width: 8),
-                          itemBuilder: (context, index) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: innGreen.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: innGreen.withOpacity(0.2),
-                                ),
-                              ),
-                              child: Text(
-                                widget.tags[index],
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: innGreen,
-                                ),
-                              ),
-                            );
-                          },
+                      const SizedBox(height: 10),
+                      // Avatar Stack showing joined users
+                      if (widget.hostUsername != null)
+                        _AvatarStack(
+                          participantImages: widget.mockParticipantImages ?? [],
+                          isDark: isDark,
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -1076,6 +1090,89 @@ class _PlanCardState extends State<_PlanCard>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Avatar Stack (Facepile) component showing up to 3 user avatars with overlap
+class _AvatarStack extends StatelessWidget {
+  final List<String?> participantImages;
+  final bool isDark;
+
+  const _AvatarStack({
+    required this.participantImages,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (participantImages.isEmpty) return const SizedBox.shrink();
+
+    final displayCount =
+        participantImages.length > 3 ? 3 : participantImages.length;
+    final remainingCount = participantImages.length - 3;
+
+    return Row(
+      children: [
+        // Stacked Avatars
+        SizedBox(
+          height: 28,
+          width: (displayCount - 1) * 20.0 +
+              28, // Total width: overlaps + last avatar
+          child: Stack(
+            children: List.generate(displayCount, (index) {
+              final imageUrl = participantImages[index];
+              return Positioned(
+                left: index *
+                    20.0, // 8px overlap (28px avatar - 8px = 20px spacing)
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                      width: 2,
+                    ),
+                  ),
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Colors.grey.shade300,
+                    backgroundImage: imageUrl != null && imageUrl.isNotEmpty
+                        ? NetworkImage(imageUrl)
+                        : null,
+                    child: imageUrl == null || imageUrl.isEmpty
+                        ? Icon(
+                            Icons.person,
+                            size: 14,
+                            color: Colors.grey.shade600,
+                          )
+                        : null,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Count and "joined" text
+        if (remainingCount > 0)
+          Text(
+            '+$remainingCount ',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: innGreen,
+            ),
+          ),
+        Text(
+          'joined',
+          style: const TextStyle(
+            fontSize: 12,
+            color: innGreen,
+          ),
+        ),
+      ],
     );
   }
 }

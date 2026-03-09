@@ -12,6 +12,9 @@ class CustomTextField extends StatelessWidget {
   final int? maxLines;
   final Widget? suffixIcon;
   final Widget? prefixIcon;
+  final bool hasError;
+  final String? errorMessage;
+  final ValueChanged<String>? onChanged;
 
   const CustomTextField({
     Key? key,
@@ -24,6 +27,9 @@ class CustomTextField extends StatelessWidget {
     this.maxLines = 1,
     this.suffixIcon,
     this.prefixIcon,
+    this.hasError = false,
+    this.errorMessage,
+    this.onChanged,
   }) : super(key: key);
 
   @override
@@ -50,6 +56,7 @@ class CustomTextField extends StatelessWidget {
               obscureText: obscureText,
               maxLines: obscureText ? 1 : maxLines,
               validator: validator,
+              onChanged: onChanged,
               decoration: InputDecoration(
                 hintText: hintText,
                 hintStyle: const TextStyle(color: Colors.grey),
@@ -57,18 +64,24 @@ class CustomTextField extends StatelessWidget {
                 suffixIcon: suffixIcon,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide:
-                      const BorderSide(color: Color(0xFFE0E0E0), width: 1),
+                  borderSide: BorderSide(
+                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    width: 1,
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide:
-                      const BorderSide(color: Color(0xFFE0E0E0), width: 1),
+                  borderSide: BorderSide(
+                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    width: 1,
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide:
-                      const BorderSide(color: Color(0xFFE0E0E0), width: 1),
+                  borderSide: BorderSide(
+                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    width: 1,
+                  ),
                 ),
                 errorBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -80,6 +93,17 @@ class CustomTextField extends StatelessWidget {
               ),
             ),
           ),
+          if (hasError && errorMessage != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              errorMessage!,
+              style: const TextStyle(
+                color: Colors.red,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -117,9 +141,16 @@ class CustomButton extends StatelessWidget {
           backgroundColor: backgroundColor ?? innGreen,
           disabledBackgroundColor: Colors.grey,
           elevation: 0,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),
           ),
+          overlayColor: MaterialStateColor.resolveWith((states) {
+            if (states.contains(MaterialState.pressed)) {
+              return Colors.transparent;
+            }
+            return Colors.transparent;
+          }),
         ),
         child: isLoading
             ? const CircularProgressIndicator(
@@ -233,10 +264,17 @@ class SocialSignInButton extends StatelessWidget {
           backgroundColor: Colors.white,
           side: const BorderSide(color: Color(0xFFE2E4E7)),
           elevation: 0,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),
           ),
           foregroundColor: Colors.black,
+          overlayColor: MaterialStateColor.resolveWith((states) {
+            if (states.contains(MaterialState.pressed)) {
+              return Colors.transparent;
+            }
+            return Colors.transparent;
+          }),
         ),
         child: isLoading
             ? const SizedBox(
