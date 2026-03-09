@@ -12,6 +12,8 @@ class PlanDetailScreen extends StatefulWidget {
   final List<String> tags;
   final bool isSaved;
   final String? hostUsername;
+  final String? hostProfileImage;
+  final List<AppUser>? joinedPeople;
   final String heroTag;
   final AppUser? user;
 
@@ -23,6 +25,8 @@ class PlanDetailScreen extends StatefulWidget {
     required this.tags,
     required this.isSaved,
     this.hostUsername,
+    this.hostProfileImage,
+    this.joinedPeople,
     required this.heroTag,
     this.user,
   }) : super(key: key);
@@ -200,12 +204,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final screenWidth = MediaQuery.of(context).size.width;
-    final imageHeight = (screenWidth * 0.7).clamp(250.0, 400.0);
+    final imageHeight = (screenWidth * 0.85).clamp(280.0, 500.0);
 
     // Plan cover images (would come from backend)
     final planImages = [
-      widget.imageUrl,
-      widget.imageUrl,
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&h=600&fit=crop',
     ];
 
     return Scaffold(
@@ -238,12 +241,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                         ),
                       ),
                     ),
-                    // Bottom gradient
+                    // Bottom gradient for text readability
                     Positioned(
                       bottom: 0,
                       left: 0,
                       right: 0,
-                      height: 100,
+                      height: 180,
                       child: Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -251,16 +254,147 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withOpacity(0.45),
+                              Colors.black.withOpacity(0.9),
                             ],
                           ),
+                        ),
+                      ),
+                    ),
+                    // Overlaid content on image
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Creator badge (for public plans) or IN Logo (for templates)
+                            Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: widget.hostUsername != null &&
+                                          widget.hostProfileImage != null
+                                      ? Image.network(
+                                          widget.hostProfileImage!,
+                                          width: 28,
+                                          height: 28,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                            width: 28,
+                                            height: 28,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white24,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: const Icon(Icons.person,
+                                                size: 16,
+                                                color: Colors.white70),
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          'assets/splash logo.png',
+                                          width: 28,
+                                          height: 28,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                            width: 28,
+                                            height: 28,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white24,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: const Icon(Icons.business,
+                                                size: 16,
+                                                color: Colors.white70),
+                                          ),
+                                        ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  widget.hostUsername ?? 'IN',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (widget.hostUsername == null) ...[
+                                  const SizedBox(width: 3),
+                                  Container(
+                                    width: 16,
+                                    height: 16,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.blue,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.check,
+                                      size: 10,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            // Title
+                            Text(
+                              widget.title,
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            // Location and Capacity
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_outlined,
+                                  size: 16,
+                                  color: Colors.white70,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Downtown',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Icon(
+                                  Icons.people_outline_rounded,
+                                  size: 16,
+                                  color: Colors.white70,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Up to 12',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     // Dots
                     if (planImages.length > 1)
                       Positioned(
-                        bottom: 14,
+                        bottom: 200,
                         left: 0,
                         right: 0,
                         child: Row(
@@ -282,25 +416,16 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                           ),
                         ),
                       ),
-                    // Back + Save
+                    // Back Button
                     Positioned(
                       top: MediaQuery.of(context).padding.top + 8,
                       left: 14,
                       right: 14,
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           _CircleButton(
-                            icon: Icons.arrow_back_rounded,
+                            icon: Icons.chevron_left_rounded,
                             onTap: () => Navigator.of(context).pop(),
-                          ),
-                          _CircleButton(
-                            icon: _isSaved
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                            iconColor:
-                                _isSaved ? Colors.red : Colors.grey.shade700,
-                            onTap: _toggleSave,
                           ),
                         ],
                       ),
@@ -329,83 +454,18 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                       children: [
                         const SizedBox(height: 44),
 
-                        // Tags
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children:
-                              widget.tags.map((t) => _Tag(label: t)).toList(),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Title
+                        // Plan Description title
                         Text(
-                          widget.title,
+                          'Plan Description',
                           style: TextStyle(
-                            fontSize: screenWidth > 400 ? 24 : 21,
-                            fontWeight: FontWeight.w800,
-                            color: textColor,
-                            height: 1.25,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: secondaryColor,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
 
-                        // Host row (public plans)
-                        if (widget.hostUsername != null) ...[
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 16,
-                                backgroundColor: isDark
-                                    ? const Color(0xFF2A2A2A)
-                                    : Colors.grey.shade200,
-                                child: Icon(Icons.person,
-                                    size: 18, color: secondaryColor),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'by ',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: secondaryColor,
-                                ),
-                              ),
-                              Text(
-                                widget.hostUsername!,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: innGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-
-                        // Quick info chips
-                        _buildQuickInfo(isDark, secondaryColor),
-                        const SizedBox(height: 22),
-
-                        // Divider
-                        Divider(
-                          color: isDark
-                              ? const Color(0xFF2B2B2B)
-                              : Colors.grey.shade200,
-                          height: 1,
-                        ),
-                        const SizedBox(height: 22),
-
-                        // About
-                        Text(
-                          'About',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
+                        // Description
                         Text(
                           widget.description,
                           style: TextStyle(
@@ -414,7 +474,107 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                             height: 1.55,
                           ),
                         ),
-                        const SizedBox(height: 26),
+
+                        // People Joined section (only for public plans)
+                        if (widget.hostUsername != null &&
+                            widget.joinedPeople != null &&
+                            widget.joinedPeople!.isNotEmpty) ...[
+                          const SizedBox(height: 24),
+                          Text(
+                            'People Joined',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: secondaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ...widget.joinedPeople!
+                              .map((person) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Row(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          child: person.profilePhotoUrl !=
+                                                      null &&
+                                                  person.profilePhotoUrl!
+                                                      .isNotEmpty
+                                              ? Image.network(
+                                                  person.profilePhotoUrl!,
+                                                  width: 40,
+                                                  height: 40,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      Container(
+                                                    width: 40,
+                                                    height: 40,
+                                                    decoration: BoxDecoration(
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF2A2A2A)
+                                                          : Colors
+                                                              .grey.shade200,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              20),
+                                                    ),
+                                                    child: Icon(Icons.person,
+                                                        size: 20,
+                                                        color: secondaryColor),
+                                                  ),
+                                                )
+                                              : Container(
+                                                  width: 40,
+                                                  height: 40,
+                                                  decoration: BoxDecoration(
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF2A2A2A)
+                                                        : Colors.grey.shade200,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            20),
+                                                  ),
+                                                  child: Icon(Icons.person,
+                                                      size: 20,
+                                                      color: secondaryColor),
+                                                ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                person.username,
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: textColor,
+                                                ),
+                                              ),
+                                              if (person.name != null &&
+                                                  person.name!.isNotEmpty)
+                                                Text(
+                                                  person.name!,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: secondaryColor,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ))
+                              .toList(),
+                        ],
+
+                        const SizedBox(height: 18),
 
                         // Divider
                         Divider(
@@ -425,21 +585,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                         ),
                         const SizedBox(height: 22),
 
-                        // ── Activities Timeline ──
+                        // ── Activities ──
                         Text(
                           'Activities',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                             color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${_activities.length} activities \u2022 ${_activities.first.time} \u2013 ${_activities.last.endTime}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: secondaryColor,
                           ),
                         ),
                         const SizedBox(height: 18),
@@ -449,12 +601,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                           return _ActivityCard(
                             activity: _activities[index],
                             index: index,
-                            isLast: index == _activities.length - 1,
-                            isExpanded: _expandedActivityIndex == index,
                             isDark: isDark,
                             textColor: textColor,
                             secondaryColor: secondaryColor,
-                            onTap: () => _toggleActivity(index),
+                            onTap: () => _showActivityBottomSheet(
+                                context,
+                                _activities[index],
+                                isDark,
+                                textColor,
+                                secondaryColor),
                           );
                         }),
 
@@ -489,18 +644,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       spacing: 10,
       runSpacing: 10,
       children: [
-        _QuickChip(
-          icon: Icons.calendar_today_rounded,
-          text: 'Sat, Feb 22',
-          bgColor: bgColor,
-          secondaryColor: secondaryColor,
-        ),
-        _QuickChip(
-          icon: Icons.access_time_rounded,
-          text: '${_activities.first.time} \u2013 ${_activities.last.endTime}',
-          bgColor: bgColor,
-          secondaryColor: secondaryColor,
-        ),
         _QuickChip(
           icon: Icons.people_outline_rounded,
           text: 'Up to 12',
@@ -540,19 +683,19 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
+                'Total Price',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
                 'Free',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
-              Text(
-                'per person',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
-                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -572,11 +715,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 height: 50,
                 decoration: BoxDecoration(
                   color: innGreen,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(29),
                 ),
                 child: const Center(
                   child: Text(
-                    'Host Plan',
+                    'Reserve Plan',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -764,6 +907,128 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       ),
     );
   }
+
+  void _showActivityBottomSheet(BuildContext context, _Activity activity,
+      bool isDark, Color textColor, Color secondaryColor) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, scrollController) => Container(
+          decoration: BoxDecoration(
+            color: Theme.of(ctx).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(24),
+            ),
+          ),
+          child: ListView(
+            controller: scrollController,
+            padding: EdgeInsets.zero,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Handle
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.grey.shade700
+                              : Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Title
+                    Text(
+                      activity.name,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Large image
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.network(
+                          activity.imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: isDark
+                                ? const Color(0xFF252525)
+                                : Colors.grey.shade200,
+                            child: Icon(
+                              Icons.image_rounded,
+                              size: 36,
+                              color: Colors.grey.shade400,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Location
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 18,
+                          color: innGreen,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            activity.location,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: innGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Description
+                    Text(
+                      'About this activity',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      activity.description,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: secondaryColor,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ─── Data class ───
@@ -791,8 +1056,6 @@ class _Activity {
 class _ActivityCard extends StatelessWidget {
   final _Activity activity;
   final int index;
-  final bool isLast;
-  final bool isExpanded;
   final bool isDark;
   final Color textColor;
   final Color secondaryColor;
@@ -801,8 +1064,6 @@ class _ActivityCard extends StatelessWidget {
   const _ActivityCard({
     required this.activity,
     required this.index,
-    required this.isLast,
-    required this.isExpanded,
     required this.isDark,
     required this.textColor,
     required this.secondaryColor,
@@ -814,240 +1075,96 @@ class _ActivityCard extends StatelessWidget {
     final cardBg = Theme.of(context).cardColor;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 2),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Timeline column
-            SizedBox(
-              width: 44,
-              child: Column(
-                children: [
-                  // Dot
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: isExpanded ? innGreen : Colors.transparent,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: innGreen,
-                        width: 2.5,
-                      ),
-                    ),
-                  ),
-                  // Line
-                  if (!isLast)
-                    Expanded(
-                      child: Container(
-                        width: 2,
+      padding: const EdgeInsets.only(bottom: 16),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Thumbnail on the left
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 90,
+                    height: 90,
+                    child: Image.network(
+                      activity.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
                         color: isDark
-                            ? const Color(0xFF2B2B2B)
+                            ? const Color(0xFF252525)
                             : Colors.grey.shade200,
+                        child: Icon(
+                          Icons.image_rounded,
+                          size: 28,
+                          color: Colors.grey.shade400,
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            // Card content
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: GestureDetector(
-                  onTap: onTap,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header row (always visible)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      activity.name,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: textColor,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.access_time_rounded,
-                                          size: 14,
-                                          color: innGreen,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${activity.time} \u2013 ${activity.endTime}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: innGreen,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.location_on_outlined,
-                                          size: 14,
-                                          color: secondaryColor,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            activity.location,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: secondaryColor,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              // Thumbnail
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: SizedBox(
-                                  width: 60,
-                                  height: 60,
-                                  child: Image.network(
-                                    activity.imageUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      color: isDark
-                                          ? const Color(0xFF252525)
-                                          : Colors.grey.shade200,
-                                      child: Icon(
-                                        Icons.image_rounded,
-                                        size: 22,
-                                        color: Colors.grey.shade400,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Expand indicator
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-                          child: Row(
-                            children: [
-                              Text(
-                                isExpanded ? 'Less' : 'Details',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: innGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              AnimatedRotation(
-                                turns: isExpanded ? 0.5 : 0.0,
-                                duration: const Duration(milliseconds: 200),
-                                child: Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: innGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Expanded content
-                        AnimatedCrossFade(
-                          firstChild: const SizedBox(width: double.infinity),
-                          secondChild: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 14),
-                                child: Divider(
-                                  height: 1,
-                                  color: isDark
-                                      ? const Color(0xFF2B2B2B)
-                                      : Colors.grey.shade200,
-                                ),
-                              ),
-                              // Large image
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: AspectRatio(
-                                    aspectRatio: 16 / 9,
-                                    child: Image.network(
-                                      activity.imageUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Container(
-                                        color: isDark
-                                            ? const Color(0xFF252525)
-                                            : Colors.grey.shade200,
-                                        child: Icon(
-                                          Icons.image_rounded,
-                                          size: 36,
-                                          color: Colors.grey.shade400,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                                child: Text(
-                                  activity.description,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: secondaryColor,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          crossFadeState: isExpanded
-                              ? CrossFadeState.showSecond
-                              : CrossFadeState.showFirst,
-                          duration: const Duration(milliseconds: 250),
-                          sizeCurve: Curves.easeInOut,
-                        ),
-                      ],
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                // Content on the right
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Activity name
+                      Text(
+                        activity.name,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      // Category placeholder
+                      Text(
+                        'Padel',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: innGreen,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      // Location
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 12,
+                            color: secondaryColor,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              activity.location,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: secondaryColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1110,18 +1227,11 @@ class _CircleButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.12),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Icon(
           icon,
           color: iconColor ?? Colors.grey.shade800,
-          size: 20,
+          size: 26,
         ),
       ),
     );

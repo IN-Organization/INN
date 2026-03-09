@@ -219,31 +219,6 @@ class _HomeTab extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                     ),
                     const Spacer(),
-                    // Heart Icon (Saved Plans)
-                    IconButton(
-                      icon: SvgPicture.asset(
-                        'assets/favorites.svg',
-                        width: 24,
-                        height: 24,
-                        colorFilter: ColorFilter.mode(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : Colors.black,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => UserFavoritePlansScreen(
-                              user: user,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 12),
                     // Notification Icon with Badge
                     Stack(
                       clipBehavior: Clip.none,
@@ -955,26 +930,6 @@ class _PlanCardState extends State<_PlanCard>
                           ),
                         ),
                       ),
-                    // Save Heart Icon
-                    Positioned(
-                      top: 12,
-                      right: 12,
-                      child: GestureDetector(
-                        onTap: _toggleSave,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.9),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            _isSaved ? Icons.favorite : Icons.favorite_border,
-                            color: _isSaved ? Colors.red : Colors.grey.shade800,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
                 // Content Section
