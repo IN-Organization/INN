@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:app/app_colors.dart';
 
 class AccountTypeScreen extends StatelessWidget {
@@ -18,85 +19,100 @@ class AccountTypeScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 32),
-              // IN logo
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Image.asset(
-                  'assets/Logo.png',
-                  width: 80,
-                  height: 36,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(height: 48),
-              // Create Account
-              const Text(
-                'Create Account',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Choose your account type',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(height: 48),
-              // User Account Card
-              _AccountTypeCard(
-                icon: Icons.person_outline,
-                title: 'User Account',
-                description: 'Browse and book stays at various properties',
-                onTap: onUserSelected,
-              ),
-              const SizedBox(height: 20),
-              // Vendor Account Card
-              _AccountTypeCard(
-                icon: Icons.store_outlined,
-                title: 'Vendor Account',
-                description: 'List and manage your properties',
-                onTap: onVendorSelected,
-              ),
-              const SizedBox(height: 32),
-              // Already have an account
-              Center(
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).padding.top -
+                  MediaQuery.of(context).padding.bottom,
+            ),
+            child: IntrinsicHeight(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      "Already have an account? ",
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 14,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: onNavigateToLogin,
-                      child: const Text(
-                        'Login',
-                        style: TextStyle(
-                          color: innGreen,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                    const SizedBox(height: 48),
+                    // IN logo
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        height: 56,
+                        child: Image.asset(
+                          'assets/Logo.png',
+                          fit: BoxFit.fitHeight,
+                          alignment: Alignment.centerLeft,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 48),
+                    // Create Account
+                    Text(
+                      'Create Account',
+                      style: GoogleFonts.poppins(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Choose your account type',
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+                    // User Account Card
+                    _AccountTypeCard(
+                      icon: Icons.person_outline,
+                      title: 'User Account',
+                      description:
+                          'Browse and book stays at various properties',
+                      onTap: onUserSelected,
+                    ),
+                    const SizedBox(height: 20),
+                    // Partner Account Card
+                    _AccountTypeCard(
+                      icon: Icons.store_outlined,
+                      title: 'Partner Account',
+                      description: 'List and manage your properties',
+                      onTap: onVendorSelected,
+                    ),
+                    const Spacer(),
+                    // Already have an account
+                    Center(
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            "Already have an account? ",
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: onNavigateToLogin,
+                            child: const Text(
+                              'Login',
+                              style: TextStyle(
+                                color: innGreen,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),

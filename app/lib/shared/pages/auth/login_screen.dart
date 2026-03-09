@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/widgets/auth_widgets.dart';
@@ -128,38 +129,41 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             child: IntrinsicHeight(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 48),
                       // IN logo
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: Image.asset(
-                          'assets/Logo.png',
-                          width: 80,
-                          height: 36,
-                          fit: BoxFit.contain,
+                        child: SizedBox(
+                          height: 56,
+                          child: Image.asset(
+                            'assets/Logo.png',
+                            fit: BoxFit.fitHeight,
+                            alignment: Alignment.centerLeft,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 48),
                       // Welcome Back
-                      const Text(
+                      Text(
                         'Welcome Back',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
+                        style: GoogleFonts.poppins(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
                           color: Colors.black,
+                          height: 1.2,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         'Login to your account',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 15,
                           color: Colors.grey.shade600,
                         ),
                       ),
@@ -196,8 +200,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             _obscurePassword
                                 ? 'assets/password eye closed.svg'
                                 : 'assets/password eye opned.svg',
-                            width: 24,
-                            height: 24,
+                            width: 18,
+                            height: 18,
                             colorFilter: const ColorFilter.mode(
                               Color(0xFF9CA3AF),
                               BlendMode.srcIn,
@@ -211,10 +215,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         validator: _validatePassword,
                       ),
+                      const SizedBox(height: 10),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () {
+                        child: GestureDetector(
+                          onTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                   content: Text(
@@ -275,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 32),
                     ],
                   ),
                 ),

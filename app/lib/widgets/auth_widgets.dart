@@ -29,7 +29,7 @@ class CustomTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: const EdgeInsets.only(top: 24.0, bottom: 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -41,7 +41,7 @@ class CustomTextField extends StatelessWidget {
               color: Colors.black87,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           SizedBox(
             height: 54,
             child: TextFormField(
@@ -67,7 +67,8 @@ class CustomTextField extends StatelessWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: innGreen, width: 2),
+                  borderSide:
+                      const BorderSide(color: Color(0xFFE0E0E0), width: 1),
                 ),
                 errorBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -176,14 +177,31 @@ class AuthOrDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Center(
-        child: Text(
-          'Or',
-          style: TextStyle(
-            color: Colors.grey.shade600,
-            fontSize: 14,
+      child: Row(
+        children: [
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFE2E4E7),
+              thickness: 1,
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Or',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+          const Expanded(
+            child: Divider(
+              color: Color(0xFFE2E4E7),
+              thickness: 1,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -213,7 +231,7 @@ class SocialSignInButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          side: BorderSide(color: Colors.grey.shade400),
+          side: const BorderSide(color: Color(0xFFE2E4E7)),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),

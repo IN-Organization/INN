@@ -18,7 +18,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1800), widget.onFinished);
+    _timer = Timer(const Duration(milliseconds: 3000), widget.onFinished);
   }
 
   @override
@@ -30,30 +30,12 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF00C0A7),
-              Color(0xFFEFFFFC),
-            ],
-            stops: [0.0, 0.85],
-          ),
-        ),
-        child: Center(
-          child: Text(
-            'IN',
-            style: TextStyle(
-              fontSize: 56,
-              fontWeight: FontWeight.w800,
-              color: innGreen,
-              letterSpacing: 2,
-            ),
-          ),
+      backgroundColor: innGreen,
+      body: Center(
+        child: Image.asset(
+          'assets/splash logo.png',
+          width: 200,
+          fit: BoxFit.contain,
         ),
       ),
     );

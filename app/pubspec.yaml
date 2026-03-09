@@ -46,12 +46,13 @@ dependencies:
   # UI
   cupertino_icons: ^1.0.6
   flutter_svg: ^2.0.10+1
-  google_fonts: ^6.0.0
+  google_fonts: 8.0.2
 
   # Utilities
   intl: ^0.19.0
   http: ^1.2.0
   flutter_dotenv: ^5.2.1
+  shared_preferences: ^2.2.2
 
 dev_dependencies:
   flutter_test:
@@ -65,10 +66,10 @@ dev_dependencies:
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.14.3
 
-# Generate app launcher icon from assets/Icon.jpg (run: dart run flutter_launcher_icons)
+# Generate app launcher icon from assets/splash logo.png (run: dart run flutter_launcher_icons)
 flutter_launcher_icons:
   android: "ic_launcher"
-  image_path: "assets/Icon.jpg"
+  image_path: "assets/splash logo.png"
   min_sdk_android: 21
 
 # For information on the generic Dart part of this file, see the
