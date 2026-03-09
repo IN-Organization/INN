@@ -948,17 +948,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    // Title
-                    Text(
-                      activity.name,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // Large image
+                    // Image at top
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: AspectRatio(
@@ -980,13 +970,36 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
+
+                    // Place title
+                    Text(
+                      activity.name,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Description directly under title
+                    Text(
+                      activity.description,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: secondaryColor,
+                        height: 1.6,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
                     // Location
                     Row(
                       children: [
                         Icon(
                           Icons.location_on_outlined,
                           size: 18,
-                          color: innGreen,
+                          color: secondaryColor,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -995,30 +1008,57 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: innGreen,
+                              color: textColor,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    // Description
-                    Text(
-                      'About this activity',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
+                    const SizedBox(height: 12),
+
+                    // Capacity
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.people_outline_rounded,
+                          size: 18,
+                          color: secondaryColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            activity.capacity,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      activity.description,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: secondaryColor,
-                        height: 1.6,
-                      ),
+                    const SizedBox(height: 12),
+
+                    // Budget range
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.attach_money_rounded,
+                          size: 18,
+                          color: secondaryColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            activity.budgetRange,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1040,6 +1080,8 @@ class _Activity {
   final String location;
   final String description;
   final String imageUrl;
+  final String capacity;
+  final String budgetRange;
 
   const _Activity({
     required this.name,
@@ -1048,6 +1090,8 @@ class _Activity {
     required this.location,
     required this.description,
     required this.imageUrl,
+    this.capacity = 'Up to 12 people',
+    this.budgetRange = 'AED 120 - AED 280',
   });
 }
 
