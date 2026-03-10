@@ -481,6 +481,8 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
       itemCount: options.length,
       itemBuilder: (context, index) {
         final selected = selectedIndices.contains(index);
+        final iconData = options[index].icon;
+        final isDefaultDot = iconData == Icons.circle_rounded;
         return GestureDetector(
           onTap: () {
             HapticFeedback.selectionClick();
@@ -505,14 +507,46 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  options[index].icon,
-                  size: 20,
-                  color: selected
-                      ? innGreen
-                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? innGreen.withOpacity(0.12)
+                        : (isDark ? const Color(0xFF1F1F1F) : Colors.grey.shade100),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: selected
+                          ? innGreen
+                          : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
+                    ),
+                  ),
+                  child: Center(
+                    child: isDefaultDot
+                        ? Text(
+                            String.fromCharCode(65 + (index % 26)), // A, B, C...
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? innGreen
+                                  : (isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade600),
+                            ),
+                          )
+                        : Icon(
+                            iconData,
+                            size: 18,
+                            color: selected
+                                ? innGreen
+                                : (isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade500),
+                          ),
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Flexible(
                   child: Text(
                     options[index].label,
@@ -548,6 +582,8 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final selected = selectedIndex == index;
+        final iconData = options[index].icon;
+        final isDefaultDot = iconData == Icons.circle_rounded;
         return GestureDetector(
           onTap: () {
             HapticFeedback.selectionClick();
@@ -568,12 +604,44 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             ),
             child: Row(
               children: [
-                Icon(
-                  options[index].icon,
-                  size: 22,
-                  color: selected
-                      ? innGreen
-                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? innGreen.withOpacity(0.12)
+                        : (isDark ? const Color(0xFF1F1F1F) : Colors.grey.shade100),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: selected
+                          ? innGreen
+                          : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
+                    ),
+                  ),
+                  child: Center(
+                    child: isDefaultDot
+                        ? Text(
+                            String.fromCharCode(65 + (index % 26)),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? innGreen
+                                  : (isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade600),
+                            ),
+                          )
+                        : Icon(
+                            iconData,
+                            size: 18,
+                            color: selected
+                                ? innGreen
+                                : (isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade500),
+                          ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -612,6 +680,20 @@ class _StepPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+
+    // Adjust question title size based on length so long questions stay readable.
+    final length = title.length;
+    double titleFontSize;
+    if (length <= 40) {
+      titleFontSize = 26;
+    } else if (length <= 80) {
+      titleFontSize = 22;
+    } else {
+      titleFontSize = 20;
+    }
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       child: Column(
@@ -623,11 +705,15 @@ class _StepPage extends StatelessWidget {
             child: Text(
               title,
               style: TextStyle(
-                fontSize: 26,
+                fontSize: titleFontSize,
                 fontWeight: FontWeight.w800,
-                color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black,
+                color: baseColor,
                 height: 1.2,
               ),
+              textAlign: TextAlign.left,
+              softWrap: true,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(height: 6),
