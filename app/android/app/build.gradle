@@ -26,6 +26,10 @@ if (flutterVersionName == null) {
     flutterVersionName = "1.0"
 }
 
+def minSdkFromEnv = System.getenv("MIN_SDK") != null
+        ? System.getenv("MIN_SDK").toInteger()
+        : 23
+
 android {
     namespace = "com.example.app"
     compileSdk = flutter.compileSdkVersion
@@ -45,7 +49,8 @@ android {
         applicationId = "com.example.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdkVersion = flutter.minSdkVersion
+        // Default minSdkVersion is 23, but can be overridden using the MIN_SDK environment variable.
+        minSdkVersion = minSdkFromEnv
         targetSdk = flutter.targetSdkVersion
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
