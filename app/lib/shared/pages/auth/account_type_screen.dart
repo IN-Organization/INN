@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:app/app_colors.dart';
 
 class AccountTypeScreen extends StatelessWidget {
@@ -48,7 +47,7 @@ class AccountTypeScreen extends StatelessWidget {
                     // Create Account
                     Text(
                       'Create Account',
-                      style: GoogleFonts.poppins(
+                      style: TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.w700,
                         color: Colors.black,

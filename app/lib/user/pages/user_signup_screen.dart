@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -182,7 +181,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 // Create an account
                 Text(
                   'Create an account',
-                  style: GoogleFonts.poppins(
+                  style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w700,
                     color: Colors.black,
@@ -192,7 +191,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Join us',
-                  style: GoogleFonts.poppins(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
                     color: Colors.grey.shade600,

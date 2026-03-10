@@ -35,14 +35,16 @@ class PlanDetailScreen extends StatefulWidget {
   State<PlanDetailScreen> createState() => _PlanDetailScreenState();
 }
 
-class _PlanDetailScreenState extends State<PlanDetailScreen> {
+class _PlanDetailScreenState extends State<PlanDetailScreen>
+    with TickerProviderStateMixin {
   late bool _isSaved;
   int _currentImageIndex = 0;
   late final PageController _imagePageController;
-  int? _expandedActivityIndex;
+  late final TabController _tabController;
 
   // Activities for this plan (would come from backend in production)
   late final List<_Activity> _activities;
+  late List<String> _categories;
 
   @override
   void initState() {
@@ -50,11 +52,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     _isSaved = widget.isSaved;
     _imagePageController = PageController();
     _activities = _generateActivities();
+    _categories = _getUniqueCategories();
+    _tabController = TabController(length: _categories.length, vsync: this);
   }
 
   @override
   void dispose() {
     _imagePageController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
@@ -65,13 +70,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     HapticFeedback.lightImpact();
   }
 
-  void _toggleActivity(int index) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _expandedActivityIndex = _expandedActivityIndex == index ? null : index;
-    });
-  }
-
   List<_Activity> _generateActivities() {
     final lower = widget.title.toLowerCase();
 
@@ -79,6 +77,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       return [
         _Activity(
           name: 'Meet & Greet',
+          category: 'Entertainment',
           time: '6:00 PM',
           endTime: '6:30 PM',
           location: 'The Olive Garden Lounge',
@@ -89,6 +88,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Sunset Viewing',
+          category: 'Entertainment',
           time: '6:30 PM',
           endTime: '7:15 PM',
           location: 'Skyline Terrace, 12th Floor',
@@ -99,6 +99,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Dinner',
+          category: 'Food',
           time: '7:30 PM',
           endTime: '9:15 PM',
           location: 'Nara Restaurant',
@@ -109,6 +110,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Wrap Up & Socials',
+          category: 'Coffee',
           time: '9:15 PM',
           endTime: '10:00 PM',
           location: 'Nara Lounge Area',
@@ -122,6 +124,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       return [
         _Activity(
           name: 'Warm-Up & Teams',
+          category: 'Padel',
           time: '9:00 AM',
           endTime: '9:30 AM',
           location: 'Urban Padel Club',
@@ -132,6 +135,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Padel Matches',
+          category: 'Padel',
           time: '9:30 AM',
           endTime: '11:00 AM',
           location: 'Courts 3 & 4, Urban Padel Club',
@@ -142,6 +146,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Brunch',
+          category: 'Food',
           time: '11:30 AM',
           endTime: '1:00 PM',
           location: 'The Hamptons Cafe',
@@ -155,6 +160,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
       return [
         _Activity(
           name: 'Arrival & Kit Up',
+          category: 'Entertainment',
           time: '5:00 PM',
           endTime: '5:30 PM',
           location: 'Al Barsha Sports Complex',
@@ -165,6 +171,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Friendly Match',
+          category: 'Entertainment',
           time: '5:30 PM',
           endTime: '7:00 PM',
           location: 'Pitch 2, Al Barsha Sports Complex',
@@ -175,6 +182,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Street Food Tour',
+          category: 'Food',
           time: '7:30 PM',
           endTime: '9:00 PM',
           location: '2nd December Street',
@@ -185,6 +193,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
         _Activity(
           name: 'Chai & Chill',
+          category: 'Coffee',
           time: '9:00 PM',
           endTime: '9:45 PM',
           location: 'Karak House',
@@ -195,6 +204,16 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         ),
       ];
     }
+  }
+
+  List<String> _getUniqueCategories() {
+    final categories = _activities.map((a) => a.category).toSet().toList();
+    categories.sort();
+    return categories;
+  }
+
+  List<_Activity> _getActivitiesByCategory(String category) {
+    return _activities.where((a) => a.category == category).toList();
   }
 
   @override
@@ -585,7 +604,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                         ),
                         const SizedBox(height: 22),
 
-                        // ── Activities ──
+                        // ── Activities with Tabbed Navigation ──
                         Text(
                           'Activities',
                           style: TextStyle(
@@ -594,24 +613,63 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                             color: textColor,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
 
-                        // Activity cards
-                        ...List.generate(_activities.length, (index) {
-                          return _ActivityCard(
-                            activity: _activities[index],
-                            index: index,
-                            isDark: isDark,
-                            textColor: textColor,
-                            secondaryColor: secondaryColor,
-                            onTap: () => _showActivityBottomSheet(
-                                context,
-                                _activities[index],
-                                isDark,
-                                textColor,
-                                secondaryColor),
-                          );
-                        }),
+                        // Tab Navigation
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF2B2B2B)
+                                    : Colors.grey.shade200,
+                              ),
+                            ),
+                          ),
+                          child: TabBar(
+                            controller: _tabController,
+                            isScrollable: false,
+                            indicatorColor: innGreen,
+                            indicatorWeight: 3,
+                            indicatorSize: TabBarIndicatorSize.tab,
+                            dividerColor: Colors.transparent,
+                            labelColor: innGreen,
+                            unselectedLabelColor: secondaryColor,
+                            labelStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            unselectedLabelStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            tabs: _categories
+                                .map(
+                                  (category) => Tab(text: category),
+                                )
+                                .toList(),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Tab Content with smooth transition
+                        SizedBox(
+                          height: 400,
+                          child: TabBarView(
+                            controller: _tabController,
+                            children: _categories
+                                .map(
+                                  (category) => _buildCategoryContent(
+                                    category,
+                                    isDark,
+                                    textColor,
+                                    secondaryColor,
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
 
                         // Bottom padding for the sticky bar
                         SizedBox(
@@ -630,10 +688,37 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             bottom: 0,
             left: 0,
             right: 0,
-            child: _buildBottomBar(isDark),
+            child: _buildBottomBar(context, isDark),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCategoryContent(
+      String category, bool isDark, Color textColor, Color secondaryColor) {
+    final activities = _getActivitiesByCategory(category);
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: activities.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final activity = activities[index];
+        return _ActivityVendorCard(
+          activity: activity,
+          isDark: isDark,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          onTap: () => _showActivityBottomSheet(
+            context,
+            activity,
+            isDark,
+            textColor,
+            secondaryColor,
+          ),
+        );
+      },
     );
   }
 
@@ -660,7 +745,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     );
   }
 
-  Widget _buildBottomBar(bool isDark) {
+  Widget _buildBottomBar(BuildContext context, bool isDark) {
     return Container(
       padding: EdgeInsets.only(
         left: 22,
@@ -706,9 +791,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
               onTap: () {
                 HapticFeedback.mediumImpact();
                 if (widget.user != null) {
-                  _openHostPlanChoice();
+                  _openHostPlanChoice(context);
                 } else {
-                  _showJoinSheet();
+                  _showJoinSheet(context);
                 }
               },
               child: Container(
@@ -735,7 +820,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     );
   }
 
-  void _openHostPlanChoice() {
+  void _openHostPlanChoice(BuildContext context) {
     final activities = _activities
         .map((a) => PlanActivity(
               name: a.name,
@@ -764,7 +849,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     );
   }
 
-  void _showJoinSheet() {
+  void _showJoinSheet(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
@@ -831,7 +916,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             GestureDetector(
               onTap: () {
                 Navigator.of(ctx).pop();
-                _showSuccessSnackbar();
+                _showSuccessSnackbar(context);
               },
               child: Container(
                 width: double.infinity,
@@ -880,7 +965,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     );
   }
 
-  void _showSuccessSnackbar() {
+  void _showSuccessSnackbar(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -910,152 +995,324 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 
   void _showActivityBottomSheet(BuildContext context, _Activity activity,
       bool isDark, Color textColor, Color secondaryColor) {
+    // imageUrls getter always returns non-null (falls back to []) even for
+    // hot-reload instances constructed before the null-safety fix
+    final urls = activity.imageUrls;
+    final imageList =
+        urls.isEmpty ? [activity.imageUrl] : urls.take(4).toList();
+
+    int _currentImageIndex = 0;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (_, scrollController) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(ctx).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(24),
+      enableDrag: true,
+      isDismissible: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) => DraggableScrollableSheet(
+          initialChildSize: 0.65,
+          minChildSize: 0.3,
+          maxChildSize: 0.92,
+          expand: false,
+          snap: true,
+          snapSizes: const [0.3, 0.65, 0.92],
+          builder: (_, scrollController) => Container(
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).scaffoldBackgroundColor,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(36),
+              ),
             ),
-          ),
-          child: ListView(
-            controller: scrollController,
-            padding: EdgeInsets.zero,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Handle
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.grey.shade700
-                              : Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Image at top
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: Image.network(
-                          activity.imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
+            child: ListView(
+              controller: scrollController,
+              padding: EdgeInsets.zero,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Drag handle
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF252525)
-                                : Colors.grey.shade200,
-                            child: Icon(
-                              Icons.image_rounded,
-                              size: 36,
-                              color: Colors.grey.shade400,
-                            ),
+                                ? Colors.grey.shade700
+                                : Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 20),
 
-                    // Place title
+                      // Scrollable Images PageView (1-4 images)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox(
+                              height: 280,
+                              width: double.infinity,
+                              child: PageView.builder(
+                                onPageChanged: (index) {
+                                  setState(() => _currentImageIndex = index);
+                                },
+                                itemCount: imageList.length,
+                                itemBuilder: (context, index) {
+                                  return Image.network(
+                                    imageList[index],
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      color: isDark
+                                          ? const Color(0xFF252525)
+                                          : Colors.grey.shade200,
+                                      child: Icon(
+                                        Icons.image_rounded,
+                                        size: 48,
+                                        color: Colors.grey.shade400,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          // Image counter badge
+                          if (imageList.length > 1)
+                            Positioned(
+                              bottom: 12,
+                              right: 12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '${_currentImageIndex + 1}/${imageList.length}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Vendor Name
+                      Text(
+                        activity.name,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Description
+                      Text(
+                        activity.description,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: secondaryColor,
+                          height: 1.6,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Location
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.location_on_rounded,
+                            size: 20,
+                            color: innGreen,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              activity.location,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Capacity
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.people_outline_rounded,
+                            size: 20,
+                            color: innGreen,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              activity.capacity,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: textColor,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Data class ───
+
+class _Activity {
+  final String name;
+  final String category;
+  final String time;
+  final String endTime;
+  final String location;
+  final String description;
+  final String imageUrl;
+  // Private nullable backing field so hot-reload instances never throw
+  final List<String>? _imageUrls;
+  List<String> get imageUrls => _imageUrls ?? const [];
+  final String capacity;
+  final String budgetRange;
+
+  _Activity({
+    required this.name,
+    required this.category,
+    required this.time,
+    required this.endTime,
+    required this.location,
+    required this.description,
+    required this.imageUrl,
+    List<String>? imageUrls,
+    this.capacity = 'Up to 12 people',
+    this.budgetRange = 'AED 120 - AED 280',
+  }) : _imageUrls = imageUrls;
+}
+
+// ─── Activity Vendor Card (for Tab View) ───
+
+class _ActivityVendorCard extends StatelessWidget {
+  final _Activity activity;
+  final bool isDark;
+  final Color textColor;
+  final Color secondaryColor;
+  final VoidCallback onTap;
+
+  const _ActivityVendorCard({
+    required this.activity,
+    required this.isDark,
+    required this.textColor,
+    required this.secondaryColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cardBg = Theme.of(context).cardColor;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Thumbnail
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 80,
+                  height: 80,
+                  child: Image.network(
+                    activity.imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: isDark
+                          ? const Color(0xFF252525)
+                          : Colors.grey.shade200,
+                      child: Icon(
+                        Icons.image_rounded,
+                        size: 24,
+                        color: Colors.grey.shade400,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Content
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Activity name
                     Text(
                       activity.name,
                       style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                         color: textColor,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 12),
-
-                    // Description directly under title
-                    Text(
-                      activity.description,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: secondaryColor,
-                        height: 1.6,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
+                    const SizedBox(height: 6),
                     // Location
                     Row(
                       children: [
                         Icon(
                           Icons.location_on_outlined,
-                          size: 18,
+                          size: 12,
                           color: secondaryColor,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             activity.location,
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
+                              fontSize: 12,
+                              color: secondaryColor,
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Capacity
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.people_outline_rounded,
-                          size: 18,
-                          color: secondaryColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            activity.capacity,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Budget range
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.attach_money_rounded,
-                          size: 18,
-                          color: secondaryColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            activity.budgetRange,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -1071,31 +1328,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   }
 }
 
-// ─── Data class ───
-
-class _Activity {
-  final String name;
-  final String time;
-  final String endTime;
-  final String location;
-  final String description;
-  final String imageUrl;
-  final String capacity;
-  final String budgetRange;
-
-  const _Activity({
-    required this.name,
-    required this.time,
-    required this.endTime,
-    required this.location,
-    required this.description,
-    required this.imageUrl,
-    this.capacity = 'Up to 12 people',
-    this.budgetRange = 'AED 120 - AED 280',
-  });
-}
-
-// ─── Activity Card ───
+// ─── Activity Card (Legacy) ───
 
 class _ActivityCard extends StatelessWidget {
   final _Activity activity;
@@ -1173,7 +1406,7 @@ class _ActivityCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       // Category placeholder
                       Text(
-                        'Padel',
+                        activity.category,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/models/user_model.dart';
@@ -56,9 +55,9 @@ class MyApp extends StatelessWidget {
               seedColor: const Color(0xFF02c0a7),
               brightness: Brightness.light,
             ),
+            fontFamily: 'Poppins',
             scaffoldBackgroundColor: Colors.white,
             cardColor: const Color(0xFFEDF2F5),
-            textTheme: GoogleFonts.poppinsTextTheme(),
             useMaterial3: true,
           ),
           darkTheme: ThemeData(
@@ -66,14 +65,9 @@ class MyApp extends StatelessWidget {
               seedColor: const Color(0xFF02c0a7),
               brightness: Brightness.dark,
             ),
+            fontFamily: 'Poppins',
             scaffoldBackgroundColor: Colors.black,
             cardColor: const Color(0xFF181818),
-            textTheme: GoogleFonts.poppinsTextTheme(
-              ThemeData.dark().textTheme,
-            ).apply(
-              bodyColor: Colors.white,
-              displayColor: Colors.white,
-            ),
             useMaterial3: true,
           ),
           home: const AppStartupWrapper(),
