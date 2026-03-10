@@ -264,6 +264,28 @@ class AuthService {
     await _firebaseAuth.sendPasswordResetEmail(email: email);
   }
 
+  /// Change password for email/password users.
+  /// Re-authenticates with the current password, then updates to [newPassword].
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw Exception('No authenticated user');
+    }
+    final email = user.email;
+    if (email == null || email.isEmpty) {
+      throw Exception('Password change is only available for email/password accounts.');
+    }
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+  }
+
   Future<void> updateUserProfile({
     required String uid,
     String? name,
