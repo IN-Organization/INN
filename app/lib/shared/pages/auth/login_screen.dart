@@ -245,12 +245,39 @@ class _LoginScreenState extends State<LoginScreen> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: GestureDetector(
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                          onTap: () async {
+                            final email = _emailController.text.trim();
+                            if (email.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Enter your email above first'),
+                                ),
+                              );
+                              return;
+                            }
+                            try {
+                              await _authService.resetPassword(email: email);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
                                   content: Text(
-                                      'Password reset feature coming soon')),
-                            );
+                                    'Password reset email sent to $email. If you do not see it, please also check your spam or junk folder.',
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    e.toString().replaceFirst(
+                                          RegExp(r'^Exception:\\s*'),
+                                          '',
+                                        ),
+                                  ),
+                                ),
+                              );
+                            }
                           },
                           child: Text(
                             'Forgot Password?',
