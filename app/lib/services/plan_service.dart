@@ -82,13 +82,18 @@ class PlanService {
     return _api.getVendorBookings();
   }
 
-  Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+  /// Plans for user. First emit is immediate, then polls every [_pollInterval].
+  Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
+    final fetch = () async {
       final res = await _api.getPlansByHost(uid);
       final list = _plansFromResponse(res);
       return list.where((p) => p.status != 'cancelled').toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    });
+    };
+    yield await fetch();
+    await for (final _ in Stream.periodic(_pollInterval)) {
+      yield await fetch();
+    }
   }
 
   Stream<List<HostedPlan>> streamPublicHostedPlans({String? excludeHostUid}) {

@@ -4,7 +4,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
-import 'package:app/user/pages/create_plan_screen.dart';
+import 'package:app/user/pages/coming_soon_plans_screen.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 
 class UserPlansScreen extends StatefulWidget {
@@ -19,19 +19,13 @@ class UserPlansScreen extends StatefulWidget {
 class _UserPlansScreenState extends State<UserPlansScreen> {
   final PlanService _planService = PlanService();
   final List<Map<String, dynamic>> _createdPlans = [];
+  int _refreshKey = 0;
 
   void _openCreatePlan() {
     HapticFeedback.lightImpact();
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CreatePlanScreen(
-          user: widget.user,
-          onPlanCreated: (plan) {
-            setState(() {
-              _createdPlans.insert(0, plan);
-            });
-          },
-        ),
+        builder: (_) => const ComingSoonPlansScreen(),
       ),
     );
   }
@@ -99,53 +93,83 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             const SizedBox(height: 20),
             // Content
             Expanded(
-              child: StreamBuilder<List<HostedPlan>>(
-                stream: _planService.streamHostedPlansForUser(widget.user.uid),
-                builder: (context, snap) {
-                  final isLoading =
-                      snap.connectionState == ConnectionState.waiting &&
-                          !snap.hasData;
-                  if (isLoading) {
-                    return Center(
-                      child: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: innGreen,
-                        ),
-                      ),
-                    );
-                  }
-                  if (snap.hasError) {
-                    debugPrint('[MyPlans] stream error: ${snap.error}');
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          'Couldn\'t load plans.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: secondaryColor,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    );
-                  }
-                  final hosted = snap.data ?? [];
-                  final hasAny = hosted.isNotEmpty || _createdPlans.isNotEmpty;
-                  if (!hasAny) {
-                    return _buildEmptyState(isDark, textColor, secondaryColor);
-                  }
-                  return _buildPlansList(
-                    isDark,
-                    textColor,
-                    secondaryColor,
-                    hostedPlans: hosted,
-                    createdPlans: _createdPlans,
-                  );
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  setState(() => _refreshKey++);
                 },
+                child: StreamBuilder<List<HostedPlan>>(
+                  key: ValueKey(_refreshKey),
+                  stream: _planService.streamHostedPlansForUser(widget.user.uid),
+                  builder: (context, snap) {
+                    final isLoading =
+                        snap.connectionState == ConnectionState.waiting &&
+                            !snap.hasData;
+                    if (isLoading) {
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.4,
+                            child: Center(
+                              child: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: innGreen,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    if (snap.hasError) {
+                      debugPrint('[MyPlans] stream error: ${snap.error}');
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.4,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 32),
+                                child: Text(
+                                  'Couldn\'t load plans.',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: secondaryColor,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    final hosted = snap.data ?? [];
+                    final hasAny = hosted.isNotEmpty || _createdPlans.isNotEmpty;
+                    if (!hasAny) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: MediaQuery.of(context).size.height - 200,
+                          ),
+                          child: _buildEmptyState(isDark, textColor, secondaryColor),
+                        ),
+                      );
+                    }
+                    return _buildPlansList(
+                      isDark,
+                      textColor,
+                      secondaryColor,
+                      hostedPlans: hosted,
+                      createdPlans: _createdPlans,
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -229,7 +253,9 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
     required List<Map<String, dynamic>> createdPlans,
   }) {
     return ListView(
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       children: [
         ...hostedPlans.map((plan) {

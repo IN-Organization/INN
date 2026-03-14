@@ -1,9 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
-import 'package:app/user/pages/host_plan_choice_screen.dart';
+import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 
 class PlanDetailScreen extends StatefulWidget {
   final String imageUrl;
@@ -16,6 +18,11 @@ class PlanDetailScreen extends StatefulWidget {
   final List<AppUser>? joinedPeople;
   final String heroTag;
   final AppUser? user;
+  /// When opening from curated IN plans, pass activities from API.
+  final List<Map<String, dynamic>>? activityMaps;
+  final String? location;
+  final num? price;
+  final int? capacity;
 
   const PlanDetailScreen({
     Key? key,
@@ -29,6 +36,10 @@ class PlanDetailScreen extends StatefulWidget {
     this.joinedPeople,
     required this.heroTag,
     this.user,
+    this.activityMaps,
+    this.location,
+    this.price,
+    this.capacity,
   }) : super(key: key);
 
   @override
@@ -51,9 +62,70 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     super.initState();
     _isSaved = widget.isSaved;
     _imagePageController = PageController();
-    _activities = _generateActivities();
+    _activities = _activitiesFromApiOrGenerated();
     _categories = _getUniqueCategories();
     _tabController = TabController(length: _categories.length, vsync: this);
+  }
+
+  /// Resolve category from API. Prefer type/category/name (admin-set). Fallback: infer from description/location.
+  static String _resolveCategory(Map<String, dynamic> m) {
+    final raw = (m['category'] ?? m['type'] ?? m['name'] ?? m['category_name'] ?? '').toString().trim();
+    if (raw.isNotEmpty && raw.toLowerCase() != 'activity') return raw;
+    final inferred = _inferCategoryFromActivity(m);
+    return inferred ?? 'Activity';
+  }
+
+  /// Infer category from name/description/location when type is generic.
+  static String? _inferCategoryFromActivity(Map<String, dynamic> m) {
+    final name = (m['name'] as String? ?? '').toLowerCase();
+    final desc = (m['description'] as String? ?? '').toLowerCase();
+    final loc = (m['location'] as String? ?? '').toLowerCase();
+    final combined = '$name $desc $loc';
+    if (combined.contains('sport') || combined.contains('padel') || combined.contains('football') ||
+        combined.contains('gym') || combined.contains('match') || combined.contains('court')) return 'Sport';
+    if (combined.contains('café') || combined.contains('cafe') || combined.contains('coffee')) return 'Café';
+    if (combined.contains('restaurant') || combined.contains('food') || combined.contains('dinner') ||
+        combined.contains('lunch') || combined.contains('meal') || combined.contains('brunch')) return 'Restaurant';
+    if (combined.contains('cinema') || combined.contains('movie') || combined.contains('film')) return 'Cinema';
+    if (combined.contains('entertainment') || combined.contains('bowling') || combined.contains('arcade')) return 'Entertainment';
+    if (combined.contains('adventure') || combined.contains('outdoor')) return 'Adventure';
+    return null;
+  }
+
+  String get _displayPrice {
+    if (widget.price != null && widget.price! > 0) {
+      return '${widget.price} EGP';
+    }
+    if (widget.activityMaps != null && widget.activityMaps!.isNotEmpty) {
+      num total = 0;
+      for (final m in widget.activityMaps!) {
+        final p = m['price'];
+        if (p is num) total += p;
+        else if (p != null) total += (num.tryParse(p.toString()) ?? 0);
+      }
+      if (total > 0) return '${total.toStringAsFixed(0)} EGP';
+    }
+    return 'Free';
+  }
+
+  List<_Activity> _activitiesFromApiOrGenerated() {
+    if (widget.activityMaps != null && widget.activityMaps!.isNotEmpty) {
+      return widget.activityMaps!.map((m) {
+        final rawName = (m['name'] as String? ?? '').toString().trim();
+        final name = rawName.isEmpty ? _resolveCategory(m) : rawName;
+        final category = _resolveCategory(m);
+        return _Activity(
+          name: name,
+          category: category,
+          time: m['time'] as String? ?? '',
+          endTime: m['endTime'] as String? ?? m['end_time'] as String? ?? '',
+          location: m['location'] as String? ?? '',
+          description: m['description'] as String? ?? '',
+          imageUrl: m['imageUrl'] as String? ?? m['image_url'] as String? ?? '',
+        );
+      }).toList();
+    }
+    return [];
   }
 
   @override
@@ -207,9 +279,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   }
 
   List<String> _getUniqueCategories() {
-    final categories = _activities.map((a) => a.category).toSet().toList();
-    categories.sort();
-    return categories;
+    if (_activities.isEmpty) return ['Activities'];
+    final cats = _activities.map((a) => a.category.trim().isEmpty ? 'Activity' : a.category).toSet().toList();
+    cats.sort();
+    return cats;
   }
 
   List<_Activity> _getActivitiesByCategory(String category) {
@@ -225,10 +298,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final screenWidth = MediaQuery.of(context).size.width;
     final imageHeight = (screenWidth * 0.85).clamp(280.0, 500.0);
 
-    // Plan cover images (would come from backend)
-    final planImages = [
-      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&h=600&fit=crop',
-    ];
+    // Plan cover = plan thumbnail (from API)
+    final planImages = widget.imageUrl.isNotEmpty
+        ? [widget.imageUrl]
+        : ['https://via.placeholder.com/400x200'];
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -375,37 +448,43 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             ),
                             const SizedBox(height: 12),
                             // Location and Capacity
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  size: 16,
-                                  color: Colors.white70,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Downtown',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Icon(
-                                  Icons.people_outline_rounded,
-                                  size: 16,
-                                  color: Colors.white70,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Up to 12',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            if ((widget.location ?? '').isNotEmpty || (widget.capacity ?? 0) > 0)
+                              Row(
+                                children: [
+                                  if ((widget.location ?? '').isNotEmpty) ...[
+                                    Icon(
+                                      Icons.location_on_outlined,
+                                      size: 16,
+                                      color: Colors.white70,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      widget.location!,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                  if ((widget.location ?? '').isNotEmpty && (widget.capacity ?? 0) > 0)
+                                    const SizedBox(width: 16),
+                                  if ((widget.capacity ?? 0) > 0) ...[
+                                    Icon(
+                                      Icons.people_outline_rounded,
+                                      size: 16,
+                                      color: Colors.white70,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Up to ${widget.capacity}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                           ],
                         ),
                       ),
@@ -575,10 +654,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                                   color: textColor,
                                                 ),
                                               ),
-                                              if (person.name != null &&
-                                                  person.name!.isNotEmpty)
+                                              if ((person.name ?? '').isNotEmpty)
                                                 Text(
-                                                  person.name!,
+                                                  person.name ?? '',
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     color: secondaryColor,
@@ -699,6 +777,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       String category, bool isDark, Color textColor, Color secondaryColor) {
     final activities = _getActivitiesByCategory(category);
 
+    if (activities.isEmpty) {
+      return _buildNoActivitiesEmptyState(isDark, textColor, secondaryColor);
+    }
+
     return ListView.separated(
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: activities.length,
@@ -722,6 +804,53 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
+  Widget _buildNoActivitiesEmptyState(
+      bool isDark, Color textColor, Color secondaryColor) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, left: 24, right: 24, bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: innGreen.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.event_note_outlined,
+                size: 22,
+                color: innGreen.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No activities yet',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'There are no activities for this plan right now.',
+              style: TextStyle(
+                fontSize: 14,
+                color: secondaryColor,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickInfo(bool isDark, Color secondaryColor) {
     final bgColor = isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF4F6F8);
 
@@ -729,18 +858,20 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       spacing: 10,
       runSpacing: 10,
       children: [
-        _QuickChip(
-          icon: Icons.people_outline_rounded,
-          text: 'Up to 12',
-          bgColor: bgColor,
-          secondaryColor: secondaryColor,
-        ),
-        _QuickChip(
-          icon: Icons.location_on_outlined,
-          text: 'Downtown',
-          bgColor: bgColor,
-          secondaryColor: secondaryColor,
-        ),
+        if ((widget.capacity ?? 0) > 0)
+          _QuickChip(
+            icon: Icons.people_outline_rounded,
+            text: 'Up to ${widget.capacity}',
+            bgColor: bgColor,
+            secondaryColor: secondaryColor,
+          ),
+        if ((widget.location ?? '').isNotEmpty)
+          _QuickChip(
+            icon: Icons.location_on_outlined,
+            text: widget.location!,
+            bgColor: bgColor,
+            secondaryColor: secondaryColor,
+          ),
       ],
     );
   }
@@ -776,7 +907,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                 ),
               ),
               Text(
-                'Free',
+                _displayPrice,
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -841,7 +972,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => HostPlanChoiceScreen(
+        builder: (_) => HostPlanPrivateFlowScreen(
           user: widget.user!,
           template: template,
         ),
@@ -1062,19 +1193,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                 },
                                 itemCount: imageList.length,
                                 itemBuilder: (context, index) {
-                                  return Image.network(
+                                  return _networkOrDataImage(
                                     imageList[index],
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      color: isDark
-                                          ? const Color(0xFF252525)
-                                          : Colors.grey.shade200,
-                                      child: Icon(
-                                        Icons.image_rounded,
-                                        size: 48,
-                                        color: Colors.grey.shade400,
-                                      ),
-                                    ),
                                   );
                                 },
                               ),
@@ -1260,20 +1381,7 @@ class _ActivityVendorCard extends StatelessWidget {
                 child: SizedBox(
                   width: 80,
                   height: 80,
-                  child: Image.network(
-                    activity.imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: isDark
-                          ? const Color(0xFF252525)
-                          : Colors.grey.shade200,
-                      child: Icon(
-                        Icons.image_rounded,
-                        size: 24,
-                        color: Colors.grey.shade400,
-                      ),
-                    ),
-                  ),
+                  child: _networkOrDataImage(activity.imageUrl, width: 80, height: 80),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1371,20 +1479,7 @@ class _ActivityCard extends StatelessWidget {
                   child: SizedBox(
                     width: 90,
                     height: 90,
-                    child: Image.network(
-                      activity.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: isDark
-                            ? const Color(0xFF252525)
-                            : Colors.grey.shade200,
-                        child: Icon(
-                          Icons.image_rounded,
-                          size: 28,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                    ),
+                    child: _networkOrDataImage(activity.imageUrl, width: 90, height: 90),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1450,6 +1545,46 @@ class _ActivityCard extends StatelessWidget {
 
 // ─── Small Widgets ───
 
+/// Image that supports http/https and data:base64 (admin uploads).
+Widget _networkOrDataImage(String url, {double? width, double? height, BoxFit fit = BoxFit.cover}) {
+  if (url.isEmpty) {
+    return Container(
+      color: Colors.grey.shade200,
+      child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+    );
+  }
+  if (url.startsWith('data:image')) {
+    try {
+      final base64 = url.contains(',') ? url.split(',').last : url;
+      return Image.memory(
+        base64Decode(base64),
+        fit: fit,
+        width: width,
+        height: height,
+        errorBuilder: (_, __, ___) => Container(
+          color: Colors.grey.shade200,
+          child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+        ),
+      );
+    } catch (_) {
+      return Container(
+        color: Colors.grey.shade200,
+        child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+      );
+    }
+  }
+  return Image.network(
+    url,
+    fit: fit,
+    width: width,
+    height: height,
+    errorBuilder: (_, __, ___) => Container(
+      color: Colors.grey.shade200,
+      child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+    ),
+  );
+}
+
 class _CoverImage extends StatelessWidget {
   final String url;
   final bool isDark;
@@ -1460,16 +1595,37 @@ class _CoverImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: isDark ? const Color(0xFF1A1A1A) : Colors.grey.shade200,
-      child: url.startsWith('http')
-          ? Image.network(
-              url,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              errorBuilder: (_, __, ___) => _placeholder(),
-            )
-          : _placeholder(),
+      child: _buildImage(),
     );
+  }
+
+  Widget _buildImage() {
+    if (url.isEmpty) return _placeholder();
+    if (url.startsWith('data:image')) {
+      try {
+        final base64 = url.contains(',') ? url.split(',').last : url;
+        final bytes = base64Decode(base64);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, __, ___) => _placeholder(),
+        );
+      } catch (_) {
+        return _placeholder();
+      }
+    }
+    if (url.startsWith('http')) {
+      return Image.network(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    }
+    return _placeholder();
   }
 
   Widget _placeholder() {

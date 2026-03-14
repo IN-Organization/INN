@@ -222,7 +222,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                               textColor: textColor,
                               sub: sub,
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             Text(
                               'Activities',
                               style: TextStyle(
@@ -231,8 +231,15 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                 color: textColor,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            ...template.activities.map((activity) {
+                            const SizedBox(height: 8),
+                            if (template.activities.isEmpty)
+                              _NoActivitiesEmptyState(
+                                isDark: isDark,
+                                textColor: textColor,
+                                sub: sub,
+                              )
+                            else
+                              ...template.activities.map((activity) {
                               final isReservedByMe = activity.id != null &&
                                   reservedPlanActivityIds.contains(activity.id);
                               // Only show "Booked" when backend explicitly says slot is taken (isAvailable === false).
@@ -1022,6 +1029,64 @@ class PublicPlanDetailScreen extends StatelessWidget {
         );
       }
     }
+  }
+}
+
+class _NoActivitiesEmptyState extends StatelessWidget {
+  final bool isDark;
+  final Color textColor;
+  final Color sub;
+
+  const _NoActivitiesEmptyState({
+    required this.isDark,
+    required this.textColor,
+    required this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: innGreen.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.event_note_outlined,
+                size: 22,
+                color: innGreen.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No activities yet',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'There are no activities for this plan right now.',
+              style: TextStyle(
+                fontSize: 14,
+                color: sub,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -6,55 +6,6 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 
-/// Display names for mock friend UIDs (used in invite checklist when user doc is not in Firestore).
-const Map<String, String> _mockFriendDisplayNames = {
-  'MOCK_FRIEND_1': 'Alex',
-  'MOCK_FRIEND_2': 'Sam',
-  'MOCK_FRIEND_3': 'Jordan',
-  'MOCK_FRIEND_4': 'Taylor',
-};
-
-/// Mock friends shown in "Select friends" for testing private plan invites.
-/// Only used in the UI; no backend seed. Remove or replace with real data later.
-List<AppUser> get _mockFriendsForInvite => [
-  AppUser(
-    uid: 'MOCK_FRIEND_1',
-    name: 'Alex',
-    username: 'alex',
-    email: 'alex@example.com',
-    phoneNumber: '',
-    userType: 'user',
-    createdAt: DateTime.now().subtract(const Duration(days: 30)),
-  ),
-  AppUser(
-    uid: 'MOCK_FRIEND_2',
-    name: 'Sam',
-    username: 'sam',
-    email: 'sam@example.com',
-    phoneNumber: '',
-    userType: 'user',
-    createdAt: DateTime.now().subtract(const Duration(days: 25)),
-  ),
-  AppUser(
-    uid: 'MOCK_FRIEND_3',
-    name: 'Jordan',
-    username: 'jordan',
-    email: 'jordan@example.com',
-    phoneNumber: '',
-    userType: 'user',
-    createdAt: DateTime.now().subtract(const Duration(days: 14)),
-  ),
-  AppUser(
-    uid: 'MOCK_FRIEND_4',
-    name: 'Taylor',
-    username: 'taylor',
-    email: 'taylor@example.com',
-    phoneNumber: '',
-    userType: 'user',
-    createdAt: DateTime.now().subtract(const Duration(days: 7)),
-  ),
-];
-
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
   final PlanTemplate template;
@@ -88,23 +39,19 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     _loadFriends();
   }
 
-  void _loadFriends() {
-    _friendService.getFriendsStream(widget.user.uid).listen((uids) async {
-      final list = <AppUser>[];
-      for (final uid in uids) {
-        final u = await _friendService.getUserByUid(uid);
-        if (u != null) list.add(u);
-      }
-      // Merge mock friends for testing so you can try "invite friends" without real friends
-      for (final m in _mockFriendsForInvite) {
-        if (!list.any((f) => f.uid == m.uid)) list.add(m);
-      }
-      if (mounted)
-        setState(() {
-          _friends = list;
-          _loadingFriends = false;
-        });
-    });
+  void _loadFriends() async {
+    final uids = await _friendService.getFriends();
+    final list = <AppUser>[];
+    for (final uid in uids) {
+      final u = await _friendService.getUserByUid(uid);
+      if (u != null) list.add(u);
+    }
+    if (mounted) {
+      setState(() {
+        _friends = list;
+        _loadingFriends = false;
+      });
+    }
   }
 
   @override
@@ -196,23 +143,36 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    if (_withFriends) {
-                      setState(() => _step = 1);
-                    } else {
-                      _createAlone();
-                    }
-                  },
+                  onPressed: _isCreating
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          if (_withFriends) {
+                            setState(() => _step = 1);
+                          } else {
+                            _createAlone();
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: innGreen,
+                    disabledBackgroundColor: Color.lerp(innGreen, Colors.black, 0.12),
                     foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(29),
                     ),
                   ),
-                  child: Text(_withFriends ? 'Next' : 'Create plan'),
+                  child: _isCreating && !_withFriends
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(_withFriends ? 'Next' : 'Create plan'),
                 ),
               ),
             ),
@@ -283,10 +243,35 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                 Expanded(
                   child: _friends.isEmpty
                       ? Center(
-                          child: Text(
-                            'No friends yet. Add friends from Community.',
-                            style: TextStyle(fontSize: 14, color: sub),
-                            textAlign: TextAlign.center,
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.person_add_rounded, size: 56,
+                                    color: Colors.grey.shade300),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No friends yet',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Add friends so you can invite them to your plans. Go to Community to find and add friends.',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: sub,
+                                    height: 1.4,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : ListView.builder(
@@ -353,10 +338,9 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             : () => _sendInvites(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
-                          disabledBackgroundColor: isDark
-                              ? Colors.grey.shade800
-                              : Colors.grey.shade200,
+                          disabledBackgroundColor: Color.lerp(innGreen, Colors.black, 0.12),
                           foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(29),
@@ -607,10 +591,8 @@ class _InviteTile extends StatelessWidget {
       future: friendService.getUserByUid(invite.inviteeUid),
       builder: (context, snap) {
         final u = snap.data;
-        final name = u?.name ??
-            _mockFriendDisplayNames[invite.inviteeUid] ??
-            'Unknown';
-        final username = u?.username ?? _mockFriendDisplayNames[invite.inviteeUid]?.toLowerCase() ?? '';
+        final name = u?.name ?? 'Friend';
+        final username = u?.username ?? '';
         final status = invite.status;
         Color statusColor;
         String statusText;

@@ -23,98 +23,6 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   bool _isSearching = false;
   Timer? _searchDebounce;
 
-  // Mock Data
-  late List<AppUser> _mockFriends;
-  final List<AppUser> _mockDiscover = [
-    AppUser(
-        uid: 'm6',
-        name: 'Emily Watson',
-        username: 'emily_w',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm7',
-        name: 'Omar Khalid',
-        username: 'omar_k',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm8',
-        name: 'Sophia Chen',
-        username: 'sophia_c',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm9',
-        name: 'Karim Ali',
-        username: 'karim_a',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm10',
-        name: 'Jessica Lee',
-        username: 'jessica_l',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _mockFriends = [
-      AppUser(
-          uid: 'm1',
-          name: 'Ahmed Hassan',
-          username: 'ahmed_h',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm2',
-          name: 'Sarah Miller',
-          username: 'sarahm',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm3',
-          name: 'John Doe',
-          username: 'johndoe',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm4',
-          name: 'Laila Ibrahim',
-          username: 'laila_i',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm5',
-          name: 'Mike Ross',
-          username: 'mike_r',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-    ];
-  }
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -134,15 +42,8 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
       }
       setState(() => _isSearching = true);
       final results = await _friendService.searchUsers(query, widget.user.uid);
-
-      final filteredMocks = _mockDiscover
-          .where((u) =>
-              u.username.toLowerCase().contains(query.toLowerCase()) ||
-              u.name.toLowerCase().contains(query.toLowerCase()))
-          .toList();
-
       setState(() {
-        _searchResults = [...filteredMocks, ...results];
+        _searchResults = results;
         _isSearching = false;
       });
     });
@@ -231,86 +132,109 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
     return StreamBuilder<List<String>>(
       stream: _friendService.getFriendsStream(widget.user.uid),
       builder: (context, snapshot) {
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: innGreen),
+          );
+        }
         final friendUids = snapshot.data ?? [];
 
-        if (friendUids.isEmpty && _mockFriends.isEmpty) {
-          return _buildEmptyState(
-            'No friends yet',
-            'Find people you know in the Discover tab!',
-            Icons.person_add_disabled_rounded,
-            isDark,
-          );
+        if (friendUids.isEmpty) {
+          return _buildEmptyFriendsState(isDark);
         }
 
         return ListView.separated(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: _mockFriends.length + friendUids.length,
+          itemCount: friendUids.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            if (index < _mockFriends.length) {
-              final friend = _mockFriends[index];
-              return _buildUserTile(
-                friend,
-                isDark,
-                trailing: IconButton(
-                  icon: Icon(Icons.close_rounded,
-                      color: Colors.grey.shade400, size: 20),
-                  onPressed: () =>
-                      _showRemoveFriendDialog(friend, isMock: true),
-                ),
-              );
-            } else {
-              final realIndex = index - _mockFriends.length;
-              return FutureBuilder<AppUser?>(
-                future: _friendService.getUserByUid(friendUids[realIndex]),
-                builder: (context, userSnap) {
-                  if (!userSnap.hasData) return const SizedBox.shrink();
-                  final friend = userSnap.data!;
-                  return _buildUserTile(
-                    friend,
-                    isDark,
-                    trailing: IconButton(
-                      icon: Icon(Icons.close_rounded,
-                          color: Colors.grey.shade400, size: 20),
-                      onPressed: () =>
-                          _showRemoveFriendDialog(friend, isMock: false),
-                    ),
-                  );
-                },
-              );
-            }
+            return FutureBuilder<AppUser?>(
+              future: _friendService.getUserByUid(friendUids[index]),
+              builder: (context, userSnap) {
+                if (!userSnap.hasData) return const SizedBox.shrink();
+                final friend = userSnap.data!;
+                return _buildUserTile(
+                  friend,
+                  isDark,
+                  trailing: IconButton(
+                    icon: Icon(Icons.close_rounded,
+                        color: Colors.grey.shade400, size: 20),
+                    onPressed: () => _showRemoveFriendDialog(friend),
+                  ),
+                );
+              },
+            );
           },
         );
       },
     );
   }
 
+  Widget _buildEmptyFriendsState(bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.person_add_rounded, size: 64,
+                color: Colors.grey.shade300),
+            const SizedBox(height: 20),
+            Text(
+              'No friends yet',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add friends so you can invite them to your plans.',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade500,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            TextButton.icon(
+              onPressed: () => setState(() => _selectedTab = 1),
+              icon: const Icon(Icons.search_rounded, color: innGreen, size: 20),
+              label: const Text(
+                'Find friends',
+                style: TextStyle(
+                  color: innGreen,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDiscover(bool isDark) {
     return Column(
       children: [
-        SizedBox(height: 16), // Add 16px space between tabs and search bar
+        const SizedBox(height: 16),
         _buildSearchBar(isDark),
         Expanded(
           child: _isSearching
               ? const Center(child: CircularProgressIndicator(color: innGreen))
               : (_searchResults.isEmpty && _searchController.text.isEmpty)
-                  ? ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: _mockDiscover.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final person = _mockDiscover[index];
-                        return _buildUserTile(
-                          person,
-                          isDark,
-                          trailing: _buildAddFriendButton(person, isMock: true),
-                        );
-                      },
+                  ? _buildEmptyState(
+                      'Find friends',
+                      'Search by username to find people you know and add them.',
+                      Icons.person_search_rounded,
+                      isDark,
                     )
                   : (_searchResults.isEmpty)
                       ? _buildEmptyState(
                           'No results found',
-                          'Search for your friends by their username.',
+                          'Try searching for a different username.',
                           Icons.search_rounded,
                           isDark,
                         )
@@ -428,18 +352,16 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
     );
   }
 
-  Widget _buildAddFriendButton(AppUser person, {bool isMock = false}) {
+  Widget _buildAddFriendButton(AppUser person) {
     return FutureBuilder<bool>(
-      future: isMock
-          ? Future.value(false)
-          : _friendService.areFriends(widget.user.uid, person.uid),
+      future: _friendService.areFriends(widget.user.uid, person.uid),
       builder: (context, snapshot) {
         if (snapshot.data == true) {
           return const Icon(Icons.check_circle_rounded,
               color: innGreen, size: 28);
         }
         return ElevatedButton(
-          onPressed: () => _sendRequest(person, isMock: isMock),
+          onPressed: () => _sendRequest(person),
           style: ElevatedButton.styleFrom(
             backgroundColor: innGreen,
             foregroundColor: Colors.white,
@@ -490,14 +412,12 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
     );
   }
 
-  Future<void> _sendRequest(AppUser person, {bool isMock = false}) async {
+  Future<void> _sendRequest(AppUser person) async {
     try {
-      if (!isMock) {
-        await _friendService.sendFriendRequest(
-          fromUid: widget.user.uid,
-          toUid: person.uid,
-        );
-      }
+      await _friendService.sendFriendRequest(
+        fromUid: widget.user.uid,
+        toUid: person.uid,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -516,7 +436,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
     }
   }
 
-  void _showRemoveFriendDialog(AppUser friend, {required bool isMock}) {
+  void _showRemoveFriendDialog(AppUser friend) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -530,13 +450,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
-              if (isMock) {
-                setState(() {
-                  _mockFriends.removeWhere((f) => f.uid == friend.uid);
-                });
-              } else {
-                await _friendService.removeFriend(widget.user.uid, friend.uid);
-              }
+              await _friendService.removeFriend(widget.user.uid, friend.uid);
             },
             child: const Text('Remove', style: TextStyle(color: Colors.red)),
           ),

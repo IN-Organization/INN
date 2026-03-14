@@ -34,14 +34,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     _loadStats();
   }
 
-  void _loadStats() {
+  Future<void> _loadStats() async {
     _friendsSub =
         _friendService.getFriendsStream(widget.user.uid).listen((friends) {
       if (mounted) setState(() => _friendsCount = friends.length);
     });
-    _planService.getHostedPlansCountForUser(widget.user.uid).then((count) {
+    try {
+      final count =
+          await _planService.getHostedPlansCountForUser(widget.user.uid);
       if (mounted) setState(() => _plansCount = count);
-    }).catchError((_) {});
+    } catch (_) {}
   }
 
   @override
@@ -67,9 +69,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            _loadStats();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 35),
@@ -285,6 +293,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               const SizedBox(height: 32),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
@@ -5,6 +7,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_screen.dart';
@@ -178,10 +181,30 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 }
 
-class _HomeTab extends StatelessWidget {
+class _HomeTab extends StatefulWidget {
   final AppUser user;
 
   const _HomeTab({required this.user});
+
+  @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  late Future<List<dynamic>> _curatedPlansFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _curatedPlansFuture = InnApiService().getCuratedPlans();
+  }
+
+  Future<void> _refreshCuratedPlans() async {
+    setState(() {
+      _curatedPlansFuture = InnApiService().getCuratedPlans();
+    });
+    await _curatedPlansFuture;
+  }
 
   String _getNotificationCountText(int count) {
     if (count > 9) {
@@ -192,6 +215,7 @@ class _HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = widget.user;
     final screenWidth = MediaQuery.of(context).size.width;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final int notificationCount =
@@ -199,8 +223,11 @@ class _HomeTab extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: _refreshCuratedPlans,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 32),
@@ -396,54 +423,94 @@ class _HomeTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              // IN Plans Horizontal Scroll
+              // IN Plans Horizontal Scroll (fetched from curated API)
               SizedBox(
                 height: 325,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: 3,
-                  itemBuilder: (context, index) {
-                    final plans = [
-                      {
-                        'title': 'Sunset Social & Dinner',
-                        'description':
-                            'A relaxed evening of good food and great company by the city\'s best spots.',
-                        'tags': ['Food', 'Drinks', 'Chill'],
-                        'isSaved': false,
-                      },
-                      {
-                        'title': 'Padel & Brunch Vibes',
-                        'description':
-                            'Get active with a fun padel match followed by a laid‑back brunch with friends.',
-                        'tags': ['Padel', 'Sports', 'Food'],
-                        'isSaved': true,
-                      },
-                      {
-                        'title': 'Football & Street Eats Night',
-                        'description':
-                            'Team up for a friendly football game then explore local street food favorites.',
-                        'tags': ['Football', 'Food', 'Outdoor'],
-                        'isSaved': false,
-                      },
-                    ];
-                    return Padding(
-                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
-                      child: SizedBox(
-                        width: MediaQuery.of(context).size.width * 0.75,
-                        child: _PlanCard(
-                          user: user,
-                          imageUrl: 'https://via.placeholder.com/400x200',
-                          title: plans[index]['title'] as String,
-                          description: plans[index]['description'] as String,
-                          tags: plans[index]['tags'] as List<String>,
-                          isSaved: plans[index]['isSaved'] as bool,
-                          heroTag: 'in_plan_$index',
-                          hostUsername: 'IN',
-                          hostImageUrl: 'assets/splash logo.png',
-                          isInOfficial: true,
+                child: FutureBuilder<List<dynamic>>(
+                  future: _curatedPlansFuture,
+                  builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+                      return Center(
+                        child: SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: innGreen,
+                          ),
                         ),
-                      ),
+                      );
+                    }
+                    if (snap.hasError) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            'Couldn\'t load IN plans.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final plans = snap.data ?? [];
+                    if (plans.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            'No IN plans yet.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      itemCount: plans.length,
+                      itemBuilder: (context, index) {
+                        final p = plans[index] as Map<String, dynamic>;
+                        final title = p['title'] as String? ?? '';
+                        final description = p['description'] as String? ?? '';
+                        final imageUrl = p['imageUrl'] as String? ?? p['image_url'] as String? ?? 'https://via.placeholder.com/400x200';
+                        final tags = (p['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? (p['category'] != null ? [p['category'].toString()] : <String>[]);
+                        final rawActs = p['activities'] as List<dynamic>?;
+                        final activities = rawActs != null
+                            ? rawActs.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+                            : <Map<String, dynamic>>[];
+                        final location = p['location'] as String?;
+                        final price = (p['price'] is num) ? p['price'] as num? : null;
+                        final capacity = (p['capacity'] is int) ? p['capacity'] as int? : ((p['capacity'] is num) ? (p['capacity'] as num).toInt() : null);
+                        return Padding(
+                          padding: EdgeInsets.only(right: index < plans.length - 1 ? 16 : 0),
+                          child: SizedBox(
+                            width: MediaQuery.of(context).size.width * 0.75,
+                            child: _PlanCard(
+                              user: user,
+                              imageUrl: imageUrl,
+                              title: title,
+                              description: description,
+                              tags: tags,
+                              isSaved: false,
+                              heroTag: 'in_plan_$index',
+                              hostUsername: 'IN',
+                              hostImageUrl: 'assets/splash logo.png',
+                              isInOfficial: true,
+                              curatedActivityMaps: activities.isNotEmpty ? activities : null,
+                              curatedLocation: location,
+                              curatedPrice: price,
+                              curatedCapacity: capacity,
+                              onReturnFromDetail: _refreshCuratedPlans,
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
@@ -557,6 +624,7 @@ class _HomeTab extends StatelessWidget {
               )
             ],
           ),
+        ),
         ),
       ),
     );
@@ -689,6 +757,49 @@ class _PublicPlanCardWithHost extends StatelessWidget {
   }
 }
 
+/// Image widget that supports both network URLs and base64 data URLs (from admin uploads).
+class _PlanImage extends StatelessWidget {
+  final String imageUrl;
+
+  const _PlanImage({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    if (imageUrl.isEmpty) return _placeholder(context);
+    if (imageUrl.startsWith('data:image')) {
+      try {
+        final base64 = imageUrl.contains(',') ? imageUrl.split(',').last : imageUrl;
+        final bytes = base64Decode(base64);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _placeholder(context),
+        );
+      } catch (_) {
+        return _placeholder(context);
+      }
+    }
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => _placeholder(context),
+    );
+  }
+
+  Widget _placeholder(BuildContext context) {
+    return Container(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Colors.grey.shade800
+          : Colors.grey.shade300,
+      child: Icon(
+        Icons.image_not_supported,
+        size: 50,
+        color: Colors.grey.shade500,
+      ),
+    );
+  }
+}
+
 class _PlanCard extends StatefulWidget {
   final AppUser? user;
   final String? hostedPlanId;
@@ -705,6 +816,11 @@ class _PlanCard extends StatefulWidget {
   final String heroTag;
   final List<String?>? mockParticipantImages;
   final bool isInOfficial;
+  final List<Map<String, dynamic>>? curatedActivityMaps;
+  final String? curatedLocation;
+  final num? curatedPrice;
+  final int? curatedCapacity;
+  final VoidCallback? onReturnFromDetail;
 
   const _PlanCard({
     this.user,
@@ -722,6 +838,11 @@ class _PlanCard extends StatefulWidget {
     required this.heroTag,
     this.mockParticipantImages,
     this.isInOfficial = false,
+    this.curatedActivityMaps,
+    this.curatedLocation,
+    this.curatedPrice,
+    this.curatedCapacity,
+    this.onReturnFromDetail,
   });
 
   @override
@@ -821,6 +942,10 @@ class _PlanCardState extends State<_PlanCard>
             isSaved: _isSaved,
             hostUsername: widget.hostUsername,
             heroTag: widget.heroTag,
+            activityMaps: widget.curatedActivityMaps,
+            location: widget.curatedLocation,
+            price: widget.curatedPrice,
+            capacity: widget.curatedCapacity,
           );
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -841,7 +966,9 @@ class _PlanCardState extends State<_PlanCard>
           );
         },
       ),
-    );
+    ).then((_) {
+      widget.onReturnFromDetail?.call();
+    });
   }
 
   @override
@@ -871,22 +998,11 @@ class _PlanCardState extends State<_PlanCard>
                 // Image and Overlays Section
                 Stack(
                   children: [
-                    // Image
+                    // Image (supports http/https and data:base64 URLs from admin)
                     AspectRatio(
                       aspectRatio: 16 / 9,
-                      child: Image.network(
-                        widget.imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: Colors.grey.shade300,
-                            child: Icon(
-                              Icons.image_not_supported,
-                              size: 50,
-                              color: Colors.grey.shade500,
-                            ),
-                          );
-                        },
+                      child: _PlanImage(
+                        imageUrl: widget.imageUrl,
                       ),
                     ),
                     // Gradient Overlay

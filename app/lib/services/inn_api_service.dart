@@ -69,6 +69,12 @@ class InnApiService {
     return _client.get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
+  /// GET /api/plans/curated — list curated IN plans (admin-created templates).
+  Future<List<dynamic>> getCuratedPlans() async {
+    final res = await _client.get('/api/plans/curated');
+    return (res['items'] as List<dynamic>?) ?? [];
+  }
+
   /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
   /// Do not pass excludeHostUserId so the backend returns every public plan.
   Future<Map<String, dynamic>> getPublicPlans({String? excludeHostUserId}) async {

@@ -4,7 +4,6 @@ import 'package:app/services/inn_api_service.dart';
 
 class FriendService {
   final InnApiService _api = InnApiService();
-  static const Duration _pollInterval = Duration(seconds: 8);
 
   Future<List<AppUser>> searchUsers(String query, String currentUid) async {
     if (query.trim().isEmpty) return [];
@@ -70,9 +69,9 @@ class FriendService {
     }
   }
 
-  /// Stream of friend UIDs for [uid] (polling).
-  Stream<List<String>> getFriendsStream(String uid) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+  /// One-shot fetch of friend UIDs. Use for immediate load (e.g. select-friends screen).
+  Future<List<String>> getFriends() async {
+    try {
       final items = await _api.getFriends();
       return items
           .map((e) {
@@ -84,21 +83,24 @@ class FriendService {
           })
           .whereType<String>()
           .toList();
-    });
+    } catch (_) {
+      return [];
+    }
   }
 
-  Stream<List<Map<String, dynamic>>> getReceivedRequestsStream(String uid) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
-      final items = await _api.getReceivedRequests();
-      return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    });
+  /// Stream of friend UIDs for [uid]. Emits once on listen (no polling). Use pull-to-refresh to reload.
+  Stream<List<String>> getFriendsStream(String uid) async* {
+    yield await getFriends();
   }
 
-  Stream<List<Map<String, dynamic>>> getSentRequestsStream(String uid) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
-      final items = await _api.getSentRequests();
-      return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    });
+  Stream<List<Map<String, dynamic>>> getReceivedRequestsStream(String uid) async* {
+    final items = await _api.getReceivedRequests();
+    yield items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Stream<List<Map<String, dynamic>>> getSentRequestsStream(String uid) async* {
+    final items = await _api.getSentRequests();
+    yield items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   Future<AppUser?> getUserByUid(String uid) async {
