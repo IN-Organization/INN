@@ -237,401 +237,375 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final orderedWeekdayKeys = [
+      if (kWeekdayKeys.contains('sun')) 'sun',
+      ...kWeekdayKeys.where((day) => day != 'sun'),
+    ];
+
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
-        title: const Text('Edit Profile'),
-        backgroundColor: innGreen,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          TextButton(
-            onPressed: _isSaving ? null : _save,
-            child: _isSaving
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white))
-                : const Text('Save',
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-          children: [
-            _sectionTitle('Profile photo'),
-            const SizedBox(height: 8),
-            Text(
-              'Choose an image from your phone. It will upload when you tap below.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 14),
-            _ImagePickCard(
-              label: 'Profile photo',
-              imageUrl: _profilePhotoUrl,
-              isLoading: _profileUploading,
-              onTap: _pickAndUploadProfile,
-              onRemove:
-                  (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty)
-                      ? _removeProfilePhoto
-                      : null,
-            ),
-            const SizedBox(height: 24),
-            _sectionTitle('Place photos (up to 4)'),
-            const SizedBox(height: 8),
-            Text(
-                'Choose photos from your phone to show your place. Tap a slot to add or change.',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
-            const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const spacing = 10.0;
-                const rowCount = 2;
-                final cellWidth = (constraints.maxWidth - spacing) / 2;
-                final cellHeight = 180.0;
-                final gridHeight = rowCount * cellHeight + spacing;
-                final ratio = cellWidth / cellHeight;
-                return SizedBox(
-                  height: gridHeight,
-                  child: GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 2,
-                    mainAxisSpacing: spacing,
-                    crossAxisSpacing: spacing,
-                    childAspectRatio: ratio,
-                    children: List.generate(
-                        4,
-                        (i) => _ImagePickCard(
-                              label: 'Photo ${i + 1}',
-                              imageUrl: _placePhotoUrls[i],
-                              isLoading: _placeUploading[i],
-                              onTap: () => _pickAndUploadPlace(i),
-                              onRemove: () => _removePlacePhoto(i),
-                            )),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+            children: [
+              const SizedBox(height: 32),
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () => Navigator.of(context).pop(),
+                    borderRadius: BorderRadius.circular(999),
+                    child: const Padding(
+                      padding: EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        size: 30,
+                        color: Colors.black,
+                      ),
+                    ),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 28),
-            _sectionTitle('Business Information'),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _businessNameController,
-              decoration: const InputDecoration(
-                labelText: 'Business Name',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              textCapitalization: TextCapitalization.words,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-                alignLabelWithHint: true,
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _phoneController,
-              decoration: const InputDecoration(
-                labelText: 'Phone',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              keyboardType: TextInputType.phone,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _emailController,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              keyboardType: TextInputType.emailAddress,
-              readOnly: true,
-            ),
-            const SizedBox(height: 28),
-            _sectionTitle('Discovery & filtering'),
-            const SizedBox(height: 6),
-            Text(
-              'Used in the user app to filter and find your venue.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 12),
-            Text('Partner categories',
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade800)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: kActivityCategories.map((cat) {
-                final selected = _selectedCategories.contains(cat);
-                return FilterChip(
-                  label: Text(cat, style: const TextStyle(fontSize: 13)),
-                  selected: selected,
-                  onSelected: (v) {
-                    setState(() {
-                      if (v) {
-                        _selectedCategories
-                          ..clear()
-                          ..add(cat);
-                      } else {
-                        _selectedCategories.remove(cat);
-                      }
-                    });
-                  },
-                  selectedColor: innGreen.withOpacity(0.3),
-                  checkmarkColor: innGreen,
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              value: _selectedLocation != null &&
-                      kVenueLocationOptions.contains(_selectedLocation)
-                  ? _selectedLocation
-                  : null,
-              decoration: const InputDecoration(
-                labelText: 'Location (area)',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              items: kVenueLocationOptions
-                  .map((loc) => DropdownMenuItem(value: loc, child: Text(loc)))
-                  .toList(),
-              onChanged: (v) => setState(() => _selectedLocation = v),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _priceRangeMinController,
-              decoration: const InputDecoration(
-                labelText: 'Price (starting from)',
-                hintText: '0',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-                prefixText: 'EGP ',
-              ),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 28),
-            _sectionTitle('Operating Hours'),
-            const SizedBox(height: 6),
-            Text(
-              'Set open/closed and times for each day. These hours define when slots are available for booking.',
-              style: TextStyle(
-                  fontSize: 13, color: Colors.grey.shade600, height: 1.3),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 2))
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Edit Profile',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey.shade900,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isSaving ? null : _save,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: innGreen,
+                            ),
+                          )
+                        : const Text(
+                            'Save',
+                            style: TextStyle(
+                              color: innGreen,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
                 ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Column(
-                  children: [
-                    for (int i = 0; i < kWeekdayKeys.length; i++) ...[
-                      _OperatingHoursRow(
-                        day: kWeekdayKeys[i],
-                        hours: _operatingHours[kWeekdayKeys[i]]!,
-                        onToggle: (v) {
-                          final day = kWeekdayKeys[i];
-                          final h = _operatingHours[day]!;
-                          setState(() {
-                            _operatingHours[day] = h.copyWith(
-                              isOpen: v,
-                              openTime: v ? (h.openTime ?? '08:00') : null,
-                              closeTime: v ? (h.closeTime ?? '20:00') : null,
-                            );
-                          });
-                        },
-                        onPickOpen: () =>
-                            _pickTime(context, kWeekdayKeys[i], true),
-                        onPickClose: () =>
-                            _pickTime(context, kWeekdayKeys[i], false),
-                        formatTime: _formatTimeForDisplay,
-                        isLast: i == kWeekdayKeys.length - 1,
+              const SizedBox(height: 24),
+              _sectionTitle('Place logo'),
+              const SizedBox(height: 12),
+              _PlaceLogoPicker(
+                imageUrl: _profilePhotoUrl,
+                isLoading: _profileUploading,
+                onTap: _pickAndUploadProfile,
+                onRemove:
+                    (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty)
+                        ? _removeProfilePhoto
+                        : null,
+              ),
+              _sectionDivider(),
+              _sectionTitle('Place photos (up to 4)'),
+              const SizedBox(height: 12),
+              _PlacePhotosStrip(
+                imageUrls: _placePhotoUrls,
+                uploading: _placeUploading,
+                onPick: _pickAndUploadPlace,
+                onRemove: _removePlacePhoto,
+              ),
+              _sectionDivider(),
+              _sectionTitle('Business Information'),
+              const SizedBox(height: 12),
+              _fieldLabel('Business Name'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _businessNameController,
+                decoration: _inputDecoration(),
+                textCapitalization: TextCapitalization.words,
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('Description'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: _inputDecoration(),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('Phone'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _phoneController,
+                decoration: _inputDecoration(),
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('Email'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _emailController,
+                decoration: _inputDecoration(),
+                keyboardType: TextInputType.emailAddress,
+                readOnly: true,
+              ),
+              _sectionDivider(),
+              _sectionTitle('Discovery & filtering'),
+              const SizedBox(height: 12),
+              _fieldLabel('Partner categories'),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                value: _selectedCategories.isNotEmpty &&
+                        kActivityCategories.contains(_selectedCategories.first)
+                    ? _selectedCategories.first
+                    : null,
+                decoration: _inputDecoration(),
+                hint: const Text('Select category'),
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                iconEnabledColor: Color(0xFF7A7A7A),
+                dropdownColor: Colors.white,
+                menuMaxHeight: 260,
+                borderRadius: const BorderRadius.all(Radius.circular(12)),
+                elevation: 4,
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
+                items: kActivityCategories
+                    .map(
+                        (cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                    .toList(),
+                onChanged: (v) {
+                  setState(() {
+                    _selectedCategories..clear();
+                    if (v != null && v.isNotEmpty) {
+                      _selectedCategories.add(v);
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('Location (area)'),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                value: _selectedLocation != null &&
+                        kVenueLocationOptions.contains(_selectedLocation)
+                    ? _selectedLocation
+                    : null,
+                decoration: _inputDecoration(),
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                iconEnabledColor: Color(0xFF7A7A7A),
+                dropdownColor: Colors.white,
+                menuMaxHeight: 260,
+                borderRadius: const BorderRadius.all(Radius.circular(12)),
+                elevation: 4,
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
+                items: kVenueLocationOptions
+                    .map(
+                        (loc) => DropdownMenuItem(value: loc, child: Text(loc)))
+                    .toList(),
+                onChanged: (v) => setState(() => _selectedLocation = v),
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel('Price (starting from)'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _priceRangeMinController,
+                decoration: _inputDecoration(
+                  hintText: '0',
+                  prefixText: 'EGP ',
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              _sectionDivider(),
+              _sectionTitle('Operating Hours'),
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < orderedWeekdayKeys.length; i++) ...[
+                        Container(
+                          margin: EdgeInsets.fromLTRB(12, i == 0 ? 12 : 0, 12,
+                              i == orderedWeekdayKeys.length - 1 ? 12 : 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                                color: const Color(0xFFE5E7EB), width: 1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: _OperatingHoursRow(
+                            day: orderedWeekdayKeys[i],
+                            hours: _operatingHours[orderedWeekdayKeys[i]]!,
+                            onToggle: (v) {
+                              final day = orderedWeekdayKeys[i];
+                              final h = _operatingHours[day]!;
+                              setState(() {
+                                _operatingHours[day] = h.copyWith(
+                                  isOpen: v,
+                                  openTime: v ? (h.openTime ?? '08:00') : null,
+                                  closeTime:
+                                      v ? (h.closeTime ?? '20:00') : null,
+                                );
+                              });
+                            },
+                            onPickOpen: () =>
+                                _pickTime(context, orderedWeekdayKeys[i], true),
+                            onPickClose: () => _pickTime(
+                                context, orderedWeekdayKeys[i], false),
+                            formatTime: _formatTimeForDisplay,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              _sectionDivider(),
+              _sectionTitle('Reservations'),
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Accept reservations',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.grey.shade800),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _isReservable
+                                        ? 'Customers can book time slots'
+                                        : 'Reservations are disabled',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.grey.shade600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _ModernSwitch(
+                              value: _isReservable,
+                              onChanged: (v) =>
+                                  setState(() => _isReservable = v),
+                            ),
+                          ],
+                        ),
                       ),
-                      if (i < kWeekdayKeys.length - 1)
+                      if (_isReservable) ...[
                         Divider(
                             height: 1,
                             indent: 16,
                             endIndent: 16,
                             color: Colors.grey.shade300),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 28),
-            _sectionTitle('Reservations'),
-            const SizedBox(height: 6),
-            Text(
-              'Allow customers to reserve time slots. Slot duration defines the length of each reservation.',
-              style: TextStyle(
-                  fontSize: 13, color: Colors.grey.shade600, height: 1.3),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 2))
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Accept reservations',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey.shade800),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _isReservable
-                                      ? 'Customers can book time slots'
-                                      : 'Reservations are disabled',
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade600),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch(
-                            value: _isReservable,
-                            onChanged: (v) => setState(() => _isReservable = v),
-                            activeColor: innGreen,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_isReservable) ...[
-                      Divider(
-                          height: 1,
-                          indent: 16,
-                          endIndent: 16,
-                          color: Colors.grey.shade300),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Slot duration per reservation',
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey.shade800),
-                            ),
-                            const SizedBox(height: 10),
-                            DropdownButtonFormField<int>(
-                              value: _reservationSlotMinutes,
-                              decoration: const InputDecoration(
-                                border: OutlineInputBorder(),
-                                filled: true,
-                                fillColor: Colors.white,
-                                contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 12),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Slot duration per reservation',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey.shade800),
                               ),
-                              items: _slotOptions
-                                  .map((o) => DropdownMenuItem<int>(
-                                      value: o.minutes, child: Text(o.label)))
-                                  .toList(),
-                              onChanged: (v) => setState(
-                                  () => _reservationSlotMinutes = v ?? 60),
-                            ),
-                          ],
+                              const SizedBox(height: 10),
+                              DropdownButtonFormField<int>(
+                                value: _reservationSlotMinutes,
+                                decoration: _inputDecoration(
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 12),
+                                ),
+                                isExpanded: true,
+                                icon: const Icon(
+                                    Icons.keyboard_arrow_down_rounded),
+                                iconEnabledColor: Color(0xFF7A7A7A),
+                                dropdownColor: Colors.white,
+                                menuMaxHeight: 260,
+                                borderRadius:
+                                    const BorderRadius.all(Radius.circular(12)),
+                                elevation: 4,
+                                style: const TextStyle(
+                                    fontSize: 14, color: Colors.black87),
+                                items: _slotOptions
+                                    .map((o) => DropdownMenuItem<int>(
+                                        value: o.minutes, child: Text(o.label)))
+                                    .toList(),
+                                onChanged: (v) => setState(
+                                    () => _reservationSlotMinutes = v ?? 60),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 28),
-            _sectionTitle('Default Settings'),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _defaultCapacityController,
-              decoration: const InputDecoration(
-                labelText: 'Default Capacity (guests)',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
+              _sectionDivider(),
+              _sectionTitle('Default Settings'),
+              const SizedBox(height: 12),
+              _fieldLabel('Default Capacity (guests)'),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _defaultCapacityController,
+                decoration: _inputDecoration(),
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  if (n == null || n < 1) return 'Enter a valid number';
+                  return null;
+                },
               ),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                if (n == null || n < 1) return 'Enter a valid number';
-                return null;
-              },
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: innGreen,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 32),
+              SizedBox(
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: _isSaving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: innGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(29)),
+                  ),
+                  child: _isSaving
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Save changes'),
                 ),
-                child: _isSaving
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                    : const Text('Save changes'),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -646,17 +620,83 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
           color: Colors.grey.shade800),
     );
   }
+
+  Widget _fieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: Colors.black,
+      ),
+    );
+  }
+
+  Widget _sectionDivider() {
+    return Column(
+      children: const [
+        SizedBox(height: 32),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Color(0xFFD1D1D1),
+        ),
+        SizedBox(height: 32),
+      ],
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    String? hintText,
+    String? prefixText,
+    EdgeInsetsGeometry? contentPadding,
+  }) {
+    const borderColor = Color(0xFFE5E7EB);
+    const borderRadius = BorderRadius.all(Radius.circular(8));
+    const borderSide = BorderSide(color: borderColor, width: 1);
+
+    return InputDecoration(
+      hintText: hintText,
+      prefixText: prefixText,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: contentPadding ??
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: borderSide,
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: borderSide,
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: borderSide,
+      ),
+      disabledBorder: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: borderSide,
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: BorderSide(color: Colors.red, width: 1),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderRadius: borderRadius,
+        borderSide: BorderSide(color: Colors.red, width: 1),
+      ),
+    );
+  }
 }
 
-class _ImagePickCard extends StatelessWidget {
-  final String label;
+class _PlaceLogoPicker extends StatelessWidget {
   final String? imageUrl;
   final bool isLoading;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
 
-  const _ImagePickCard({
-    required this.label,
+  const _PlaceLogoPicker({
     required this.imageUrl,
     required this.isLoading,
     required this.onTap,
@@ -666,91 +706,299 @@ class _ImagePickCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      elevation: 2,
-      shadowColor: Colors.black.withOpacity(0.06),
-      child: InkWell(
-        onTap: isLoading ? null : onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 1.65,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: hasImage
-                      ? Image.network(
-                          imageUrl!,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          errorBuilder: (_, __, ___) => _placeholder(),
-                        )
-                      : _placeholder(),
+    return Center(
+      child: SizedBox(
+        width: 120,
+        height: 120,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: isLoading ? null : onTap,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border:
+                        Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
+                  ),
+                  child: ClipOval(
+                    child: hasImage
+                        ? Image.network(
+                            imageUrl!,
+                            fit: BoxFit.cover,
+                            width: 120,
+                            height: 120,
+                            errorBuilder: (_, __, ___) => _placeholderCircle(),
+                          )
+                        : _placeholderCircle(),
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              if (isLoading)
-                const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: onTap,
-                      child: Text(
-                        hasImage ? 'Change' : 'Choose from gallery',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: innGreen),
+            ),
+            if (isLoading)
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withOpacity(0.22),
+                  ),
+                  child: const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
                     ),
-                    if (hasImage && onRemove != null) ...[
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: onRemove,
-                        child: Text(
-                          'Remove',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.red.shade700),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                textAlign: TextAlign.center,
               ),
-            ],
-          ),
+            if (hasImage && onRemove != null)
+              Positioned(
+                top: -6,
+                right: -6,
+                child: GestureDetector(
+                  onTap: isLoading ? null : onRemove,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.65),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.2),
+                    ),
+                    child:
+                        const Icon(Icons.close, size: 14, color: Colors.white),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _placeholder() {
+  Widget _placeholderCircle() {
     return Container(
       color: Colors.grey.shade100,
-      child: Icon(Icons.add_photo_alternate_outlined,
-          size: 40, color: Colors.grey.shade400),
+      alignment: Alignment.center,
+      child: Icon(Icons.add, size: 40, color: Colors.grey.shade500),
+    );
+  }
+}
+
+class _PlacePhotosStrip extends StatelessWidget {
+  final List<String?> imageUrls;
+  final List<bool> uploading;
+  final ValueChanged<int> onPick;
+  final ValueChanged<int> onRemove;
+
+  const _PlacePhotosStrip({
+    required this.imageUrls,
+    required this.uploading,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  static const int _maxPhotos = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final filledIndexes = <int>[];
+    for (var i = 0; i < _maxPhotos; i++) {
+      final value = i < imageUrls.length ? imageUrls[i] : null;
+      if (value != null && value.isNotEmpty) filledIndexes.add(i);
+    }
+
+    int? firstEmptyIndex;
+    for (var i = 0; i < _maxPhotos; i++) {
+      final value = i < imageUrls.length ? imageUrls[i] : null;
+      if (value == null || value.isEmpty) {
+        firstEmptyIndex = i;
+        break;
+      }
+    }
+
+    final remaining = _maxPhotos - filledIndexes.length;
+
+    return SizedBox(
+      height: 112,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final index in filledIndexes) ...[
+              _PlacePhotoTile(
+                imageUrl: imageUrls[index],
+                isLoading: uploading[index],
+                onTap: () => onPick(index),
+                onRemove: () => onRemove(index),
+              ),
+              const SizedBox(width: 10),
+            ],
+            if (firstEmptyIndex != null)
+              _AddPlacePhotoTile(
+                remaining: remaining,
+                total: _maxPhotos,
+                isLoading: uploading[firstEmptyIndex!],
+                onTap: () => onPick(firstEmptyIndex!),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlacePhotoTile extends StatelessWidget {
+  final String? imageUrl;
+  final bool isLoading;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  const _PlacePhotoTile({
+    required this.imageUrl,
+    required this.isLoading,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 104,
+      height: 104,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            elevation: 0,
+            child: InkWell(
+              onTap: isLoading ? null : onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      imageUrl ?? '',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: Colors.grey.shade100,
+                        alignment: Alignment.center,
+                        child: Icon(Icons.image_outlined,
+                            size: 30, color: Colors.grey.shade400),
+                      ),
+                    ),
+                    if (isLoading)
+                      Container(
+                        color: Colors.black.withOpacity(0.28),
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -8,
+            right: -8,
+            child: GestureDetector(
+              onTap: isLoading ? null : onRemove,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.65),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.2),
+                ),
+                child: const Icon(Icons.close, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddPlacePhotoTile extends StatelessWidget {
+  final int remaining;
+  final int total;
+  final bool isLoading;
+  final VoidCallback onTap;
+
+  const _AddPlacePhotoTile({
+    required this.remaining,
+    required this.total,
+    required this.isLoading,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 104,
+      height: 104,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: isLoading ? null : onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Colors.grey.shade300,
+                width: 1.2,
+              ),
+            ),
+            child: isLoading
+                ? const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_photo_alternate_outlined,
+                          size: 30, color: Colors.grey.shade500),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$remaining/$total',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -762,7 +1010,6 @@ class _OperatingHoursRow extends StatelessWidget {
   final VoidCallback onPickOpen;
   final VoidCallback onPickClose;
   final String Function(String?) formatTime;
-  final bool isLast;
 
   const _OperatingHoursRow({
     required this.day,
@@ -771,35 +1018,36 @@ class _OperatingHoursRow extends StatelessWidget {
     required this.onPickOpen,
     required this.onPickClose,
     required this.formatTime,
-    required this.isLast,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, isLast ? 12 : 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              SizedBox(
-                width: 96,
-                child: Text(
-                  kWeekdayLabels[day]!,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      kWeekdayLabels[day]!,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      hours.isOpen ? 'Open' : 'Closed',
+                      style:
+                          TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                    ),
+                  ],
                 ),
               ),
-              Switch(
-                  value: hours.isOpen,
-                  onChanged: onToggle,
-                  activeColor: innGreen),
-              const SizedBox(width: 8),
-              Text(
-                hours.isOpen ? 'Open' : 'Closed',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-              ),
+              _ModernSwitch(value: hours.isOpen, onChanged: onToggle),
             ],
           ),
           if (hours.isOpen) ...[
@@ -834,6 +1082,29 @@ class _OperatingHoursRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ModernSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _ModernSwitch({
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Switch(
+      value: value,
+      onChanged: onChanged,
+      activeColor: Colors.white,
+      activeTrackColor: innGreen,
+      inactiveThumbColor: Colors.white,
+      inactiveTrackColor: const Color(0xFFE5E7EB),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }
