@@ -228,403 +228,426 @@ class _HomeTabState extends State<_HomeTab> {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 32),
-              // Header with app logo and notification
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // App Logo
-                    Image.asset(
-                      'assets/Logo.png',
-                      width: 120,
-                      height: 55,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.centerLeft,
-                    ),
-                    const Spacer(),
-                    // Notification Icon with Badge
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        IconButton(
-                          icon: SvgPicture.asset(
-                            'assets/notification.svg',
-                            width: 24,
-                            height: 24,
-                            colorFilter: ColorFilter.mode(
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? Colors.white
-                                  : Colors.black,
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const UserNotificationsScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        // Notification Badge
-                        if (notificationCount > 0)
-                          Positioned(
-                            top: 2,
-                            right: 2,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFA0226),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 18,
-                                minHeight: 18,
-                              ),
-                              child: Text(
-                                _getNotificationCountText(notificationCount),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Banners - Horizontal Scroll with Peek Effect
-              SizedBox(
-                height: 160,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 32),
+                // Header with app logo and notification
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: 2,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        right: index < 1 ? 12 : 0,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // App Logo
+                      Image.asset(
+                        'assets/Logo.png',
+                        width: 120,
+                        height: 55,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.centerLeft,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Stack(
-                          children: [
-                            // Banner Image
-                            Container(
-                              width: screenWidth * 0.85,
-                              height: 160,
-                              child: Image.network(
-                                index == 0
-                                    ? 'https://via.placeholder.com/600x160'
-                                    : 'https://via.placeholder.com/600x160/0099ff',
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    color: index == 0
-                                        ? innGreen.withOpacity(0.1)
-                                        : Colors.blue.withOpacity(0.1),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.image,
-                                        size: 50,
-                                        color: Colors.grey.shade400,
-                                      ),
-                                    ),
-                                  );
-                                },
+                      const Spacer(),
+                      // Notification Icon with Badge
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconButton(
+                            icon: SvgPicture.asset(
+                              'assets/notification.svg',
+                              width: 24,
+                              height: 24,
+                              colorFilter: ColorFilter.mode(
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black,
+                                BlendMode.srcIn,
                               ),
                             ),
-                            // Gradient Overlay
-                            Container(
-                              width: screenWidth * 0.85,
-                              height: 160,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.black.withOpacity(0.3),
-                                  ],
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const UserNotificationsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          // Notification Badge
+                          if (notificationCount > 0)
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFA0226),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                child: Text(
+                                  _getNotificationCountText(notificationCount),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // Banners - Horizontal Scroll with Peek Effect
+                SizedBox(
+                  height: 160,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    itemCount: 2,
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index < 1 ? 12 : 0,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Stack(
+                            children: [
+                              // Banner Image
+                              Container(
+                                width: screenWidth * 0.85,
+                                height: 160,
+                                child: Image.network(
+                                  index == 0
+                                      ? 'https://via.placeholder.com/600x160'
+                                      : 'https://via.placeholder.com/600x160/0099ff',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      color: index == 0
+                                          ? innGreen.withOpacity(0.1)
+                                          : Colors.blue.withOpacity(0.1),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.image,
+                                          size: 50,
+                                          color: Colors.grey.shade400,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              // Gradient Overlay
+                              Container(
+                                width: screenWidth * 0.85,
+                                height: 160,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withOpacity(0.3),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // IN Plans Section
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // IN Plans Title
+                      Text(
+                        'IN Plans',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).textTheme.bodyLarge?.color,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // Filter Chips
+                      SizedBox(
+                        height: 44,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            _FilterChip(
+                              label: 'Individual',
+                              icon: Icons.person_rounded,
+                              isSelected: true,
+                            ),
+                            const SizedBox(width: 12),
+                            _FilterChip(
+                              label: 'Couples',
+                              icon: Icons.favorite_rounded,
+                              isSelected: false,
+                            ),
+                            const SizedBox(width: 12),
+                            _FilterChip(
+                              label: 'Group Hangouts',
+                              icon: Icons.group_rounded,
+                              isSelected: false,
+                            ),
+                            const SizedBox(width: 12),
+                            _FilterChip(
+                              label: 'Solo Fun',
+                              icon: Icons.celebration_rounded,
+                              isSelected: false,
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              // IN Plans Section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // IN Plans Title
-                    Text(
-                      'IN Plans',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).textTheme.bodyLarge?.color,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // Filter Chips
-                    SizedBox(
-                      height: 44,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          _FilterChip(
-                            label: 'Individual',
-                            icon: Icons.person_rounded,
-                            isSelected: true,
-                          ),
-                          const SizedBox(width: 12),
-                          _FilterChip(
-                            label: 'Couples',
-                            icon: Icons.favorite_rounded,
-                            isSelected: false,
-                          ),
-                          const SizedBox(width: 12),
-                          _FilterChip(
-                            label: 'Group Hangouts',
-                            icon: Icons.group_rounded,
-                            isSelected: false,
-                          ),
-                          const SizedBox(width: 12),
-                          _FilterChip(
-                            label: 'Solo Fun',
-                            icon: Icons.celebration_rounded,
-                            isSelected: false,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              // IN Plans Horizontal Scroll (fetched from curated API)
-              SizedBox(
-                height: 325,
-                child: FutureBuilder<List<dynamic>>(
-                  future: _curatedPlansFuture,
-                  builder: (context, snap) {
-                    if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-                      return Center(
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: innGreen,
-                          ),
-                        ),
-                      );
-                    }
-                    if (snap.hasError) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text(
-                            'Couldn\'t load IN plans.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    final plans = snap.data ?? [];
-                    if (plans.isEmpty) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Text(
-                            'No IN plans yet.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    return ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      itemCount: plans.length,
-                      itemBuilder: (context, index) {
-                        final p = plans[index] as Map<String, dynamic>;
-                        final title = p['title'] as String? ?? '';
-                        final description = p['description'] as String? ?? '';
-                        final imageUrl = p['imageUrl'] as String? ?? p['image_url'] as String? ?? 'https://via.placeholder.com/400x200';
-                        final tags = (p['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? (p['category'] != null ? [p['category'].toString()] : <String>[]);
-                        final rawActs = p['activities'] as List<dynamic>?;
-                        final activities = rawActs != null
-                            ? rawActs.map((e) => Map<String, dynamic>.from(e as Map)).toList()
-                            : <Map<String, dynamic>>[];
-                        final location = p['location'] as String?;
-                        final price = (p['price'] is num) ? p['price'] as num? : null;
-                        final capacity = (p['capacity'] is int) ? p['capacity'] as int? : ((p['capacity'] is num) ? (p['capacity'] as num).toInt() : null);
-                        return Padding(
-                          padding: EdgeInsets.only(right: index < plans.length - 1 ? 16 : 0),
+                const SizedBox(height: 16),
+                // IN Plans Horizontal Scroll (fetched from curated API)
+                SizedBox(
+                  height: 325,
+                  child: FutureBuilder<List<dynamic>>(
+                    future: _curatedPlansFuture,
+                    builder: (context, snap) {
+                      if (snap.connectionState == ConnectionState.waiting &&
+                          !snap.hasData) {
+                        return Center(
                           child: SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.75,
-                            child: _PlanCard(
-                              user: user,
-                              imageUrl: imageUrl,
-                              title: title,
-                              description: description,
-                              tags: tags,
-                              isSaved: false,
-                              heroTag: 'in_plan_$index',
-                              hostUsername: 'IN',
-                              hostImageUrl: 'assets/splash logo.png',
-                              isInOfficial: true,
-                              curatedActivityMaps: activities.isNotEmpty ? activities : null,
-                              curatedLocation: location,
-                              curatedPrice: price,
-                              curatedCapacity: capacity,
-                              onReturnFromDetail: _refreshCuratedPlans,
+                            width: 32,
+                            height: 32,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: innGreen,
                             ),
                           ),
                         );
-                      },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 40),
-              // Public Plans Section (already hosted – join, not host)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Public Plans',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                      }
+                      if (snap.hasError) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              'Couldn\'t load IN plans.',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      final plans = snap.data ?? [];
+                      if (plans.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              'No IN plans yet.',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      return ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        itemCount: plans.length,
+                        itemBuilder: (context, index) {
+                          final p = plans[index] as Map<String, dynamic>;
+                          final title = p['title'] as String? ?? '';
+                          final description = p['description'] as String? ?? '';
+                          final imageUrl = p['imageUrl'] as String? ??
+                              p['image_url'] as String? ??
+                              'https://via.placeholder.com/400x200';
+                          final tags = (p['tags'] as List<dynamic>?)
+                                  ?.map((e) => e.toString())
+                                  .toList() ??
+                              (p['category'] != null
+                                  ? [p['category'].toString()]
+                                  : <String>[]);
+                          final rawActs = p['activities'] as List<dynamic>?;
+                          final activities = rawActs != null
+                              ? rawActs
+                                  .map((e) =>
+                                      Map<String, dynamic>.from(e as Map))
+                                  .toList()
+                              : <Map<String, dynamic>>[];
+                          final location = p['location'] as String?;
+                          final price =
+                              (p['price'] is num) ? p['price'] as num? : null;
+                          final capacity = (p['capacity'] is int)
+                              ? p['capacity'] as int?
+                              : ((p['capacity'] is num)
+                                  ? (p['capacity'] as num).toInt()
+                                  : null);
+                          return Padding(
+                            padding: EdgeInsets.only(
+                                right: index < plans.length - 1 ? 16 : 0),
+                            child: SizedBox(
+                              width: MediaQuery.of(context).size.width * 0.75,
+                              child: _PlanCard(
+                                user: user,
+                                imageUrl: imageUrl,
+                                title: title,
+                                description: description,
+                                tags: tags,
+                                isSaved: false,
+                                heroTag: 'in_plan_$index',
+                                hostUsername: 'IN',
+                                hostImageUrl: 'assets/splash logo.png',
+                                isInOfficial: true,
+                                curatedActivityMaps:
+                                    activities.isNotEmpty ? activities : null,
+                                curatedLocation: location,
+                                curatedPrice: price,
+                                curatedCapacity: capacity,
+                                onReturnFromDetail: _refreshCuratedPlans,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Plans others are hosting. Tap to see details and join.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              // Public Plans Horizontal Scroll (Mock Data)
-              SizedBox(
-                height: 355,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
+                const SizedBox(height: 40),
+                // Public Plans Section (already hosted – join, not host)
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: 3,
-                  itemBuilder: (context, index) {
-                    final mockPublicPlans = [
-                      {
-                        'title': 'Beach day at JBR',
-                        'description':
-                            'Sun, sand and good vibes. Join us for a day at the beach.',
-                        'tags': ['Outdoors', 'Beach', 'Food'],
-                        'imageUrl':
-                            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
-                        'hostName': 'Ahmed Taha',
-                        'hostImage':
-                            'https://randomuser.me/api/portraits/men/1.jpg',
-                      },
-                      {
-                        'title': 'Downtown food crawl',
-                        'description':
-                            'Try the best bites in Downtown Dubai. Walking tour included.',
-                        'tags': ['Food', 'Downtown', 'Walking'],
-                        'imageUrl':
-                            'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
-                        'hostName': 'Sara Mohamed',
-                        'hostImage':
-                            'https://randomuser.me/api/portraits/women/2.jpg',
-                      },
-                      {
-                        'title': 'Weekend brunch & pool',
-                        'description':
-                            'Chill brunch followed by pool time. Limited spots.',
-                        'tags': ['Brunch', 'Pool', 'Weekend'],
-                        'imageUrl':
-                            'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
-                        'hostName': 'Khaled Ali',
-                        'hostImage':
-                            'https://randomuser.me/api/portraits/men/3.jpg',
-                      },
-                    ];
+                  child: Text(
+                    'Public Plans',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Plans others are hosting. Tap to see details and join.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color:
+                          isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // Public Plans Horizontal Scroll (Mock Data)
+                SizedBox(
+                  height: 355,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    itemCount: 3,
+                    itemBuilder: (context, index) {
+                      final mockPublicPlans = [
+                        {
+                          'title': 'Beach day at JBR',
+                          'description':
+                              'Sun, sand and good vibes. Join us for a day at the beach.',
+                          'tags': ['Outdoors', 'Beach', 'Food'],
+                          'imageUrl':
+                              'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+                          'hostName': 'Ahmed Taha',
+                          'hostImage':
+                              'https://randomuser.me/api/portraits/men/1.jpg',
+                        },
+                        {
+                          'title': 'Downtown food crawl',
+                          'description':
+                              'Try the best bites in Downtown Dubai. Walking tour included.',
+                          'tags': ['Food', 'Downtown', 'Walking'],
+                          'imageUrl':
+                              'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
+                          'hostName': 'Sara Mohamed',
+                          'hostImage':
+                              'https://randomuser.me/api/portraits/women/2.jpg',
+                        },
+                        {
+                          'title': 'Weekend brunch & pool',
+                          'description':
+                              'Chill brunch followed by pool time. Limited spots.',
+                          'tags': ['Brunch', 'Pool', 'Weekend'],
+                          'imageUrl':
+                              'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
+                          'hostName': 'Khaled Ali',
+                          'hostImage':
+                              'https://randomuser.me/api/portraits/men/3.jpg',
+                        },
+                      ];
 
-                    final plan = mockPublicPlans[index];
+                      final plan = mockPublicPlans[index];
 
-                    // Generate mock participants (2-6 users)
-                    final participantCount = 2 + (index * 2);
-                    final mockParticipants = List.generate(
-                      participantCount,
-                      (i) =>
-                          'https://randomuser.me/api/portraits/${i % 2 == 0 ? 'men' : 'women'}/${i + 10}.jpg',
-                    );
+                      // Generate mock participants (2-6 users)
+                      final participantCount = 2 + (index * 2);
+                      final mockParticipants = List.generate(
+                        participantCount,
+                        (i) =>
+                            'https://randomuser.me/api/portraits/${i % 2 == 0 ? 'men' : 'women'}/${i + 10}.jpg',
+                      );
 
-                    return Padding(
-                      padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
-                      child: SizedBox(
-                        width: MediaQuery.of(context).size.width * 0.75,
-                        child: _PlanCard(
-                          user: user,
-                          imageUrl: plan['imageUrl'] as String,
-                          title: plan['title'] as String,
-                          description: plan['description'] as String,
-                          tags: plan['tags'] as List<String>,
-                          isSaved: false,
-                          heroTag: 'public_plan_$index',
-                          hostUsername: plan['hostName'] as String,
-                          hostImageUrl: plan['hostImage'] as String,
-                          mockParticipantImages: mockParticipants,
+                      return Padding(
+                        padding: EdgeInsets.only(right: index < 2 ? 16 : 0),
+                        child: SizedBox(
+                          width: MediaQuery.of(context).size.width * 0.75,
+                          child: _PlanCard(
+                            user: user,
+                            imageUrl: plan['imageUrl'] as String,
+                            title: plan['title'] as String,
+                            description: plan['description'] as String,
+                            tags: plan['tags'] as List<String>,
+                            isSaved: false,
+                            heroTag: 'public_plan_$index',
+                            hostUsername: plan['hostName'] as String,
+                            hostImageUrl: plan['hostImage'] as String,
+                            mockParticipantImages: mockParticipants,
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [],
-                ),
-              )
-            ],
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: [],
+                  ),
+                )
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -768,7 +791,8 @@ class _PlanImage extends StatelessWidget {
     if (imageUrl.isEmpty) return _placeholder(context);
     if (imageUrl.startsWith('data:image')) {
       try {
-        final base64 = imageUrl.contains(',') ? imageUrl.split(',').last : imageUrl;
+        final base64 =
+            imageUrl.contains(',') ? imageUrl.split(',').last : imageUrl;
         final bytes = base64Decode(base64);
         return Image.memory(
           bytes,
@@ -928,7 +952,8 @@ class _PlanCardState extends State<_PlanCard>
       );
       return;
     }
-    Navigator.of(context).push(
+    Navigator.of(context)
+        .push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 400),
         reverseTransitionDuration: const Duration(milliseconds: 350),
@@ -966,7 +991,8 @@ class _PlanCardState extends State<_PlanCard>
           );
         },
       ),
-    ).then((_) {
+    )
+        .then((_) {
       widget.onReturnFromDetail?.call();
     });
   }

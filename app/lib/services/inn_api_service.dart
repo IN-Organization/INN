@@ -34,17 +34,20 @@ class InnApiService {
 
   /// GET /api/admin/validate-key?key=... — validate admin key.
   Future<Map<String, dynamic>> validateAdminKey(String key) async {
-    return _client.get('/api/admin/validate-key?key=${Uri.encodeComponent(key)}');
+    return _client
+        .get('/api/admin/validate-key?key=${Uri.encodeComponent(key)}');
   }
 
   /// GET /api/users/username-available?username=...
   Future<Map<String, dynamic>> usernameAvailable(String username) async {
-    return _client.get('/api/users/username-available?username=${Uri.encodeComponent(username)}');
+    return _client.get(
+        '/api/users/username-available?username=${Uri.encodeComponent(username)}');
   }
 
   /// GET /api/users/email-available?email=...
   Future<Map<String, dynamic>> emailAvailable(String email) async {
-    return _client.get('/api/users/email-available?email=${Uri.encodeComponent(email)}');
+    return _client
+        .get('/api/users/email-available?email=${Uri.encodeComponent(email)}');
   }
 
   // ─── Plans ──────────────────────────────────────────────────────────────
@@ -66,7 +69,8 @@ class InnApiService {
 
   /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
   Future<Map<String, dynamic>> getPlansByHost(String hostUserId) async {
-    return _client.get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
+    return _client
+        .get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
@@ -75,9 +79,27 @@ class InnApiService {
     return (res['items'] as List<dynamic>?) ?? [];
   }
 
+  /// GET /api/vendors?categoryId=<uuid> — list vendors in a vendor category.
+  /// Used by plan_detail_screen to fetch real vendor cards per activity slot.
+  Future<Map<String, dynamic>> getVendorsByCategory(String categoryId) async {
+    return _client.get(
+        '/api/vendors?categoryId=${Uri.encodeComponent(categoryId)}');
+  }
+
+  /// GET /api/vendors/:id — fetch a single vendor's public profile.
+  Future<Map<String, dynamic>?> getVendorById(String id) async {
+    try {
+      return await _client.get('/api/vendors/${Uri.encodeComponent(id)}');
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
   /// Do not pass excludeHostUserId so the backend returns every public plan.
-  Future<Map<String, dynamic>> getPublicPlans({String? excludeHostUserId}) async {
+  Future<Map<String, dynamic>> getPublicPlans(
+      {String? excludeHostUserId}) async {
     if (excludeHostUserId != null && excludeHostUserId!.isNotEmpty) {
       final q = '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId!)}';
       return _client.get('/api/plans/public$q');
@@ -97,18 +119,22 @@ class InnApiService {
 
   /// POST /api/plans/:planId/invites — create invites (body: { "inviteeUids": [...] }).
   Future<void> createInvites(String planId, List<String> inviteeUids) async {
-    await _client.post('/api/plans/$planId/invites', body: {'inviteeUids': inviteeUids});
+    await _client
+        .post('/api/plans/$planId/invites', body: {'inviteeUids': inviteeUids});
   }
 
   /// GET /api/plans/:planId/invites
   Future<List<dynamic>> getInvitesForPlan(String planId) async {
     final res = await _client.get('/api/plans/$planId/invites');
-    return (res['items'] as List<dynamic>?) ?? (res['invites'] as List<dynamic>?) ?? [];
+    return (res['items'] as List<dynamic>?) ??
+        (res['invites'] as List<dynamic>?) ??
+        [];
   }
 
   /// PATCH /api/plans/invites/:inviteId — respond (body: { "status": "accepted"|"declined" }).
   Future<void> respondToInvite(String inviteId, String status) async {
-    await _client.patch('/api/plans/invites/$inviteId', body: {'status': status});
+    await _client
+        .patch('/api/plans/invites/$inviteId', body: {'status': status});
   }
 
   /// POST /api/plans/:planId/join-requests — create join request (requester from token).
@@ -116,37 +142,51 @@ class InnApiService {
     await _client.post('/api/plans/$planId/join-requests');
   }
 
+  /// GET /api/vendors/categories — list dynamic vendor categories
+  Future<List<String>> getVendorCategories() async {
+    final res = await _client.get('/api/vendors/categories');
+    final items = (res['items'] as List<dynamic>?) ?? [];
+    return items.map((e) => (e['name'] ?? '').toString()).toList();
+  }
+
   /// GET /api/plans/:planId/join-requests
   Future<List<dynamic>> getJoinRequestsForPlan(String planId) async {
     final res = await _client.get('/api/plans/$planId/join-requests');
-    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+    return (res['items'] as List<dynamic>?) ??
+        (res['requests'] as List<dynamic>?) ??
+        [];
   }
 
   /// PATCH /api/plans/join-requests/:requestId — approve (body: { "status": "approved" }).
   Future<void> approveJoinRequest(String requestId) async {
-    await _client.patch('/api/plans/join-requests/$requestId', body: {'status': 'approved'});
+    await _client.patch('/api/plans/join-requests/$requestId',
+        body: {'status': 'approved'});
   }
 
   /// PATCH /api/plans/join-requests/:requestId — reject (body: { "status": "rejected" }).
   Future<void> rejectJoinRequest(String requestId) async {
-    await _client.patch('/api/plans/join-requests/$requestId', body: {'status': 'rejected'});
+    await _client.patch('/api/plans/join-requests/$requestId',
+        body: {'status': 'rejected'});
   }
 
   /// GET /api/plans/count-by-host?hostUserId=:uid — count hosted plans (e.g. for profile).
   Future<Map<String, dynamic>> getHostedPlansCount(String hostUserId) async {
-    return _client.get('/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
+    return _client.get(
+        '/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
   // ─── Bookings (reservation slots) ─────────────────────────────────────────
 
   /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
   Future<Map<String, dynamic>> createBooking(String planActivityId) async {
-    return _client.post('/api/bookings', body: {'planActivityId': planActivityId});
+    return _client
+        .post('/api/bookings', body: {'planActivityId': planActivityId});
   }
 
   /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _client.patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
+    return _client
+        .patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
   }
 
   /// GET /api/users/me/bookings — current user's reservations.
@@ -192,8 +232,11 @@ class InnApiService {
 
   /// GET /api/friends/search?q=... — search users by username prefix.
   Future<List<dynamic>> searchUsers(String query) async {
-    final res = await _client.get('/api/friends/search?q=${Uri.encodeComponent(query)}');
-    return (res['items'] as List<dynamic>?) ?? (res['users'] as List<dynamic>?) ?? [];
+    final res = await _client
+        .get('/api/friends/search?q=${Uri.encodeComponent(query)}');
+    return (res['items'] as List<dynamic>?) ??
+        (res['users'] as List<dynamic>?) ??
+        [];
   }
 
   /// POST /api/friends/requests — send request (body: { "toUserId": "..." }).
@@ -218,25 +261,32 @@ class InnApiService {
 
   /// GET /api/friends/check?userId=:otherUserId — are we friends? Returns { "friends": true|false }.
   Future<bool> areFriends(String otherUserId) async {
-    final res = await _client.get('/api/friends/check?userId=${Uri.encodeComponent(otherUserId)}');
+    final res = await _client
+        .get('/api/friends/check?userId=${Uri.encodeComponent(otherUserId)}');
     return res['friends'] as bool? ?? false;
   }
 
   /// GET /api/friends — list friend user IDs or summaries.
   Future<List<dynamic>> getFriends() async {
     final res = await _client.get('/api/friends');
-    return (res['items'] as List<dynamic>?) ?? (res['friends'] as List<dynamic>?) ?? [];
+    return (res['items'] as List<dynamic>?) ??
+        (res['friends'] as List<dynamic>?) ??
+        [];
   }
 
   /// GET /api/friends/requests/received
   Future<List<dynamic>> getReceivedRequests() async {
     final res = await _client.get('/api/friends/requests/received');
-    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+    return (res['items'] as List<dynamic>?) ??
+        (res['requests'] as List<dynamic>?) ??
+        [];
   }
 
   /// GET /api/friends/requests/sent
   Future<List<dynamic>> getSentRequests() async {
     final res = await _client.get('/api/friends/requests/sent');
-    return (res['items'] as List<dynamic>?) ?? (res['requests'] as List<dynamic>?) ?? [];
+    return (res['items'] as List<dynamic>?) ??
+        (res['requests'] as List<dynamic>?) ??
+        [];
   }
 }

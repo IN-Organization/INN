@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 
 class PlanDetailScreen extends StatefulWidget {
@@ -53,9 +54,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   late final PageController _imagePageController;
   late final TabController _tabController;
 
-  // Activities for this plan (would come from backend in production)
+  // Activities parsed from the plan response
   late final List<_Activity> _activities;
-  late List<String> _categories;
+  late List<String> _tabLabels;
+
+  // New: vendors fetched per activity slot, keyed by vendorCategoryId
+  // Map<vendorCategoryId, List<vendor map>>
+  final Map<String, List<Map<String, dynamic>>> _vendorsByCategory = {};
+  // Whether we are still loading vendors (so we can show a spinner)
+  bool _isLoadingVendors = false;
 
   @override
   void initState() {
@@ -63,8 +70,65 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     _isSaved = widget.isSaved;
     _imagePageController = PageController();
     _activities = _activitiesFromApiOrGenerated();
-    _categories = _getUniqueCategories();
-    _tabController = TabController(length: _categories.length, vsync: this);
+    
+    // Generate tab labels based on activity names, falling back to category or generic name
+    _tabLabels = [];
+    if (_activities.isEmpty) {
+      _tabLabels.add('Activities');
+    } else {
+      for (int i = 0; i < _activities.length; i++) {
+        final a = _activities[i];
+        final name = a.name.trim();
+        _tabLabels.add(name.isNotEmpty ? name : 'Activity ${i + 1}');
+      }
+    }
+    
+    _tabController = TabController(length: _tabLabels.length, vsync: this);
+    // Start fetching vendors for each activity slot that has a vendorCategoryId
+    _fetchVendorsForActivities();
+  }
+
+  /// For each activity in the plan that carries a vendorCategoryId, fetch all
+  /// matching vendors from the backend and store them in _vendorsByCategory.
+  Future<void> _fetchVendorsForActivities() async {
+    if (widget.activityMaps == null || widget.activityMaps!.isEmpty) return;
+
+    // Collect unique category IDs to avoid duplicate requests
+    final categoryIds = <String>{};
+    for (final m in widget.activityMaps!) {
+      final catId = m['vendorCategoryId'] as String?;
+      if (catId != null && catId.isNotEmpty) {
+        categoryIds.add(catId);
+      }
+    }
+    if (categoryIds.isEmpty) return;
+
+    if (mounted) setState(() => _isLoadingVendors = true);
+
+    final api = InnApiService();
+    await Future.wait(categoryIds.map((catId) async {
+      try {
+        final res = await api.getVendorsByCategory(catId);
+        final items = (res['items'] as List<dynamic>?) ?? [];
+        final vendors = items
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        if (mounted) {
+          setState(() {
+            _vendorsByCategory[catId] = vendors;
+          });
+        }
+      } catch (_) {
+        // On failure, leave the category empty — fall back to static display
+        if (mounted) {
+          setState(() {
+            _vendorsByCategory.putIfAbsent(catId, () => []);
+          });
+        }
+      }
+    }));
+
+    if (mounted) setState(() => _isLoadingVendors = false);
   }
 
   /// Resolve category from API. Prefer type/category/name (admin-set). Fallback: infer from description/location.
@@ -276,13 +340,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         ),
       ];
     }
-  }
-
-  List<String> _getUniqueCategories() {
-    if (_activities.isEmpty) return ['Activities'];
-    final cats = _activities.map((a) => a.category.trim().isEmpty ? 'Activity' : a.category).toSet().toList();
-    cats.sort();
-    return cats;
   }
 
   List<_Activity> _getActivitiesByCategory(String category) {
@@ -721,9 +778,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
-                            tabs: _categories
+                            tabs: _tabLabels
                                 .map(
-                                  (category) => Tab(text: category),
+                                  (label) => Tab(text: label),
                                 )
                                 .toList(),
                           ),
@@ -736,16 +793,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                           height: 400,
                           child: TabBarView(
                             controller: _tabController,
-                            children: _categories
-                                .map(
-                                  (category) => _buildCategoryContent(
-                                    category,
-                                    isDark,
-                                    textColor,
-                                    secondaryColor,
-                                  ),
-                                )
-                                .toList(),
+                            children: List.generate(
+                              _tabLabels.length,
+                              (index) => _buildActivityTabContent(
+                                index,
+                                isDark,
+                                textColor,
+                                secondaryColor,
+                              ),
+                            ),
                           ),
                         ),
 
@@ -773,21 +829,64 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
-  Widget _buildCategoryContent(
-      String category, bool isDark, Color textColor, Color secondaryColor) {
-    final activities = _getActivitiesByCategory(category);
-
-    if (activities.isEmpty) {
+  Widget _buildActivityTabContent(
+      int activityIndex, bool isDark, Color textColor, Color secondaryColor) {
+    if (_activities.isEmpty || activityIndex >= _activities.length) {
       return _buildNoActivitiesEmptyState(isDark, textColor, secondaryColor);
     }
 
-    return ListView.separated(
+    final activity = _activities[activityIndex];
+
+    // Find the original activity map to get the vendorCategoryId
+    String? vendorCategoryId;
+    if (widget.activityMaps != null && activityIndex < widget.activityMaps!.length) {
+      vendorCategoryId = widget.activityMaps![activityIndex]['vendorCategoryId'] as String?;
+    }
+
+    // Collect vendors for this specific activity
+    final vendors = <Map<String, dynamic>>[];
+    if (vendorCategoryId != null && vendorCategoryId.isNotEmpty) {
+      final v = _vendorsByCategory[vendorCategoryId];
+      if (v != null) vendors.addAll(v);
+    }
+
+    // If we have a category ID but are still loading, show spinner
+    if (vendorCategoryId != null && vendorCategoryId.isNotEmpty && _isLoadingVendors && vendors.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: innGreen),
+      );
+    }
+
+    // If vendors were fetched and found, show vendor cards
+    if (vendors.isNotEmpty) {
+      return ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: vendors.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          return _VendorCard(
+            vendor: vendors[index],
+            isDark: isDark,
+            textColor: textColor,
+            secondaryColor: secondaryColor,
+          );
+        },
+      );
+    }
+
+    // If vendors were fetched but none found (empty list), show a friendly message
+    if (vendorCategoryId != null &&
+        vendorCategoryId.isNotEmpty &&
+        !_isLoadingVendors &&
+        _vendorsByCategory.containsKey(vendorCategoryId)) {
+      return _buildNoVendorsEmptyState(activity.name, isDark, textColor, secondaryColor);
+    }
+
+    // Fallback: no vendorCategoryId for this activity → show old static cards
+    return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: activities.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final activity = activities[index];
-        return _ActivityVendorCard(
+      children: [
+        _ActivityVendorCard(
           activity: activity,
           isDark: isDark,
           textColor: textColor,
@@ -799,8 +898,55 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             textColor,
             secondaryColor,
           ),
-        );
-      },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNoVendorsEmptyState(
+      String category, bool isDark, Color textColor, Color secondaryColor) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, left: 24, right: 24, bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: innGreen.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.store_outlined,
+                size: 22,
+                color: innGreen.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No venues available',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'No $category venues have been added yet. Check back soon.',
+              style: TextStyle(
+                fontSize: 14,
+                color: secondaryColor,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1342,7 +1488,137 @@ class _Activity {
   }) : _imageUrls = imageUrls;
 }
 
+// ─── Vendor Card (for Tab View, fetching live venue info) ───
+
+class _VendorCard extends StatelessWidget {
+  final Map<String, dynamic> vendor;
+  final bool isDark;
+  final Color textColor;
+  final Color secondaryColor;
+
+  const _VendorCard({
+    required this.vendor,
+    required this.isDark,
+    required this.textColor,
+    required this.secondaryColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cardBg = Theme.of(context).cardColor;
+    final name = vendor['businessName'] ?? vendor['name'] ?? 'Vendor';
+    final location = vendor['location'] ?? vendor['venueLocation'] ?? '';
+    final imageUrl = vendor['profilePhotoUrl'] ?? vendor['logoUrl'] ?? vendor['coverPhotoUrl'] ?? '';
+    final minPrice = vendor['priceRangeMin']?.toString();
+    final maxPrice = vendor['priceRangeMax']?.toString();
+    final priceStr = (minPrice != null && maxPrice != null) 
+        ? 'AED $minPrice - $maxPrice' 
+        : (minPrice != null ? 'From AED $minPrice' : '');
+
+    return GestureDetector(
+      onTap: () {
+        // TODO: show vendor detail bottom sheet or screen if needed
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Thumbnail
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 80,
+                  height: 80,
+                  child: _networkOrDataImage(imageUrl, width: 80, height: 80),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Content
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Vendor Name
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    // Location
+                    if (location.isNotEmpty) ...[
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 12,
+                            color: secondaryColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              location,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: secondaryColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    // Price
+                    if (priceStr.isNotEmpty)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.payments_outlined,
+                            size: 12,
+                            color: innGreen,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              priceStr,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: innGreen,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Activity Vendor Card (for Tab View) ───
+
 
 class _ActivityVendorCard extends StatelessWidget {
   final _Activity activity;

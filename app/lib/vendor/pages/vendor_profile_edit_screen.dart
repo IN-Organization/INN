@@ -4,6 +4,7 @@ import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/storage_service.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 
 class VendorProfileEditScreen extends StatefulWidget {
@@ -43,6 +44,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   bool _isReservable = false;
   int _reservationSlotMinutes = 60;
 
+  final _apiService = InnApiService();
+  List<String> _dynamicCategories = [];
+  bool _isLoadingCategories = true;
+
   /// Available reservation slot durations (minutes, label)
   static const List<({String label, int minutes})> _slotOptions = [
     (label: '30 minutes', minutes: 30),
@@ -76,6 +81,34 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _selectedLocation = widget.vendor.venueLocation;
     if (widget.vendor.priceRangeMin != null)
       _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
+      
+    _fetchCategories();
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final cats = await _apiService.getVendorCategories();
+      if (mounted) {
+        setState(() {
+          _dynamicCategories = cats.isNotEmpty ? cats : kActivityCategories;
+          // Ensure the pre-selected category is in the list so DropdownButtonFormField doesn't assert.
+          if (_selectedCategories.isNotEmpty && !_dynamicCategories.contains(_selectedCategories.first)) {
+            _dynamicCategories.add(_selectedCategories.first);
+          }
+          _isLoadingCategories = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _dynamicCategories = kActivityCategories;
+          if (_selectedCategories.isNotEmpty && !_dynamicCategories.contains(_selectedCategories.first)) {
+            _dynamicCategories.add(_selectedCategories.first);
+          }
+          _isLoadingCategories = false;
+        });
+      }
+    }
   }
 
   @override
@@ -360,24 +393,29 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _selectedCategories.isNotEmpty &&
-                        kActivityCategories.contains(_selectedCategories.first)
+                        _dynamicCategories.contains(_selectedCategories.first)
                     ? _selectedCategories.first
                     : null,
                 decoration: _inputDecoration(),
-                hint: const Text('Select category'),
+                hint: Text(_isLoadingCategories ? 'Loading categories...' : 'Select category'),
                 isExpanded: true,
-                icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                iconEnabledColor: Color(0xFF7A7A7A),
+                icon: _isLoadingCategories 
+                    ? const SizedBox(
+                        width: 16, 
+                        height: 16, 
+                        child: CircularProgressIndicator(strokeWidth: 2, color: innGreen)) 
+                    : const Icon(Icons.keyboard_arrow_down_rounded),
+                iconEnabledColor: const Color(0xFF7A7A7A),
                 dropdownColor: Colors.white,
                 menuMaxHeight: 260,
                 borderRadius: const BorderRadius.all(Radius.circular(12)),
                 elevation: 4,
                 style: const TextStyle(fontSize: 14, color: Colors.black87),
-                items: kActivityCategories
+                items: _dynamicCategories
                     .map(
                         (cat) => DropdownMenuItem(value: cat, child: Text(cat)))
                     .toList(),
-                onChanged: (v) {
+                onChanged: _isLoadingCategories ? null : (v) {
                   setState(() {
                     _selectedCategories..clear();
                     if (v != null && v.isNotEmpty) {

@@ -240,227 +240,230 @@ class PublicPlanDetailScreen extends StatelessWidget {
                               )
                             else
                               ...template.activities.map((activity) {
-                              final isReservedByMe = activity.id != null &&
-                                  reservedPlanActivityIds.contains(activity.id);
-                              // Only show "Booked" when backend explicitly says slot is taken (isAvailable === false).
-                              // Do not use bookingStatus here — backend may send it for other reasons; trust isAvailable.
-                              final isBookedBySomeoneElse =
-                                  activity.id != null &&
-                                      activity.needsReservation &&
-                                      !isReservedByMe &&
-                                      activity.isAvailable == false;
-                              final canReserve = activity.needsReservation &&
-                                  activity.id != null &&
-                                  activity.id!.isNotEmpty &&
-                                  !isReservedByMe &&
-                                  !isBookedBySomeoneElse;
-                              final timeLabel = _formatActivityTime(
-                                  activity.scheduledStart,
-                                  activity.scheduledEnd,
-                                  activity.time,
-                                  activity.endTime);
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: GestureDetector(
-                                  onTap: () => _showActivityBottomSheet(
-                                    context,
-                                    activity: activity,
-                                    isDark: isDark,
-                                    textColor: textColor,
-                                    sub: sub,
-                                    friendService: friendService,
-                                  ),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardColor,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? const Color(0xFF2B2B2B)
-                                            : Colors.grey.shade200,
-                                      ),
+                                final isReservedByMe = activity.id != null &&
+                                    reservedPlanActivityIds
+                                        .contains(activity.id);
+                                // Only show "Booked" when backend explicitly says slot is taken (isAvailable === false).
+                                // Do not use bookingStatus here — backend may send it for other reasons; trust isAvailable.
+                                final isBookedBySomeoneElse =
+                                    activity.id != null &&
+                                        activity.needsReservation &&
+                                        !isReservedByMe &&
+                                        activity.isAvailable == false;
+                                final canReserve = activity.needsReservation &&
+                                    activity.id != null &&
+                                    activity.id!.isNotEmpty &&
+                                    !isReservedByMe &&
+                                    !isBookedBySomeoneElse;
+                                final timeLabel = _formatActivityTime(
+                                    activity.scheduledStart,
+                                    activity.scheduledEnd,
+                                    activity.time,
+                                    activity.endTime);
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: GestureDetector(
+                                    onTap: () => _showActivityBottomSheet(
+                                      context,
+                                      activity: activity,
+                                      isDark: isDark,
+                                      textColor: textColor,
+                                      sub: sub,
+                                      friendService: friendService,
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          activity.name,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            color: textColor,
-                                          ),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).cardColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF2B2B2B)
+                                              : Colors.grey.shade200,
                                         ),
-                                        if (activity.description != null &&
-                                            activity
-                                                .description!.isNotEmpty) ...[
-                                          const SizedBox(height: 4),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
                                           Text(
-                                            activity.description!,
+                                            activity.name,
                                             style: TextStyle(
-                                                fontSize: 13, color: sub),
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: textColor,
+                                            ),
                                           ),
-                                        ],
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            Icon(Icons.schedule_rounded,
-                                                size: 14, color: sub),
-                                            const SizedBox(width: 6),
+                                          if (activity.description != null &&
+                                              activity
+                                                  .description!.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
                                             Text(
-                                              timeLabel,
+                                              activity.description!,
                                               style: TextStyle(
                                                   fontSize: 13, color: sub),
                                             ),
-                                            if (activity
-                                                .location.isNotEmpty) ...[
-                                              const SizedBox(width: 12),
-                                              Icon(Icons.place_rounded,
+                                          ],
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Icon(Icons.schedule_rounded,
                                                   size: 14, color: sub),
-                                              const SizedBox(width: 4),
-                                              Expanded(
-                                                child: Text(
-                                                  activity.location,
-                                                  style: TextStyle(
-                                                      fontSize: 13, color: sub),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        GestureDetector(
-                                          onTap: () => _showActivityBottomSheet(
-                                            context,
-                                            activity: activity,
-                                            isDark: isDark,
-                                            textColor: textColor,
-                                            sub: sub,
-                                            friendService: friendService,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.storefront_outlined,
-                                                size: 16,
-                                                color: innGreen,
-                                              ),
                                               const SizedBox(width: 6),
-                                              const Text(
-                                                'View place details',
+                                              Text(
+                                                timeLabel,
                                                 style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w700,
+                                                    fontSize: 13, color: sub),
+                                              ),
+                                              if (activity
+                                                  .location.isNotEmpty) ...[
+                                                const SizedBox(width: 12),
+                                                Icon(Icons.place_rounded,
+                                                    size: 14, color: sub),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    activity.location,
+                                                    style: TextStyle(
+                                                        fontSize: 13,
+                                                        color: sub),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          GestureDetector(
+                                            onTap: () =>
+                                                _showActivityBottomSheet(
+                                              context,
+                                              activity: activity,
+                                              isDark: isDark,
+                                              textColor: textColor,
+                                              sub: sub,
+                                              friendService: friendService,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.storefront_outlined,
+                                                  size: 16,
                                                   color: innGreen,
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        if (isReservedByMe) ...[
-                                          Row(
-                                            children: [
-                                              Icon(Icons.check_circle_rounded,
-                                                  size: 18, color: innGreen),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                'Reserved',
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: innGreen,
+                                                const SizedBox(width: 6),
+                                                const Text(
+                                                  'View place details',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: innGreen,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                          if (activity.id != null &&
-                                              activityIdToBookingId[
-                                                      activity.id] !=
-                                                  null) ...[
-                                            const SizedBox(height: 8),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  _cancelReservation(
-                                                context,
-                                                bookingId:
-                                                    activityIdToBookingId[
-                                                        activity.id]!,
-                                                user: user,
-                                                hostedPlanId: hostedPlanId,
-                                              ),
-                                              style: TextButton.styleFrom(
-                                                foregroundColor:
-                                                    Colors.red.shade700,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 12,
-                                                        vertical: 4),
-                                              ),
-                                              child: const Text(
-                                                  'Cancel reservation'),
+                                              ],
                                             ),
-                                          ],
-                                        ] else if (isBookedBySomeoneElse)
-                                          Row(
-                                            children: [
-                                              Icon(Icons.block_rounded,
-                                                  size: 18, color: sub),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                'Booked',
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: sub,
+                                          ),
+                                          const SizedBox(height: 10),
+                                          if (isReservedByMe) ...[
+                                            Row(
+                                              children: [
+                                                Icon(Icons.check_circle_rounded,
+                                                    size: 18, color: innGreen),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  'Reserved',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: innGreen,
+                                                  ),
                                                 ),
+                                              ],
+                                            ),
+                                            if (activity.id != null &&
+                                                activityIdToBookingId[
+                                                        activity.id] !=
+                                                    null) ...[
+                                              const SizedBox(height: 8),
+                                              TextButton(
+                                                onPressed: () =>
+                                                    _cancelReservation(
+                                                  context,
+                                                  bookingId:
+                                                      activityIdToBookingId[
+                                                          activity.id]!,
+                                                  user: user,
+                                                  hostedPlanId: hostedPlanId,
+                                                ),
+                                                style: TextButton.styleFrom(
+                                                  foregroundColor:
+                                                      Colors.red.shade700,
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 4),
+                                                ),
+                                                child: const Text(
+                                                    'Cancel reservation'),
                                               ),
                                             ],
-                                          )
-                                        else if (canReserve)
-                                          SizedBox(
-                                            width: double.infinity,
-                                            child: TextButton(
-                                              onPressed: () => _reserveSlot(
-                                                  context, activity.id!),
-                                              style: TextButton.styleFrom(
-                                                backgroundColor: innGreen,
-                                                foregroundColor: Colors.white,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 10),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
+                                          ] else if (isBookedBySomeoneElse)
+                                            Row(
+                                              children: [
+                                                Icon(Icons.block_rounded,
+                                                    size: 18, color: sub),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  'Booked',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: sub,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          else if (canReserve)
+                                            SizedBox(
+                                              width: double.infinity,
+                                              child: TextButton(
+                                                onPressed: () => _reserveSlot(
+                                                    context, activity.id!),
+                                                style: TextButton.styleFrom(
+                                                  backgroundColor: innGreen,
+                                                  foregroundColor: Colors.white,
+                                                  padding: const EdgeInsets
+                                                      .symmetric(vertical: 10),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                  ),
+                                                ),
+                                                child: const Text(
+                                                  'Reserve',
+                                                  style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w700),
                                                 ),
                                               ),
-                                              child: const Text(
-                                                'Reserve',
-                                                style: TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.w700),
-                                              ),
+                                            )
+                                          else if (activity.needsReservation &&
+                                              (activity.id == null ||
+                                                  activity.id!.isEmpty))
+                                            Text(
+                                              'Reservation not available',
+                                              style: TextStyle(
+                                                  fontSize: 12, color: sub),
                                             ),
-                                          )
-                                        else if (activity.needsReservation &&
-                                            (activity.id == null ||
-                                                activity.id!.isEmpty))
-                                          Text(
-                                            'Reservation not available',
-                                            style: TextStyle(
-                                                fontSize: 12, color: sub),
-                                          ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            }),
+                                );
+                              }),
                             const SizedBox(height: 16),
                             Divider(
                               height: 1,
