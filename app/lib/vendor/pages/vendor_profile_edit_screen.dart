@@ -17,7 +17,8 @@ class VendorProfileEditScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<VendorProfileEditScreen> createState() => _VendorProfileEditScreenState();
+  State<VendorProfileEditScreen> createState() =>
+      _VendorProfileEditScreenState();
 }
 
 class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
@@ -57,19 +58,24 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _descriptionController.text = widget.vendor.description ?? '';
     _phoneController.text = widget.vendor.phoneNumber;
     _emailController.text = widget.vendor.email;
-    _defaultCapacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
+    _defaultCapacityController.text =
+        (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
-    for (var i = 0; i < 4 && i < placeUrls.length; i++) _placePhotoUrls[i] = placeUrls[i];
+    for (var i = 0; i < 4 && i < placeUrls.length; i++)
+      _placePhotoUrls[i] = placeUrls[i];
     _operatingHours = Map.fromEntries(
-      kWeekdayKeys.map((k) => MapEntry(k, widget.vendor.effectiveOperatingHours[k] ?? const DayHours())),
+      kWeekdayKeys.map((k) => MapEntry(
+          k, widget.vendor.effectiveOperatingHours[k] ?? const DayHours())),
     );
     _isReservable = widget.vendor.isReservable ?? false;
     final slot = widget.vendor.reservationSlotMinutes ?? 60;
-    _reservationSlotMinutes = _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
+    _reservationSlotMinutes =
+        _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
     _selectedCategories = Set.from(widget.vendor.activityCategories ?? []);
     _selectedLocation = widget.vendor.venueLocation;
-    if (widget.vendor.priceRangeMin != null) _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
+    if (widget.vendor.priceRangeMin != null)
+      _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
   }
 
   @override
@@ -89,13 +95,17 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     try {
       final url = await _storageService.pickAndUploadProfile(widget.vendor.uid);
       if (mounted && url != null) setState(() => _profilePhotoUrl = url);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Profile photo updated')));
     } catch (e) {
       if (mounted) {
-        final msg = '$e'.contains('object-not-found') || '$e'.contains('permission-denied')
+        final msg = '$e'.contains('object-not-found') ||
+                '$e'.contains('permission-denied')
             ? 'Upload failed. In Firebase Console → Storage → Rules, allow write to vendors/{userId} for authenticated users.'
             : 'Upload failed: $e';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
       }
     }
     if (mounted) setState(() => _profileUploading = false);
@@ -105,15 +115,20 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     if (_placeUploading[index]) return;
     setState(() => _placeUploading[index] = true);
     try {
-      final url = await _storageService.pickAndUploadPlacePhoto(widget.vendor.uid, index);
+      final url = await _storageService.pickAndUploadPlacePhoto(
+          widget.vendor.uid, index);
       if (mounted && url != null) setState(() => _placePhotoUrls[index] = url);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo added')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Photo added')));
     } catch (e) {
       if (mounted) {
-        final msg = '$e'.contains('object-not-found') || '$e'.contains('permission-denied')
+        final msg = '$e'.contains('object-not-found') ||
+                '$e'.contains('permission-denied')
             ? 'Upload failed. In Firebase Console → Storage → Rules, allow write to vendors/{userId} for authenticated users.'
             : 'Upload failed: $e';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
       }
     }
     if (mounted) setState(() => _placeUploading[index] = false);
@@ -142,7 +157,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   Future<void> _pickTime(BuildContext context, String day, bool isOpen) async {
     final dayHours = _operatingHours[day]!;
     final current = isOpen ? dayHours.openTime : dayHours.closeTime;
-    final initial = timeOfDayFromString(current) ?? const TimeOfDay(hour: 8, minute: 0);
+    final initial =
+        timeOfDayFromString(current) ?? const TimeOfDay(hour: 8, minute: 0);
     final picked = await showTimePicker(context: context, initialTime: initial);
     if (picked == null || !mounted) return;
     final s = timeOfDayToString(picked);
@@ -162,8 +178,12 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       final placeUrls = _placePhotoUrls.whereType<String>().toList();
       await _authService.updateVendorProfile(
         uid: widget.vendor.uid,
-        businessName: _businessNameController.text.trim().isEmpty ? null : _businessNameController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+        businessName: _businessNameController.text.trim().isEmpty
+            ? null
+            : _businessNameController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
         defaultCapacity: capacity,
         phoneNumber: _phoneController.text.trim(),
         profilePhotoUrl: _profilePhotoUrl,
@@ -171,13 +191,20 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
-        activityCategories: _selectedCategories.isEmpty ? null : (List<String>.from(_selectedCategories)..sort()),
-        venueLocation: _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        activityCategories: _selectedCategories.isEmpty
+            ? null
+            : (List<String>.from(_selectedCategories)..sort()),
+        venueLocation:
+            _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
       final updated = widget.vendor.copyWith(
-        businessName: _businessNameController.text.trim().isEmpty ? widget.vendor.businessName : _businessNameController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+        businessName: _businessNameController.text.trim().isEmpty
+            ? widget.vendor.businessName
+            : _businessNameController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
         defaultCapacity: capacity ?? widget.vendor.defaultCapacity,
         phoneNumber: _phoneController.text.trim(),
         profilePhotoUrl: _profilePhotoUrl,
@@ -185,18 +212,23 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
-        activityCategories: _selectedCategories.isEmpty ? null : (List<String>.from(_selectedCategories)..sort()),
-        venueLocation: _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        activityCategories: _selectedCategories.isEmpty
+            ? null
+            : (List<String>.from(_selectedCategories)..sort()),
+        venueLocation:
+            _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
       if (mounted) {
         widget.onSaved(updated);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Profile saved')));
         Navigator.of(context).pop();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to save: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to save: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -216,8 +248,14 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
           TextButton(
             onPressed: _isSaving ? null : _save,
             child: _isSaving
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                : const Text('Save',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -238,12 +276,17 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               imageUrl: _profilePhotoUrl,
               isLoading: _profileUploading,
               onTap: _pickAndUploadProfile,
-              onRemove: (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty) ? _removeProfilePhoto : null,
+              onRemove:
+                  (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty)
+                      ? _removeProfilePhoto
+                      : null,
             ),
             const SizedBox(height: 24),
             _sectionTitle('Place photos (up to 4)'),
             const SizedBox(height: 8),
-            Text('Choose photos from your phone to show your place. Tap a slot to add or change.', style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+            Text(
+                'Choose photos from your phone to show your place. Tap a slot to add or change.',
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -262,13 +305,15 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                     mainAxisSpacing: spacing,
                     crossAxisSpacing: spacing,
                     childAspectRatio: ratio,
-                    children: List.generate(4, (i) => _ImagePickCard(
-                      label: 'Photo ${i + 1}',
-                      imageUrl: _placePhotoUrls[i],
-                      isLoading: _placeUploading[i],
-                      onTap: () => _pickAndUploadPlace(i),
-                      onRemove: () => _removePlacePhoto(i),
-                    )),
+                    children: List.generate(
+                        4,
+                        (i) => _ImagePickCard(
+                              label: 'Photo ${i + 1}',
+                              imageUrl: _placePhotoUrls[i],
+                              isLoading: _placeUploading[i],
+                              onTap: () => _pickAndUploadPlace(i),
+                              onRemove: () => _removePlacePhoto(i),
+                            )),
                   ),
                 );
               },
@@ -329,7 +374,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 12),
-            Text('Activity categories', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade800)),
+            Text('Partner categories',
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade800)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -341,8 +390,13 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                   selected: selected,
                   onSelected: (v) {
                     setState(() {
-                      if (v) _selectedCategories.add(cat);
-                      else _selectedCategories.remove(cat);
+                      if (v) {
+                        _selectedCategories
+                          ..clear()
+                          ..add(cat);
+                      } else {
+                        _selectedCategories.remove(cat);
+                      }
                     });
                   },
                   selectedColor: innGreen.withOpacity(0.3),
@@ -352,14 +406,19 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _selectedLocation != null && kVenueLocationOptions.contains(_selectedLocation) ? _selectedLocation : null,
+              value: _selectedLocation != null &&
+                      kVenueLocationOptions.contains(_selectedLocation)
+                  ? _selectedLocation
+                  : null,
               decoration: const InputDecoration(
                 labelText: 'Location (area)',
                 border: OutlineInputBorder(),
                 filled: true,
                 fillColor: Colors.white,
               ),
-              items: kVenueLocationOptions.map((loc) => DropdownMenuItem(value: loc, child: Text(loc))).toList(),
+              items: kVenueLocationOptions
+                  .map((loc) => DropdownMenuItem(value: loc, child: Text(loc)))
+                  .toList(),
               onChanged: (v) => setState(() => _selectedLocation = v),
             ),
             const SizedBox(height: 12),
@@ -380,14 +439,20 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
             const SizedBox(height: 6),
             Text(
               'Set open/closed and times for each day. These hours define when slots are available for booking.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.3),
+              style: TextStyle(
+                  fontSize: 13, color: Colors.grey.shade600, height: 1.3),
             ),
             const SizedBox(height: 16),
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 2))],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, 2))
+                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -408,13 +473,19 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                             );
                           });
                         },
-                        onPickOpen: () => _pickTime(context, kWeekdayKeys[i], true),
-                        onPickClose: () => _pickTime(context, kWeekdayKeys[i], false),
+                        onPickOpen: () =>
+                            _pickTime(context, kWeekdayKeys[i], true),
+                        onPickClose: () =>
+                            _pickTime(context, kWeekdayKeys[i], false),
                         formatTime: _formatTimeForDisplay,
                         isLast: i == kWeekdayKeys.length - 1,
                       ),
                       if (i < kWeekdayKeys.length - 1)
-                        Divider(height: 1, indent: 16, endIndent: 16, color: Colors.grey.shade300),
+                        Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: Colors.grey.shade300),
                     ],
                   ],
                 ),
@@ -425,14 +496,20 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
             const SizedBox(height: 6),
             Text(
               'Allow customers to reserve time slots. Slot duration defines the length of each reservation.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.3),
+              style: TextStyle(
+                  fontSize: 13, color: Colors.grey.shade600, height: 1.3),
             ),
             const SizedBox(height: 16),
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 2))],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, 2))
+                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -448,12 +525,19 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                               children: [
                                 Text(
                                   'Accept reservations',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey.shade800),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  _isReservable ? 'Customers can book time slots' : 'Reservations are disabled',
-                                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                  _isReservable
+                                      ? 'Customers can book time slots'
+                                      : 'Reservations are disabled',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey.shade600),
                                 ),
                               ],
                             ),
@@ -467,7 +551,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       ),
                     ),
                     if (_isReservable) ...[
-                      Divider(height: 1, indent: 16, endIndent: 16, color: Colors.grey.shade300),
+                      Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: Colors.grey.shade300),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                         child: Column(
@@ -475,7 +563,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                           children: [
                             Text(
                               'Slot duration per reservation',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade800),
                             ),
                             const SizedBox(height: 10),
                             DropdownButtonFormField<int>(
@@ -484,10 +575,15 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                                 border: OutlineInputBorder(),
                                 filled: true,
                                 fillColor: Colors.white,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 12),
                               ),
-                              items: _slotOptions.map((o) => DropdownMenuItem<int>(value: o.minutes, child: Text(o.label))).toList(),
-                              onChanged: (v) => setState(() => _reservationSlotMinutes = v ?? 60),
+                              items: _slotOptions
+                                  .map((o) => DropdownMenuItem<int>(
+                                      value: o.minutes, child: Text(o.label)))
+                                  .toList(),
+                              onChanged: (v) => setState(
+                                  () => _reservationSlotMinutes = v ?? 60),
                             ),
                           ],
                         ),
@@ -523,9 +619,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: innGreen,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
-                child: _isSaving ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Save changes'),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Save changes'),
               ),
             ),
           ],
@@ -537,7 +640,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   Widget _sectionTitle(String text) {
     return Text(
       text,
-      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.grey.shade800),
+      style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: Colors.grey.shade800),
     );
   }
 }
@@ -578,7 +684,7 @@ class _ImagePickCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               AspectRatio(
-                aspectRatio: 1.2,
+                aspectRatio: 1.65,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: hasImage
@@ -591,7 +697,7 @@ class _ImagePickCard extends StatelessWidget {
                       : _placeholder(),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               if (isLoading)
                 const SizedBox(
                   height: 20,
@@ -606,7 +712,10 @@ class _ImagePickCard extends StatelessWidget {
                       onTap: onTap,
                       child: Text(
                         hasImage ? 'Change' : 'Choose from gallery',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: innGreen),
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: innGreen),
                       ),
                     ),
                     if (hasImage && onRemove != null) ...[
@@ -615,7 +724,10 @@ class _ImagePickCard extends StatelessWidget {
                         onTap: onRemove,
                         child: Text(
                           'Remove',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.red.shade700),
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.red.shade700),
                         ),
                       ),
                     ],
@@ -637,7 +749,8 @@ class _ImagePickCard extends StatelessWidget {
   Widget _placeholder() {
     return Container(
       color: Colors.grey.shade100,
-      child: Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade400),
+      child: Icon(Icons.add_photo_alternate_outlined,
+          size: 40, color: Colors.grey.shade400),
     );
   }
 }
@@ -674,10 +787,14 @@ class _OperatingHoursRow extends StatelessWidget {
                 width: 96,
                 child: Text(
                   kWeekdayLabels[day]!,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 15),
                 ),
               ),
-              Switch(value: hours.isOpen, onChanged: onToggle, activeColor: innGreen),
+              Switch(
+                  value: hours.isOpen,
+                  onChanged: onToggle,
+                  activeColor: innGreen),
               const SizedBox(width: 8),
               Text(
                 hours.isOpen ? 'Open' : 'Closed',
