@@ -28,7 +28,7 @@ if (flutterVersionName == null) {
 
 def minSdkFromEnv = System.getenv("MIN_SDK") != null
         ? System.getenv("MIN_SDK").toInteger()
-        : 23
+        : 24
 
 android {
     namespace = "com.example.app"
