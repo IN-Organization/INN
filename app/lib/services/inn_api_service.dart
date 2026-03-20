@@ -149,6 +149,13 @@ class InnApiService {
     return items.map((e) => (e['name'] ?? '').toString()).toList();
   }
 
+  /// GET /api/vendors/categories — list vendor categories with full data (id + name).
+  Future<List<Map<String, dynamic>>> getVendorCategoriesRaw() async {
+    final res = await _client.get('/api/vendors/categories');
+    final items = (res['items'] as List<dynamic>?) ?? [];
+    return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   /// GET /api/plans/:planId/join-requests
   Future<List<dynamic>> getJoinRequestsForPlan(String planId) async {
     final res = await _client.get('/api/plans/$planId/join-requests');

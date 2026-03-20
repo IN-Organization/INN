@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
+import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/inn_api_service.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -21,10 +25,13 @@ class HostPlanPrivateFlowScreen extends StatefulWidget {
       _HostPlanPrivateFlowScreenState();
 }
 
-class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
+class _HostPlanPrivateFlowScreenState
+    extends State<HostPlanPrivateFlowScreen> {
   final PlanService _planService = PlanService();
   final FriendService _friendService = FriendService();
+  final InnApiService _apiService = InnApiService();
 
+  // Flow: 0 = pick vendors, 1 = alone or friends, 2 = select friends
   int _step = 0;
   bool _withFriends = true;
   final Set<String> _selectedFriendIds = {};
@@ -33,11 +40,108 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   String? _hostedPlanId;
   bool _isCreating = false;
 
+  // Vendor selection state
+  List<Map<String, dynamic>> _vendorCategories = [];
+  final Map<int, List<Map<String, dynamic>>> _vendorsByActivity = {};
+  final Map<int, Map<String, dynamic>> _selectedVendors = {};
+  bool _loadingVendors = true;
+  int? _expandedActivityIndex;
+
   @override
   void initState() {
     super.initState();
+    _loadVendorsForActivities();
     _loadFriends();
   }
+
+  // ── Vendor loading ──────────────────────────────────────────────────────
+
+  Future<void> _loadVendorsForActivities() async {
+    try {
+      _vendorCategories = await _apiService.getVendorCategoriesRaw();
+
+      final activities = widget.template.activities;
+      await Future.wait(
+        activities.asMap().entries.map((entry) async {
+          final index = entry.key;
+          final activity = entry.value;
+          final categoryId =
+              _matchActivityToCategory(activity.name, _vendorCategories);
+          if (categoryId != null) {
+            try {
+              final res = await _apiService.getVendorsByCategory(categoryId);
+              final items = (res['items'] as List<dynamic>?) ?? [];
+              final vendors = items
+                  .map((e) => Map<String, dynamic>.from(e as Map))
+                  .toList();
+              if (mounted) {
+                setState(() => _vendorsByActivity[index] = vendors);
+              }
+            } catch (_) {
+              if (mounted) setState(() => _vendorsByActivity[index] = []);
+            }
+          }
+        }),
+      );
+    } catch (_) {}
+    if (mounted) setState(() => _loadingVendors = false);
+  }
+
+  /// Match an activity name to a vendor category using direct name comparison
+  /// and keyword-based fallback.
+  String? _matchActivityToCategory(
+      String activityName, List<Map<String, dynamic>> categories) {
+    final lower = activityName.toLowerCase();
+
+    for (final cat in categories) {
+      final catName = (cat['name'] ?? '').toString();
+      final catLower = catName.toLowerCase();
+      if (catLower.isNotEmpty &&
+          (lower.contains(catLower) || catLower.contains(lower))) {
+        return (cat['id'] ?? cat['uuid'])?.toString();
+      }
+    }
+
+    const keywordMap = <String, List<String>>{
+      'restaurants': [
+        'restaurant', 'dinner', 'lunch', 'meal', 'food', 'dining', 'brunch',
+        'eat',
+      ],
+      'cafés': ['café', 'cafe', 'coffee', 'karak', 'chai', 'tea', 'catch-up'],
+      'cafes': ['café', 'cafe', 'coffee', 'karak', 'chai', 'tea'],
+      'dessert': ['dessert', 'sweet', 'ice cream', 'cake'],
+      'padel': ['padel'],
+      'football': ['football', 'soccer'],
+      'gym': ['gym', 'fitness', 'workout'],
+      'bowling': ['bowling'],
+      'billiards': ['billiards', 'pool', 'snooker'],
+      'cinema': ['cinema', 'movie', 'film'],
+      'gaming / vr': ['gaming', 'vr', 'virtual reality', 'arcade'],
+      'gaming': ['gaming', 'vr', 'virtual reality', 'arcade'],
+      'escape room': ['escape room', 'escape'],
+      'parks / outdoor': [
+        'park', 'outdoor', 'garden', 'walk', 'explore', 'adventure',
+      ],
+      'parks': ['park', 'outdoor', 'garden'],
+      'boat trip': ['boat', 'cruise', 'sailing'],
+    };
+
+    for (final cat in categories) {
+      final catName = (cat['name'] ?? '').toString().toLowerCase();
+      final keywords = keywordMap[catName];
+      if (keywords != null) {
+        for (final kw in keywords) {
+          if (lower.contains(kw)) {
+            return (cat['id'] ?? cat['uuid'])?.toString();
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // ── Friends loading ─────────────────────────────────────────────────────
 
   void _loadFriends() async {
     final uids = await _friendService.getFriends();
@@ -53,6 +157,48 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       });
     }
   }
+
+  // ── Build a template with the user's chosen vendor IDs ──────────────────
+
+  PlanTemplate _templateWithSelectedVendors() {
+    final updatedActivities =
+        widget.template.activities.asMap().entries.map((entry) {
+      final index = entry.key;
+      final activity = entry.value;
+      final vendor = _selectedVendors[index];
+      if (vendor != null) {
+        return PlanActivity(
+          id: activity.id,
+          name: activity.name,
+          time: activity.time,
+          endTime: activity.endTime,
+          location: (vendor['venueLocation'] ??
+                  vendor['venue_location'] ??
+                  activity.location)
+              .toString(),
+          description: activity.description,
+          imageUrl: activity.imageUrl,
+          needsReservation: activity.needsReservation,
+          scheduledStart: activity.scheduledStart,
+          scheduledEnd: activity.scheduledEnd,
+          vendorId: (vendor['uid'] ?? vendor['id'])?.toString(),
+          bookingStatus: activity.bookingStatus,
+          isAvailable: activity.isAvailable,
+        );
+      }
+      return activity;
+    }).toList();
+
+    return PlanTemplate(
+      title: widget.template.title,
+      description: widget.template.description,
+      tags: widget.template.tags,
+      imageUrl: widget.template.imageUrl,
+      activities: updatedActivities,
+    );
+  }
+
+  // ── Build ───────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -79,16 +225,285 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       );
     }
 
-    if (_step == 0) {
-      return _buildAloneOrFriendsStep(isDark, textColor, sub);
-    }
-
-    if (_step == 1 && _withFriends) {
+    if (_step == 0) return _buildVendorSelectionStep(isDark, textColor, sub);
+    if (_step == 1) return _buildAloneOrFriendsStep(isDark, textColor, sub);
+    if (_step == 2 && _withFriends) {
       return _buildSelectFriendsStep(isDark, textColor, sub);
     }
-
     return _buildConfirmStep(isDark, textColor, sub);
   }
+
+  // ── Step 0: Vendor Selection ────────────────────────────────────────────
+
+  Widget _buildVendorSelectionStep(bool isDark, Color textColor, Color sub) {
+    final activities = widget.template.activities;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_rounded, color: textColor),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          'Pick Vendors',
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+        ),
+      ),
+      body: _loadingVendors
+          ? const Center(child: CircularProgressIndicator(color: innGreen))
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: Text(
+                    'Choose a venue for each activity in your plan.',
+                    style: TextStyle(fontSize: 13, color: sub),
+                  ),
+                ),
+                Expanded(
+                  child: activities.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.store_outlined,
+                                    size: 56, color: Colors.grey.shade300),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No activities',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'This plan has no activities to assign vendors to.',
+                                  style: TextStyle(
+                                      fontSize: 14, color: sub, height: 1.4),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          itemCount: activities.length,
+                          itemBuilder: (context, index) {
+                            return _buildActivityVendorSection(
+                              index,
+                              activities[index],
+                              isDark,
+                              textColor,
+                              sub,
+                            );
+                          },
+                        ),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          setState(() => _step = 1);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: innGreen,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(29),
+                          ),
+                        ),
+                        child: const Text('Next'),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildActivityVendorSection(
+    int activityIndex,
+    PlanActivity activity,
+    bool isDark,
+    Color textColor,
+    Color sub,
+  ) {
+    final vendors = _vendorsByActivity[activityIndex] ?? [];
+    final selectedVendor = _selectedVendors[activityIndex];
+    final isExpanded = _expandedActivityIndex == activityIndex;
+    final hasVendors = vendors.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: hasVendors
+                ? () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _expandedActivityIndex =
+                          isExpanded ? null : activityIndex;
+                    });
+                  }
+                : null,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: isExpanded && hasVendors
+                    ? const BorderRadius.vertical(top: Radius.circular(14))
+                    : BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: selectedVendor != null
+                          ? innGreen.withOpacity(0.15)
+                          : (isDark
+                              ? Colors.grey.shade800
+                              : Colors.grey.shade100),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      selectedVendor != null
+                          ? Icons.check_rounded
+                          : Icons.store_outlined,
+                      color: selectedVendor != null ? innGreen : sub,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          activity.name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        if (selectedVendor != null)
+                          Text(
+                            (selectedVendor['businessName'] ??
+                                    selectedVendor['business_name'] ??
+                                    'Selected')
+                                .toString(),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: innGreen,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        else
+                          Text(
+                            hasVendors
+                                ? '${vendors.length} venue${vendors.length == 1 ? '' : 's'} available'
+                                : 'No matching venues',
+                            style: TextStyle(fontSize: 12, color: sub),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (hasVendors)
+                    Icon(
+                      isExpanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: sub,
+                      size: 22,
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          // Expanded vendor list
+          if (isExpanded && hasVendors)
+            Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(14)),
+              ),
+              child: Column(
+                children: [
+                  Divider(
+                    height: 1,
+                    indent: 14,
+                    endIndent: 14,
+                    color: isDark
+                        ? const Color(0xFF2B2B2B)
+                        : Colors.grey.shade200,
+                  ),
+                  ...vendors.map((vendor) {
+                    final vendorUid =
+                        (vendor['uid'] ?? vendor['id'])?.toString();
+                    final selectedUid =
+                        (selectedVendor?['uid'] ?? selectedVendor?['id'])
+                            ?.toString();
+                    final isSelected =
+                        vendorUid != null && vendorUid == selectedUid;
+                    final vendorIsReservable =
+                        vendor['isReservable'] == true ||
+                            vendor['is_reservable'] == true;
+
+                    return Column(
+                      children: [
+                        _VendorSelectionTile(
+                          vendor: vendor,
+                          isSelected: isSelected,
+                          isDark: isDark,
+                          textColor: textColor,
+                          sub: sub,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _selectedVendors[activityIndex] = vendor;
+                            });
+                          },
+                        ),
+                        if (isSelected && vendorIsReservable)
+                          _ReadOnlyTimeSlotsView(
+                            vendor: vendor,
+                            isDark: isDark,
+                            textColor: textColor,
+                            sub: sub,
+                          ),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Step 1: Alone or Friends ────────────────────────────────────────────
 
   Widget _buildAloneOrFriendsStep(bool isDark, Color textColor, Color sub) {
     return Scaffold(
@@ -98,7 +513,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => setState(() => _step = 0),
         ),
         title: Text(
           'Who\'s in?',
@@ -148,14 +563,15 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                       : () {
                           HapticFeedback.lightImpact();
                           if (_withFriends) {
-                            setState(() => _step = 1);
+                            setState(() => _step = 2);
                           } else {
                             _createAlone();
                           }
                         },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: innGreen,
-                    disabledBackgroundColor: Color.lerp(innGreen, Colors.black, 0.12),
+                    disabledBackgroundColor:
+                        Color.lerp(innGreen, Colors.black, 0.12),
                     foregroundColor: Colors.white,
                     disabledForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -188,7 +604,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     try {
       await _planService.createHostedPlan(
         hostUid: widget.user.uid,
-        template: widget.template,
+        template: _templateWithSelectedVendors(),
         isPublic: false,
       );
       if (mounted) {
@@ -213,6 +629,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     }
   }
 
+  // ── Step 2: Select Friends ──────────────────────────────────────────────
+
   Widget _buildSelectFriendsStep(bool isDark, Color textColor, Color sub) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -221,7 +639,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => setState(() => _step = 0),
+          onPressed: () => setState(() => _step = 1),
         ),
         title: Text(
           'Select friends',
@@ -248,8 +666,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.person_add_rounded, size: 56,
-                                    color: Colors.grey.shade300),
+                                Icon(Icons.person_add_rounded,
+                                    size: 56, color: Colors.grey.shade300),
                                 const SizedBox(height: 16),
                                 Text(
                                   'No friends yet',
@@ -279,7 +697,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                           itemCount: _friends.length,
                           itemBuilder: (context, i) {
                             final f = _friends[i];
-                            final selected = _selectedFriendIds.contains(f.uid);
+                            final selected =
+                                _selectedFriendIds.contains(f.uid);
                             return ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: innGreen,
@@ -333,15 +752,18 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _selectedFriendIds.isEmpty || _isCreating
-                            ? null
-                            : () => _sendInvites(),
+                        onPressed:
+                            _selectedFriendIds.isEmpty || _isCreating
+                                ? null
+                                : () => _sendInvites(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
-                          disabledBackgroundColor: Color.lerp(innGreen, Colors.black, 0.12),
+                          disabledBackgroundColor:
+                              Color.lerp(innGreen, Colors.black, 0.12),
                           foregroundColor: Colors.white,
                           disabledForegroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(29),
                           ),
@@ -371,7 +793,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     try {
       final id = await _planService.createHostedPlan(
         hostUid: widget.user.uid,
-        template: widget.template,
+        template: _templateWithSelectedVendors(),
         isPublic: false,
         status: 'published',
       );
@@ -391,7 +813,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         setState(() => _isCreating = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
+              content: Text('Error: $e'),
+              behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -401,6 +824,245 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     return const SizedBox.shrink();
   }
 }
+
+// ── Vendor selection tile ─────────────────────────────────────────────────
+
+class _VendorSelectionTile extends StatelessWidget {
+  final Map<String, dynamic> vendor;
+  final bool isSelected;
+  final bool isDark;
+  final Color textColor;
+  final Color sub;
+  final VoidCallback onTap;
+
+  const _VendorSelectionTile({
+    required this.vendor,
+    required this.isSelected,
+    required this.isDark,
+    required this.textColor,
+    required this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (vendor['businessName'] ??
+            vendor['business_name'] ??
+            vendor['name'] ??
+            'Vendor')
+        .toString();
+    final location =
+        (vendor['venueLocation'] ?? vendor['venue_location'] ?? '').toString();
+    final imageUrl = (vendor['profilePhotoUrl'] ??
+            vendor['profile_photo_url'] ??
+            vendor['coverPhotoUrl'] ??
+            vendor['cover_photo_url'] ??
+            '')
+        .toString();
+    final minPrice = vendor['priceRangeMin'] ?? vendor['price_range_min'];
+    final maxPrice = vendor['priceRangeMax'] ?? vendor['price_range_max'];
+    String priceStr = '';
+    if (minPrice != null && maxPrice != null) {
+      priceStr = 'EGP $minPrice – $maxPrice';
+    } else if (minPrice != null) {
+      priceStr = 'From EGP $minPrice';
+    }
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        color: isSelected ? innGreen.withOpacity(0.04) : Colors.transparent,
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: _vendorImage(imageUrl, isDark),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: textColor,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (location.isNotEmpty)
+                    Text(
+                      location,
+                      style: TextStyle(fontSize: 12, color: sub),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (priceStr.isNotEmpty)
+                    Text(
+                      priceStr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: innGreen,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Icon(
+              isSelected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: isSelected
+                  ? innGreen
+                  : (isDark ? Colors.grey.shade600 : Colors.grey.shade400),
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _vendorImage(String url, bool isDark) {
+    final placeholder = Container(
+      color: isDark ? const Color(0xFF252525) : Colors.grey.shade200,
+      child:
+          Icon(Icons.store_outlined, size: 20, color: Colors.grey.shade400),
+    );
+    if (url.isEmpty) return placeholder;
+    if (url.startsWith('data:image')) {
+      try {
+        final b64 = url.contains(',') ? url.split(',').last : url;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+        );
+      } catch (_) {
+        return placeholder;
+      }
+    }
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => placeholder,
+    );
+  }
+}
+
+// ── Read-only time slots view ─────────────────────────────────────────────
+
+class _ReadOnlyTimeSlotsView extends StatelessWidget {
+  final Map<String, dynamic> vendor;
+  final bool isDark;
+  final Color textColor;
+  final Color sub;
+
+  const _ReadOnlyTimeSlotsView({
+    required this.vendor,
+    required this.isDark,
+    required this.textColor,
+    required this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ohRaw = vendor['operatingHours'] ?? vendor['operating_hours'];
+    Map<String, DayHours> hours = defaultOperatingHours;
+    if (ohRaw is Map) {
+      hours = Map<String, dynamic>.from(ohRaw).map((k, v) {
+        if (v is Map) {
+          return MapEntry(k, DayHours.fromMap(Map<String, dynamic>.from(v)));
+        }
+        return MapEntry(k, const DayHours());
+      });
+    }
+
+    final slotMinutes = _intOr(
+        vendor['reservationSlotMinutes'] ??
+            vendor['reservation_slot_minutes'],
+        60);
+    final today = DateTime.now();
+    final todayKey = weekdayToKey(today.weekday);
+    final dayHours = hours[todayKey] ?? const DayHours();
+    final slots = timeSlotsForDay(dayHours, slotMinutes: slotMinutes);
+
+    if (slots.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        child: Text(
+          'No available times today.',
+          style: TextStyle(fontSize: 12, color: sub),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.access_time_rounded, size: 14, color: sub),
+              const SizedBox(width: 4),
+              Text(
+                'Available Times – ${kWeekdayLabels[todayKey] ?? 'Today'}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: slots
+                .map((slot) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1E1E1E)
+                            : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        slot,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: sub,
+                        ),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static int _intOr(dynamic v, int fallback) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return fallback;
+  }
+}
+
+// ── Option tile (for "alone or friends") ──────────────────────────────────
 
 class _OptionTile extends StatelessWidget {
   final IconData icon;
@@ -475,6 +1137,8 @@ class _OptionTile extends StatelessWidget {
     );
   }
 }
+
+// ── Checklist view ────────────────────────────────────────────────────────
 
 class _ChecklistView extends StatelessWidget {
   final AppUser user;
@@ -569,6 +1233,8 @@ class _ChecklistView extends StatelessWidget {
     );
   }
 }
+
+// ── Invite tile ───────────────────────────────────────────────────────────
 
 class _InviteTile extends StatelessWidget {
   final PlanInvite invite;
