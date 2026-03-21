@@ -302,9 +302,14 @@ class _HostedPlanTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = hostedPlan.template;
+    final hasImage = t.imageUrl.isNotEmpty;
+    final statusColor = _statusColor(hostedPlan.status);
+    final statusLabel = _statusLabel(hostedPlan.status);
+
     return Material(
       color: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
@@ -317,70 +322,189 @@ class _HostedPlanTile extends StatelessWidget {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Cover image
+            if (hasImage)
+              Stack(
                 children: [
-                  Expanded(
-                    child: Text(
-                      t.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
+                  SizedBox(
+                    height: 140,
+                    width: double.infinity,
+                    child: Image.network(
+                      t.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: isDark
+                            ? const Color(0xFF1E1E1E)
+                            : Colors.grey.shade100,
+                        child: Icon(Icons.image_outlined,
+                            size: 36, color: Colors.grey.shade400),
                       ),
                     ),
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: hostedPlan.isPublic
-                          ? innGreen.withOpacity(0.1)
-                          : Colors.grey.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                  // Gradient overlay
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.45),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Text(
-                      hostedPlan.isPublic ? 'Public' : 'Private',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: hostedPlan.isPublic ? innGreen : secondaryColor,
+                  ),
+                  // Status badge on top-right
+                  Positioned(
+                    top: 10,
+                    right: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.92),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Icons.list_rounded, size: 15, color: secondaryColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${t.activities.length} activities',
-                    style: TextStyle(fontSize: 12, color: secondaryColor),
-                  ),
-                  if (hostedPlan.maxParticipants != null) ...[
-                    const SizedBox(width: 14),
-                    Icon(Icons.people_outline_rounded,
-                        size: 15, color: secondaryColor),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Up to ${hostedPlan.maxParticipants}',
-                      style: TextStyle(fontSize: 12, color: secondaryColor),
+              )
+            else
+              // No image fallback — colored banner
+              Container(
+                height: 64,
+                color: innGreen.withOpacity(0.08),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(Icons.event_rounded,
+                        size: 28, color: innGreen.withOpacity(0.7)),
+                    const Spacer(),
+                    Container(
+                      margin: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ],
+                ),
+              ),
+            // Content
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.list_alt_rounded,
+                          size: 14, color: secondaryColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${t.activities.length} activit${t.activities.length == 1 ? 'y' : 'ies'}',
+                        style:
+                            TextStyle(fontSize: 12, color: secondaryColor),
+                      ),
+                      if (hostedPlan.maxParticipants != null) ...[
+                        const SizedBox(width: 14),
+                        Icon(Icons.people_outline_rounded,
+                            size: 14, color: secondaryColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Up to ${hostedPlan.maxParticipants}',
+                          style: TextStyle(
+                              fontSize: 12, color: secondaryColor),
+                        ),
+                      ],
+                      if (hostedPlan.scheduledDate != null) ...[
+                        const SizedBox(width: 14),
+                        Icon(Icons.calendar_today_rounded,
+                            size: 13, color: secondaryColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          _formatDate(hostedPlan.scheduledDate!),
+                          style: TextStyle(
+                              fontSize: 12, color: secondaryColor),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Color _statusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'published':
+        return innGreen;
+      case 'cancelled':
+        return Colors.red.shade600;
+      case 'completed':
+        return Colors.blue.shade600;
+      default:
+        return Colors.grey.shade500;
+    }
+  }
+
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'published':
+        return 'Active';
+      case 'cancelled':
+        return 'Cancelled';
+      case 'completed':
+        return 'Completed';
+      default:
+        return status;
+    }
+  }
+
+  String _formatDate(String raw) {
+    final d = DateTime.tryParse(raw);
+    if (d == null) return raw;
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${d.day} ${months[d.month - 1]}';
   }
 }
 

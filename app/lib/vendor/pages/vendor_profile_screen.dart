@@ -434,9 +434,7 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             // Location, categories & price (discovery details)
-            if ((vendor.venueLocation != null &&
-                    vendor.venueLocation!.isNotEmpty) ||
-                (vendor.partnerCategory != null &&
+            if ((vendor.partnerCategory != null &&
                     vendor.partnerCategory!.isNotEmpty) ||
                 (vendor.priceRangeMin != null)) ...[
               SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -448,29 +446,6 @@ class VendorProfileScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (vendor.venueLocation != null &&
-                            vendor.venueLocation!.isNotEmpty) ...[
-                          Row(
-                            children: [
-                              Icon(Icons.location_on_outlined,
-                                  size: 20, color: innGreen),
-                              const SizedBox(width: 10),
-                              Text(
-                                vendor.venueLocation!,
-                                style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey.shade800),
-                              ),
-                            ],
-                          ),
-                          if ((vendor.partnerCategory != null &&
-                                  vendor.partnerCategory!.isNotEmpty) ||
-                              vendor.priceRangeMin != null)
-                            Divider(
-                                height: 20,
-                                color: Colors.grey.shade300.withOpacity(0.6)),
-                        ],
                         if (vendor.partnerCategory != null &&
                             vendor.partnerCategory!.isNotEmpty) ...[
                           Text(

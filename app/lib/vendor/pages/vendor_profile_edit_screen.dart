@@ -78,7 +78,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _reservationSlotMinutes =
         _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
     _selectedPartnerCategory = widget.vendor.partnerCategory;
-    _selectedLocation = widget.vendor.venueLocation;
+    _selectedLocation = widget.vendor.businessAddress;
     if (widget.vendor.priceRangeMin != null)
       _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
 
@@ -227,7 +227,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
         partnerCategory: _selectedPartnerCategory,
-        venueLocation:
+        businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
@@ -246,7 +246,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
         partnerCategory: _selectedPartnerCategory,
-        venueLocation:
+        businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );

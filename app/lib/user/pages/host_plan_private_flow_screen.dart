@@ -9,6 +9,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -65,8 +66,11 @@ class _HostPlanPrivateFlowScreenState
         activities.asMap().entries.map((entry) async {
           final index = entry.key;
           final activity = entry.value;
-          final categoryId =
+          // Priority 1: Use the explicit category ID from the activity metadata
+          // Priority 2: Fall back to matching by activity name/keywords
+          final categoryId = activity.vendorCategoryId ??
               _matchActivityToCategory(activity.name, _vendorCategories);
+
           if (categoryId != null) {
             try {
               final res = await _apiService.getVendorsByCategory(categoryId);
@@ -212,14 +216,17 @@ class _HostPlanPrivateFlowScreenState
         user: widget.user,
         hostedPlanId: _hostedPlanId!,
         planTitle: widget.template.title,
+        planImageUrl: widget.template.imageUrl,
         onDone: () {
-          Navigator.of(context).popUntil((r) => r.isFirst);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Plan saved. Find it in My Plans.'),
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: innGreen,
+          // Navigate directly to the plan detail screen
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => HostedPlanDetailScreen(
+                user: widget.user,
+                hostedPlanId: _hostedPlanId!,
+              ),
             ),
+            (route) => route.isFirst,
           );
         },
       );
@@ -602,21 +609,23 @@ class _HostPlanPrivateFlowScreenState
   Future<void> _createAlone() async {
     setState(() => _isCreating = true);
     try {
-      await _planService.createHostedPlan(
+      final id = await _planService.createHostedPlan(
         hostUid: widget.user.uid,
         template: _templateWithSelectedVendors(),
         isPublic: false,
       );
       if (mounted) {
         setState(() => _isCreating = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Plan created. Find it in My Plans.'),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: innGreen,
+        // Navigate directly to the newly created plan detail screen
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => HostedPlanDetailScreen(
+              user: widget.user,
+              hostedPlanId: id,
+            ),
           ),
+          (route) => route.isFirst,
         );
-        Navigator.of(context).popUntil((r) => r.isFirst);
       }
     } catch (e) {
       if (mounted) {
@@ -1144,12 +1153,14 @@ class _ChecklistView extends StatelessWidget {
   final AppUser user;
   final String hostedPlanId;
   final String planTitle;
+  final String planImageUrl;
   final VoidCallback onDone;
 
   const _ChecklistView({
     required this.user,
     required this.hostedPlanId,
     required this.planTitle,
+    required this.planImageUrl,
     required this.onDone,
   });
 
@@ -1226,7 +1237,7 @@ class _ChecklistView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(29),
               ),
             ),
-            child: const Text('View plan in My Plans'),
+            child: const Text('View my plan'),
           ),
         ),
       ),

@@ -60,6 +60,7 @@ class PlanActivity {
 
   /// When true, Reserve button can be shown. Backend may set this; else derive from my bookings.
   final bool? isAvailable;
+  final String? vendorCategoryId;
 
   const PlanActivity({
     this.id,
@@ -75,6 +76,7 @@ class PlanActivity {
     this.vendorId,
     this.bookingStatus,
     this.isAvailable,
+    this.vendorCategoryId,
   });
 
   Map<String, dynamic> toMap() => {
@@ -91,6 +93,7 @@ class PlanActivity {
         if (vendorId != null) 'vendorId': vendorId,
         if (bookingStatus != null) 'bookingStatus': bookingStatus,
         if (isAvailable != null) 'isAvailable': isAvailable,
+        if (vendorCategoryId != null) 'vendorCategoryId': vendorCategoryId,
       };
 
   static PlanActivity fromMap(Map<String, dynamic> map) {
@@ -128,6 +131,8 @@ class PlanActivity {
       bookingStatus:
           map['bookingStatus'] as String? ?? map['booking_status'] as String?,
       isAvailable: map['isAvailable'] as bool? ?? map['is_available'] as bool?,
+      vendorCategoryId: map['vendorCategoryId']?.toString() ??
+          map['vendor_category_id']?.toString(),
     );
   }
 }

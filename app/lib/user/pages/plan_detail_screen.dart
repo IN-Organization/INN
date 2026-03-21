@@ -1098,17 +1098,25 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   }
 
   void _openHostPlanChoice(BuildContext context) {
-    final activities = _activities
-        .map((a) => PlanActivity(
-              name: a.name,
-              time: a.time,
-              endTime: a.endTime,
-              location: a.location,
-              description: a.description,
-              imageUrl: a.imageUrl,
-              needsReservation: true,
-            ))
-        .toList();
+    // Build PlanActivity list, preserving vendorCategoryId from the raw API maps
+    // so the Pick Vendor screen can look up the correct vendors per activity.
+    final actMaps = widget.activityMaps ?? [];
+    final activities = List.generate(_activities.length, (i) {
+      final a = _activities[i];
+      final rawMap = i < actMaps.length ? actMaps[i] : <String, dynamic>{};
+      final vendorCategoryId = rawMap['vendorCategoryId'] as String? ??
+          rawMap['vendor_category_id'] as String?;
+      return PlanActivity(
+        name: a.name,
+        time: a.time,
+        endTime: a.endTime,
+        location: a.location,
+        description: a.description,
+        imageUrl: a.imageUrl,
+        needsReservation: true,
+        vendorCategoryId: vendorCategoryId,
+      );
+    });
     final template = PlanTemplate(
       title: widget.title,
       description: widget.description,

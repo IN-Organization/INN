@@ -420,7 +420,6 @@ class AuthService {
     if (u.reservationSlotMinutes != null)
       m['reservationSlotMinutes'] = u.reservationSlotMinutes;
     if (u.partnerCategory != null) m['partnerCategory'] = u.partnerCategory;
-    if (u.venueLocation != null) m['venueLocation'] = u.venueLocation;
     if (u.priceRangeMin != null) m['priceRangeMin'] = u.priceRangeMin;
     if (u.priceRangeMax != null) m['priceRangeMax'] = u.priceRangeMax;
     return m;

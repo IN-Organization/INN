@@ -41,8 +41,7 @@ class AppUser {
   /// Vendor-only: partner category (e.g. Restaurant, Café, Padel)
   final String? partnerCategory;
 
-  /// Vendor-only: venue location area (e.g. "5th Settlement", "Zayd")
-  final String? venueLocation;
+
 
   /// Vendor-only: price range min (e.g. starting price)
   final int? priceRangeMin;
@@ -70,7 +69,7 @@ class AppUser {
     this.isReservable,
     this.reservationSlotMinutes,
     this.partnerCategory,
-    this.venueLocation,
+
     this.priceRangeMin,
     this.priceRangeMax,
   });
@@ -102,7 +101,7 @@ class AppUser {
     if (reservationSlotMinutes != null)
       m['reservationSlotMinutes'] = reservationSlotMinutes;
     if (partnerCategory != null) m['partnerCategory'] = partnerCategory;
-    if (venueLocation != null) m['venueLocation'] = venueLocation;
+
     if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
     return m;
@@ -130,7 +129,7 @@ class AppUser {
           map['isVerified'] as bool? ?? map['is_verified'] as bool? ?? false,
       businessName: (map['businessName'] ?? map['business_name']) as String?,
       businessAddress:
-          (map['businessAddress'] ?? map['business_address']) as String?,
+          (map['businessAddress'] ?? map['business_address'] ?? map['location'] ?? map['venueLocation'] ?? map['venue_location']) as String?,
       description: map['description'] as String?,
       defaultCapacity:
           _intFrom(map['defaultCapacity'] ?? map['default_capacity']),
@@ -146,7 +145,7 @@ class AppUser {
       reservationSlotMinutes: _intFrom(
           map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
       partnerCategory: _parsePartnerCategory(map),
-      venueLocation: (map['venueLocation'] ?? map['venue_location']) as String?,
+
       priceRangeMin: _intFrom(map['priceRangeMin'] ?? map['price_range_min']),
       priceRangeMax: _intFrom(map['priceRangeMax'] ?? map['price_range_max']),
     );
@@ -184,7 +183,7 @@ class AppUser {
     bool? isReservable,
     int? reservationSlotMinutes,
     String? partnerCategory,
-    String? venueLocation,
+
     int? priceRangeMin,
     int? priceRangeMax,
   }) {
@@ -209,7 +208,7 @@ class AppUser {
       reservationSlotMinutes:
           reservationSlotMinutes ?? this.reservationSlotMinutes,
       partnerCategory: partnerCategory ?? this.partnerCategory,
-      venueLocation: venueLocation ?? this.venueLocation,
+
       priceRangeMin: priceRangeMin ?? this.priceRangeMin,
       priceRangeMax: priceRangeMax ?? this.priceRangeMax,
     );

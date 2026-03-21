@@ -20,10 +20,12 @@ const List<String> kActivityCategories = [
   'Boat Trip',
 ];
 
-/// Location options for vendor (5th Settlement and Zayd only).
+/// Location options for vendor.
 const List<String> kVenueLocationOptions = [
-  '5th Settlement',
-  'Zayd',
+  'New Cairo',
+  'Maadi',
+  'Zamalek',
+  'El Sheikh Zayed',
 ];
 
 class VendorOnboardingScreen extends StatefulWidget {
@@ -45,7 +47,7 @@ class VendorOnboardingScreen extends StatefulWidget {
     final hasCategory =
         vendor.partnerCategory != null && vendor.partnerCategory!.isNotEmpty;
     final hasLocation =
-        vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty;
+        vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty;
     final hasPrice = vendor.priceRangeMin != null;
     return hasDescription &&
         hasCapacity &&
@@ -75,7 +77,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
     _descriptionController.text = widget.vendor.description ?? '';
     _capacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
     _selectedPartnerCategory = widget.vendor.partnerCategory;
-    _selectedLocation = widget.vendor.venueLocation;
+    _selectedLocation = widget.vendor.businessAddress;
     if (widget.vendor.priceRangeMin != null) {
       _priceController.text = widget.vendor.priceRangeMin.toString();
     }
@@ -132,14 +134,14 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
         description: description,
         defaultCapacity: capacity,
         partnerCategory: _selectedPartnerCategory,
-        venueLocation: _selectedLocation,
+        businessAddress: _selectedLocation,
         priceRangeMin: price,
       );
       final updated = widget.vendor.copyWith(
         description: description,
         defaultCapacity: capacity,
         partnerCategory: _selectedPartnerCategory,
-        venueLocation: _selectedLocation,
+        businessAddress: _selectedLocation,
         priceRangeMin: price,
       );
       if (mounted) {
