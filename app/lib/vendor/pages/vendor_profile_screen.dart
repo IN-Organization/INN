@@ -7,6 +7,8 @@ import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_change_password_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
+import 'package:app/vendor/pages/vendor_settings_screen.dart';
+import 'package:app/services/auth_service.dart';
 
 class VendorProfileScreen extends StatelessWidget {
   final AppUser vendor;
@@ -123,8 +125,8 @@ class VendorProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final businessName = vendor.vendorDisplayName;
-    final description =
-        (vendor.description != null && vendor.description!.isNotEmpty)
+    final description = (vendor.description != null &&
+            vendor.description!.isNotEmpty)
         ? vendor.description!
         : 'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
     final phone = vendor.phoneNumber.isNotEmpty
@@ -133,8 +135,8 @@ class VendorProfileScreen extends StatelessWidget {
     final email = vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
     final address =
         (vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty)
-        ? vendor.businessAddress!
-        : '123 Main Street, Downtown';
+            ? vendor.businessAddress!
+            : '123 Main Street, Downtown';
     final hoursMap = vendor.effectiveOperatingHours;
     final defaultCapacity = vendor.defaultCapacity != null
         ? '${vendor.defaultCapacity} guests'
@@ -144,7 +146,16 @@ class VendorProfileScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       body: SafeArea(
         top: true,
-        child: CustomScrollView(
+        child: RefreshIndicator(
+          color: innGreen,
+          onRefresh: () async {
+            final authService = AuthService();
+            final updated = await authService.getCurrentUser();
+            if (updated != null && onVendorUpdated != null) {
+              onVendorUpdated!(updated);
+            }
+          },
+          child: CustomScrollView(
           slivers: [
             // Profile header
             SliverToBoxAdapter(
@@ -205,8 +216,7 @@ class VendorProfileScreen extends StatelessWidget {
                                   ],
                                 ),
                                 child: ClipOval(
-                                  child:
-                                      vendor.profilePhotoUrl != null &&
+                                  child: vendor.profilePhotoUrl != null &&
                                           vendor.profilePhotoUrl!.isNotEmpty
                                       ? Image.network(
                                           vendor.profilePhotoUrl!,
@@ -215,17 +225,17 @@ class VendorProfileScreen extends StatelessWidget {
                                           height: 120,
                                           errorBuilder: (_, __, ___) =>
                                               Container(
-                                                color: innGreen,
-                                                alignment: Alignment.center,
-                                                child: Text(
-                                                  _initials(),
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 40,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
+                                            color: innGreen,
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              _initials(),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 40,
+                                                fontWeight: FontWeight.w700,
                                               ),
+                                            ),
+                                          ),
                                         )
                                       : Container(
                                           color: innGreen,
@@ -312,7 +322,8 @@ class VendorProfileScreen extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+                              Icon(Icons.event_available_rounded,
+                                  size: 18, color: innGreen),
                               const SizedBox(width: 6),
                               Text(
                                 'Reservable',
@@ -322,7 +333,8 @@ class VendorProfileScreen extends StatelessWidget {
                                   color: innGreen,
                                 ),
                               ),
-                              if (vendor.reservationSlotMinutes != null && vendor.reservationSlotMinutes! > 0) ...[
+                              if (vendor.reservationSlotMinutes != null &&
+                                  vendor.reservationSlotMinutes! > 0) ...[
                                 Text(
                                   ' • ${_slotLabel(vendor.reservationSlotMinutes!)} slots',
                                   style: TextStyle(
@@ -422,8 +434,10 @@ class VendorProfileScreen extends StatelessWidget {
               ),
             ),
             // Location, categories & price (discovery details)
-            if ((vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty) ||
-                (vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) ||
+            if ((vendor.venueLocation != null &&
+                    vendor.venueLocation!.isNotEmpty) ||
+                (vendor.partnerCategory != null &&
+                    vendor.partnerCategory!.isNotEmpty) ||
                 (vendor.priceRangeMin != null)) ...[
               SliverToBoxAdapter(child: SizedBox(height: 24)),
               SliverToBoxAdapter(
@@ -434,48 +448,66 @@ class VendorProfileScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty) ...[
+                        if (vendor.venueLocation != null &&
+                            vendor.venueLocation!.isNotEmpty) ...[
                           Row(
                             children: [
-                              Icon(Icons.location_on_outlined, size: 20, color: innGreen),
+                              Icon(Icons.location_on_outlined,
+                                  size: 20, color: innGreen),
                               const SizedBox(width: 10),
                               Text(
                                 vendor.venueLocation!,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey.shade800),
                               ),
                             ],
                           ),
-                          if ((vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) || vendor.priceRangeMin != null)
-                            Divider(height: 20, color: Colors.grey.shade300.withOpacity(0.6)),
+                          if ((vendor.partnerCategory != null &&
+                                  vendor.partnerCategory!.isNotEmpty) ||
+                              vendor.priceRangeMin != null)
+                            Divider(
+                                height: 20,
+                                color: Colors.grey.shade300.withOpacity(0.6)),
                         ],
-                        if (vendor.activityCategories != null && vendor.activityCategories!.isNotEmpty) ...[
+                        if (vendor.partnerCategory != null &&
+                            vendor.partnerCategory!.isNotEmpty) ...[
                           Text(
-                            'Categories',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                            'Category',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade600),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: vendor.activityCategories!.map((c) => Chip(
-                              label: Text(c, style: const TextStyle(fontSize: 12)),
-                              backgroundColor: innGreen.withOpacity(0.12),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              visualDensity: VisualDensity.compact,
-                            )).toList(),
+                          Chip(
+                            label: Text(vendor.partnerCategory!,
+                                style: const TextStyle(fontSize: 12)),
+                            backgroundColor: innGreen.withOpacity(0.12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
                           ),
                           if (vendor.priceRangeMin != null)
-                            Divider(height: 20, color: Colors.grey.shade300.withOpacity(0.6)),
+                            Divider(
+                                height: 20,
+                                color: Colors.grey.shade300.withOpacity(0.6)),
                         ],
                         if (vendor.priceRangeMin != null) ...[
                           Row(
                             children: [
-                              Icon(Icons.payments_outlined, size: 20, color: innGreen),
+                              Icon(Icons.payments_outlined,
+                                  size: 20, color: innGreen),
                               const SizedBox(width: 10),
                               Text(
                                 'From EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.grey.shade800),
                               ),
                             ],
                           ),
@@ -584,6 +616,7 @@ class VendorProfileScreen extends StatelessWidget {
             SliverToBoxAdapter(child: SizedBox(height: 100)),
           ],
         ),
+        ),
       ),
     );
   }
@@ -661,13 +694,13 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
               return GestureDetector(
                 onTap: widget.onVendorUpdated != null
                     ? () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VendorProfileEditScreen(
-                            vendor: widget.vendor,
-                            onSaved: widget.onVendorUpdated!,
+                          MaterialPageRoute(
+                            builder: (_) => VendorProfileEditScreen(
+                              vendor: widget.vendor,
+                              onSaved: widget.onVendorUpdated!,
+                            ),
                           ),
-                        ),
-                      )
+                        )
                     : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4.0),

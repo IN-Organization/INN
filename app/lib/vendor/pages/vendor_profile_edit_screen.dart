@@ -34,7 +34,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _storageService = StorageService();
 
   late Map<String, DayHours> _operatingHours;
-  late Set<String> _selectedCategories;
+  String? _selectedPartnerCategory;
   String? _selectedLocation;
   bool _isSaving = false;
   String? _profilePhotoUrl;
@@ -77,11 +77,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     final slot = widget.vendor.reservationSlotMinutes ?? 60;
     _reservationSlotMinutes =
         _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
-    _selectedCategories = Set.from(widget.vendor.activityCategories ?? []);
+    _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.venueLocation;
     if (widget.vendor.priceRangeMin != null)
       _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
-      
+
     _fetchCategories();
   }
 
@@ -92,8 +92,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         setState(() {
           _dynamicCategories = cats.isNotEmpty ? cats : kActivityCategories;
           // Ensure the pre-selected category is in the list so DropdownButtonFormField doesn't assert.
-          if (_selectedCategories.isNotEmpty && !_dynamicCategories.contains(_selectedCategories.first)) {
-            _dynamicCategories.add(_selectedCategories.first);
+          if (_selectedPartnerCategory != null &&
+              !_dynamicCategories.contains(_selectedPartnerCategory)) {
+            _dynamicCategories.add(_selectedPartnerCategory!);
           }
           _isLoadingCategories = false;
         });
@@ -102,8 +103,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       if (mounted) {
         setState(() {
           _dynamicCategories = kActivityCategories;
-          if (_selectedCategories.isNotEmpty && !_dynamicCategories.contains(_selectedCategories.first)) {
-            _dynamicCategories.add(_selectedCategories.first);
+          if (_selectedPartnerCategory != null &&
+              !_dynamicCategories.contains(_selectedPartnerCategory)) {
+            _dynamicCategories.add(_selectedPartnerCategory!);
           }
           _isLoadingCategories = false;
         });
@@ -224,9 +226,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
-        activityCategories: _selectedCategories.isEmpty
-            ? null
-            : (List<String>.from(_selectedCategories)..sort()),
+        partnerCategory: _selectedPartnerCategory,
         venueLocation:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
@@ -245,9 +245,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         operatingHours: _operatingHours,
         isReservable: _isReservable,
         reservationSlotMinutes: _isReservable ? _reservationSlotMinutes : null,
-        activityCategories: _selectedCategories.isEmpty
-            ? null
-            : (List<String>.from(_selectedCategories)..sort()),
+        partnerCategory: _selectedPartnerCategory,
         venueLocation:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
@@ -392,18 +390,21 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _fieldLabel('Partner categories'),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _selectedCategories.isNotEmpty &&
-                        _dynamicCategories.contains(_selectedCategories.first)
-                    ? _selectedCategories.first
+                value: _selectedPartnerCategory != null &&
+                        _dynamicCategories.contains(_selectedPartnerCategory)
+                    ? _selectedPartnerCategory
                     : null,
                 decoration: _inputDecoration(),
-                hint: Text(_isLoadingCategories ? 'Loading categories...' : 'Select category'),
+                hint: Text(_isLoadingCategories
+                    ? 'Loading categories...'
+                    : 'Select category'),
                 isExpanded: true,
-                icon: _isLoadingCategories 
+                icon: _isLoadingCategories
                     ? const SizedBox(
-                        width: 16, 
-                        height: 16, 
-                        child: CircularProgressIndicator(strokeWidth: 2, color: innGreen)) 
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: innGreen))
                     : const Icon(Icons.keyboard_arrow_down_rounded),
                 iconEnabledColor: const Color(0xFF7A7A7A),
                 dropdownColor: Colors.white,
@@ -415,14 +416,13 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                     .map(
                         (cat) => DropdownMenuItem(value: cat, child: Text(cat)))
                     .toList(),
-                onChanged: _isLoadingCategories ? null : (v) {
-                  setState(() {
-                    _selectedCategories..clear();
-                    if (v != null && v.isNotEmpty) {
-                      _selectedCategories.add(v);
-                    }
-                  });
-                },
+                onChanged: _isLoadingCategories
+                    ? null
+                    : (v) {
+                        setState(() {
+                          _selectedPartnerCategory = v;
+                        });
+                      },
               ),
               const SizedBox(height: 24),
               _fieldLabel('Location (area)'),

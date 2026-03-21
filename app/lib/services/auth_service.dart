@@ -22,12 +22,15 @@ class AuthService {
   }
 
   Stream<AppUser?> authStateChanges() {
-    return _firebaseAuth.authStateChanges().asyncMap((User? firebaseUser) async {
+    return _firebaseAuth
+        .authStateChanges()
+        .asyncMap((User? firebaseUser) async {
       if (firebaseUser == null) return null;
       try {
         return await _getUserDataOrCreateFromFirebase(firebaseUser);
       } catch (e) {
-        debugPrint('IN Auth: stream backend fetch failed, staying on login: $e');
+        debugPrint(
+            'IN Auth: stream backend fetch failed, staying on login: $e');
         return null; // Stay on login screen; login() will show error in form
       }
     });
@@ -75,7 +78,8 @@ class AuthService {
   /// Use for login/auth so existing Firebase users get a row in Postgres on first API-backed login.
   /// Throws on 401/403/5xx or network errors with a clear message.
   Future<AppUser?> _getUserDataOrCreateFromFirebase(User firebaseUser) async {
-    debugPrint('IN Auth: fetching user from backend for uid=${firebaseUser.uid}');
+    debugPrint(
+        'IN Auth: fetching user from backend for uid=${firebaseUser.uid}');
     try {
       final res = await _api.getUser(firebaseUser.uid);
       debugPrint('IN Auth: backend returned user data');
@@ -88,12 +92,16 @@ class AuthService {
           final map = <String, dynamic>{
             'uid': firebaseUser.uid,
             'email': email.isNotEmpty ? email : '${firebaseUser.uid}@inn.local',
-            'name': (firebaseUser.displayName ?? firebaseUser.email ?? 'User').toString().trim().isEmpty
+            'name': (firebaseUser.displayName ?? firebaseUser.email ?? 'User')
+                    .toString()
+                    .trim()
+                    .isEmpty
                 ? 'User'
                 : (firebaseUser.displayName ?? firebaseUser.email ?? 'User'),
-            'username': firebaseUser.email != null && firebaseUser.email!.isNotEmpty
-                ? firebaseUser.email!.split('@').first
-                : 'user${firebaseUser.uid.substring(0, 8)}',
+            'username':
+                firebaseUser.email != null && firebaseUser.email!.isNotEmpty
+                    ? firebaseUser.email!.split('@').first
+                    : 'user${firebaseUser.uid.substring(0, 8)}',
             'phoneNumber': firebaseUser.phoneNumber ?? '',
             'userType': 'user',
             'isVerified': firebaseUser.emailVerified,
@@ -215,7 +223,9 @@ class AuthService {
     if (firebaseUser == null) throw Exception('Failed to login');
     // If backend returns 404 (user not in Postgres), create user from Firebase and retry
     final appUser = await _getUserDataOrCreateFromFirebase(firebaseUser);
-    if (appUser == null) throw Exception('User data not found. Check backend is running and GET/POST /api/users are implemented.');
+    if (appUser == null)
+      throw Exception(
+          'User data not found. Check backend is running and GET/POST /api/users are implemented.');
     return appUser;
   }
 
@@ -244,7 +254,8 @@ class AuthService {
       uid: firebaseUser.uid,
       email: firebaseUser.email ?? '',
       name: firebaseUser.displayName ?? '',
-      username: firebaseUser.email?.split('@')[0] ?? 'user${DateTime.now().millisecondsSinceEpoch}',
+      username: firebaseUser.email?.split('@')[0] ??
+          'user${DateTime.now().millisecondsSinceEpoch}',
       phoneNumber: firebaseUser.phoneNumber ?? '',
       userType: userType,
       createdAt: DateTime.now(),
@@ -256,7 +267,8 @@ class AuthService {
 
   Future<AppUser> signInWithGoogleAsAdmin({required String adminKey}) async {
     final isValid = await isValidAdminKey(adminKey);
-    if (!isValid) throw Exception('Invalid or expired admin key. Access denied.');
+    if (!isValid)
+      throw Exception('Invalid or expired admin key. Access denied.');
     return signInWithGoogle(userType: 'admin');
   }
 
@@ -276,7 +288,8 @@ class AuthService {
     }
     final email = user.email;
     if (email == null || email.isEmpty) {
-      throw Exception('Password change is only available for email/password accounts.');
+      throw Exception(
+          'Password change is only available for email/password accounts.');
     }
     final credential = EmailAuthProvider.credential(
       email: email,
@@ -310,26 +323,32 @@ class AuthService {
     Map<String, DayHours>? operatingHours,
     bool? isReservable,
     int? reservationSlotMinutes,
-    List<String>? activityCategories,
+    String? partnerCategory,
     String? venueLocation,
     int? priceRangeMin,
     int? priceRangeMax,
   }) async {
     final updateData = <String, dynamic>{};
     if (businessName != null) updateData['businessName'] = businessName;
-    if (businessAddress != null) updateData['businessAddress'] = businessAddress;
+    if (businessAddress != null)
+      updateData['businessAddress'] = businessAddress;
     if (description != null) updateData['description'] = description;
-    if (defaultCapacity != null) updateData['defaultCapacity'] = defaultCapacity;
+    if (defaultCapacity != null)
+      updateData['defaultCapacity'] = defaultCapacity;
     if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
     if (coverPhotoUrl != null) updateData['coverPhotoUrl'] = coverPhotoUrl;
-    if (profilePhotoUrl != null) updateData['profilePhotoUrl'] = profilePhotoUrl;
+    if (profilePhotoUrl != null)
+      updateData['profilePhotoUrl'] = profilePhotoUrl;
     if (placePhotoUrls != null) updateData['placePhotoUrls'] = placePhotoUrls;
     if (operatingHours != null) {
-      updateData['operatingHours'] = operatingHours.map((k, v) => MapEntry(k, v.toMap()));
+      updateData['operatingHours'] =
+          operatingHours.map((k, v) => MapEntry(k, v.toMap()));
     }
     if (isReservable != null) updateData['isReservable'] = isReservable;
-    if (reservationSlotMinutes != null) updateData['reservationSlotMinutes'] = reservationSlotMinutes;
-    if (activityCategories != null) updateData['activityCategories'] = activityCategories;
+    if (reservationSlotMinutes != null)
+      updateData['reservationSlotMinutes'] = reservationSlotMinutes;
+    if (partnerCategory != null)
+      updateData['partnerCategory'] = partnerCategory;
     if (venueLocation != null) updateData['venueLocation'] = venueLocation;
     if (priceRangeMin != null) updateData['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) updateData['priceRangeMax'] = priceRangeMax;
@@ -391,14 +410,16 @@ class AuthService {
     if (u.description != null) m['description'] = u.description;
     if (u.defaultCapacity != null) m['defaultCapacity'] = u.defaultCapacity;
     if (u.operatingHours != null) {
-      m['operatingHours'] = u.operatingHours!.map((k, v) => MapEntry(k, v.toMap()));
+      m['operatingHours'] =
+          u.operatingHours!.map((k, v) => MapEntry(k, v.toMap()));
     }
     if (u.coverPhotoUrl != null) m['coverPhotoUrl'] = u.coverPhotoUrl;
     if (u.profilePhotoUrl != null) m['profilePhotoUrl'] = u.profilePhotoUrl;
     if (u.placePhotoUrls != null) m['placePhotoUrls'] = u.placePhotoUrls;
     if (u.isReservable != null) m['isReservable'] = u.isReservable;
-    if (u.reservationSlotMinutes != null) m['reservationSlotMinutes'] = u.reservationSlotMinutes;
-    if (u.activityCategories != null) m['activityCategories'] = u.activityCategories;
+    if (u.reservationSlotMinutes != null)
+      m['reservationSlotMinutes'] = u.reservationSlotMinutes;
+    if (u.partnerCategory != null) m['partnerCategory'] = u.partnerCategory;
     if (u.venueLocation != null) m['venueLocation'] = u.venueLocation;
     if (u.priceRangeMin != null) m['priceRangeMin'] = u.priceRangeMin;
     if (u.priceRangeMax != null) m['priceRangeMax'] = u.priceRangeMax;

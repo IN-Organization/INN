@@ -36,16 +36,22 @@ class VendorOnboardingScreen extends StatefulWidget {
     required this.onComplete,
   }) : super(key: key);
 
-  /// Returns true if vendor has already completed onboarding (description, capacity, categories, location, price).
+  /// Returns true if vendor has already completed onboarding (description, capacity, category, location, price).
   static bool isComplete(AppUser vendor) {
-    final hasDescription = vendor.description != null && vendor.description!.trim().isNotEmpty;
-    final hasCapacity = vendor.defaultCapacity != null && vendor.defaultCapacity! > 0;
-    final hasCategories = vendor.activityCategories != null &&
-        vendor.activityCategories!.isNotEmpty;
-    final hasLocation = vendor.venueLocation != null &&
-        vendor.venueLocation!.isNotEmpty;
+    final hasDescription =
+        vendor.description != null && vendor.description!.trim().isNotEmpty;
+    final hasCapacity =
+        vendor.defaultCapacity != null && vendor.defaultCapacity! > 0;
+    final hasCategory =
+        vendor.partnerCategory != null && vendor.partnerCategory!.isNotEmpty;
+    final hasLocation =
+        vendor.venueLocation != null && vendor.venueLocation!.isNotEmpty;
     final hasPrice = vendor.priceRangeMin != null;
-    return hasDescription && hasCapacity && hasCategories && hasLocation && hasPrice;
+    return hasDescription &&
+        hasCapacity &&
+        hasCategory &&
+        hasLocation &&
+        hasPrice;
   }
 
   @override
@@ -59,7 +65,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
   final _capacityController = TextEditingController();
   final _priceController = TextEditingController();
 
-  late Set<String> _selectedCategories;
+  String? _selectedPartnerCategory;
   String? _selectedLocation;
   bool _isSaving = false;
 
@@ -68,7 +74,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
     super.initState();
     _descriptionController.text = widget.vendor.description ?? '';
     _capacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
-    _selectedCategories = Set.from(widget.vendor.activityCategories ?? []);
+    _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.venueLocation;
     if (widget.vendor.priceRangeMin != null) {
       _priceController.text = widget.vendor.priceRangeMin.toString();
@@ -85,9 +91,9 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedCategories.isEmpty) {
+    if (_selectedPartnerCategory == null || _selectedPartnerCategory!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one activity category')),
+        const SnackBar(content: Text('Select a partner category')),
       );
       return;
     }
@@ -125,21 +131,23 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
         uid: widget.vendor.uid,
         description: description,
         defaultCapacity: capacity,
-        activityCategories: (List<String>.from(_selectedCategories)..sort()),
+        partnerCategory: _selectedPartnerCategory,
         venueLocation: _selectedLocation,
         priceRangeMin: price,
       );
       final updated = widget.vendor.copyWith(
         description: description,
         defaultCapacity: capacity,
-        activityCategories: (List<String>.from(_selectedCategories)..sort()),
+        partnerCategory: _selectedPartnerCategory,
         venueLocation: _selectedLocation,
         priceRangeMin: price,
       );
       if (mounted) {
         widget.onComplete(updated);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile saved. You can now be discovered by users.')),
+          const SnackBar(
+              content:
+                  Text('Profile saved. You can now be discovered by users.')),
         );
       }
     } catch (e) {
@@ -170,7 +178,8 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
           children: [
             Text(
               'Add details so users can find and filter your venue.',
-              style: TextStyle(fontSize: 15, color: Colors.grey.shade700, height: 1.4),
+              style: TextStyle(
+                  fontSize: 15, color: Colors.grey.shade700, height: 1.4),
             ),
             const SizedBox(height: 28),
             _sectionTitle('Description'),
@@ -216,36 +225,32 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
               keyboardType: TextInputType.number,
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n < 1) return 'Enter a valid capacity (at least 1)';
+                if (n == null || n < 1)
+                  return 'Enter a valid capacity (at least 1)';
                 return null;
               },
             ),
             const SizedBox(height: 28),
-            _sectionTitle('Activity categories'),
+            _sectionTitle('Partner category'),
             const SizedBox(height: 6),
-            Text(
-              'Select all that apply. Users will filter by these.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: kActivityCategories.map((cat) {
-                final selected = _selectedCategories.contains(cat);
-                return FilterChip(
-                  label: Text(cat),
-                  selected: selected,
-                  onSelected: (v) {
-                    setState(() {
-                      if (v) _selectedCategories.add(cat);
-                      else _selectedCategories.remove(cat);
-                    });
-                  },
-                  selectedColor: innGreen.withOpacity(0.3),
-                  checkmarkColor: innGreen,
-                );
-              }).toList(),
+            DropdownButtonFormField<String>(
+              value: _selectedPartnerCategory,
+              decoration: const InputDecoration(
+                labelText: 'Category',
+                border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              hint: const Text('Select category'),
+              isExpanded: true,
+              items: kActivityCategories
+                  .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                  .toList(),
+              onChanged: (v) {
+                setState(() {
+                  _selectedPartnerCategory = v;
+                });
+              },
             ),
             const SizedBox(height: 28),
             _sectionTitle('Location'),
@@ -256,7 +261,8 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _selectedLocation != null && kVenueLocationOptions.contains(_selectedLocation)
+              value: _selectedLocation != null &&
+                      kVenueLocationOptions.contains(_selectedLocation)
                   ? _selectedLocation
                   : null,
               decoration: const InputDecoration(
@@ -269,7 +275,8 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                   .map((loc) => DropdownMenuItem(value: loc, child: Text(loc)))
                   .toList(),
               onChanged: (v) => setState(() => _selectedLocation = v),
-              validator: (v) => (v == null || v.isEmpty) ? 'Select a location' : null,
+              validator: (v) =>
+                  (v == null || v.isEmpty) ? 'Select a location' : null,
             ),
             const SizedBox(height: 28),
             _sectionTitle('Price'),
@@ -304,13 +311,15 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: innGreen,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _isSaving
                     ? const SizedBox(
                         width: 24,
                         height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
                     : const Text('Save and continue'),
               ),
@@ -324,7 +333,10 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
   Widget _sectionTitle(String text) {
     return Text(
       text,
-      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.grey.shade800),
+      style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: Colors.grey.shade800),
     );
   }
 }

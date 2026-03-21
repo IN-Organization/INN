@@ -9,31 +9,44 @@ class AppUser {
   final String userType; // 'admin', 'user', or 'vendor'
   final DateTime createdAt;
   final bool isVerified;
+
   /// Vendor-only: business display name (e.g. "The Cozy Cafe")
   final String? businessName;
   final String? businessAddress;
+
   /// Vendor-only: business description
   final String? description;
+
   /// Vendor-only: default capacity (guests)
   final int? defaultCapacity;
+
   /// Vendor-only: operating hours per day (mon..sun)
   final Map<String, DayHours>? operatingHours;
+
   /// Vendor-only: cover image URL
   final String? coverPhotoUrl;
+
   /// Vendor-only: profile/logo image URL
   final String? profilePhotoUrl;
+
   /// Vendor-only: up to 4 place photos (URLs)
   final List<String>? placePhotoUrls;
+
   /// Vendor-only: whether this venue accepts reservations
   final bool? isReservable;
+
   /// Vendor-only: duration of each reservation slot in minutes (e.g. 30, 60)
   final int? reservationSlotMinutes;
-  /// Vendor-only: activity categories for filtering (e.g. Restaurants, Cafés, Padel)
-  final List<String>? activityCategories;
+
+  /// Vendor-only: partner category (e.g. Restaurant, Café, Padel)
+  final String? partnerCategory;
+
   /// Vendor-only: venue location area (e.g. "5th Settlement", "Zayd")
   final String? venueLocation;
+
   /// Vendor-only: price range min (e.g. starting price)
   final int? priceRangeMin;
+
   /// Vendor-only: price range max (optional)
   final int? priceRangeMax;
 
@@ -56,7 +69,7 @@ class AppUser {
     this.placePhotoUrls,
     this.isReservable,
     this.reservationSlotMinutes,
-    this.activityCategories,
+    this.partnerCategory,
     this.venueLocation,
     this.priceRangeMin,
     this.priceRangeMax,
@@ -79,14 +92,16 @@ class AppUser {
     if (description != null) m['description'] = description;
     if (defaultCapacity != null) m['defaultCapacity'] = defaultCapacity;
     if (operatingHours != null) {
-      m['operatingHours'] = operatingHours!.map((k, v) => MapEntry(k, v.toMap()));
+      m['operatingHours'] =
+          operatingHours!.map((k, v) => MapEntry(k, v.toMap()));
     }
     if (coverPhotoUrl != null) m['coverPhotoUrl'] = coverPhotoUrl;
     if (profilePhotoUrl != null) m['profilePhotoUrl'] = profilePhotoUrl;
     if (placePhotoUrls != null) m['placePhotoUrls'] = placePhotoUrls;
     if (isReservable != null) m['isReservable'] = isReservable;
-    if (reservationSlotMinutes != null) m['reservationSlotMinutes'] = reservationSlotMinutes;
-    if (activityCategories != null) m['activityCategories'] = activityCategories;
+    if (reservationSlotMinutes != null)
+      m['reservationSlotMinutes'] = reservationSlotMinutes;
+    if (partnerCategory != null) m['partnerCategory'] = partnerCategory;
     if (venueLocation != null) m['venueLocation'] = venueLocation;
     if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
@@ -98,29 +113,39 @@ class AppUser {
     Map<String, DayHours>? hours;
     final oh = map['operatingHours'] ?? map['operating_hours'];
     if (oh is Map<String, dynamic>) {
-      hours = oh.map((k, v) => MapEntry(k, DayHours.fromMap(v is Map<String, dynamic> ? v : null)));
+      hours = oh.map((k, v) =>
+          MapEntry(k, DayHours.fromMap(v is Map<String, dynamic> ? v : null)));
     }
     final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
     return AppUser(
       uid: uid,
-      name: (map['name'] ?? map['full_name'] ?? map['fullName']) as String? ?? '',
+      name:
+          (map['name'] ?? map['full_name'] ?? map['fullName']) as String? ?? '',
       username: map['username'] as String? ?? '',
       email: map['email'] as String? ?? '',
       phoneNumber: (map['phoneNumber'] ?? map['phone_number']) as String? ?? '',
       userType: (map['userType'] ?? map['user_type']) as String? ?? 'user',
       createdAt: createdAt,
-      isVerified: map['isVerified'] as bool? ?? map['is_verified'] as bool? ?? false,
+      isVerified:
+          map['isVerified'] as bool? ?? map['is_verified'] as bool? ?? false,
       businessName: (map['businessName'] ?? map['business_name']) as String?,
-      businessAddress: (map['businessAddress'] ?? map['business_address']) as String?,
+      businessAddress:
+          (map['businessAddress'] ?? map['business_address']) as String?,
       description: map['description'] as String?,
-      defaultCapacity: _intFrom(map['defaultCapacity'] ?? map['default_capacity']),
+      defaultCapacity:
+          _intFrom(map['defaultCapacity'] ?? map['default_capacity']),
       operatingHours: hours,
-      coverPhotoUrl: (map['coverPhotoUrl'] ?? map['cover_photo_url']) as String?,
-      profilePhotoUrl: (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
-      placePhotoUrls: _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
-      isReservable: map['isReservable'] as bool? ?? map['is_reservable'] as bool?,
-      reservationSlotMinutes: _intFrom(map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
-      activityCategories: _stringListFrom(map['activityCategories'] ?? map['activity_categories']),
+      coverPhotoUrl:
+          (map['coverPhotoUrl'] ?? map['cover_photo_url']) as String?,
+      profilePhotoUrl:
+          (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
+      placePhotoUrls:
+          _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
+      isReservable:
+          map['isReservable'] as bool? ?? map['is_reservable'] as bool?,
+      reservationSlotMinutes: _intFrom(
+          map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
+      partnerCategory: _parsePartnerCategory(map),
       venueLocation: (map['venueLocation'] ?? map['venue_location']) as String?,
       priceRangeMin: _intFrom(map['priceRangeMin'] ?? map['price_range_min']),
       priceRangeMax: _intFrom(map['priceRangeMax'] ?? map['price_range_max']),
@@ -158,7 +183,7 @@ class AppUser {
     List<String>? placePhotoUrls,
     bool? isReservable,
     int? reservationSlotMinutes,
-    List<String>? activityCategories,
+    String? partnerCategory,
     String? venueLocation,
     int? priceRangeMin,
     int? priceRangeMax,
@@ -181,8 +206,9 @@ class AppUser {
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       placePhotoUrls: placePhotoUrls ?? this.placePhotoUrls,
       isReservable: isReservable ?? this.isReservable,
-      reservationSlotMinutes: reservationSlotMinutes ?? this.reservationSlotMinutes,
-      activityCategories: activityCategories ?? this.activityCategories,
+      reservationSlotMinutes:
+          reservationSlotMinutes ?? this.reservationSlotMinutes,
+      partnerCategory: partnerCategory ?? this.partnerCategory,
       venueLocation: venueLocation ?? this.venueLocation,
       priceRangeMin: priceRangeMin ?? this.priceRangeMin,
       priceRangeMax: priceRangeMax ?? this.priceRangeMax,
@@ -201,9 +227,21 @@ class AppUser {
     return v.map((e) => e.toString()).toList();
   }
 
+  static String? _parsePartnerCategory(Map<String, dynamic> map) {
+    final ac = map['activityCategories'] ?? map['activity_categories'] ?? map['categories'] ?? map['category'];
+    if (ac is List && ac.isNotEmpty) return ac.first.toString();
+    if (ac is String && ac.trim().isNotEmpty) return ac.trim();
+    
+    final pc = map['partnerCategory'] ?? map['partner_category'];
+    if (pc is String && pc.trim().isNotEmpty) return pc.trim();
+    return null;
+  }
+
   /// Display name for vendor: business name if set, otherwise name.
-  String get vendorDisplayName => (businessName != null && businessName!.isNotEmpty) ? businessName! : name;
+  String get vendorDisplayName =>
+      (businessName != null && businessName!.isNotEmpty) ? businessName! : name;
 
   /// Vendor operating hours; returns default week if not set.
-  Map<String, DayHours> get effectiveOperatingHours => operatingHours ?? defaultOperatingHours;
+  Map<String, DayHours> get effectiveOperatingHours =>
+      operatingHours ?? defaultOperatingHours;
 }
