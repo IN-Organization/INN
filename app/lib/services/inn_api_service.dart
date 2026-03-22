@@ -306,4 +306,10 @@ class InnApiService {
         (res['requests'] as List<dynamic>?) ??
         [];
   }
+
+  /// GET /api/banners — list active banners for home screen.
+  Future<List<dynamic>> getBanners() async {
+    final res = await _client.get('/api/banners');
+    return (res['items'] as List<dynamic>?) ?? [];
+  }
 }

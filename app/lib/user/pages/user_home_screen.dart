@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -192,18 +193,21 @@ class _HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<_HomeTab> {
   late Future<List<dynamic>> _curatedPlansFuture;
+  late Future<List<dynamic>> _bannersFuture;
 
   @override
   void initState() {
     super.initState();
     _curatedPlansFuture = InnApiService().getCuratedPlans();
+    _bannersFuture = InnApiService().getBanners();
   }
 
-  Future<void> _refreshCuratedPlans() async {
+  Future<void> _refreshData() async {
     setState(() {
       _curatedPlansFuture = InnApiService().getCuratedPlans();
+      _bannersFuture = InnApiService().getBanners();
     });
-    await _curatedPlansFuture;
+    await Future.wait([_curatedPlansFuture, _bannersFuture]);
   }
 
   String _getNotificationCountText(int count) {
@@ -224,7 +228,7 @@ class _HomeTabState extends State<_HomeTab> {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _refreshCuratedPlans,
+          onRefresh: _refreshData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
@@ -307,68 +311,100 @@ class _HomeTabState extends State<_HomeTab> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // Banners - Horizontal Scroll with Peek Effect
-                SizedBox(
-                  height: 160,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: 2,
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          right: index < 1 ? 12 : 0,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Stack(
-                            children: [
-                              // Banner Image
-                              Container(
-                                width: screenWidth * 0.85,
-                                height: 160,
-                                child: Image.network(
-                                  index == 0
-                                      ? 'https://via.placeholder.com/600x160'
-                                      : 'https://via.placeholder.com/600x160/0099ff',
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      color: index == 0
-                                          ? innGreen.withOpacity(0.1)
-                                          : Colors.blue.withOpacity(0.1),
-                                      child: Center(
-                                        child: Icon(
-                                          Icons.image,
-                                          size: 50,
-                                          color: Colors.grey.shade400,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              // Gradient Overlay
-                              Container(
-                                width: screenWidth * 0.85,
-                                height: 160,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      Colors.black.withOpacity(0.3),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                // Banners - Dynamic from Backend
+                FutureBuilder<List<dynamic>>(
+                  future: _bannersFuture,
+                  builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.waiting &&
+                        !snap.hasData) {
+                      return const Center(
+                        child: SizedBox(
+                          height: 100,
+                          child: CircularProgressIndicator(),
                         ),
                       );
-                    },
-                  ),
+                    }
+                    if (snap.hasError) {
+                      debugPrint('BANNER FETCH ERROR: ${snap.error}');
+                      return Center(
+                        child: Text(
+                          'Error loading banners: ${snap.error}',
+                          style: const TextStyle(color: Colors.red, fontSize: 10),
+                        ),
+                      );
+                    }
+                    final banners = snap.data ?? [];
+                    if (banners.isEmpty) {
+                      debugPrint('BANNER FETCH: Result is empty');
+                      return const SizedBox.shrink();
+                    }
+
+                    return SizedBox(
+                      height: 160,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        itemCount: banners.length,
+                        itemBuilder: (context, index) {
+                          final b = banners[index] as Map<String, dynamic>;
+                          final title = b['title'] as String? ?? '';
+                          final imageUrl =
+                              (b['imageUrl'] ?? b['image_url'] ?? '').toString();
+                          final linkUrl =
+                              (b['linkUrl'] ?? b['link_url'] ?? '').toString();
+
+                          return GestureDetector(
+                            onTap: () async {
+                              if (linkUrl.isNotEmpty) {
+                                final uri = Uri.parse(linkUrl);
+                                try {
+                                  if (await canLaunchUrl(uri)) {
+                                    await launchUrl(uri,
+                                        mode: LaunchMode.externalApplication);
+                                  }
+                                } catch (e) {
+                                  debugPrint('Failed to launch banner link: $e');
+                                }
+                              }
+                            },
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: index < banners.length - 1 ? 12 : 0,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Stack(
+                                  children: [
+                                    // Banner Image
+                                    Container(
+                                      width: screenWidth * 0.85,
+                                      height: 160,
+                                      child: _PlanImage(imageUrl: imageUrl),
+                                    ),
+                                    // Gradient Overlay (Subtle depth)
+                                    Container(
+                                      width: screenWidth * 0.85,
+                                      height: 160,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.transparent,
+                                            Colors.black.withOpacity(0.2),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 24),
                 // IN Plans Section
@@ -377,16 +413,6 @@ class _HomeTabState extends State<_HomeTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // IN Plans Title
-                      Text(
-                        'IN Plans',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).textTheme.bodyLarge?.color,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       // Filter Chips
                       SizedBox(
                         height: 44,
@@ -528,7 +554,7 @@ class _HomeTabState extends State<_HomeTab> {
                                 curatedLocation: location,
                                 curatedPrice: price,
                                 curatedCapacity: capacity,
-                                onReturnFromDetail: _refreshCuratedPlans,
+                                onReturnFromDetail: _refreshData,
                               ),
                             ),
                           );
@@ -1124,7 +1150,7 @@ class _PlanCardState extends State<_PlanCard>
                               child: Row(
                                 children: [
                                   Text(
-                                    'by ${widget.hostUsername!}',
+                                    widget.hostUsername!,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: isDark
@@ -1135,10 +1161,10 @@ class _PlanCardState extends State<_PlanCard>
                                   ),
                                   if (widget.isInOfficial) ...[
                                     const SizedBox(width: 4),
-                                    Icon(
+                                    const Icon(
                                       Icons.verified,
                                       size: 16,
-                                      color: innGreen,
+                                      color: Colors.blue,
                                     ),
                                   ],
                                 ],
