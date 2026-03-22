@@ -6,22 +6,33 @@ class FriendService {
   final InnApiService _api = InnApiService();
 
   Future<List<AppUser>> searchUsers(String query, String currentUid) async {
-    if (query.trim().isEmpty) return [];
     try {
       final items = await _api.searchUsers(query.trim());
-      return items
-          .map((e) {
-            final map = Map<String, dynamic>.from(e as Map);
-            final uid = map['uid'] as String? ?? map['id'] as String? ?? '';
-            if (uid == currentUid) return null;
-            if ((map['userType'] ?? map['user_type']) != 'user') return null;
-            return AppUser.fromMap(map, uid);
-          })
-          .whereType<AppUser>()
-          .toList();
-    } catch (_) {
+      return _mapToUsers(items, currentUid);
+    } catch (e) {
       return [];
     }
+  }
+
+  /// Fetches all regular users for the Discover browse list.
+  /// Throws on error so callers can surface it in the UI.
+  Future<List<AppUser>> getAllUsers(String currentUid) async {
+    final items = await _api.getAllUsers();
+    return _mapToUsers(items, currentUid);
+  }
+
+  List<AppUser> _mapToUsers(List<dynamic> items, String currentUid) {
+    return items
+        .map((e) {
+          final map = Map<String, dynamic>.from(e as Map);
+          final uid = map['uid'] as String? ?? map['id'] as String? ?? '';
+          if (uid.isEmpty || uid == currentUid) return null;
+          final type = (map['userType'] ?? map['user_type'])?.toString();
+          if (type != null && type != 'user') return null;
+          return AppUser.fromMap(map, uid);
+        })
+        .whereType<AppUser>()
+        .toList();
   }
 
   Future<void> sendFriendRequest({

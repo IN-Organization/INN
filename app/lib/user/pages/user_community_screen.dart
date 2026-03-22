@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/inn_api_service.dart';
 
 class UserCommunityScreen extends StatefulWidget {
   final AppUser user;
@@ -13,515 +15,683 @@ class UserCommunityScreen extends StatefulWidget {
   State<UserCommunityScreen> createState() => _UserCommunityScreenState();
 }
 
-class _UserCommunityScreenState extends State<UserCommunityScreen> {
-  int _selectedTab = 0; // 0: My Friends, 1: Discover
-  final TextEditingController _searchController = TextEditingController();
+class _UserCommunityScreenState extends State<UserCommunityScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   final FriendService _friendService = FriendService();
+  final InnApiService _api = InnApiService();
 
+  // ── My Friends ──────────────────────────────────────────────────────────
+  List<AppUser> _friends = [];
+  bool _loadingFriends = true;
+
+  // ── Requests ─────────────────────────────────────────────────────────────
+  List<Map<String, dynamic>> _receivedRequests = [];
+  bool _loadingRequests = true;
+
+  // Track which requests are being acted on
+  final Set<String> _actingOnRequest = {};
+
+  // ── Discover / Search ────────────────────────────────────────────────────
+  final TextEditingController _searchController = TextEditingController();
   List<AppUser> _searchResults = [];
   bool _isSearching = false;
   Timer? _searchDebounce;
 
-  // Mock Data
-  late List<AppUser> _mockFriends;
-  final List<AppUser> _mockDiscover = [
-    AppUser(
-        uid: 'm6',
-        name: 'Emily Watson',
-        username: 'emily_w',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm7',
-        name: 'Omar Khalid',
-        username: 'omar_k',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm8',
-        name: 'Sophia Chen',
-        username: 'sophia_c',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm9',
-        name: 'Karim Ali',
-        username: 'karim_a',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-    AppUser(
-        uid: 'm10',
-        name: 'Jessica Lee',
-        username: 'jessica_l',
-        email: '',
-        phoneNumber: '',
-        userType: 'user',
-        createdAt: DateTime.now()),
-  ];
+  // All users fetched on init for the default Discover list
+  List<AppUser> _allUsers = [];
+  bool _loadingAllUsers = true;
+  String? _allUsersError;
+
+  // Set of user IDs to whom we already sent a request (for button state)
+  final Set<String> _sentToUids = {};
+  // Set of user IDs that are already friends (pre-loaded so Discover shows right state)
+  final Set<String> _friendUids = {};
 
   @override
   void initState() {
     super.initState();
-    _mockFriends = [
-      AppUser(
-          uid: 'm1',
-          name: 'Ahmed Hassan',
-          username: 'ahmed_h',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm2',
-          name: 'Sarah Miller',
-          username: 'sarahm',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm3',
-          name: 'John Doe',
-          username: 'johndoe',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm4',
-          name: 'Laila Ibrahim',
-          username: 'laila_i',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-      AppUser(
-          uid: 'm5',
-          name: 'Mike Ross',
-          username: 'mike_r',
-          email: '',
-          phoneNumber: '',
-          userType: 'user',
-          createdAt: DateTime.now()),
-    ];
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() => setState(() {}));
+    _loadAll();
+    _loadAllUsers();
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _searchController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
   }
 
+  // ── Data loading ─────────────────────────────────────────────────────────
+
+  Future<void> _loadAll() async {
+    await Future.wait([
+      _loadFriends(),
+      _loadRequests(),
+      _loadSentRequests(),
+    ]);
+  }
+
+  Future<void> _loadFriends() async {
+    if (mounted) setState(() => _loadingFriends = true);
+    try {
+      final uids = await _friendService.getFriends();
+      _friendUids
+        ..clear()
+        ..addAll(uids);
+      final list = <AppUser>[];
+      for (final uid in uids) {
+        final u = await _friendService.getUserByUid(uid);
+        if (u != null) list.add(u);
+      }
+      if (mounted) setState(() => _friends = list);
+    } catch (_) {}
+    if (mounted) setState(() => _loadingFriends = false);
+  }
+
+  Future<void> _loadRequests() async {
+    if (mounted) setState(() => _loadingRequests = true);
+    try {
+      final items = await _api.getReceivedRequests();
+      if (mounted) {
+        setState(() => _receivedRequests =
+            items.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loadingRequests = false);
+  }
+
+  Future<void> _loadSentRequests() async {
+    try {
+      final items = await _api.getSentRequests();
+      final uids = <String>{};
+      for (final item in items) {
+        final m = Map<String, dynamic>.from(item as Map);
+        final uid = (m['toUserId'] ?? m['to_user_id'] ?? m['recipientId'])
+            ?.toString();
+        if (uid != null && uid.isNotEmpty) uids.add(uid);
+      }
+      if (mounted) setState(() => _sentToUids.addAll(uids));
+    } catch (_) {}
+  }
+
+  Future<void> _loadAllUsers() async {
+    if (mounted) setState(() { _loadingAllUsers = true; _allUsersError = null; });
+    try {
+      final results = await _friendService.getAllUsers(widget.user.uid);
+      if (mounted) setState(() => _allUsers = results);
+    } catch (e) {
+      if (mounted) setState(() => _allUsersError = e.toString());
+    }
+    if (mounted) setState(() => _loadingAllUsers = false);
+  }
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+
+  Future<void> _sendRequest(AppUser person) async {
+    HapticFeedback.lightImpact();
+    setState(() => _sentToUids.add(person.uid));
+    try {
+      await _friendService.sendFriendRequest(
+          fromUid: widget.user.uid, toUid: person.uid);
+      if (mounted) {
+        _showSnack('Friend request sent to @${person.username}');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sentToUids.remove(person.uid));
+        _showSnack('Could not send request: $e', isError: true);
+      }
+    }
+  }
+
+  Future<void> _acceptRequest(Map<String, dynamic> req) async {
+    final id = (req['id'] ?? req['requestId'])?.toString();
+    if (id == null) return;
+    HapticFeedback.lightImpact();
+    setState(() => _actingOnRequest.add(id));
+    try {
+      await _friendService.acceptFriendRequest(id);
+      if (mounted) {
+        setState(() {
+          _receivedRequests.removeWhere(
+              (r) => (r['id'] ?? r['requestId'])?.toString() == id);
+          _actingOnRequest.remove(id);
+        });
+        _showSnack('Friend request accepted!');
+        await _loadFriends();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _actingOnRequest.remove(id));
+        _showSnack('Could not accept request: $e', isError: true);
+      }
+    }
+  }
+
+  Future<void> _declineRequest(Map<String, dynamic> req) async {
+    final id = (req['id'] ?? req['requestId'])?.toString();
+    if (id == null) return;
+    HapticFeedback.lightImpact();
+    setState(() => _actingOnRequest.add(id));
+    try {
+      await _friendService.cancelFriendRequest(id);
+      if (mounted) {
+        setState(() {
+          _receivedRequests.removeWhere(
+              (r) => (r['id'] ?? r['requestId'])?.toString() == id);
+          _actingOnRequest.remove(id);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _actingOnRequest.remove(id));
+        _showSnack('Could not decline request: $e', isError: true);
+      }
+    }
+  }
+
+  Future<void> _removeFriend(AppUser friend) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Friend'),
+        content: Text('Remove ${friend.name} from your friends?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Remove',
+                  style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _friendService.removeFriend(widget.user.uid, friend.uid);
+      if (mounted) {
+        setState(() {
+          _friends.removeWhere((f) => f.uid == friend.uid);
+          _friendUids.remove(friend.uid);
+        });
+      }
+    } catch (e) {
+      if (mounted) _showSnack('Could not remove friend: $e', isError: true);
+    }
+  }
+
+  void _showSnack(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: isError ? Colors.red : innGreen,
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  // ── Search ────────────────────────────────────────────────────────────────
+
   void _onSearchChanged(String query) {
     if (_searchDebounce?.isActive ?? false) _searchDebounce!.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
-      if (query.isEmpty) {
-        setState(() {
+    _searchDebounce = Timer(const Duration(milliseconds: 450), () async {
+      if (query.trim().isEmpty) {
+        if (mounted) setState(() {
           _searchResults = [];
           _isSearching = false;
         });
         return;
       }
-      setState(() => _isSearching = true);
-      final results = await _friendService.searchUsers(query, widget.user.uid);
-
-      // Merge with mock discovery results if they match the query
-      final filteredMocks = _mockDiscover
-          .where((u) =>
-              u.username.toLowerCase().contains(query.toLowerCase()) ||
-              u.name.toLowerCase().contains(query.toLowerCase()))
-          .toList();
-
-      setState(() {
-        _searchResults = [...filteredMocks, ...results];
-        _isSearching = false;
-      });
+      if (mounted) setState(() => _isSearching = true);
+      try {
+        final results =
+            await _friendService.searchUsers(query.trim(), widget.user.uid);
+        if (mounted) setState(() {
+          _searchResults = results;
+          _isSearching = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _isSearching = false);
+      }
     });
   }
 
+  // ── Build ─────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final pendingCount = _receivedRequests.length;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            setState(() {});
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height - 100,
-              child: const Center(
-                child: Text(
-                  'Coming Soon',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
+        child: Column(
+          children: [
+            // ── Header ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              child: Row(
+                children: [
+                  Text(
+                    'Community',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                      letterSpacing: -0.5,
+                    ),
                   ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: _loadAll,
+                    icon: const Icon(Icons.refresh_rounded),
+                    color: innGreen,
+                    iconSize: 22,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Tab bar ──
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E1E1E)
+                      : Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(23),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: innGreen,
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorPadding: const EdgeInsets.all(3),
+                  labelColor: Colors.white,
+                  unselectedLabelColor:
+                      isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  labelStyle: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w500),
+                  dividerColor: Colors.transparent,
+                  tabs: [
+                    const Tab(text: 'Friends'),
+                    const Tab(text: 'Discover'),
+                    Tab(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Text('Requests'),
+                          if (pendingCount > 0)
+                            Positioned(
+                              top: -6,
+                              right: -16,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Colors.red,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$pendingCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
+            const SizedBox(height: 12),
 
-  Widget _buildHeader(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: Row(
-        children: [
-          Text(
-            'Community',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : Colors.black87,
-              letterSpacing: -0.5,
+            // ── Tab content ──
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _FriendsTab(
+                    friends: _friends,
+                    loading: _loadingFriends,
+                    isDark: isDark,
+                    textColor: textColor,
+                    onRemove: _removeFriend,
+                    onDiscover: () => _tabController.animateTo(1),
+                    onRefresh: _loadFriends,
+                  ),
+                  _DiscoverTab(
+                    currentUser: widget.user,
+                    searchController: _searchController,
+                    searchResults: _searchResults,
+                    allUsers: _allUsers,
+                    loadingAllUsers: _loadingAllUsers,
+                    allUsersError: _allUsersError,
+                    isSearching: _isSearching,
+                    sentToUids: _sentToUids,
+                    friendUids: _friendUids,
+                    isDark: isDark,
+                    textColor: textColor,
+                    onSearchChanged: _onSearchChanged,
+                    onSendRequest: _sendRequest,
+                    onRetryAllUsers: _loadAllUsers,
+                  ),
+                  _RequestsTab(
+                    requests: _receivedRequests,
+                    loading: _loadingRequests,
+                    actingOn: _actingOnRequest,
+                    isDark: isDark,
+                    textColor: textColor,
+                    onAccept: _acceptRequest,
+                    onDecline: _declineRequest,
+                    friendService: _friendService,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: innGreen.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child:
-                const Icon(Icons.people_alt_rounded, color: innGreen, size: 24),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabToggle(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: Container(
-        height: 50,
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.black.withOpacity(0.04),
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _buildTabItem(0, 'My Friends', isDark)),
-            Expanded(child: _buildTabItem(1, 'Discover', isDark)),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildTabItem(int index, String label, bool isDark) {
-    final bool isSelected = _selectedTab == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedTab = index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? Colors.white : Colors.white)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(21),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  )
-                ]
-              : [],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected
-                ? Colors.black
-                : (isDark ? Colors.grey : Colors.grey.shade600),
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 15,
+// ── Friends Tab ───────────────────────────────────────────────────────────
+
+class _FriendsTab extends StatelessWidget {
+  final List<AppUser> friends;
+  final bool loading;
+  final bool isDark;
+  final Color textColor;
+  final void Function(AppUser) onRemove;
+  final VoidCallback onDiscover;
+  final Future<void> Function() onRefresh;
+
+  const _FriendsTab({
+    required this.friends,
+    required this.loading,
+    required this.isDark,
+    required this.textColor,
+    required this.onRemove,
+    required this.onDiscover,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Center(child: CircularProgressIndicator(color: innGreen));
+    }
+    if (friends.isEmpty) {
+      return _empty(context);
+    }
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: innGreen,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        itemCount: friends.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, i) => _UserTile(
+          user: friends[i],
+          isDark: isDark,
+          textColor: textColor,
+          trailing: IconButton(
+            icon: Icon(Icons.person_remove_outlined,
+                color: Colors.grey.shade400, size: 20),
+            onPressed: () => onRemove(friends[i]),
+            tooltip: 'Remove friend',
           ),
         ),
       ),
     );
   }
 
-  Widget _buildMyFriends(bool isDark) {
-    return StreamBuilder<List<String>>(
-      stream: _friendService.getFriendsStream(widget.user.uid),
-      builder: (context, snapshot) {
-        final friendUids = snapshot.data ?? [];
-
-        // Show mock friends if real list is empty and we haven't removed them
-        if (friendUids.isEmpty && _mockFriends.isEmpty) {
-          return _buildEmptyState(
-            'No friends yet',
-            'Find people you know in the Discover tab!',
-            Icons.person_add_disabled_rounded,
-            isDark,
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          itemCount: _mockFriends.length + friendUids.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            if (index < _mockFriends.length) {
-              final friend = _mockFriends[index];
-              return _buildUserTile(
-                friend,
-                isDark,
-                trailing: IconButton(
-                  icon: Icon(Icons.close_rounded,
-                      color: Colors.grey.shade400, size: 20),
-                  onPressed: () =>
-                      _showRemoveFriendDialog(friend, isMock: true),
-                ),
-              );
-            } else {
-              final realIndex = index - _mockFriends.length;
-              return FutureBuilder<AppUser?>(
-                future: _friendService.getUserByUid(friendUids[realIndex]),
-                builder: (context, userSnap) {
-                  if (!userSnap.hasData) return const SizedBox.shrink();
-                  final friend = userSnap.data!;
-                  return _buildUserTile(
-                    friend,
-                    isDark,
-                    trailing: IconButton(
-                      icon: Icon(Icons.close_rounded,
-                          color: Colors.grey.shade400, size: 20),
-                      onPressed: () =>
-                          _showRemoveFriendDialog(friend, isMock: false),
-                    ),
-                  );
-                },
-              );
-            }
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildDiscover(bool isDark) {
-    return Column(
-      children: [
-        SizedBox(height: 20), // Add top space above search bar
-        _buildSearchBar(isDark),
-        Expanded(
-          child: _isSearching
-              ? const Center(child: CircularProgressIndicator(color: innGreen))
-              : (_searchResults.isEmpty && _searchController.text.isEmpty)
-                  ? ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 8),
-                      itemCount: _mockDiscover.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final person = _mockDiscover[index];
-                        return _buildUserTile(
-                          person,
-                          isDark,
-                          trailing: _buildAddFriendButton(person, isMock: true),
-                        );
-                      },
-                    )
-                  : (_searchResults.isEmpty)
-                      ? _buildEmptyState(
-                          'No results found',
-                          'Search for your friends by their username.',
-                          Icons.search_rounded,
-                          isDark,
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 8),
-                          itemCount: _searchResults.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final person = _searchResults[index];
-                            return _buildUserTile(
-                              person,
-                              isDark,
-                              trailing: _buildAddFriendButton(person),
-                            );
-                          },
-                        ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSearchBar(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: 24, vertical: 6), // Slightly less vertical padding
-      child: Container(
-        height: 20, // Set search bar height to 20px
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F2F6), // Set color to #F1F2F6
-          borderRadius: BorderRadius.circular(27),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            )
-          ],
-        ),
-        child: TextField(
-          controller: _searchController,
-          onChanged: _onSearchChanged,
-          decoration: InputDecoration(
-            hintText: 'Search username...',
-            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 16),
-            prefixIcon: Icon(Icons.search_rounded, color: Colors.grey.shade400),
-            border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
-                vertical: 4), // Reduce content padding
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUserTile(AppUser person, bool isDark, {Widget? trailing}) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          )
-        ],
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundImage: person.profilePhotoUrl != null &&
-                    person.profilePhotoUrl!.isNotEmpty
-                ? NetworkImage(person.profilePhotoUrl!)
-                : null,
-            backgroundColor: innGreen.withOpacity(0.1),
-            child: (person.profilePhotoUrl == null ||
-                    person.profilePhotoUrl!.isEmpty)
-                ? Text(
-                    person.name.isNotEmpty ? person.name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                        color: innGreen, fontWeight: FontWeight.bold),
-                  )
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  person.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                Text(
-                  '@${person.username}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) trailing,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAddFriendButton(AppUser person, {bool isMock = false}) {
-    return FutureBuilder<bool>(
-      future: isMock
-          ? Future.value(false)
-          : _friendService.areFriends(widget.user.uid, person.uid),
-      builder: (context, snapshot) {
-        if (snapshot.data == true) {
-          return const Icon(Icons.check_circle_rounded,
-              color: innGreen, size: 28);
-        }
-        return ElevatedButton(
-          onPressed: () => _sendRequest(person, isMock: isMock),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: innGreen,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: const Text('Add',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        );
-      },
-    );
-  }
-
-  Widget _buildEmptyState(
-      String title, String subtitle, IconData icon, bool isDark) {
+  Widget _empty(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 60, color: Colors.grey.shade300),
-            const SizedBox(height: 16),
+            Icon(Icons.people_outline_rounded,
+                size: 64, color: Colors.grey.shade300),
+            const SizedBox(height: 20),
             Text(
-              title,
+              'No friends yet',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                color: textColor,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade500,
+              'Add friends to invite them to your plans.',
+              style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: onDiscover,
+              icon: const Icon(Icons.search_rounded, size: 18),
+              label: const Text('Find Friends'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: innGreen,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20)),
+                elevation: 0,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Discover Tab ──────────────────────────────────────────────────────────
+
+class _DiscoverTab extends StatelessWidget {
+  final AppUser currentUser;
+  final TextEditingController searchController;
+  final List<AppUser> searchResults;
+  final List<AppUser> allUsers;
+  final bool loadingAllUsers;
+  final String? allUsersError;
+  final bool isSearching;
+  final Set<String> sentToUids;
+  final Set<String> friendUids;
+  final bool isDark;
+  final Color textColor;
+  final void Function(String) onSearchChanged;
+  final void Function(AppUser) onSendRequest;
+  final VoidCallback onRetryAllUsers;
+
+  const _DiscoverTab({
+    required this.currentUser,
+    required this.searchController,
+    required this.searchResults,
+    required this.allUsers,
+    required this.loadingAllUsers,
+    required this.allUsersError,
+    required this.isSearching,
+    required this.sentToUids,
+    required this.friendUids,
+    required this.isDark,
+    required this.textColor,
+    required this.onSearchChanged,
+    required this.onSendRequest,
+    required this.onRetryAllUsers,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isQueryEmpty = searchController.text.trim().isEmpty;
+
+    // Decide which list to show
+    Widget body;
+    if (isSearching) {
+      body = const Center(child: CircularProgressIndicator(color: innGreen));
+    } else if (!isQueryEmpty) {
+      // Active search
+      body = searchResults.isEmpty
+          ? _noResults(context)
+          : _userList(searchResults);
+    } else if (loadingAllUsers) {
+      body = const Center(child: CircularProgressIndicator(color: innGreen));
+    } else if (allUsersError != null) {
+      body = _errorState(context, allUsersError!);
+    } else if (allUsers.isEmpty) {
+      body = _hint(context);
+    } else {
+      body = _userList(allUsers);
+    }
+
+    return Column(
+      children: [
+        // Search bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F2F6),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: TextField(
+              controller: searchController,
+              onChanged: onSearchChanged,
+              style: TextStyle(fontSize: 15, color: textColor),
+              decoration: InputDecoration(
+                hintText: 'Search by username...',
+                hintStyle: TextStyle(
+                    color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                    fontSize: 15),
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                    size: 20),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+        ),
+        // Results
+        Expanded(child: body),
+      ],
+    );
+  }
+
+  Widget _userList(List<AppUser> users) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: users.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final person = users[i];
+        return _UserTile(
+          user: person,
+          isDark: isDark,
+          textColor: textColor,
+          trailing: _actionButton(person),
+        );
+      },
+    );
+  }
+
+  Widget _actionButton(AppUser person) {
+    if (friendUids.contains(person.uid)) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.check_circle_rounded, color: innGreen, size: 20),
+        const SizedBox(width: 4),
+        const Text('Friends',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: innGreen)),
+      ]);
+    }
+    if (sentToUids.contains(person.uid)) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade200,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text('Pending',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade500)),
+      );
+    }
+    return ElevatedButton(
+      onPressed: () => onSendRequest(person),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: innGreen,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      child: const Text('Add',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+    );
+  }
+
+  Widget _hint(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.person_search_rounded,
+                size: 56, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text(
+              'Find people you know',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Search by username to find and add friends.',
+              style:
+                  TextStyle(fontSize: 13, color: Colors.grey.shade500),
               textAlign: TextAlign.center,
             ),
           ],
@@ -530,56 +700,318 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     );
   }
 
-  Future<void> _sendRequest(AppUser person, {bool isMock = false}) async {
-    try {
-      if (!isMock) {
-        await _friendService.sendFriendRequest(
-          fromUid: widget.user.uid,
-          toUid: person.uid,
-        );
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Friend request sent to ${person.username}!'),
-            backgroundColor: innGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send request: $e')),
-        );
-      }
-    }
+  Widget _noResults(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded,
+                size: 56, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text('No users found',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor)),
+            const SizedBox(height: 6),
+            Text('Try a different username.',
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+          ],
+        ),
+      ),
+    );
   }
 
-  void _showRemoveFriendDialog(AppUser friend, {required bool isMock}) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Friend'),
-        content: Text('Are you sure you want to remove ${friend.name}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+  Widget _errorState(BuildContext context, String error) {
+    // Pull out just the status code if present so the message is readable
+    final isApiError = error.contains('ApiException');
+    final is404 = error.contains('404');
+    final label = is404
+        ? 'Endpoint not found (404)'
+        : isApiError
+            ? 'Could not load users'
+            : 'Could not load users';
+    final detail = is404
+        ? 'The backend needs to expose\nGET /api/users?userType=user'
+        : error.length > 120
+            ? '${error.substring(0, 120)}…'
+            : error;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.wifi_off_rounded,
+                  color: Colors.red, size: 26),
+            ),
+            const SizedBox(height: 16),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor)),
+            const SizedBox(height: 8),
+            Text(detail,
+                style:
+                    TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: onRetryAllUsers,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: innGreen,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Requests Tab ──────────────────────────────────────────────────────────
+
+class _RequestsTab extends StatelessWidget {
+  final List<Map<String, dynamic>> requests;
+  final bool loading;
+  final Set<String> actingOn;
+  final bool isDark;
+  final Color textColor;
+  final void Function(Map<String, dynamic>) onAccept;
+  final void Function(Map<String, dynamic>) onDecline;
+  final FriendService friendService;
+
+  const _RequestsTab({
+    required this.requests,
+    required this.loading,
+    required this.actingOn,
+    required this.isDark,
+    required this.textColor,
+    required this.onAccept,
+    required this.onDecline,
+    required this.friendService,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Center(child: CircularProgressIndicator(color: innGreen));
+    }
+    if (requests.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.mark_email_read_outlined,
+                  size: 56, color: Colors.grey.shade300),
+              const SizedBox(height: 16),
+              Text('No pending requests',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textColor)),
+              const SizedBox(height: 6),
+              Text('Friend requests you receive will show up here.',
+                  style: TextStyle(
+                      fontSize: 13, color: Colors.grey.shade500),
+                  textAlign: TextAlign.center),
+            ],
           ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              if (isMock) {
-                setState(() {
-                  _mockFriends.removeWhere((f) => f.uid == friend.uid);
-                });
-              } else {
-                await _friendService.removeFriend(widget.user.uid, friend.uid);
-              }
-            },
-            child: const Text('Remove', style: TextStyle(color: Colors.red)),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      itemCount: requests.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final req = requests[i];
+        final reqId = (req['id'] ?? req['requestId'])?.toString() ?? '';
+        final senderUid = (req['fromUserId'] ??
+                req['from_user_id'] ??
+                req['senderId'] ??
+                req['sender_id'])
+            ?.toString() ??
+            '';
+        final isActing = actingOn.contains(reqId);
+
+        return FutureBuilder<AppUser?>(
+          future: friendService.getUserByUid(senderUid),
+          builder: (context, snap) {
+            final sender = snap.data;
+            return _UserTile(
+              user: sender ??
+                  AppUser(
+                    uid: senderUid,
+                    name: 'Unknown User',
+                    username: senderUid.isNotEmpty
+                        ? senderUid.substring(0, senderUid.length.clamp(0, 8))
+                        : '?',
+                    email: '',
+                    phoneNumber: '',
+                    userType: 'user',
+                    createdAt: DateTime.now(),
+                  ),
+              isDark: isDark,
+              textColor: textColor,
+              trailing: isActing
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: innGreen))
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Accept
+                        GestureDetector(
+                          onTap: () => onAccept(req),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: innGreen,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text('Accept',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        // Decline
+                        GestureDetector(
+                          onTap: () => onDecline(req),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF2A2A2A)
+                                  : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text('Decline',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.grey.shade400
+                                        : Colors.grey.shade600)),
+                          ),
+                        ),
+                      ],
+                    ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// ── Shared user tile ──────────────────────────────────────────────────────
+
+class _UserTile extends StatelessWidget {
+  final AppUser user;
+  final bool isDark;
+  final Color textColor;
+  final Widget? trailing;
+
+  const _UserTile({
+    required this.user,
+    required this.isDark,
+    required this.textColor,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Avatar
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: innGreen.withOpacity(0.12),
+            backgroundImage: (user.profilePhotoUrl != null &&
+                    user.profilePhotoUrl!.isNotEmpty)
+                ? NetworkImage(user.profilePhotoUrl!)
+                : null,
+            child: (user.profilePhotoUrl == null ||
+                    user.profilePhotoUrl!.isEmpty)
+                ? Text(
+                    user.name.isNotEmpty
+                        ? user.name[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                        color: innGreen, fontWeight: FontWeight.bold),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 12),
+          // Name & username
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.name,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '@${user.username}',
+                  style: TextStyle(
+                      fontSize: 12, color: Colors.grey.shade500),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
         ],
       ),
     );
