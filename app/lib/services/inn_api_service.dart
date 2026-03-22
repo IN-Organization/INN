@@ -50,6 +50,16 @@ class InnApiService {
         .get('/api/users/email-available?email=${Uri.encodeComponent(email)}');
   }
 
+  /// GET /api/users?userType=user — list all regular users (for Discover tab).
+  /// Backend should exclude the calling user and return paginated or full list.
+  Future<List<dynamic>> getAllUsers() async {
+    final res = await _client.get('/api/users?userType=user');
+    return (res['items'] as List<dynamic>?) ??
+        (res['users'] as List<dynamic>?) ??
+        (res['data'] as List<dynamic>?) ??
+        [];
+  }
+
   // ─── Plans ──────────────────────────────────────────────────────────────
 
   /// POST /api/plans — create hosted plan. Returns { "id": "..." }.
