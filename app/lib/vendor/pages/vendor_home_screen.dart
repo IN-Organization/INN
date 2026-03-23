@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/operating_hours.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_schedule_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
@@ -336,7 +337,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                 // Weekly Calendar with Time Slots
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: const _CalendarWithTimeSlots(),
+                  child: _CalendarWithTimeSlots(vendor: widget.vendor),
                 ),
               ] else ...[
                 // Today's Bookings
@@ -631,127 +632,54 @@ class _ActivityCard extends StatelessWidget {
 
 // Calendar with Time Slots Widget
 class _CalendarWithTimeSlots extends StatefulWidget {
-  const _CalendarWithTimeSlots();
+  final AppUser vendor;
+
+  const _CalendarWithTimeSlots({required this.vendor});
 
   @override
   State<_CalendarWithTimeSlots> createState() => _CalendarWithTimeSlotsState();
 }
 
 class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
+  final PlanService _planService = PlanService();
   int _selectedDayIndex = 0;
   bool _isSlotsExpanded = true;
+  bool _loadingBookings = true;
+  String? _bookingsError;
+  List<Map<String, dynamic>> _vendorBookings = [];
 
-  // Time slots for the day
-  final List<String> _timeSlots = [
-    '9:00 AM',
-    '10:00 AM',
-    '11:00 AM',
-    '12:00 PM',
-    '1:00 PM',
-    '2:00 PM',
-    '3:00 PM',
-    '4:00 PM',
-    '5:00 PM',
-    '6:00 PM',
-    '7:00 PM',
-    '8:00 PM',
-    '9:00 PM',
-    '10:00 PM',
-    '11:00 PM',
-    '12:00 AM',
-    '1:00 AM',
-    '2:00 AM',
-    '3:00 AM',
-    '4:00 AM',
-    '5:00 AM',
-    '6:00 AM',
-    '7:00 AM',
-    '8:00 AM',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadBookings();
+  }
 
-  // Mock booking data: Map<dayIndex, Map<timeSlot, bookingType>>
-  final Map<int, Map<String, String>> _bookings = {
-    0: {
-      // Today
-      '8:00 AM': 'IN',
-      '9:00 AM': 'IN',
-      '12:00 PM': 'IN',
-      '2:00 PM': 'External',
-      '5:00 PM': 'IN',
-      '7:00 PM': 'External',
-      '9:00 PM': 'IN',
-      '11:00 PM': 'External',
-      '1:00 AM': 'IN',
-      '3:00 AM': 'External',
-      '6:00 AM': 'IN',
-    },
-    1: {
-      // Tomorrow
-      '7:00 AM': 'IN',
-      '10:00 AM': 'External',
-      '1:00 PM': 'IN',
-      '3:00 PM': 'IN',
-      '6:00 PM': 'External',
-      '8:00 PM': 'IN',
-      '10:00 PM': 'IN',
-      '12:00 AM': 'External',
-      '2:00 AM': 'IN',
-      '5:00 AM': 'External',
-    },
-    2: {
-      '9:00 AM': 'IN',
-      '11:00 AM': 'External',
-      '1:00 PM': 'IN',
-      '4:00 PM': 'IN',
-      '7:00 PM': 'IN',
-      '10:00 PM': 'External',
-      '1:00 AM': 'IN',
-      '4:00 AM': 'External',
-    },
-    3: {
-      '8:00 AM': 'External',
-      '10:00 AM': 'IN',
-      '12:00 PM': 'External',
-      '3:00 PM': 'IN',
-      '5:00 PM': 'IN',
-      '8:00 PM': 'External',
-      '11:00 PM': 'IN',
-      '2:00 AM': 'External',
-      '5:00 AM': 'IN',
-    },
-    4: {
-      '7:00 AM': 'IN',
-      '9:00 AM': 'External',
-      '2:00 PM': 'IN',
-      '4:00 PM': 'IN',
-      '6:00 PM': 'IN',
-      '9:00 PM': 'External',
-      '12:00 AM': 'IN',
-      '3:00 AM': 'IN',
-      '6:00 AM': 'External',
-    },
-    5: {
-      '8:00 AM': 'External',
-      '11:00 AM': 'IN',
-      '1:00 PM': 'External',
-      '3:00 PM': 'IN',
-      '7:00 PM': 'External',
-      '10:00 PM': 'IN',
-      '1:00 AM': 'External',
-      '4:00 AM': 'IN',
-    },
-    6: {
-      '9:00 AM': 'IN',
-      '10:00 AM': 'IN',
-      '12:00 PM': 'IN',
-      '3:00 PM': 'External',
-      '5:00 PM': 'External',
-      '8:00 PM': 'IN',
-      '11:00 PM': 'IN',
-      '2:00 AM': 'External',
-      '5:00 AM': 'IN',
-    },
-  };
+  Future<void> _loadBookings() async {
+    if (mounted) {
+      setState(() {
+        _loadingBookings = true;
+        _bookingsError = null;
+      });
+    }
+    try {
+      final raw = await _planService.getVendorBookings();
+      final items = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _vendorBookings = items;
+        _loadingBookings = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _bookingsError = 'Could not load reserved slots.';
+        _loadingBookings = false;
+      });
+    }
+  }
 
   List<DateTime> _getWeekDays() {
     final today = DateTime.now();
@@ -766,6 +694,77 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       return 'Today';
     }
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.weekday % 7];
+  }
+
+  DateTime? _parseDate(dynamic value) {
+    if (value is String) {
+      final dt = DateTime.tryParse(value);
+      if (dt == null) return null;
+      return dt.toLocal();
+    }
+    return null;
+  }
+
+  String _slotLabelFromDate(DateTime dt) {
+    final h24 = dt.hour;
+    final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
+    final period = h24 < 12 ? 'AM' : 'PM';
+    return '$hour12:${dt.minute.toString().padLeft(2, '0')} $period';
+  }
+
+  int _slotLabelToMinutes(String label) {
+    final parts = label.split(' ');
+    if (parts.length != 2) return 0;
+    final hm = parts[0].split(':');
+    if (hm.length != 2) return 0;
+    final h = int.tryParse(hm[0]) ?? 0;
+    final m = int.tryParse(hm[1]) ?? 0;
+    final period = parts[1].toUpperCase();
+    final h24 = (period == 'PM' ? (h % 12) + 12 : (h % 12));
+    return h24 * 60 + m;
+  }
+
+  String _bookingType(Map<String, dynamic> booking) {
+    final hostUid =
+        (booking['planHostUserId'] ?? booking['plan_host_user_id'] ?? '')
+            .toString();
+    return hostUid == widget.vendor.uid ? 'IN' : 'External';
+  }
+
+  Map<String, Map<String, dynamic>> _bookingsBySlotForDay(DateTime day) {
+    final map = <String, Map<String, dynamic>>{};
+    for (final b in _vendorBookings) {
+      final start = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      if (start == null) continue;
+      if (start.year != day.year ||
+          start.month != day.month ||
+          start.day != day.day) {
+        continue;
+      }
+      map[_slotLabelFromDate(start)] = b;
+    }
+    return map;
+  }
+
+  List<String> _timeSlotsForSelectedDay(
+      DateTime selectedDate, Iterable<String> bookedLabels) {
+    final hours = widget.vendor.operatingHours ?? defaultOperatingHours;
+    final slotMinutes = widget.vendor.reservationSlotMinutes ?? 60;
+    final baseSlots = timeSlotsForDate(hours, selectedDate,
+        slotMinutes: slotMinutes <= 0 ? 60 : slotMinutes);
+    final all = <String>{...baseSlots, ...bookedLabels};
+    final sorted = all.toList()
+      ..sort((a, b) => _slotLabelToMinutes(a).compareTo(_slotLabelToMinutes(b)));
+    return sorted;
+  }
+
+  String _formatBookingTimeRange(Map<String, dynamic> booking) {
+    final start = _parseDate(booking['scheduledStart'] ?? booking['scheduled_start']);
+    if (start == null) return '—';
+    final end = _parseDate(booking['scheduledEnd'] ?? booking['scheduled_end']);
+    final startLabel = _slotLabelFromDate(start);
+    if (end == null) return startLabel;
+    return '$startLabel - ${_slotLabelFromDate(end)}';
   }
 
   Color _getSlotColor(String? bookingType) {
@@ -785,6 +784,10 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
   @override
   Widget build(BuildContext context) {
     final weekDays = _getWeekDays();
+    final selectedDate = weekDays[_selectedDayIndex];
+    final bookingsBySlot = _bookingsBySlotForDay(selectedDate);
+    final timeSlots =
+        _timeSlotsForSelectedDay(selectedDate, bookingsBySlot.keys);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -859,6 +862,15 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     color: Colors.grey.shade800,
                   ),
                 ),
+                if (!_loadingBookings)
+                  IconButton(
+                    onPressed: _loadBookings,
+                    icon: Icon(Icons.refresh_rounded,
+                        color: Colors.grey.shade700, size: 20),
+                    splashRadius: 20,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  ),
                 Icon(
                   _isSlotsExpanded
                       ? Icons.keyboard_arrow_up
@@ -871,151 +883,137 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
           ),
           if (_isSlotsExpanded) ...[
             const SizedBox(height: 16),
-            // Time slots grid
-            SizedBox(
-              height: 400,
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  childAspectRatio: 1.5,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
+            if (_loadingBookings)
+              const SizedBox(
+                height: 140,
+                child: Center(
+                  child: CircularProgressIndicator(color: innGreen),
                 ),
-                itemCount: _timeSlots.length,
-                itemBuilder: (context, index) {
-                  final timeSlot = _timeSlots[index];
-                  final bookingType = _bookings[_selectedDayIndex]?[timeSlot];
-                  final slotColor = _getSlotColor(bookingType);
-                  final textColor = _getSlotTextColor(bookingType);
+              )
+            else if (_bookingsError != null)
+              SizedBox(
+                height: 140,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _bookingsError!,
+                        style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _loadBookings,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (timeSlots.isEmpty)
+              SizedBox(
+                height: 120,
+                child: Center(
+                  child: Text(
+                    'No slots for this day.',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 400,
+                child: GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    childAspectRatio: 1.5,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: timeSlots.length,
+                  itemBuilder: (context, index) {
+                    final timeSlot = timeSlots[index];
+                    final booking = bookingsBySlot[timeSlot];
+                    final bookingType =
+                        booking == null ? null : _bookingType(booking);
+                    final slotColor = _getSlotColor(bookingType);
+                    final textColor = _getSlotTextColor(bookingType);
 
-                  final timeParts = timeSlot.split(' ');
-                  final time = timeParts[0]; // e.g., "9:00"
-                  final period = timeParts.length > 1
-                      ? timeParts[1]
-                      : ''; // e.g., "AM" or "PM"
+                    final timeParts = timeSlot.split(' ');
+                    final time = timeParts[0];
+                    final period = timeParts.length > 1 ? timeParts[1] : '';
 
-                  return GestureDetector(
-                    onTap: () {
-                      if (bookingType == 'IN') {
-                        // Show booking details modal for IN slots
-                        final weekDays = _getWeekDays();
-                        final selectedDate = weekDays[_selectedDayIndex];
-
+                    return GestureDetector(
+                      onTap: () {
+                        if (booking == null) return;
+                        final startDt = _parseDate(
+                                booking['scheduledStart'] ??
+                                    booking['scheduled_start']) ??
+                            selectedDate;
+                        final status = (booking['bookingStatus'] ??
+                                booking['booking_status'] ??
+                                'confirmed')
+                            .toString();
                         showVendorReservationInfoModal(
                           context: context,
-                          customerName: 'John Doe',
-                          email: 'john.doe@email.com',
-                          plan: 'IN Booking',
-                          date: selectedDate,
-                          time: timeSlot,
-                          guests: 2,
-                          attendanceStatus: 'Confirmed',
+                          customerName: (booking['guestName'] ??
+                                  booking['guest_name'] ??
+                                  'Guest')
+                              .toString(),
+                          email:
+                              (booking['guestEmail'] ?? booking['guest_email'] ?? '')
+                                  .toString(),
+                          plan: (booking['planTitle'] ??
+                                  booking['plan_title'] ??
+                                  booking['activityName'] ??
+                                  booking['activity_name'] ??
+                                  'Reservation')
+                              .toString(),
+                          date: startDt,
+                          time: _formatBookingTimeRange(booking),
+                          guests: 1,
+                          attendanceStatus: status,
                         );
-                      } else if (bookingType == 'External') {
-                        // Show option to mark External slot as Available
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => CupertinoAlertDialog(
-                            title: Text('Mark as Available'),
-                            content: Text(
-                                'Do you want to mark this time slot as available?'),
-                            actions: [
-                              CupertinoDialogAction(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: Text('Cancel'),
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: slotColor,
+                          borderRadius: BorderRadius.circular(8),
+                          border: bookingType == null
+                              ? Border.all(
+                                  color: Colors.grey.shade100, width: 1.5)
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              time,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: textColor,
                               ),
-                              CupertinoDialogAction(
-                                onPressed: () {
-                                  setState(() {
-                                    _bookings[_selectedDayIndex]
-                                        ?.remove(timeSlot);
-                                  });
-                                  Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text(
-                                            'Time slot marked as available')),
-                                  );
-                                },
-                                isDefaultAction: true,
-                                child: Text('Mark Available'),
-                              ),
-                            ],
-                          ),
-                        );
-                      } else {
-                        // Show option to mark Available slot as Reserved External
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => CupertinoAlertDialog(
-                            title: Text('Reserve Externally'),
-                            content: Text(
-                                'Do you want to mark this time slot as reserved for an external booking?'),
-                            actions: [
-                              CupertinoDialogAction(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: Text('Cancel'),
-                              ),
-                              CupertinoDialogAction(
-                                onPressed: () {
-                                  setState(() {
-                                    if (_bookings[_selectedDayIndex] == null) {
-                                      _bookings[_selectedDayIndex] = {};
-                                    }
-                                    _bookings[_selectedDayIndex]![timeSlot] =
-                                        'External';
-                                  });
-                                  Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text(
-                                            'Time slot reserved as external')),
-                                  );
-                                },
-                                isDefaultAction: true,
-                                child: Text('Reserve External'),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: slotColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: bookingType == null
-                            ? Border.all(
-                                color: Colors.grey.shade100, width: 1.5)
-                            : null,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            time,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: textColor,
                             ),
-                          ),
-                          Text(
-                            period,
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: textColor.withOpacity(0.8),
+                            Text(
+                              period,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: textColor.withOpacity(0.8),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
             const SizedBox(height: 2),
             // Legend
             Row(

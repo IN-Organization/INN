@@ -51,7 +51,11 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
 
   static DateTime? _parseDate(dynamic v) {
     if (v == null) return null;
-    if (v is String) return DateTime.tryParse(v);
+    if (v is String) {
+      final dt = DateTime.tryParse(v);
+      if (dt == null) return null;
+      return dt.toLocal();
+    }
     return null;
   }
 
@@ -244,16 +248,13 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
 
   static String _formatBookingTime(Map<String, dynamic> b) {
     final start = b['scheduledStart'] ?? b['scheduled_start'];
-    final end = b['scheduledEnd'] ?? b['scheduled_end'];
-    if (start == null) return '—';
-    final startDt = start is String ? DateTime.tryParse(start) : null;
+    final startDt =
+        _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
     if (startDt == null) return start.toString();
     final timeStr = DateFormat('h:mm a').format(startDt);
-    if (end != null) {
-      final endDt = end is String ? DateTime.tryParse(end as String) : null;
-      if (endDt != null) {
-        return '$timeStr – ${DateFormat('h:mm a').format(endDt)}';
-      }
+    final endDt = _parseDate(b['scheduledEnd'] ?? b['scheduled_end']);
+    if (endDt != null) {
+      return '$timeStr – ${DateFormat('h:mm a').format(endDt)}';
     }
     return timeStr;
   }

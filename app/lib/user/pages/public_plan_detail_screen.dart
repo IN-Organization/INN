@@ -516,12 +516,12 @@ class PublicPlanDetailScreen extends StatelessWidget {
   static String _formatActivityTime(String? scheduledStart,
       String? scheduledEnd, String fallbackTime, String fallbackEndTime) {
     if (scheduledStart != null && scheduledStart.isNotEmpty) {
-      final start = DateTime.tryParse(scheduledStart);
+      final start = DateTime.tryParse(scheduledStart)?.toLocal();
       if (start != null) {
         final timeStr =
             '${start.day} ${_month(start.month)} ${start.year}, ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
         if (scheduledEnd != null && scheduledEnd.isNotEmpty) {
-          final end = DateTime.tryParse(scheduledEnd);
+          final end = DateTime.tryParse(scheduledEnd)?.toLocal();
           if (end != null) {
             return '$timeStr – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
           }

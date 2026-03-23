@@ -524,20 +524,30 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                           onTap: () {
                             HapticFeedback.selectionClick();
                             setState(() {
+                              final previousVendor = _selectedVendors[activityIndex];
                               _selectedVendors[activityIndex] = vendor;
+                              final previousUid =
+                                  (previousVendor?['uid'] ?? previousVendor?['id'])?.toString();
+                              if (previousUid != null && previousUid != vendorUid) {
+                                _selectedSlotStartByActivity.remove(activityIndex);
+                                _selectedSlotEndByActivity.remove(activityIndex);
+                              }
                             });
                           },
                         ),
-                        if (isSelected && vendorIsReservable)
+                        if (vendorIsReservable)
                           _SelectableTimeSlotsView(
                             vendor: vendor,
                             isDark: isDark,
                             textColor: textColor,
                             sub: sub,
-                            selectedSlotStart:
-                                _selectedSlotStartByActivity[activityIndex],
+                            isSelectedVendor: isSelected,
+                            selectedSlotStart: isSelected
+                                ? _selectedSlotStartByActivity[activityIndex]
+                                : null,
                             onSlotSelected: (start, end) {
                               setState(() {
+                                _selectedVendors[activityIndex] = vendor;
                                 _selectedSlotStartByActivity[activityIndex] =
                                     start;
                                 _selectedSlotEndByActivity[activityIndex] = end;
@@ -1226,19 +1236,22 @@ class _TimeSlot {
   final DateTime start;
   final DateTime end;
   final String label;
+  final String dayLabel;
 
   const _TimeSlot({
     required this.start,
     required this.end,
     required this.label,
+    required this.dayLabel,
   });
 }
 
-class _SelectableTimeSlotsView extends StatelessWidget {
+class _SelectableTimeSlotsView extends StatefulWidget {
   final Map<String, dynamic> vendor;
   final bool isDark;
   final Color textColor;
   final Color sub;
+  final bool isSelectedVendor;
   final DateTime? selectedSlotStart;
   final void Function(DateTime start, DateTime end) onSlotSelected;
 
@@ -1247,13 +1260,141 @@ class _SelectableTimeSlotsView extends StatelessWidget {
     required this.isDark,
     required this.textColor,
     required this.sub,
+    required this.isSelectedVendor,
     required this.selectedSlotStart,
     required this.onSlotSelected,
   });
 
   @override
+  State<_SelectableTimeSlotsView> createState() => _SelectableTimeSlotsViewState();
+}
+
+class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
+  final InnApiService _apiService = InnApiService();
+  bool _loadingReserved = false;
+  Set<String> _reservedSlotKeys = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReservedSlots();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SelectableTimeSlotsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldId = (oldWidget.vendor['uid'] ?? oldWidget.vendor['id'])?.toString();
+    final newId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
+    if (oldId != newId) {
+      _loadReservedSlots();
+    }
+  }
+
+  String _slotKey(DateTime dt) => dt.toUtc().toIso8601String();
+
+  DateTime? _toDate(dynamic v) {
+    if (v == null) return null;
+    if (v is String) return DateTime.tryParse(v);
+    return null;
+  }
+
+  Future<void> _loadReservedSlots() async {
+    final localSlotsRaw = widget.vendor['reservedSlots'] ?? widget.vendor['reserved_slots'];
+    final localSlots = _extractReservedSlotKeys(localSlotsRaw);
+    if (localSlots.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _reservedSlotKeys = localSlots;
+          _loadingReserved = false;
+        });
+      }
+      return;
+    }
+
+    final vendorId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
+    if (vendorId == null || vendorId.isEmpty) return;
+
+    if (mounted) {
+      setState(() {
+        _loadingReserved = true;
+      });
+    }
+    try {
+      final vendorDetails = await _apiService.getVendorById(vendorId);
+      final remoteRaw = vendorDetails?['reservedSlots'] ?? vendorDetails?['reserved_slots'];
+      if (!mounted) return;
+      setState(() {
+        _reservedSlotKeys = _extractReservedSlotKeys(remoteRaw);
+        _loadingReserved = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingReserved = false;
+      });
+    }
+  }
+
+  Set<String> _extractReservedSlotKeys(dynamic raw) {
+    if (raw is! List) return <String>{};
+    final keys = <String>{};
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final start = _toDate(map['scheduledStart'] ?? map['scheduled_start']);
+      if (start != null) {
+        keys.add(_slotKey(start));
+      }
+    }
+    return keys;
+  }
+
+  List<_TimeSlot> _buildAvailableSlots(Map<String, DayHours> hours, int slotMinutes) {
+    final now = DateTime.now();
+    final slots = <_TimeSlot>[];
+
+    for (var dayOffset = 0; dayOffset < 7; dayOffset++) {
+      final day = DateTime(now.year, now.month, now.day + dayOffset);
+      final dayKey = weekdayToKey(day.weekday);
+      final dayHours = hours[dayKey] ?? const DayHours();
+      if (!dayHours.isOpen || dayHours.openTime == null || dayHours.closeTime == null) {
+        continue;
+      }
+
+      final open = timeOfDayFromString(dayHours.openTime);
+      final close = timeOfDayFromString(dayHours.closeTime);
+      if (open == null || close == null) continue;
+
+      final openMinutes = open.hour * 60 + open.minute;
+      var closeMinutes = close.hour * 60 + close.minute;
+      if (closeMinutes <= openMinutes) closeMinutes += 24 * 60;
+
+      final startOfDay = DateTime(day.year, day.month, day.day);
+      for (var m = openMinutes; m < closeMinutes; m += slotMinutes) {
+        final start = startOfDay.add(Duration(minutes: m));
+        final end = start.add(Duration(minutes: slotMinutes));
+        if (!start.isAfter(now)) continue;
+        if (_reservedSlotKeys.contains(_slotKey(start))) continue;
+
+        final h24 = start.hour;
+        final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
+        final period = h24 < 12 ? 'AM' : 'PM';
+        final dayLabel = dayOffset == 0
+            ? 'Today'
+            : dayOffset == 1
+                ? 'Tomorrow'
+                : (kWeekdayLabels[dayKey] ?? 'Day');
+        final label = '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
+        slots.add(_TimeSlot(start: start, end: end, label: label, dayLabel: dayLabel));
+      }
+    }
+
+    return slots;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ohRaw = vendor['operatingHours'] ?? vendor['operating_hours'];
+    final ohRaw = widget.vendor['operatingHours'] ?? widget.vendor['operating_hours'];
     Map<String, DayHours> hours = defaultOperatingHours;
     if (ohRaw is Map) {
       hours = Map<String, dynamic>.from(ohRaw).map((k, v) {
@@ -1265,47 +1406,23 @@ class _SelectableTimeSlotsView extends StatelessWidget {
     }
 
     final slotMinutes = _intOr(
-        vendor['reservationSlotMinutes'] ?? vendor['reservation_slot_minutes'],
+        widget.vendor['reservationSlotMinutes'] ?? widget.vendor['reservation_slot_minutes'],
         60);
-    final today = DateTime.now();
-    final todayKey = weekdayToKey(today.weekday);
-    final dayHours = hours[todayKey] ?? const DayHours();
-    final slots = <_TimeSlot>[];
-    if (dayHours.isOpen &&
-        dayHours.openTime != null &&
-        dayHours.closeTime != null) {
-      final open = timeOfDayFromString(dayHours.openTime);
-      final close = timeOfDayFromString(dayHours.closeTime);
-      if (open != null && close != null) {
-        final openMinutes = open.hour * 60 + open.minute;
-        var closeMinutes = close.hour * 60 + close.minute;
-        // Handle "overnight" ranges by extending close into next day.
-        if (closeMinutes <= openMinutes) closeMinutes += 24 * 60;
-
-        final startOfDay = DateTime(today.year, today.month, today.day);
-        for (var m = openMinutes; m < closeMinutes; m += slotMinutes) {
-          final start = startOfDay.add(Duration(minutes: m));
-          final end = start.add(Duration(minutes: slotMinutes));
-
-          final h24 = start.hour;
-          final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
-          final period = h24 < 12 ? 'AM' : 'PM';
-          final label =
-              '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
-
-          slots.add(_TimeSlot(start: start, end: end, label: label));
-        }
-      }
-    }
+    final slots = _buildAvailableSlots(hours, slotMinutes);
 
     if (slots.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         child: Text(
-          'No available times today.',
-          style: TextStyle(fontSize: 12, color: sub),
+          _loadingReserved ? 'Loading available times...' : 'No available times in the next 7 days.',
+          style: TextStyle(fontSize: 12, color: widget.sub),
         ),
       );
+    }
+
+    final slotsByDay = <String, List<_TimeSlot>>{};
+    for (final slot in slots) {
+      slotsByDay.putIfAbsent(slot.dayLabel, () => []).add(slot);
     }
 
     return Padding(
@@ -1315,57 +1432,80 @@ class _SelectableTimeSlotsView extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.access_time_rounded, size: 14, color: sub),
+              Icon(Icons.access_time_rounded, size: 14, color: widget.sub),
               const SizedBox(width: 4),
               Text(
-                'Available Times – ${kWeekdayLabels[todayKey] ?? 'Today'}',
+                'Available Time Slots',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: textColor,
+                  color: widget.textColor,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: slots.map((slot) {
-              final isSelected =
-                  selectedSlotStart != null && slot.start == selectedSlotStart;
-              return InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  onSlotSelected(slot.start, slot.end);
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? innGreen.withOpacity(0.12)
-                        : (isDark
-                            ? const Color(0xFF1E1E1E)
-                            : Colors.grey.shade100),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isSelected ? innGreen : Colors.transparent,
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    slot.label,
+          ...slotsByDay.entries.map((entry) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.key,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? innGreen : sub,
+                      fontWeight: FontWeight.w700,
+                      color: widget.sub,
                     ),
                   ),
-                ),
-              );
-            }).toList(),
-          ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: entry.value.map((slot) {
+                      final isSelected = widget.selectedSlotStart != null &&
+                          slot.start == widget.selectedSlotStart;
+                      final isActiveVendor = widget.isSelectedVendor;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          widget.onSlotSelected(slot.start, slot.end);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? innGreen.withOpacity(0.12)
+                                : (widget.isDark
+                                    ? const Color(0xFF1E1E1E)
+                                    : Colors.grey.shade100),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isSelected
+                                  ? innGreen
+                                  : (isActiveVendor
+                                      ? innGreen.withOpacity(0.2)
+                                      : Colors.transparent),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            slot.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected ? innGreen : widget.sub,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

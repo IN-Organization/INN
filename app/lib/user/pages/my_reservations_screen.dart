@@ -200,12 +200,14 @@ class MyReservationsScreen extends StatelessWidget {
 
   static String _formatBookingDateTime(dynamic start, dynamic end) {
     if (start == null) return '—';
-    final startDt = start is String ? DateTime.tryParse(start) : null;
+    final startDtRaw = start is String ? DateTime.tryParse(start) : null;
+    final startDt = startDtRaw?.toLocal();
     if (startDt == null) return start.toString();
     final dateStr = DateFormat('d MMM yyyy').format(startDt);
     final timeStr = DateFormat('HH:mm').format(startDt);
     if (end != null) {
-      final endDt = end is String ? DateTime.tryParse(end as String) : null;
+      final endDtRaw = end is String ? DateTime.tryParse(end) : null;
+      final endDt = endDtRaw?.toLocal();
       if (endDt != null) {
         return '$dateStr, $timeStr – ${DateFormat('HH:mm').format(endDt)}';
       }
