@@ -204,12 +204,26 @@ class PublicPlanDetailScreen extends StatelessWidget {
                             ],
                             const SizedBox(height: 20),
                             // People Joined Section
-                            Text(
-                              'People Joined',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'People Joined',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'People joining this plan',
+                                    style: TextStyle(fontSize: 13, color: sub),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -593,7 +607,9 @@ class PublicPlanDetailScreen extends StatelessWidget {
                         final off = offerings.first;
                         final name = off['name'] ?? '';
                         final price = off['price']?.toString() ?? '0';
-                        budget = name.isNotEmpty ? '$name - EGP $price' : 'EGP $price';
+                        budget = name.isNotEmpty
+                            ? '$name - EGP $price'
+                            : 'EGP $price';
                       } else {
                         final min = vendor?.priceRangeMin;
                         final max = vendor?.priceRangeMax;
@@ -1127,50 +1143,78 @@ class _WhoIsInList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<PlanJoinRequest>>(
-      stream: planService.streamJoinRequestsForPlan(hostedPlanId),
-      builder: (context, snap) {
-        if (!snap.hasData) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Loading…',
-              style: TextStyle(fontSize: 13, color: sub),
-            ),
-          );
-        }
-        final requests = snap.data!;
-        final approved = requests.where((r) => r.status == 'approved').toList();
-        final participantUids =
-            [hostUid] + approved.map((r) => r.requesterUid).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Who\'s In',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'People joining this plan',
+                style: TextStyle(fontSize: 13, color: sub),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        StreamBuilder<List<PlanJoinRequest>>(
+          stream: planService.streamJoinRequestsForPlan(hostedPlanId),
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Loading…',
+                  style: TextStyle(fontSize: 13, color: sub),
+                ),
+              );
+            }
+            final requests = snap.data!;
+            final approved =
+                requests.where((r) => r.status == 'approved').toList();
+            final participantUids =
+                [hostUid] + approved.map((r) => r.requesterUid).toList();
 
-        if (participantUids.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'No one yet. Be the first to join!',
-              style: TextStyle(fontSize: 13, color: sub),
-            ),
-          );
-        }
+            if (participantUids.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'No one yet. Be the first to join!',
+                  style: TextStyle(fontSize: 13, color: sub),
+                ),
+              );
+            }
 
-        return Column(
-          children: participantUids.map((uid) {
-            final isHost = uid == hostUid;
-            return _ParticipantTile(
-              uid: uid,
-              friendService: friendService,
-              label: isHost ? 'Host' : 'In',
-              labelColor: isHost
-                  ? innGreen
-                  : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-              isDark: isDark,
-              textColor: textColor,
-              sub: sub,
+            return Column(
+              children: participantUids.map((uid) {
+                final isHost = uid == hostUid;
+                return _ParticipantTile(
+                  uid: uid,
+                  friendService: friendService,
+                  label: isHost ? 'Host' : 'In',
+                  labelColor: isHost
+                      ? innGreen
+                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  isDark: isDark,
+                  textColor: textColor,
+                  sub: sub,
+                );
+              }).toList(),
             );
-          }).toList(),
-        );
-      },
+          },
+        ),
+      ],
     );
   }
 }

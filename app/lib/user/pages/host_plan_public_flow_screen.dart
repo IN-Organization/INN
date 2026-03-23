@@ -54,45 +54,64 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          _step == 0
-              ? 'Activity times'
-              : _step == 1
-                  ? 'Group size'
-                  : 'Publish',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: textColor,
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
+            onPressed: () => Navigator.of(context).pop(),
           ),
         ),
       ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _step == 0 && _hasTimeActivities
-                    ? _buildTimeStep(isDark, textColor, sub)
-                    : _step == 0
-                        ? _buildSkipToMaxPeople()
-                        : _step == 1
-                            ? _buildMaxPeopleStep(isDark, textColor, sub)
-                            : _buildPublishStep(isDark, textColor, sub),
-              ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _step == 0
+                      ? 'Activity times'
+                      : _step == 1
+                          ? 'Group size'
+                          : 'Publish',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _step == 0
+                      ? 'Set the time for each activity in your plan.'
+                      : _step == 1
+                          ? 'Choose how many people can join.'
+                          : 'Review and publish your plan.',
+                  style: TextStyle(fontSize: 13, color: sub),
+                ),
+              ],
             ),
-            _buildBottomButton(isDark, textColor),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: _step == 0 && _hasTimeActivities
+                  ? _buildTimeStep(isDark, textColor, sub)
+                  : _step == 0
+                      ? _buildSkipToMaxPeople()
+                      : _step == 1
+                          ? _buildMaxPeopleStep(isDark, textColor, sub)
+                          : _buildPublishStep(isDark, textColor, sub),
+            ),
+          ),
+          _buildBottomButton(isDark, textColor),
+        ],
       ),
     );
-  }
 
   Widget _buildSkipToMaxPeople() {
     return Padding(
@@ -356,6 +375,7 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
   }
 }
 
+// Helper widgets and classes
 class _NumberChip extends StatelessWidget {
   final int value;
   final bool selected;
@@ -410,6 +430,7 @@ class _JoinRequestsView extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final planService = PlanService();
     final friendService = FriendService();
 
@@ -418,21 +439,43 @@ class _JoinRequestsView extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded,
-              color: Theme.of(context).textTheme.bodyLarge?.color),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Join requests',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: textColor,
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded,
+                color: Theme.of(context).textTheme.bodyLarge?.color, size: 32),
+            onPressed: () => Navigator.of(context).pop(),
           ),
         ),
       ),
-      body: StreamBuilder<List<PlanJoinRequest>>(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Join requests',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Review and manage people who want to join.',
+                  style: TextStyle(fontSize: 13, color: sub),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: StreamBuilder<List<PlanJoinRequest>>(
         stream: planService.streamJoinRequestsForPlan(hostedPlanId),
         builder: (context, snap) {
           if (!snap.hasData) {

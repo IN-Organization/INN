@@ -26,8 +26,7 @@ class HostPlanPrivateFlowScreen extends StatefulWidget {
       _HostPlanPrivateFlowScreenState();
 }
 
-class _HostPlanPrivateFlowScreenState
-    extends State<HostPlanPrivateFlowScreen> {
+class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   final PlanService _planService = PlanService();
   final FriendService _friendService = FriendService();
   final InnApiService _apiService = InnApiService();
@@ -110,7 +109,13 @@ class _HostPlanPrivateFlowScreenState
 
     const keywordMap = <String, List<String>>{
       'restaurants': [
-        'restaurant', 'dinner', 'lunch', 'meal', 'food', 'dining', 'brunch',
+        'restaurant',
+        'dinner',
+        'lunch',
+        'meal',
+        'food',
+        'dining',
+        'brunch',
         'eat',
       ],
       'cafés': ['café', 'cafe', 'coffee', 'karak', 'chai', 'tea', 'catch-up'],
@@ -126,7 +131,12 @@ class _HostPlanPrivateFlowScreenState
       'gaming': ['gaming', 'vr', 'virtual reality', 'arcade'],
       'escape room': ['escape room', 'escape'],
       'parks / outdoor': [
-        'park', 'outdoor', 'garden', 'walk', 'explore', 'adventure',
+        'park',
+        'outdoor',
+        'garden',
+        'walk',
+        'explore',
+        'adventure',
       ],
       'parks': ['park', 'outdoor', 'garden'],
       'boat trip': ['boat', 'cruise', 'sailing'],
@@ -201,15 +211,18 @@ class _HostPlanPrivateFlowScreenState
         return PlanActivity(
           id: activity.id,
           name: activity.name,
-          time: selectedStart != null ? _formatHm(selectedStart) : activity.time,
-          endTime: selectedEnd != null ? _formatHm(selectedEnd) : activity.endTime,
+          time:
+              selectedStart != null ? _formatHm(selectedStart) : activity.time,
+          endTime:
+              selectedEnd != null ? _formatHm(selectedEnd) : activity.endTime,
           location: (vendor['venueLocation'] ??
                   vendor['venue_location'] ??
                   activity.location)
               .toString(),
           description: activity.description,
           imageUrl: activity.imageUrl,
-          needsReservation: vendorIsReservable ? activity.needsReservation : false,
+          needsReservation:
+              vendorIsReservable ? activity.needsReservation : false,
           scheduledStart: selectedStart?.toIso8601String(),
           scheduledEnd: selectedEnd?.toIso8601String(),
           vendorId: (vendor['uid'] ?? vendor['id'])?.toString(),
@@ -278,27 +291,41 @@ class _HostPlanPrivateFlowScreenState
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Pick Vendors',
-          style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
       ),
       body: _loadingVendors
           ? const Center(child: CircularProgressIndicator(color: innGreen))
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                  child: Text(
-                    'Choose a venue for each activity in your plan.',
-                    style: TextStyle(fontSize: 13, color: sub),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pick Vendors',
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: textColor),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Choose a venue for each activity in your plan.',
+                        style: TextStyle(fontSize: 13, color: sub),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 16),
                 Expanded(
                   child: activities.isEmpty
                       ? Center(
@@ -362,6 +389,7 @@ class _HostPlanPrivateFlowScreenState
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(29),
                           ),
+                          elevation: 0,
                         ),
                         child: const Text('Next'),
                       ),
@@ -409,26 +437,6 @@ class _HostPlanPrivateFlowScreenState
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: selectedVendor != null
-                          ? innGreen.withOpacity(0.15)
-                          : (isDark
-                              ? Colors.grey.shade800
-                              : Colors.grey.shade100),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      selectedVendor != null
-                          ? Icons.check_rounded
-                          : Icons.store_outlined,
-                      color: selectedVendor != null ? innGreen : sub,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,7 +444,7 @@ class _HostPlanPrivateFlowScreenState
                         Text(
                           activity.name,
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: 17,
                             fontWeight: FontWeight.w600,
                             color: textColor,
                           ),
@@ -491,9 +499,8 @@ class _HostPlanPrivateFlowScreenState
                     height: 1,
                     indent: 14,
                     endIndent: 14,
-                    color: isDark
-                        ? const Color(0xFF2B2B2B)
-                        : Colors.grey.shade200,
+                    color:
+                        isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
                   ),
                   ...vendors.map((vendor) {
                     final vendorUid =
@@ -503,9 +510,8 @@ class _HostPlanPrivateFlowScreenState
                             ?.toString();
                     final isSelected =
                         vendorUid != null && vendorUid == selectedUid;
-                    final vendorIsReservable =
-                        vendor['isReservable'] == true ||
-                            vendor['is_reservable'] == true;
+                    final vendorIsReservable = vendor['isReservable'] == true ||
+                        vendor['is_reservable'] == true;
 
                     return Column(
                       children: [
@@ -534,8 +540,7 @@ class _HostPlanPrivateFlowScreenState
                               setState(() {
                                 _selectedSlotStartByActivity[activityIndex] =
                                     start;
-                                _selectedSlotEndByActivity[activityIndex] =
-                                    end;
+                                _selectedSlotEndByActivity[activityIndex] = end;
                               });
                             },
                           ),
@@ -558,27 +563,31 @@ class _HostPlanPrivateFlowScreenState
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => setState(() => _step = 0),
-        ),
-        title: Text(
-          'Who\'s in?',
-          style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
+            onPressed: () => setState(() => _step = 0),
+          ),
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
+            Text(
+              'Who\'s in?',
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
+            ),
+            const SizedBox(height: 10),
             Text(
               'Host this plan just for you or invite friends.',
-              style: TextStyle(fontSize: 14, color: sub),
+              style: TextStyle(fontSize: 13, color: sub),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _OptionTile(
               icon: Icons.person_outline_rounded,
               title: 'Just me',
@@ -633,6 +642,7 @@ class _HostPlanPrivateFlowScreenState
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(29),
                     ),
+                    elevation: 0,
                   ),
                   child: _isCreating && !_withFriends
                       ? const SizedBox(
@@ -697,9 +707,8 @@ class _HostPlanPrivateFlowScreenState
       final selectedVendor = _selectedVendors[i];
       if (selectedVendor == null) continue;
 
-      final vendorIsReservable =
-          selectedVendor['isReservable'] == true ||
-              selectedVendor['is_reservable'] == true;
+      final vendorIsReservable = selectedVendor['isReservable'] == true ||
+          selectedVendor['is_reservable'] == true;
       if (!vendorIsReservable) continue;
 
       final slotStart = _selectedSlotStartByActivity[i];
@@ -722,17 +731,28 @@ class _HostPlanPrivateFlowScreenState
   Widget _buildSelectFriendsStep(bool isDark, Color textColor, Color sub) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => setState(() => _step = 1),
-        ),
-        title: Text(
-          'Select friends',
-          style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                icon: Icon(Icons.chevron_left_rounded,
+                    color: textColor, size: 32),
+                onPressed: () => setState(() => _step = 1),
+              ),
+              title: Text(
+                'Select friends',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: textColor),
+              ),
+            ),
+          ),
         ),
       ),
       body: _loadingFriends
@@ -785,8 +805,7 @@ class _HostPlanPrivateFlowScreenState
                           itemCount: _friends.length,
                           itemBuilder: (context, i) {
                             final f = _friends[i];
-                            final selected =
-                                _selectedFriendIds.contains(f.uid);
+                            final selected = _selectedFriendIds.contains(f.uid);
                             return ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: innGreen,
@@ -840,21 +859,20 @@ class _HostPlanPrivateFlowScreenState
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed:
-                            _selectedFriendIds.isEmpty || _isCreating
-                                ? null
-                                : () => setState(() => _step = 3),
+                        onPressed: _selectedFriendIds.isEmpty || _isCreating
+                            ? null
+                            : () => setState(() => _step = 3),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
                           disabledBackgroundColor:
                               Color.lerp(innGreen, Colors.black, 0.12),
                           foregroundColor: Colors.white,
                           disabledForegroundColor: Colors.white,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(29),
                           ),
+                          elevation: 0,
                         ),
                         child: _isCreating
                             ? const SizedBox(
@@ -865,8 +883,7 @@ class _HostPlanPrivateFlowScreenState
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text(
-                                'Next'),
+                            : const Text('Next'),
                       ),
                     ),
                   ),
@@ -902,8 +919,7 @@ class _HostPlanPrivateFlowScreenState
         setState(() => _isCreating = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'),
-              behavior: SnackBarBehavior.floating),
+              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -932,35 +948,39 @@ class _HostPlanPrivateFlowScreenState
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () {
-            setState(() {
-              if (_withFriends) {
-                _step = 2;
-              } else {
-                _step = 1;
-              }
-            });
-          },
-        ),
-        title: Text(
-          'Checkout',
-          style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
+            onPressed: () {
+              setState(() {
+                if (_withFriends) {
+                  _step = 2;
+                } else {
+                  _step = 1;
+                }
+              });
+            },
+          ),
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
+            Text(
+              'Payment',
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
+            ),
+            const SizedBox(height: 10),
             Text(
               'How would you like to pay?',
-              style: TextStyle(fontSize: 14, color: sub),
+              style: TextStyle(fontSize: 13, color: sub),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _OptionTile(
               icon: Icons.credit_card_rounded,
               title: 'Pay with Card',
@@ -1040,6 +1060,7 @@ class _HostPlanPrivateFlowScreenState
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(29),
                     ),
+                    elevation: 0,
                   ),
                   child: _isCreating
                       ? const SizedBox(
@@ -1176,8 +1197,7 @@ class _VendorSelectionTile extends StatelessWidget {
   static Widget _vendorImage(String url, bool isDark) {
     final placeholder = Container(
       color: isDark ? const Color(0xFF252525) : Colors.grey.shade200,
-      child:
-          Icon(Icons.store_outlined, size: 20, color: Colors.grey.shade400),
+      child: Icon(Icons.store_outlined, size: 20, color: Colors.grey.shade400),
     );
     if (url.isEmpty) return placeholder;
     if (url.startsWith('data:image')) {
@@ -1245,14 +1265,15 @@ class _SelectableTimeSlotsView extends StatelessWidget {
     }
 
     final slotMinutes = _intOr(
-        vendor['reservationSlotMinutes'] ??
-            vendor['reservation_slot_minutes'],
+        vendor['reservationSlotMinutes'] ?? vendor['reservation_slot_minutes'],
         60);
     final today = DateTime.now();
     final todayKey = weekdayToKey(today.weekday);
     final dayHours = hours[todayKey] ?? const DayHours();
     final slots = <_TimeSlot>[];
-    if (dayHours.isOpen && dayHours.openTime != null && dayHours.closeTime != null) {
+    if (dayHours.isOpen &&
+        dayHours.openTime != null &&
+        dayHours.closeTime != null) {
       final open = timeOfDayFromString(dayHours.openTime);
       final close = timeOfDayFromString(dayHours.closeTime);
       if (open != null && close != null) {
@@ -1319,9 +1340,14 @@ class _SelectableTimeSlotsView extends StatelessWidget {
                   onSlotSelected(slot.start, slot.end);
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isSelected ? innGreen.withOpacity(0.12) : (isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100),
+                    color: isSelected
+                        ? innGreen.withOpacity(0.12)
+                        : (isDark
+                            ? const Color(0xFF1E1E1E)
+                            : Colors.grey.shade100),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSelected ? innGreen : Colors.transparent,
@@ -1517,6 +1543,7 @@ class _ChecklistView extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(29),
               ),
+              elevation: 0,
             ),
             child: const Text('View my plan'),
           ),

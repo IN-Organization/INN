@@ -79,6 +79,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
             unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+            backgroundColor: Colors.white,
             elevation: 0,
             enableFeedback: false,
             items: [
@@ -244,8 +245,8 @@ class _HomeTabState extends State<_HomeTab> {
                       // App Logo
                       Image.asset(
                         'assets/Logo.png',
-                        width: 120,
-                        height: 55,
+                        width: 98,
+                        height: 45,
                         fit: BoxFit.contain,
                         alignment: Alignment.centerLeft,
                       ),
@@ -255,6 +256,8 @@ class _HomeTabState extends State<_HomeTab> {
                         clipBehavior: Clip.none,
                         children: [
                           IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
                             icon: SvgPicture.asset(
                               'assets/notification.svg',
                               width: 24,
@@ -329,7 +332,8 @@ class _HomeTabState extends State<_HomeTab> {
                       return Center(
                         child: Text(
                           'Error loading banners: ${snap.error}',
-                          style: const TextStyle(color: Colors.red, fontSize: 10),
+                          style:
+                              const TextStyle(color: Colors.red, fontSize: 10),
                         ),
                       );
                     }
@@ -340,7 +344,7 @@ class _HomeTabState extends State<_HomeTab> {
                     }
 
                     return SizedBox(
-                      height: 160,
+                      height: 180,
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -349,7 +353,8 @@ class _HomeTabState extends State<_HomeTab> {
                           final b = banners[index] as Map<String, dynamic>;
                           final title = b['title'] as String? ?? '';
                           final imageUrl =
-                              (b['imageUrl'] ?? b['image_url'] ?? '').toString();
+                              (b['imageUrl'] ?? b['image_url'] ?? '')
+                                  .toString();
                           final linkUrl =
                               (b['linkUrl'] ?? b['link_url'] ?? '').toString();
 
@@ -363,7 +368,8 @@ class _HomeTabState extends State<_HomeTab> {
                                         mode: LaunchMode.externalApplication);
                                   }
                                 } catch (e) {
-                                  debugPrint('Failed to launch banner link: $e');
+                                  debugPrint(
+                                      'Failed to launch banner link: $e');
                                 }
                               }
                             },
@@ -378,13 +384,13 @@ class _HomeTabState extends State<_HomeTab> {
                                     // Banner Image
                                     Container(
                                       width: screenWidth * 0.85,
-                                      height: 160,
+                                      height: 180,
                                       child: _PlanImage(imageUrl: imageUrl),
                                     ),
                                     // Gradient Overlay (Subtle depth)
                                     Container(
                                       width: screenWidth * 0.85,
-                                      height: 160,
+                                      height: 180,
                                       decoration: BoxDecoration(
                                         gradient: LinearGradient(
                                           begin: Alignment.topCenter,
@@ -406,7 +412,7 @@ class _HomeTabState extends State<_HomeTab> {
                     );
                   },
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 36),
                 // IN Plans Section
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1139,11 +1145,12 @@ class _PlanCardState extends State<_PlanCard>
                                         widget.hostImageUrl!.isNotEmpty
                                     ? NetworkImage(widget.hostImageUrl!)
                                     : null,
-                                onBackgroundImageError: (widget.hostImageUrl != null)
-                                    ? (exception, stackTrace) {
-                                        // Silent fallback
-                                      }
-                                    : null,
+                                onBackgroundImageError:
+                                    (widget.hostImageUrl != null)
+                                        ? (exception, stackTrace) {
+                                            // Silent fallback
+                                          }
+                                        : null,
                                 child: widget.hostImageUrl == null ||
                                         widget.hostImageUrl!.isEmpty
                                     ? Icon(
@@ -1273,9 +1280,10 @@ class _AvatarStack extends StatelessWidget {
                     backgroundImage: imageUrl != null && imageUrl.isNotEmpty
                         ? NetworkImage(imageUrl)
                         : null,
-                    onBackgroundImageError: (imageUrl != null && imageUrl.isNotEmpty)
-                        ? (exception, stackTrace) {}
-                        : null,
+                    onBackgroundImageError:
+                        (imageUrl != null && imageUrl.isNotEmpty)
+                            ? (exception, stackTrace) {}
+                            : null,
                     child: imageUrl == null || imageUrl.isEmpty
                         ? Icon(
                             Icons.person,
