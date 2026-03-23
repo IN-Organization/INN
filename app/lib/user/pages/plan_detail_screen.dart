@@ -864,11 +864,45 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         itemCount: vendors.length,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
+          final vendor = vendors[index];
+          final placeName = (vendor['businessName'] ??
+                  vendor['business_name'] ??
+                  vendor['name'] ??
+                  activity.name)
+              .toString();
+          final placeLocation = (vendor['location'] ??
+                  vendor['venueLocation'] ??
+                  activity.location)
+              .toString();
+          final placeDescription = (vendor['description'] ?? activity.description).toString();
+          final profileImage = (vendor['profilePhotoUrl'] ??
+                  vendor['profile_photo_url'] ??
+                  vendor['logoUrl'] ??
+                  vendor['logo_url'] ??
+                  vendor['coverPhotoUrl'] ??
+                  vendor['cover_photo_url'] ??
+                  activity.imageUrl)
+              .toString();
           return _VendorCard(
-            vendor: vendors[index],
+            vendor: vendor,
             isDark: isDark,
             textColor: textColor,
             secondaryColor: secondaryColor,
+            onTap: () => _showActivityBottomSheet(
+              context,
+              _Activity(
+                name: placeName,
+                category: activity.category,
+                time: activity.time,
+                endTime: activity.endTime,
+                location: placeLocation,
+                description: placeDescription,
+                imageUrl: profileImage,
+              ),
+              isDark,
+              textColor,
+              secondaryColor,
+            ),
           );
         },
       );
@@ -1503,12 +1537,14 @@ class _VendorCard extends StatelessWidget {
   final bool isDark;
   final Color textColor;
   final Color secondaryColor;
+  final VoidCallback onTap;
 
   const _VendorCard({
     required this.vendor,
     required this.isDark,
     required this.textColor,
     required this.secondaryColor,
+    required this.onTap,
   });
 
   @override
@@ -1524,9 +1560,7 @@ class _VendorCard extends StatelessWidget {
         : (minPrice != null ? 'From AED $minPrice' : '');
 
     return GestureDetector(
-      onTap: () {
-        // TODO: show vendor detail bottom sheet or screen if needed
-      },
+      onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,
