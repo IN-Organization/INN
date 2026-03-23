@@ -82,6 +82,22 @@ class PlanService {
     return _api.getVendorBookings();
   }
 
+  Future<Map<String, dynamic>> createVendorExternalSlot({
+    required DateTime scheduledStart,
+    DateTime? scheduledEnd,
+    String? note,
+  }) async {
+    return _api.createVendorExternalSlot(
+      scheduledStart: scheduledStart.toUtc().toIso8601String(),
+      scheduledEnd: scheduledEnd?.toUtc().toIso8601String(),
+      note: note,
+    );
+  }
+
+  Future<void> deleteVendorExternalSlot(String externalSlotId) async {
+    await _api.deleteVendorExternalSlot(externalSlotId);
+  }
+
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
     final fetch = () async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
@@ -724,11 +725,77 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return h24 * 60 + m;
   }
 
+  DateTime? _slotDateTimeFromLabel(DateTime day, String label) {
+    final parts = label.split(' ');
+    if (parts.length != 2) return null;
+    final hm = parts[0].split(':');
+    if (hm.length != 2) return null;
+    final h = int.tryParse(hm[0]);
+    final m = int.tryParse(hm[1]);
+    if (h == null || m == null) return null;
+    final period = parts[1].toUpperCase();
+    final hour24 = period == 'PM' ? (h % 12) + 12 : (h % 12);
+    return DateTime(day.year, day.month, day.day, hour24, m);
+  }
+
+  Future<void> _markExternalSlot(DateTime start, DateTime end) async {
+    try {
+      await _planService.createVendorExternalSlot(
+        scheduledStart: start,
+        scheduledEnd: end,
+      );
+      if (!mounted) return;
+      await _loadBookings();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Slot marked as external reserved'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: innGreen,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Failed to mark slot as external'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  Future<void> _removeExternalSlot(String id) async {
+    try {
+      await _planService.deleteVendorExternalSlot(id);
+      if (!mounted) return;
+      await _loadBookings();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('External reservation removed'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: innGreen,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Failed to remove external reservation'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
   String _bookingType(Map<String, dynamic> booking) {
-    final hostUid =
-        (booking['planHostUserId'] ?? booking['plan_host_user_id'] ?? '')
-            .toString();
-    return hostUid == widget.vendor.uid ? 'IN' : 'External';
+    final rawType = (booking['scheduleType'] ?? booking['schedule_type'] ?? 'in')
+        .toString()
+        .toLowerCase();
+    return rawType == 'external' ? 'External' : 'IN';
   }
 
   Map<String, Map<String, dynamic>> _bookingsBySlotForDay(DateTime day) {
@@ -949,7 +1016,67 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
 
                     return GestureDetector(
                       onTap: () {
-                        if (booking == null) return;
+                        if (booking == null) {
+                          final startDt =
+                              _slotDateTimeFromLabel(selectedDate, timeSlot);
+                          if (startDt == null) return;
+                          final slotMinutes =
+                              widget.vendor.reservationSlotMinutes ?? 60;
+                          final endDt =
+                              startDt.add(Duration(minutes: slotMinutes));
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => CupertinoAlertDialog(
+                              title: const Text('Reserve Externally'),
+                              content: Text(
+                                  'Mark $timeSlot as externally reserved? It will be hidden from user reservations.'),
+                              actions: [
+                                CupertinoDialogAction(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Cancel'),
+                                ),
+                                CupertinoDialogAction(
+                                  isDefaultAction: true,
+                                  onPressed: () async {
+                                    Navigator.pop(ctx);
+                                    await _markExternalSlot(startDt, endDt);
+                                  },
+                                  child: const Text('Mark External'),
+                                ),
+                              ],
+                            ),
+                          );
+                          return;
+                        }
+                        if (bookingType == 'External') {
+                          final externalId =
+                              (booking['id'] ?? booking['bookingId'] ?? '')
+                                  .toString();
+                          if (externalId.isEmpty) return;
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => CupertinoAlertDialog(
+                              title: const Text('Mark as Available'),
+                              content: Text(
+                                  'Remove external reservation for $timeSlot and make it available?'),
+                              actions: [
+                                CupertinoDialogAction(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Cancel'),
+                                ),
+                                CupertinoDialogAction(
+                                  isDefaultAction: true,
+                                  onPressed: () async {
+                                    Navigator.pop(ctx);
+                                    await _removeExternalSlot(externalId);
+                                  },
+                                  child: const Text('Mark Available'),
+                                ),
+                              ],
+                            ),
+                          );
+                          return;
+                        }
                         final startDt = _parseDate(
                                 booking['scheduledStart'] ??
                                     booking['scheduled_start']) ??

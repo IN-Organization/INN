@@ -219,6 +219,22 @@ class InnApiService {
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
+  Future<Map<String, dynamic>> createVendorExternalSlot({
+    required String scheduledStart,
+    String? scheduledEnd,
+    String? note,
+  }) async {
+    return _client.post('/api/vendors/me/external-slots', body: {
+      'scheduledStart': scheduledStart,
+      if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
+  Future<void> deleteVendorExternalSlot(String externalSlotId) async {
+    await _client.delete('/api/vendors/me/external-slots/$externalSlotId');
+  }
+
   static List<dynamic> _listFromResponse(Map<String, dynamic> res,
       {List<String> keys = const ['items']}) {
     for (final k in keys) {
