@@ -156,21 +156,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     return null;
   }
 
-  String get _displayPrice {
-    if (widget.price != null && widget.price! > 0) {
-      return '${widget.price} EGP';
-    }
-    if (widget.activityMaps != null && widget.activityMaps!.isNotEmpty) {
-      num total = 0;
-      for (final m in widget.activityMaps!) {
-        final p = m['price'];
-        if (p is num) total += p;
-        else if (p != null) total += (num.tryParse(p.toString()) ?? 0);
-      }
-      if (total > 0) return '${total.toStringAsFixed(0)} EGP';
-    }
-    return 'Free';
-  }
 
   List<_Activity> _activitiesFromApiOrGenerated() {
     if (widget.activityMaps != null && widget.activityMaps!.isNotEmpty) {
@@ -1072,61 +1057,33 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
           ),
         ),
       ),
-      child: Row(
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Total Price',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                _displayPrice,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
-            ],
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          if (widget.user != null) {
+            _openHostPlanChoice(context);
+          } else {
+            _showJoinSheet(context);
+          }
+        },
+        child: Container(
+          height: 50,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: innGreen,
+            borderRadius: BorderRadius.circular(29),
           ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                if (widget.user != null) {
-                  _openHostPlanChoice(context);
-                } else {
-                  _showJoinSheet(context);
-                }
-              },
-              child: Container(
-                height: 50,
-                decoration: BoxDecoration(
-                  color: innGreen,
-                  borderRadius: BorderRadius.circular(29),
-                ),
-                child: const Center(
-                  child: Text(
-                    'Reserve Plan',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+          child: const Center(
+            child: Text(
+              'Reserve Plan',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1553,11 +1510,27 @@ class _VendorCard extends StatelessWidget {
     final name = vendor['businessName'] ?? vendor['name'] ?? 'Vendor';
     final location = vendor['location'] ?? vendor['venueLocation'] ?? '';
     final imageUrl = vendor['profilePhotoUrl'] ?? vendor['logoUrl'] ?? vendor['coverPhotoUrl'] ?? '';
-    final minPrice = vendor['priceRangeMin']?.toString();
-    final maxPrice = vendor['priceRangeMax']?.toString();
-    final priceStr = (minPrice != null && maxPrice != null) 
-        ? 'AED $minPrice - $maxPrice' 
-        : (minPrice != null ? 'From AED $minPrice' : '');
+    final offerings =
+        (vendor['offerings'] is List) ? (vendor['offerings'] as List) : null;
+    String priceStr = '';
+    if (offerings != null && offerings.isNotEmpty) {
+      final first = offerings[0];
+      final offName = first['name'] ?? '';
+      final offPrice = first['price']?.toString() ?? '0';
+      priceStr = offName.isNotEmpty ? '$offName - EGP $offPrice' : 'EGP $offPrice';
+    } else {
+      final min = vendor['priceRangeMin']?.toString();
+      final max = vendor['priceRangeMax']?.toString();
+      if (min != null) {
+        if (max != null && max != min) {
+          priceStr = 'EGP $min - $max';
+        } else {
+          priceStr = 'EGP $min';
+        }
+      } else {
+        priceStr = '';
+      }
+    }
 
     return GestureDetector(
       onTap: onTap,

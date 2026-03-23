@@ -1139,11 +1139,11 @@ class _PlanCardState extends State<_PlanCard>
                                         widget.hostImageUrl!.isNotEmpty
                                     ? NetworkImage(widget.hostImageUrl!)
                                     : null,
-                                onBackgroundImageError:
-                                    widget.hostImageUrl != null &&
-                                            widget.hostImageUrl!.isNotEmpty
-                                        ? (_, __) {}
-                                        : null,
+                                onBackgroundImageError: (widget.hostImageUrl != null)
+                                    ? (exception, stackTrace) {
+                                        // Silent fallback
+                                      }
+                                    : null,
                                 child: widget.hostImageUrl == null ||
                                         widget.hostImageUrl!.isEmpty
                                     ? Icon(
@@ -1272,6 +1272,9 @@ class _AvatarStack extends StatelessWidget {
                     backgroundColor: Colors.grey.shade300,
                     backgroundImage: imageUrl != null && imageUrl.isNotEmpty
                         ? NetworkImage(imageUrl)
+                        : null,
+                    onBackgroundImageError: (imageUrl != null && imageUrl.isNotEmpty)
+                        ? (exception, stackTrace) {}
                         : null,
                     child: imageUrl == null || imageUrl.isEmpty
                         ? Icon(

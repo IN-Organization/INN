@@ -49,6 +49,9 @@ class AppUser {
   /// Vendor-only: price range max (optional)
   final int? priceRangeMax;
 
+  /// Vendor-only: list of specific service offerings
+  final List<Map<String, dynamic>>? offerings;
+
   AppUser({
     required this.uid,
     required this.name,
@@ -72,6 +75,7 @@ class AppUser {
 
     this.priceRangeMin,
     this.priceRangeMax,
+    this.offerings,
   });
 
   // Convert AppUser to a map for Firestore
@@ -104,6 +108,7 @@ class AppUser {
 
     if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
+    if (offerings != null) m['offerings'] = offerings;
     return m;
   }
 
@@ -148,6 +153,9 @@ class AppUser {
 
       priceRangeMin: _intFrom(map['priceRangeMin'] ?? map['price_range_min']),
       priceRangeMax: _intFrom(map['priceRangeMax'] ?? map['price_range_max']),
+      offerings: (map['offerings'] as List?)
+          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
     );
   }
 
@@ -186,6 +194,7 @@ class AppUser {
 
     int? priceRangeMin,
     int? priceRangeMax,
+    List<Map<String, dynamic>>? offerings,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -211,6 +220,7 @@ class AppUser {
 
       priceRangeMin: priceRangeMin ?? this.priceRangeMin,
       priceRangeMax: priceRangeMax ?? this.priceRangeMax,
+      offerings: offerings ?? this.offerings,
     );
   }
 

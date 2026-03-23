@@ -239,6 +239,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         CircleAvatar(
                           radius: 38,
                           backgroundImage: NetworkImage(friend['image']!),
+                          onBackgroundImageError: (friend['image'] != null)
+                              ? (exception, stackTrace) {}
+                              : null,
                         ),
                         const SizedBox(height: 6),
                         SizedBox(

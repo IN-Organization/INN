@@ -34,7 +34,7 @@ class _HostPlanPrivateFlowScreenState
 
   // Flow: 0 = pick vendors, 1 = alone or friends, 2 = select friends
   int _step = 0;
-  bool _withFriends = true;
+  bool _withFriends = false;
   final Set<String> _selectedFriendIds = {};
   List<AppUser> _friends = [];
   bool _loadingFriends = true;
@@ -45,6 +45,8 @@ class _HostPlanPrivateFlowScreenState
   List<Map<String, dynamic>> _vendorCategories = [];
   final Map<int, List<Map<String, dynamic>>> _vendorsByActivity = {};
   final Map<int, Map<String, dynamic>> _selectedVendors = {};
+  final Map<int, DateTime> _selectedSlotStartByActivity = {};
+  final Map<int, DateTime> _selectedSlotEndByActivity = {};
   bool _loadingVendors = true;
   int? _expandedActivityIndex;
 
@@ -162,6 +164,26 @@ class _HostPlanPrivateFlowScreenState
     }
   }
 
+  String _formatHm(DateTime dt) {
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  bool _isVendorSelectionComplete() {
+    if (_loadingVendors) return false;
+    final activities = widget.template.activities;
+    for (int i = 0; i < activities.length; i++) {
+      final vendor = _selectedVendors[i];
+      if (vendor == null) return false;
+
+      final vendorIsReservable =
+          vendor['isReservable'] == true || vendor['is_reservable'] == true;
+      if (vendorIsReservable && !_selectedSlotStartByActivity.containsKey(i)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   // ── Build a template with the user's chosen vendor IDs ──────────────────
 
   PlanTemplate _templateWithSelectedVendors() {
@@ -171,20 +193,25 @@ class _HostPlanPrivateFlowScreenState
       final activity = entry.value;
       final vendor = _selectedVendors[index];
       if (vendor != null) {
+        final vendorIsReservable =
+            vendor['isReservable'] == true || vendor['is_reservable'] == true;
+        final selectedStart = _selectedSlotStartByActivity[index];
+        final selectedEnd = _selectedSlotEndByActivity[index];
+
         return PlanActivity(
           id: activity.id,
           name: activity.name,
-          time: activity.time,
-          endTime: activity.endTime,
+          time: selectedStart != null ? _formatHm(selectedStart) : activity.time,
+          endTime: selectedEnd != null ? _formatHm(selectedEnd) : activity.endTime,
           location: (vendor['venueLocation'] ??
                   vendor['venue_location'] ??
                   activity.location)
               .toString(),
           description: activity.description,
           imageUrl: activity.imageUrl,
-          needsReservation: activity.needsReservation,
-          scheduledStart: activity.scheduledStart,
-          scheduledEnd: activity.scheduledEnd,
+          needsReservation: vendorIsReservable ? activity.needsReservation : false,
+          scheduledStart: selectedStart?.toIso8601String(),
+          scheduledEnd: selectedEnd?.toIso8601String(),
           vendorId: (vendor['uid'] ?? vendor['id'])?.toString(),
           bookingStatus: activity.bookingStatus,
           isAvailable: activity.isAvailable,
@@ -237,6 +264,7 @@ class _HostPlanPrivateFlowScreenState
     if (_step == 2 && _withFriends) {
       return _buildSelectFriendsStep(isDark, textColor, sub);
     }
+    if (_step == 3) return _buildCheckoutStep(isDark, textColor, sub);
     return _buildConfirmStep(isDark, textColor, sub);
   }
 
@@ -321,10 +349,12 @@ class _HostPlanPrivateFlowScreenState
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          setState(() => _step = 1);
-                        },
+                        onPressed: _isVendorSelectionComplete()
+                            ? () {
+                                HapticFeedback.lightImpact();
+                                setState(() => _step = 1);
+                              }
+                            : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
                           foregroundColor: Colors.white,
@@ -493,11 +523,21 @@ class _HostPlanPrivateFlowScreenState
                           },
                         ),
                         if (isSelected && vendorIsReservable)
-                          _ReadOnlyTimeSlotsView(
+                          _SelectableTimeSlotsView(
                             vendor: vendor,
                             isDark: isDark,
                             textColor: textColor,
                             sub: sub,
+                            selectedSlotStart:
+                                _selectedSlotStartByActivity[activityIndex],
+                            onSlotSelected: (start, end) {
+                              setState(() {
+                                _selectedSlotStartByActivity[activityIndex] =
+                                    start;
+                                _selectedSlotEndByActivity[activityIndex] =
+                                    end;
+                              });
+                            },
                           ),
                       ],
                     );
@@ -553,12 +593,20 @@ class _HostPlanPrivateFlowScreenState
             _OptionTile(
               icon: Icons.people_outline_rounded,
               title: 'With friends',
-              subtitle: 'Invite people from your friends list.',
-              selected: _withFriends,
+              subtitle: 'Coming soon',
+              selected: false,
               isDark: isDark,
-              textColor: textColor,
-              sub: sub,
-              onTap: () => setState(() => _withFriends = true),
+              textColor: textColor.withOpacity(0.5),
+              sub: sub.withOpacity(0.5),
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Invite friends feature is coming soon!'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
             ),
             const Spacer(),
             SafeArea(
@@ -572,7 +620,7 @@ class _HostPlanPrivateFlowScreenState
                           if (_withFriends) {
                             setState(() => _step = 2);
                           } else {
-                            _createAlone();
+                            setState(() => _step = 3);
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -595,7 +643,7 @@ class _HostPlanPrivateFlowScreenState
                             color: Colors.white,
                           ),
                         )
-                      : Text(_withFriends ? 'Next' : 'Create plan'),
+                      : const Text('Next'),
                 ),
               ),
             ),
@@ -614,6 +662,7 @@ class _HostPlanPrivateFlowScreenState
         template: _templateWithSelectedVendors(),
         isPublic: false,
       );
+      await _reserveHostSlots(id);
       if (mounted) {
         setState(() => _isCreating = false);
         // Navigate directly to the newly created plan detail screen
@@ -634,6 +683,36 @@ class _HostPlanPrivateFlowScreenState
           SnackBar(
               content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
         );
+      }
+    }
+  }
+
+  /// Creates bookings for the host (current user) for every selected
+  /// reservable activity slot, so vendors can see them as reserved.
+  Future<void> _reserveHostSlots(String hostedPlanId) async {
+    final hostedPlan = await _planService.getHostedPlan(hostedPlanId);
+    if (hostedPlan == null) return;
+
+    for (var i = 0; i < hostedPlan.template.activities.length; i++) {
+      final selectedVendor = _selectedVendors[i];
+      if (selectedVendor == null) continue;
+
+      final vendorIsReservable =
+          selectedVendor['isReservable'] == true ||
+              selectedVendor['is_reservable'] == true;
+      if (!vendorIsReservable) continue;
+
+      final slotStart = _selectedSlotStartByActivity[i];
+      if (slotStart == null) continue;
+
+      final activity = hostedPlan.template.activities[i];
+      final planActivityId = activity.id;
+      if (planActivityId == null || planActivityId.isEmpty) continue;
+
+      try {
+        await _planService.createBooking(planActivityId);
+      } catch (_) {
+        // If the slot was taken (rare in this flow), just continue.
       }
     }
   }
@@ -764,7 +843,7 @@ class _HostPlanPrivateFlowScreenState
                         onPressed:
                             _selectedFriendIds.isEmpty || _isCreating
                                 ? null
-                                : () => _sendInvites(),
+                                : () => setState(() => _step = 3),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innGreen,
                           disabledBackgroundColor:
@@ -786,8 +865,8 @@ class _HostPlanPrivateFlowScreenState
                                   color: Colors.white,
                                 ),
                               )
-                            : Text(
-                                'Send invites (${_selectedFriendIds.length})'),
+                            : const Text(
+                                'Next'),
                       ),
                     ),
                   ),
@@ -806,6 +885,7 @@ class _HostPlanPrivateFlowScreenState
         isPublic: false,
         status: 'published',
       );
+      await _reserveHostSlots(id);
       await _planService.createInvites(
         hostedPlanId: id,
         inviterUid: widget.user.uid,
@@ -827,6 +907,158 @@ class _HostPlanPrivateFlowScreenState
         );
       }
     }
+  }
+
+  double _calculateTotal() {
+    double total = 0;
+    _selectedVendors.forEach((activityIndex, vendor) {
+      final offerings = vendor['offerings'];
+      if (offerings is List && offerings.isNotEmpty) {
+        final first = offerings[0];
+        final val = first['price'];
+        if (val is num) {
+          total += val.toDouble();
+        } else if (val is String) {
+          total += double.tryParse(val) ?? 0;
+        }
+      }
+    });
+    return total;
+  }
+
+  Widget _buildCheckoutStep(bool isDark, Color textColor, Color sub) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_rounded, color: textColor),
+          onPressed: () {
+            setState(() {
+              if (_withFriends) {
+                _step = 2;
+              } else {
+                _step = 1;
+              }
+            });
+          },
+        ),
+        title: Text(
+          'Checkout',
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            Text(
+              'How would you like to pay?',
+              style: TextStyle(fontSize: 14, color: sub),
+            ),
+            const SizedBox(height: 24),
+            _OptionTile(
+              icon: Icons.credit_card_rounded,
+              title: 'Pay with Card',
+              subtitle: 'Coming soon',
+              selected: false,
+              isDark: isDark,
+              textColor: textColor.withOpacity(0.5),
+              sub: sub.withOpacity(0.5),
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Credit card payment is coming soon!'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _OptionTile(
+              icon: Icons.payments_outlined,
+              title: 'Pay Cash',
+              subtitle: 'Reserve the plan and pay at the venue.',
+              selected: true,
+              isDark: isDark,
+              textColor: textColor,
+              sub: sub,
+              onTap: () {},
+            ),
+            const Spacer(),
+            // Total Price Section
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Total Price',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: textColor,
+                    ),
+                  ),
+                  Text(
+                    'EGP ${_calculateTotal().toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: innGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SafeArea(
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isCreating
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          if (_withFriends) {
+                            _sendInvites();
+                          } else {
+                            _createAlone();
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: innGreen,
+                    disabledBackgroundColor:
+                        Color.lerp(innGreen, Colors.black, 0.12),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(29),
+                    ),
+                  ),
+                  child: _isCreating
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Reserve and Continue'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildConfirmStep(bool isDark, Color textColor, Color sub) {
@@ -968,19 +1200,35 @@ class _VendorSelectionTile extends StatelessWidget {
   }
 }
 
-// ── Read-only time slots view ─────────────────────────────────────────────
+// ── Selectable time slots view ────────────────────────────────────────────
 
-class _ReadOnlyTimeSlotsView extends StatelessWidget {
+class _TimeSlot {
+  final DateTime start;
+  final DateTime end;
+  final String label;
+
+  const _TimeSlot({
+    required this.start,
+    required this.end,
+    required this.label,
+  });
+}
+
+class _SelectableTimeSlotsView extends StatelessWidget {
   final Map<String, dynamic> vendor;
   final bool isDark;
   final Color textColor;
   final Color sub;
+  final DateTime? selectedSlotStart;
+  final void Function(DateTime start, DateTime end) onSlotSelected;
 
-  const _ReadOnlyTimeSlotsView({
+  const _SelectableTimeSlotsView({
     required this.vendor,
     required this.isDark,
     required this.textColor,
     required this.sub,
+    required this.selectedSlotStart,
+    required this.onSlotSelected,
   });
 
   @override
@@ -1003,7 +1251,31 @@ class _ReadOnlyTimeSlotsView extends StatelessWidget {
     final today = DateTime.now();
     final todayKey = weekdayToKey(today.weekday);
     final dayHours = hours[todayKey] ?? const DayHours();
-    final slots = timeSlotsForDay(dayHours, slotMinutes: slotMinutes);
+    final slots = <_TimeSlot>[];
+    if (dayHours.isOpen && dayHours.openTime != null && dayHours.closeTime != null) {
+      final open = timeOfDayFromString(dayHours.openTime);
+      final close = timeOfDayFromString(dayHours.closeTime);
+      if (open != null && close != null) {
+        final openMinutes = open.hour * 60 + open.minute;
+        var closeMinutes = close.hour * 60 + close.minute;
+        // Handle "overnight" ranges by extending close into next day.
+        if (closeMinutes <= openMinutes) closeMinutes += 24 * 60;
+
+        final startOfDay = DateTime(today.year, today.month, today.day);
+        for (var m = openMinutes; m < closeMinutes; m += slotMinutes) {
+          final start = startOfDay.add(Duration(minutes: m));
+          final end = start.add(Duration(minutes: slotMinutes));
+
+          final h24 = start.hour;
+          final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
+          final period = h24 < 12 ? 'AM' : 'PM';
+          final label =
+              '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
+
+          slots.add(_TimeSlot(start: start, end: end, label: label));
+        }
+      }
+    }
 
     if (slots.isEmpty) {
       return Padding(
@@ -1038,26 +1310,35 @@ class _ReadOnlyTimeSlotsView extends StatelessWidget {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: slots
-                .map((slot) => Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1E1E1E)
-                            : Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        slot,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: sub,
-                        ),
-                      ),
-                    ))
-                .toList(),
+            children: slots.map((slot) {
+              final isSelected =
+                  selectedSlotStart != null && slot.start == selectedSlotStart;
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  onSlotSelected(slot.start, slot.end);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: isSelected ? innGreen.withOpacity(0.12) : (isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isSelected ? innGreen : Colors.transparent,
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    slot.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? innGreen : sub,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),

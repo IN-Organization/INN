@@ -30,8 +30,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _defaultCapacityController = TextEditingController();
-  final _priceRangeMinController = TextEditingController();
   final _storageService = StorageService();
+  final List<Map<String, dynamic>> _offerings = [];
+  bool _isLoadingOfferings = true;
 
   late Map<String, DayHours> _operatingHours;
   String? _selectedPartnerCategory;
@@ -79,10 +80,25 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
     _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.businessAddress;
-    if (widget.vendor.priceRangeMin != null)
-      _priceRangeMinController.text = widget.vendor.priceRangeMin.toString();
-
     _fetchCategories();
+    _fetchOfferings();
+  }
+
+  Future<void> _fetchOfferings() async {
+    try {
+      final offs = await _apiService.getVendorOfferings(widget.vendor.uid);
+      if (mounted) {
+        setState(() {
+          _offerings.clear();
+          for (var o in offs) {
+            _offerings.add(Map<String, dynamic>.from(o));
+          }
+          _isLoadingOfferings = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingOfferings = false);
+    }
   }
 
   Future<void> _fetchCategories() async {
@@ -120,7 +136,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _phoneController.dispose();
     _emailController.dispose();
     _defaultCapacityController.dispose();
-    _priceRangeMinController.dispose();
     super.dispose();
   }
 
@@ -229,8 +244,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         partnerCategory: _selectedPartnerCategory,
         businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
-        priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
+
+      // Sync offerings
+      await _apiService.syncVendorOfferings(_offerings);
+
       final updated = widget.vendor.copyWith(
         businessName: _businessNameController.text.trim().isEmpty
             ? widget.vendor.businessName
@@ -248,7 +266,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         partnerCategory: _selectedPartnerCategory,
         businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
-        priceRangeMin: int.tryParse(_priceRangeMinController.text.trim()),
       );
       if (mounted) {
         widget.onSaved(updated);
@@ -448,16 +465,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 onChanged: (v) => setState(() => _selectedLocation = v),
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Price (starting from)'),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _priceRangeMinController,
-                decoration: _inputDecoration(
-                  hintText: '0',
-                  prefixText: 'EGP ',
-                ),
-                keyboardType: TextInputType.number,
-              ),
+              _sectionDivider(),
+              _buildOfferingsSection(),
               _sectionDivider(),
               _sectionTitle('Operating Hours'),
               const SizedBox(height: 16),
@@ -724,6 +733,100 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         borderRadius: borderRadius,
         borderSide: BorderSide(color: Colors.red, width: 1),
       ),
+    );
+  }
+  Widget _buildOfferingsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _sectionTitle('Offerings & Prices'),
+            if (_offerings.isEmpty)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _offerings.add({'name': '', 'price': 0, 'description': ''});
+                  });
+                },
+                child: const Text('+ Add', style: TextStyle(color: innGreen)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_isLoadingOfferings)
+          const Center(child: CircularProgressIndicator(color: innGreen))
+        else if (_offerings.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('No offerings added yet. Add your price points.',
+                style: TextStyle(color: Colors.grey, fontSize: 13)),
+          )
+        else
+          ..._offerings.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final off = entry.value;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(12),
+                color: Colors.grey.shade50,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: off['name'],
+                          decoration: _inputDecoration(
+                              hintText: 'Offering name (e.g. Adult Ticket)'),
+                          onChanged: (v) => _offerings[idx]['name'] = v,
+                        ),
+                      ),
+                      IconButton(
+                        icon:
+                            const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () =>
+                            setState(() => _offerings.removeAt(idx)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: TextFormField(
+                          initialValue:
+                              off['price'] == 0 ? '' : off['price'].toString(),
+                          decoration: _inputDecoration(
+                              hintText: 'Price', prefixText: 'EGP '),
+                          keyboardType: TextInputType.number,
+                          onChanged: (v) =>
+                              _offerings[idx]['price'] = double.tryParse(v) ?? 0,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: TextFormField(
+                          initialValue: off['description'] ?? '',
+                          decoration:
+                              _inputDecoration(hintText: 'Short description'),
+                          onChanged: (v) => _offerings[idx]['description'] = v,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+      ],
     );
   }
 }

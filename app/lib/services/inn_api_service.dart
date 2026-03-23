@@ -312,4 +312,19 @@ class InnApiService {
     final res = await _client.get('/api/banners');
     return (res['items'] as List<dynamic>?) ?? [];
   }
+
+  // ─── Vendor Offerings ──────────────────────────────────────────────────
+
+  /// GET /api/vendors/:id/offerings — list a vendor's offerings.
+  Future<List<dynamic>> getVendorOfferings(String vendorId) async {
+    final res = await _client.get('/api/vendors/$vendorId/offerings');
+    return (res['items'] as List<dynamic>?) ?? [];
+  }
+
+  /// POST /api/vendors/me/offerings — sync current vendor's offerings.
+  Future<void> syncVendorOfferings(List<Map<String, dynamic>> offerings) async {
+    await _client.post('/api/vendors/me/offerings', body: {
+      'offerings': offerings,
+    });
+  }
 }

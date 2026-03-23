@@ -587,13 +587,26 @@ class PublicPlanDetailScreen extends StatelessWidget {
                           ? vendor.businessName!
                           : activity.name;
                       final capacity = vendor?.defaultCapacity;
-                      final minPrice = vendor?.priceRangeMin;
-                      final maxPrice = vendor?.priceRangeMax;
-                      final budget = minPrice != null
-                          ? (maxPrice != null
-                              ? 'AED $minPrice - AED $maxPrice'
-                              : 'From AED $minPrice')
-                          : 'AED 120 - AED 280';
+                      final offerings = vendor?.offerings;
+                      String budget = '';
+                      if (offerings != null && offerings.isNotEmpty) {
+                        final off = offerings.first;
+                        final name = off['name'] ?? '';
+                        final price = off['price']?.toString() ?? '0';
+                        budget = name.isNotEmpty ? '$name - EGP $price' : 'EGP $price';
+                      } else {
+                        final min = vendor?.priceRangeMin;
+                        final max = vendor?.priceRangeMax;
+                        if (min != null) {
+                          if (max != null && max != min) {
+                            budget = 'EGP $min - EGP $max';
+                          } else {
+                            budget = 'EGP $min';
+                          }
+                        } else {
+                          budget = 'EGP 120 - EGP 280';
+                        }
+                      }
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

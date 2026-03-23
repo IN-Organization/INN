@@ -38,7 +38,12 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
       if (dt != null &&
           dt.year == _currentMonth.year &&
           dt.month == _currentMonth.month) {
-        map.putIfAbsent(dt.day, () => []).add(ScheduleDotType.in_);
+        final planHostUid =
+            (b['planHostUserId'] ?? b['plan_host_user_id'] ?? '').toString();
+        final dotType = planHostUid == widget.vendor.uid
+            ? ScheduleDotType.in_
+            : ScheduleDotType.external;
+        map.putIfAbsent(dt.day, () => []).add(dotType);
       }
     }
     return map;
