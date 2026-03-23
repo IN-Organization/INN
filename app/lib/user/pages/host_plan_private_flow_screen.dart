@@ -524,13 +524,18 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                           onTap: () {
                             HapticFeedback.selectionClick();
                             setState(() {
-                              final previousVendor = _selectedVendors[activityIndex];
+                              final previousVendor =
+                                  _selectedVendors[activityIndex];
                               _selectedVendors[activityIndex] = vendor;
-                              final previousUid =
-                                  (previousVendor?['uid'] ?? previousVendor?['id'])?.toString();
-                              if (previousUid != null && previousUid != vendorUid) {
-                                _selectedSlotStartByActivity.remove(activityIndex);
-                                _selectedSlotEndByActivity.remove(activityIndex);
+                              final previousUid = (previousVendor?['uid'] ??
+                                      previousVendor?['id'])
+                                  ?.toString();
+                              if (previousUid != null &&
+                                  previousUid != vendorUid) {
+                                _selectedSlotStartByActivity
+                                    .remove(activityIndex);
+                                _selectedSlotEndByActivity
+                                    .remove(activityIndex);
                               }
                             });
                           },
@@ -1266,13 +1271,15 @@ class _SelectableTimeSlotsView extends StatefulWidget {
   });
 
   @override
-  State<_SelectableTimeSlotsView> createState() => _SelectableTimeSlotsViewState();
+  State<_SelectableTimeSlotsView> createState() =>
+      _SelectableTimeSlotsViewState();
 }
 
 class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   final InnApiService _apiService = InnApiService();
   bool _loadingReserved = false;
   Set<String> _reservedSlotKeys = <String>{};
+  int _selectedDayIndex = 0; // Track selected day for horizontal date scroller
 
   @override
   void initState() {
@@ -1283,7 +1290,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   @override
   void didUpdateWidget(covariant _SelectableTimeSlotsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldId = (oldWidget.vendor['uid'] ?? oldWidget.vendor['id'])?.toString();
+    final oldId =
+        (oldWidget.vendor['uid'] ?? oldWidget.vendor['id'])?.toString();
     final newId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
     if (oldId != newId) {
       _loadReservedSlots();
@@ -1299,7 +1307,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   }
 
   Future<void> _loadReservedSlots() async {
-    final localSlotsRaw = widget.vendor['reservedSlots'] ?? widget.vendor['reserved_slots'];
+    final localSlotsRaw =
+        widget.vendor['reservedSlots'] ?? widget.vendor['reserved_slots'];
     final localSlots = _extractReservedSlotKeys(localSlotsRaw);
     if (localSlots.isNotEmpty) {
       if (mounted) {
@@ -1321,7 +1330,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     }
     try {
       final vendorDetails = await _apiService.getVendorById(vendorId);
-      final remoteRaw = vendorDetails?['reservedSlots'] ?? vendorDetails?['reserved_slots'];
+      final remoteRaw =
+          vendorDetails?['reservedSlots'] ?? vendorDetails?['reserved_slots'];
       if (!mounted) return;
       setState(() {
         _reservedSlotKeys = _extractReservedSlotKeys(remoteRaw);
@@ -1349,7 +1359,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     return keys;
   }
 
-  List<_TimeSlot> _buildAvailableSlots(Map<String, DayHours> hours, int slotMinutes) {
+  List<_TimeSlot> _buildAvailableSlots(
+      Map<String, DayHours> hours, int slotMinutes) {
     final now = DateTime.now();
     final slots = <_TimeSlot>[];
 
@@ -1357,7 +1368,9 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
       final day = DateTime(now.year, now.month, now.day + dayOffset);
       final dayKey = weekdayToKey(day.weekday);
       final dayHours = hours[dayKey] ?? const DayHours();
-      if (!dayHours.isOpen || dayHours.openTime == null || dayHours.closeTime == null) {
+      if (!dayHours.isOpen ||
+          dayHours.openTime == null ||
+          dayHours.closeTime == null) {
         continue;
       }
 
@@ -1384,8 +1397,10 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
             : dayOffset == 1
                 ? 'Tomorrow'
                 : (kWeekdayLabels[dayKey] ?? 'Day');
-        final label = '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
-        slots.add(_TimeSlot(start: start, end: end, label: label, dayLabel: dayLabel));
+        final label =
+            '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
+        slots.add(_TimeSlot(
+            start: start, end: end, label: label, dayLabel: dayLabel));
       }
     }
 
@@ -1394,7 +1409,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
 
   @override
   Widget build(BuildContext context) {
-    final ohRaw = widget.vendor['operatingHours'] ?? widget.vendor['operating_hours'];
+    final ohRaw =
+        widget.vendor['operatingHours'] ?? widget.vendor['operating_hours'];
     Map<String, DayHours> hours = defaultOperatingHours;
     if (ohRaw is Map) {
       hours = Map<String, dynamic>.from(ohRaw).map((k, v) {
@@ -1406,7 +1422,8 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     }
 
     final slotMinutes = _intOr(
-        widget.vendor['reservationSlotMinutes'] ?? widget.vendor['reservation_slot_minutes'],
+        widget.vendor['reservationSlotMinutes'] ??
+            widget.vendor['reservation_slot_minutes'],
         60);
     final slots = _buildAvailableSlots(hours, slotMinutes);
 
@@ -1414,7 +1431,9 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         child: Text(
-          _loadingReserved ? 'Loading available times...' : 'No available times in the next 7 days.',
+          _loadingReserved
+              ? 'Loading available times...'
+              : 'No available times in the next 7 days.',
           style: TextStyle(fontSize: 12, color: widget.sub),
         ),
       );
@@ -1424,6 +1443,20 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     for (final slot in slots) {
       slotsByDay.putIfAbsent(slot.dayLabel, () => []).add(slot);
     }
+
+    // Get the list of available days
+    final availableDays = slotsByDay.keys.toList();
+
+    // Ensure selected day index is valid
+    if (_selectedDayIndex >= availableDays.length) {
+      _selectedDayIndex = 0;
+    }
+
+    // Get the selected day's time slots
+    final selectedDay =
+        availableDays.isNotEmpty ? availableDays[_selectedDayIndex] : null;
+    final selectedDaySlots =
+        selectedDay != null ? slotsByDay[selectedDay] ?? [] : <_TimeSlot>[];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
@@ -1445,67 +1478,102 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
             ],
           ),
           const SizedBox(height: 8),
-          ...slotsByDay.entries.map((entry) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.key,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: widget.sub,
+          // Horizontal Date Scroller
+          if (availableDays.isNotEmpty)
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: availableDays.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final day = availableDays[index];
+                  final isSelected = index == _selectedDayIndex;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _selectedDayIndex = index;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? innGreen
+                            : (widget.isDark
+                                ? const Color(0xFF1E1E1E)
+                                : Colors.grey.shade100),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected ? innGreen : Colors.transparent,
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        day,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isSelected ? Colors.white : widget.sub,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 12),
+          // Time slots for selected day only
+          if (selectedDaySlots.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: selectedDaySlots.map((slot) {
+                final isSelected = widget.selectedSlotStart != null &&
+                    slot.start == widget.selectedSlotStart;
+                final isActiveVendor = widget.isSelectedVendor;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    widget.onSlotSelected(slot.start, slot.end);
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? innGreen.withOpacity(0.12)
+                          : (widget.isDark
+                              ? const Color(0xFF1E1E1E)
+                              : Colors.grey.shade100),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected
+                            ? innGreen
+                            : (isActiveVendor
+                                ? innGreen.withOpacity(0.2)
+                                : Colors.transparent),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      slot.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? innGreen : widget.sub,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: entry.value.map((slot) {
-                      final isSelected = widget.selectedSlotStart != null &&
-                          slot.start == widget.selectedSlotStart;
-                      final isActiveVendor = widget.isSelectedVendor;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          widget.onSlotSelected(slot.start, slot.end);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? innGreen.withOpacity(0.12)
-                                : (widget.isDark
-                                    ? const Color(0xFF1E1E1E)
-                                    : Colors.grey.shade100),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isSelected
-                                  ? innGreen
-                                  : (isActiveVendor
-                                      ? innGreen.withOpacity(0.2)
-                                      : Colors.transparent),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            slot.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected ? innGreen : widget.sub,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            );
-          }),
+                );
+              }).toList(),
+            )
+          else if (availableDays.isEmpty)
+            Text(
+              'No available times',
+              style: TextStyle(fontSize: 12, color: widget.sub),
+            ),
         ],
       ),
     );
