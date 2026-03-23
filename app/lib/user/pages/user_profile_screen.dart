@@ -78,225 +78,194 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               parent: BouncingScrollPhysics(),
             ),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 35),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 35),
 
-              // ── Top bar: title + settings icon ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  children: [
-                    Text(
-                      'Profile',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
+                // ── Top bar: title + settings icon ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Profile',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => SettingsScreen(user: widget.user),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => SettingsScreen(user: widget.user),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                      },
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.settings_rounded,
-                          size: 22,
-                          color: secondaryTextColor,
+                          child: Icon(
+                            Icons.settings_rounded,
+                            size: 22,
+                            color: secondaryTextColor,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 28),
+                const SizedBox(height: 28),
 
-              // ── Profile Header Card ──
-              _buildProfileHeader(
-                  isDark, textColor, secondaryTextColor, cardBg),
+                // ── Profile Header Card ──
+                _buildProfileHeader(
+                    isDark, textColor, secondaryTextColor, cardBg),
 
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // ── My reservations ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'My reservations',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: textColor),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MyReservationsScreen(
-                              user: widget.user,
+                // ── My reservations ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'My reservations',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: textColor),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => MyReservationsScreen(
+                                user: widget.user,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'See all',
+                          style: TextStyle(
+                              fontSize: 15,
+                              color: innGreen,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // ── Friends Section ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Friends',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: textColor),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  MyFriendsScreen(user: widget.user),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'See all',
+                          style: TextStyle(
+                              fontSize: 15,
+                              color: innGreen,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                SizedBox(
+                  height: 110,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    reverse: true,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    itemCount: 4,
+                    separatorBuilder: (_, __) => const SizedBox(width: 20),
+                    itemBuilder: (context, index) {
+                      final List<Map<String, String>> friends = [
+                        {
+                          'name': 'Zeyad',
+                          'image':
+                              'https://randomuser.me/api/portraits/men/1.jpg',
+                        },
+                        {
+                          'name': 'Ahmad Muham...',
+                          'image':
+                              'https://randomuser.me/api/portraits/men/2.jpg',
+                        },
+                        {
+                          'name': 'Faris Sharara',
+                          'image':
+                              'https://randomuser.me/api/portraits/men/3.jpg',
+                        },
+                        {
+                          'name': 'Marwan Hassan',
+                          'image':
+                              'https://randomuser.me/api/portraits/men/4.jpg',
+                        },
+                      ];
+                      final friend = friends[index];
+                      return Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 38,
+                            backgroundImage: NetworkImage(friend['image']!),
+                            onBackgroundImageError: (friend['image'] != null)
+                                ? (exception, stackTrace) {}
+                                : null,
+                          ),
+                          const SizedBox(height: 6),
+                          SizedBox(
+                            width: 76,
+                            child: Text(
+                              friend['name']!,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: textColor),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
                             ),
                           ),
-                        );
-                      },
-                      child: Text(
-                        'See all',
-                        style: TextStyle(
-                            fontSize: 15,
-                            color: innGreen,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-
-              // ── Friends Section ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Friends',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: textColor),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MyFriendsScreen(user: widget.user),
-                          ),
-                        );
-                      },
-                      child: Text(
-                        'See all',
-                        style: TextStyle(
-                            fontSize: 15,
-                            color: innGreen,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              SizedBox(
-                height: 110,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  reverse: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: 4,
-                  separatorBuilder: (_, __) => const SizedBox(width: 20),
-                  itemBuilder: (context, index) {
-                    final List<Map<String, String>> friends = [
-                      {
-                        'name': 'Zeyad',
-                        'image':
-                            'https://randomuser.me/api/portraits/men/1.jpg',
-                      },
-                      {
-                        'name': 'Ahmad Muham...',
-                        'image':
-                            'https://randomuser.me/api/portraits/men/2.jpg',
-                      },
-                      {
-                        'name': 'Faris Sharara',
-                        'image':
-                            'https://randomuser.me/api/portraits/men/3.jpg',
-                      },
-                      {
-                        'name': 'Marwan Hassan',
-                        'image':
-                            'https://randomuser.me/api/portraits/men/4.jpg',
-                      },
-                    ];
-                    final friend = friends[index];
-                    return Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 38,
-                          backgroundImage: NetworkImage(friend['image']!),
-                          onBackgroundImageError: (friend['image'] != null)
-                              ? (exception, stackTrace) {}
-                              : null,
-                        ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          width: 76,
-                          child: Text(
-                            friend['name']!,
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: textColor),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // ── Latest Plans Section ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Latest Plans Joined',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: textColor),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              SizedBox(
-                height: 240,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: _mockPlans.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                  itemBuilder: (context, index) {
-                    final plan = _mockPlans[index];
-                    return _buildPlanCard(plan, textColor, secondaryTextColor);
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 32),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
