@@ -31,6 +31,68 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   int _currentIndex = 0;
   late final List<Widget> _screens;
 
+  Widget _profileNavIcon({required bool active}) {
+    final url = widget.user.profilePhotoUrl;
+    final hasPhoto = url != null && url.isNotEmpty;
+
+    final color = active ? innGreen : Colors.grey;
+
+    if (!hasPhoto) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 10),
+        child: ClipOval(
+          child: Image.asset(
+            'assets/no profile.jpg',
+            width: 24,
+            height: 24,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => SvgPicture.asset(
+              'assets/fi-rr-user.svg',
+              width: 24,
+              height: 24,
+              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 10),
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: color.withOpacity(active ? 1 : 0.35),
+            width: active ? 2 : 1,
+          ),
+        ),
+        child: ClipOval(
+          child: Image.network(
+            url,
+            width: 24,
+            height: 24,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Image.asset(
+              'assets/no profile.jpg',
+              width: 24,
+              height: 24,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => SvgPicture.asset(
+                'assets/fi-rr-user.svg',
+                width: 24,
+                height: 24,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -153,26 +215,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                 label: 'Community',
               ),
               BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
-                  child: SvgPicture.asset(
-                    'assets/fi-rr-user.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter:
-                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
-                  ),
-                ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
-                  child: SvgPicture.asset(
-                    'assets/fi-rr-user.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter:
-                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
-                  ),
-                ),
+                icon: _profileNavIcon(active: false),
+                activeIcon: _profileNavIcon(active: true),
                 label: 'Profile',
               ),
             ],
@@ -428,38 +472,6 @@ class _HomeTabState extends State<_HomeTab> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      // Filter Chips
-                      SizedBox(
-                        height: 44,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            _FilterChip(
-                              label: 'Individual',
-                              icon: Icons.person_rounded,
-                              isSelected: true,
-                            ),
-                            const SizedBox(width: 12),
-                            _FilterChip(
-                              label: 'Couples',
-                              icon: Icons.favorite_rounded,
-                              isSelected: false,
-                            ),
-                            const SizedBox(width: 12),
-                            _FilterChip(
-                              label: 'Group Hangouts',
-                              icon: Icons.group_rounded,
-                              isSelected: false,
-                            ),
-                            const SizedBox(width: 12),
-                            _FilterChip(
-                              label: 'Solo Fun',
-                              icon: Icons.celebration_rounded,
-                              isSelected: false,
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -583,7 +595,7 @@ class _HomeTabState extends State<_HomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Public Plans',
+                    'Public activities',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -595,7 +607,7 @@ class _HomeTabState extends State<_HomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Plans others are hosting. Tap to see details and join.',
+                    'Activities others are hosting. Tap to see details and join.',
                     style: TextStyle(
                       fontSize: 13,
                       color:
@@ -734,7 +746,7 @@ class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'No public plans yet. Host one from My Plans, or add test plans.',
+              'No public activities yet. Host one from My Plans, or add test activities.',
               style: TextStyle(
                 fontSize: 14,
                 color:
@@ -747,7 +759,7 @@ class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
               onPressed: widget.onAddTestPlans,
               icon: const Icon(Icons.add_circle_outline,
                   size: 18, color: innGreen),
-              label: const Text('Add test plans'),
+              label: const Text('Add test activities'),
               style: TextButton.styleFrom(
                 foregroundColor: innGreen,
               ),

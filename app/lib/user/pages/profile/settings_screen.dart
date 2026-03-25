@@ -317,15 +317,8 @@ class SettingsScreen extends StatelessWidget {
                   dividerColor: dividerColor,
                   showDivider: false,
                 ),
-                _SettingsTile(
-                  icon: Icons.lock_rounded,
-                  iconColor: innGreen,
-                  label: 'Change Password',
-                  onTap: () => _push(context, const ChangePasswordScreen()),
-                  textColor: textColor,
-                  dividerColor: dividerColor,
-                  showDivider: false,
-                ),
+                // NOTE: There used to be 2 "Change Password" tiles here.
+                // Keep only one to avoid duplication.
               ],
             ),
           ),

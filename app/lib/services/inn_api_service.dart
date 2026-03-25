@@ -86,7 +86,14 @@ class InnApiService {
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
   Future<List<dynamic>> getCuratedPlans() async {
     final res = await _client.get('/api/plans/curated');
-    return (res['items'] as List<dynamic>?) ?? [];
+    final dynamic raw =
+        res['items'] ?? res['data']?['items'] ?? res['plans'] ?? res['data'];
+
+    if (raw is List<dynamic>) return raw;
+    if (raw is Map<String, dynamic> && raw['items'] is List<dynamic>) {
+      return raw['items'] as List<dynamic>;
+    }
+    return [];
   }
 
   /// GET /api/vendors?categoryId=<uuid> — list vendors in a vendor category.
