@@ -327,32 +327,13 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 32),
 
           // ── Logout Button ──
-          GestureDetector(
+          _SettingsTile(
+            icon: Icons.logout_rounded,
+            label: 'Log Out',
             onTap: () => _showLogoutDialog(context),
-            child: Container(
-              width: double.infinity,
-              height: 52,
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(isDark ? 0.1 : 0.05),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.logout_rounded,
-                      size: 20, color: Colors.red.shade400),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Log Out',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.red.shade400,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            textColor: textColor,
+            dividerColor: dividerColor,
+            showDivider: false,
           ),
 
           const SizedBox(height: 32),
