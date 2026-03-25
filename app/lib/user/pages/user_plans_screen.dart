@@ -6,6 +6,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/coming_soon_plans_screen.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class UserPlansScreen extends StatefulWidget {
   final AppUser user;
@@ -105,24 +106,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                         snap.connectionState == ConnectionState.waiting &&
                             !snap.hasData;
                     if (isLoading) {
-                      return ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          SizedBox(
-                            height: MediaQuery.of(context).size.height * 0.4,
-                            child: Center(
-                              child: SizedBox(
-                                width: 32,
-                                height: 32,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: innGreen,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
+                      return const InnMyPlansListSkeleton();
                     }
                     if (snap.hasError) {
                       debugPrint('[MyPlans] stream error: ${snap.error}');

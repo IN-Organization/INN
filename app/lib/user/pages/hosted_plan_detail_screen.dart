@@ -10,6 +10,7 @@ import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class HostedPlanDetailScreen extends StatelessWidget {
   final AppUser user;
@@ -60,9 +61,22 @@ class HostedPlanDetailScreen extends StatelessWidget {
       body: FutureBuilder<HostedPlan?>(
         future: planService.getHostedPlan(hostedPlanId),
         builder: (context, planSnap) {
-          if (!planSnap.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: innGreen),
+          if (planSnap.connectionState == ConnectionState.waiting &&
+              !planSnap.hasData) {
+            return const InnPlanDetailBodySkeleton();
+          }
+          if (planSnap.hasError ||
+              !planSnap.hasData ||
+              planSnap.data == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Couldn\'t load this plan.',
+                  style: TextStyle(color: sub),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             );
           }
           final plan = planSnap.data!;

@@ -5,6 +5,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/questionnaire_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/suggested_plan_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class CreatePlanScreen extends StatefulWidget {
   final AppUser? user;
@@ -212,10 +213,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loadingQuestionnaire) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: const Center(child: CircularProgressIndicator(color: innGreen)),
-      );
+      return const InnQuestionnaireLoadSkeleton();
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;

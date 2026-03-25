@@ -7,6 +7,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class PlanDetailScreen extends StatefulWidget {
   final String imageUrl;
@@ -862,9 +863,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         vendorCategoryId.isNotEmpty &&
         _isLoadingVendors &&
         vendors.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: innGreen),
-      );
+      return const InnVendorListSkeleton(count: 4);
     }
 
     // If vendors were fetched and found, show vendor cards

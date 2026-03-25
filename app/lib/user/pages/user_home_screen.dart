@@ -17,6 +17,7 @@ import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
 import 'package:app/user/pages/user_favorite_plans_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -244,13 +245,20 @@ class _HomeTabState extends State<_HomeTab> {
   void initState() {
     super.initState();
     _curatedPlansFuture = InnApiService().getCuratedPlans();
-    _bannersFuture = InnApiService().getBanners();
+    // Slight stagger so the LAN backend isn’t hit by two heavy GETs in the same tick.
+    _bannersFuture = Future.delayed(
+      const Duration(milliseconds: 120),
+      () => InnApiService().getBanners(),
+    );
   }
 
   Future<void> _refreshData() async {
     setState(() {
       _curatedPlansFuture = InnApiService().getCuratedPlans();
-      _bannersFuture = InnApiService().getBanners();
+      _bannersFuture = Future.delayed(
+        const Duration(milliseconds: 120),
+        () => InnApiService().getBanners(),
+      );
     });
     await Future.wait([_curatedPlansFuture, _bannersFuture]);
   }
@@ -364,12 +372,7 @@ class _HomeTabState extends State<_HomeTab> {
                   builder: (context, snap) {
                     if (snap.connectionState == ConnectionState.waiting &&
                         !snap.hasData) {
-                      return const Center(
-                        child: SizedBox(
-                          height: 100,
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
+                      return const InnHomeBannersSkeleton();
                     }
                     if (snap.hasError) {
                       debugPrint('BANNER FETCH ERROR: ${snap.error}');
@@ -484,16 +487,7 @@ class _HomeTabState extends State<_HomeTab> {
                     builder: (context, snap) {
                       if (snap.connectionState == ConnectionState.waiting &&
                           !snap.hasData) {
-                        return Center(
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: innGreen,
-                            ),
-                          ),
-                        );
+                        return const InnCuratedPlansHorizontalSkeleton();
                       }
                       if (snap.hasError) {
                         return Center(
@@ -607,7 +601,7 @@ class _HomeTabState extends State<_HomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Activities others are hosting.',
+                    'Activities others are hosting. Tap to see details and join.',
                     style: TextStyle(
                       fontSize: 13,
                       color:

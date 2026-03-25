@@ -6,6 +6,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 /// Shown when user taps a plan from the Public Plans section (join flow).
 class PublicPlanDetailScreen extends StatelessWidget {
@@ -48,9 +49,22 @@ class PublicPlanDetailScreen extends StatelessWidget {
       body: FutureBuilder<HostedPlan?>(
         future: planService.getHostedPlan(hostedPlanId),
         builder: (context, planSnap) {
-          if (!planSnap.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: innGreen),
+          if (planSnap.connectionState == ConnectionState.waiting &&
+              !planSnap.hasData) {
+            return const InnPlanDetailBodySkeleton();
+          }
+          if (planSnap.hasError ||
+              !planSnap.hasData ||
+              planSnap.data == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Couldn\'t load this plan.',
+                  style: TextStyle(color: sub),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             );
           }
           final plan = planSnap.data!;

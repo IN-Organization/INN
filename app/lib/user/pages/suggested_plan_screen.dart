@@ -4,6 +4,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/user/pages/host_plan_choice_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class SuggestedPlanScreen extends StatefulWidget {
   final AppUser? user;
@@ -364,41 +365,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     if (_isLoading) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: CircularProgressIndicator(
-                  color: innGreen,
-                  strokeWidth: 3,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Building your plan...',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Finding the best spots for you',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: secondaryColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return const InnSuggestedPlanSkeleton();
     }
 
     return Scaffold(

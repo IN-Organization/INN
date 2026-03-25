@@ -8,6 +8,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_schedule_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
@@ -951,12 +952,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
           if (_isSlotsExpanded) ...[
             const SizedBox(height: 16),
             if (_loadingBookings)
-              const SizedBox(
-                height: 140,
-                child: Center(
-                  child: CircularProgressIndicator(color: innGreen),
-                ),
-              )
+              const InnTimeSlotGridSkeleton()
             else if (_bookingsError != null)
               SizedBox(
                 height: 140,

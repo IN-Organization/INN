@@ -1,13 +1,25 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:app/config/api_config.dart';
 
 /// HTTP client that attaches Firebase ID token to requests.
 /// Backend must verify the token and use uid for Postgres users/vendors.
+///
+/// Uses a shared [http.Client] for connection reuse and retries transient
+/// failures (connection reset, timeouts, 502/503) with backoff — common when
+/// many requests hit the LAN backend at once from a phone.
 class ApiClient {
   static String get _baseUrl => kInnApiBaseUrl;
+
+  static final http.Client _sharedClient = http.Client();
+
+  static const Duration _timeout = Duration(seconds: 45);
+  static const int _maxAttempts = 5;
+  static const Duration _baseRetryDelay = Duration(milliseconds: 400);
 
   /// Prints the current Firebase ID token to the console so you can copy it
   /// (e.g. for Postman or backend testing). Call after login. Only in Flutter app.
@@ -38,19 +50,97 @@ class ApiClient {
     }
   }
 
-  static const Duration _timeout = Duration(seconds: 30);
+  static bool _isRetriable(Object e) {
+    if (e is TimeoutException) return true;
+    if (e is ApiException) {
+      final c = e.statusCode;
+      return c == 0 ||
+          c == 502 ||
+          c == 503 ||
+          c == 504 ||
+          c == 408;
+    }
+    final msg = e.toString().toLowerCase();
+    return msg.contains('connection reset') ||
+        msg.contains('connection closed') ||
+        msg.contains('connection aborted') ||
+        msg.contains('failed to fetch') ||
+        msg.contains('socketexception') ||
+        msg.contains('clientexception') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('broken pipe') ||
+        msg.contains('connection refused') ||
+        msg.contains('handshake exception') ||
+        msg.contains('errno = 104') ||
+        msg.contains('errno = 54');
+  }
 
-  /// Throws on non-2xx or timeout. Returns decoded JSON body.
+  static Future<T> _withRetry<T>(
+    String method,
+    Uri uri,
+    Future<T> Function() run,
+  ) async {
+    for (var attempt = 0; attempt < _maxAttempts; attempt++) {
+      try {
+        return await run();
+      } catch (e) {
+        final last = attempt >= _maxAttempts - 1;
+        final retriable = _isRetriable(e);
+        if (!retriable || last) {
+          if (kDebugMode && retriable && last) {
+            debugPrint(
+              'IN API $method $uri failed after $_maxAttempts attempts: $e',
+            );
+          }
+          rethrow;
+        }
+        final delayMs = (_baseRetryDelay.inMilliseconds * (1 << attempt))
+            .clamp(400, 5000);
+        if (kDebugMode) {
+          debugPrint(
+            'IN API $method $uri attempt ${attempt + 1}/$_maxAttempts: $e — retry in ${delayMs}ms',
+          );
+        }
+        await Future<void>.delayed(Duration(milliseconds: delayMs));
+      }
+    }
+    throw StateError('retry loop exhausted');
+  }
+
+  /// Throws on non-2xx or timeout. Returns decoded JSON object body.
   Future<Map<String, dynamic>> get(String path) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
-    final response = await http
-        .get(uri, headers: _headers(token))
-        .timeout(_timeout, onTimeout: () {
-      throw ApiException(0, 'Request timed out. Is the backend running at $_baseUrl?');
+    return _withRetry('GET', uri, () async {
+      final response = await _sharedClient
+          .get(uri, headers: _headers(token))
+          .timeout(_timeout, onTimeout: () {
+        throw ApiException(
+          0,
+          'Request timed out. Is the backend running at $_baseUrl?',
+        );
+      });
+      return _handleResponse(response);
     });
-    return _handleResponse(response);
+  }
+
+  /// Like [get] but accepts a JSON array or object (e.g. `/api/banners`).
+  Future<dynamic> getJson(String path) async {
+    final token = await getIdToken();
+    final uri = Uri.parse('$_baseUrl$path');
+    debugPrint('IN API GET $uri');
+    return _withRetry('GET', uri, () async {
+      final response = await _sharedClient
+          .get(uri, headers: _headers(token))
+          .timeout(_timeout, onTimeout: () {
+        throw ApiException(
+          0,
+          'Request timed out. Is the backend running at $_baseUrl?',
+        );
+      });
+      return _handleResponseDynamic(response);
+    });
   }
 
   /// Throws on non-2xx or timeout. Returns decoded JSON body.
@@ -61,14 +151,17 @@ class ApiClient {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API POST $uri');
-    final response = await http
+    final response = await _sharedClient
         .post(
           uri,
           headers: _headers(token),
           body: body != null ? jsonEncode(body) : null,
         )
         .timeout(_timeout, onTimeout: () {
-      throw ApiException(0, 'Request timed out. Is the backend running at $_baseUrl?');
+      throw ApiException(
+        0,
+        'Request timed out. Is the backend running at $_baseUrl?',
+      );
     });
     return _handleResponse(response);
   }
@@ -80,7 +173,7 @@ class ApiClient {
   }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    final response = await http.patch(
+    final response = await _sharedClient.patch(
       uri,
       headers: _headers(token),
       body: body != null ? jsonEncode(body) : null,
@@ -92,7 +185,7 @@ class ApiClient {
   Future<Map<String, dynamic>> delete(String path) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
-    final response = await http.delete(uri, headers: _headers(token));
+    final response = await _sharedClient.delete(uri, headers: _headers(token));
     return _handleResponse(response);
   }
 
@@ -100,6 +193,7 @@ class ApiClient {
     final map = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'Connection': 'keep-alive',
     };
     if (token != null && token.isNotEmpty) {
       map['Authorization'] = 'Bearer $token';
@@ -108,18 +202,34 @@ class ApiClient {
   }
 
   Map<String, dynamic> _handleResponse(http.Response response) {
+    final decoded = _handleResponseDynamic(response);
+    if (decoded is Map<String, dynamic>) return decoded;
+    if (decoded == null) return {};
+    throw ApiException(
+      response.statusCode,
+      'Expected JSON object, got ${decoded.runtimeType}',
+    );
+  }
+
+  /// Decodes successful body as JSON (object, array, or null). Throws [ApiException] on HTTP errors.
+  dynamic _handleResponseDynamic(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) return {};
+      if (response.body.isEmpty) return null;
       try {
-        return jsonDecode(response.body) as Map<String, dynamic>;
+        return jsonDecode(response.body);
       } catch (_) {
-        throw ApiException(response.statusCode, 'Invalid JSON: ${response.body}');
+        throw ApiException(
+          response.statusCode,
+          'Invalid JSON: ${response.body}',
+        );
       }
     }
     String message = response.body;
     try {
       final json = jsonDecode(response.body) as Map<String, dynamic>?;
-      message = json?['message'] as String? ?? json?['error'] as String? ?? response.body;
+      message = json?['message'] as String? ??
+          json?['error'] as String? ??
+          response.body;
     } catch (_) {}
     throw ApiException(response.statusCode, message);
   }

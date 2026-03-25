@@ -5,6 +5,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:intl/intl.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 /// Lists the current user's reservations (GET /api/users/me/bookings).
 class MyReservationsScreen extends StatelessWidget {
@@ -41,9 +42,7 @@ class MyReservationsScreen extends StatelessWidget {
         future: PlanService().getMyBookings(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: innGreen),
-            );
+            return const InnMyReservationsListSkeleton();
           }
           if (snap.hasError) {
             return Center(

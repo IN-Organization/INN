@@ -16,6 +16,7 @@ import 'package:app/admin/pages/admin_home_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:app/theme_provider.dart';
 import 'package:app/config/api_config.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -118,11 +119,7 @@ class _AppStartupWrapperState extends State<AppStartupWrapper> {
     if (_checkingOnboarding) {
       return const Scaffold(
         backgroundColor: Color(0xFF02c0a7),
-        body: Center(
-          child: CircularProgressIndicator(
-            color: Colors.white,
-          ),
-        ),
+        body: InnSplashBrandSkeleton(),
       );
     }
 
@@ -194,10 +191,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
           return _buildAuthScreen();
         }
 
-        // Loading state
-        return const Scaffold(
-          body: Center(
-            child: CircularProgressIndicator(),
+        // Auth stream not ready yet
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: const SafeArea(
+            child: InnAuthBootstrapSkeleton(),
           ),
         );
       },

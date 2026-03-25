@@ -5,6 +5,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/widgets/inn_skeleton.dart';
 
 class UserCommunityScreen extends StatefulWidget {
   final AppUser user;
@@ -442,7 +443,7 @@ class _FriendsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(child: CircularProgressIndicator(color: innGreen));
+      return const InnUserListSkeleton(itemCount: 8);
     }
     if (friends.isEmpty) {
       return _empty(context);
@@ -557,14 +558,14 @@ class _DiscoverTab extends StatelessWidget {
     // Decide which list to show
     Widget body;
     if (isSearching) {
-      body = const Center(child: CircularProgressIndicator(color: innGreen));
+      body = const InnUserListSkeleton(itemCount: 6);
     } else if (!isQueryEmpty) {
       // Active search
       body = searchResults.isEmpty
           ? _noResults(context)
           : _userList(searchResults);
     } else if (loadingAllUsers) {
-      body = const Center(child: CircularProgressIndicator(color: innGreen));
+      body = const InnUserListSkeleton(itemCount: 10);
     } else if (allUsersError != null) {
       body = _errorState(context, allUsersError!);
     } else if (allUsers.isEmpty) {
@@ -814,7 +815,7 @@ class _RequestsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(child: CircularProgressIndicator(color: innGreen));
+      return const InnUserListSkeleton(itemCount: 5);
     }
     if (requests.isEmpty) {
       return Center(

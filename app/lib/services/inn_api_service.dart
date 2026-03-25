@@ -85,7 +85,11 @@ class InnApiService {
 
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
   Future<List<dynamic>> getCuratedPlans() async {
-    final res = await _client.get('/api/plans/curated');
+    final decoded = await _client.getJson('/api/plans/curated');
+    if (decoded == null) return [];
+    if (decoded is List<dynamic>) return decoded;
+    if (decoded is! Map<String, dynamic>) return [];
+    final res = decoded;
     final dynamic raw =
         res['items'] ?? res['data']?['items'] ?? res['plans'] ?? res['data'];
 
@@ -332,8 +336,15 @@ class InnApiService {
 
   /// GET /api/banners — list active banners for home screen.
   Future<List<dynamic>> getBanners() async {
-    final res = await _client.get('/api/banners');
-    return (res['items'] as List<dynamic>?) ?? [];
+    final decoded = await _client.getJson('/api/banners');
+    if (decoded == null) return [];
+    if (decoded is List<dynamic>) return decoded;
+    if (decoded is Map<String, dynamic>) {
+      return (decoded['items'] as List<dynamic>?) ??
+          (decoded['banners'] as List<dynamic>?) ??
+          [];
+    }
+    return [];
   }
 
   // ─── Vendor Offerings ──────────────────────────────────────────────────

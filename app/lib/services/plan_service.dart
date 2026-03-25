@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
 
@@ -99,13 +101,26 @@ class PlanService {
   }
 
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].
+  /// Survives transient network errors: keeps last good list and retries on the next tick.
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
-    final fetch = () async {
-      final res = await _api.getPlansByHost(uid);
-      final list = _plansFromResponse(res);
-      return list.where((p) => p.status != 'cancelled').toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    };
+    List<HostedPlan>? lastGood;
+
+    Future<List<HostedPlan>> fetch() async {
+      try {
+        final res = await _api.getPlansByHost(uid);
+        final list = _plansFromResponse(res);
+        final out = list.where((p) => p.status != 'cancelled').toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        lastGood = out;
+        return out;
+      } catch (e) {
+        debugPrint('[PlanService] getPlansByHost: $e');
+        if (lastGood != null) return lastGood!;
+        // First load failed even after API retries — keep stream alive; recover on next poll.
+        return [];
+      }
+    }
+
     yield await fetch();
     await for (final _ in Stream.periodic(_pollInterval)) {
       yield await fetch();
