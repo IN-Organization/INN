@@ -19,6 +19,7 @@ class PlanDetailScreen extends StatefulWidget {
   final List<AppUser>? joinedPeople;
   final String heroTag;
   final AppUser? user;
+
   /// When opening from curated IN plans, pass activities from API.
   final List<Map<String, dynamic>>? activityMaps;
   final String? location;
@@ -70,7 +71,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     _isSaved = widget.isSaved;
     _imagePageController = PageController();
     _activities = _activitiesFromApiOrGenerated();
-    
+
     // Generate tab labels based on activity names, falling back to category or generic name
     _tabLabels = [];
     if (_activities.isEmpty) {
@@ -82,7 +83,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         _tabLabels.add(name.isNotEmpty ? name : 'Activity ${i + 1}');
       }
     }
-    
+
     _tabController = TabController(length: _tabLabels.length, vsync: this);
     // Start fetching vendors for each activity slot that has a vendorCategoryId
     _fetchVendorsForActivities();
@@ -110,9 +111,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       try {
         final res = await api.getVendorsByCategory(catId);
         final items = (res['items'] as List<dynamic>?) ?? [];
-        final vendors = items
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+        final vendors =
+            items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         if (mounted) {
           setState(() {
             _vendorsByCategory[catId] = vendors;
@@ -133,7 +133,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
   /// Resolve category from API. Prefer type/category/name (admin-set). Fallback: infer from description/location.
   static String _resolveCategory(Map<String, dynamic> m) {
-    final raw = (m['category'] ?? m['type'] ?? m['name'] ?? m['category_name'] ?? '').toString().trim();
+    final raw =
+        (m['category'] ?? m['type'] ?? m['name'] ?? m['category_name'] ?? '')
+            .toString()
+            .trim();
     if (raw.isNotEmpty && raw.toLowerCase() != 'activity') return raw;
     final inferred = _inferCategoryFromActivity(m);
     return inferred ?? 'Activity';
@@ -145,17 +148,31 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final desc = (m['description'] as String? ?? '').toLowerCase();
     final loc = (m['location'] as String? ?? '').toLowerCase();
     final combined = '$name $desc $loc';
-    if (combined.contains('sport') || combined.contains('padel') || combined.contains('football') ||
-        combined.contains('gym') || combined.contains('match') || combined.contains('court')) return 'Sport';
-    if (combined.contains('café') || combined.contains('cafe') || combined.contains('coffee')) return 'Café';
-    if (combined.contains('restaurant') || combined.contains('food') || combined.contains('dinner') ||
-        combined.contains('lunch') || combined.contains('meal') || combined.contains('brunch')) return 'Restaurant';
-    if (combined.contains('cinema') || combined.contains('movie') || combined.contains('film')) return 'Cinema';
-    if (combined.contains('entertainment') || combined.contains('bowling') || combined.contains('arcade')) return 'Entertainment';
-    if (combined.contains('adventure') || combined.contains('outdoor')) return 'Adventure';
+    if (combined.contains('sport') ||
+        combined.contains('padel') ||
+        combined.contains('football') ||
+        combined.contains('gym') ||
+        combined.contains('match') ||
+        combined.contains('court')) return 'Sport';
+    if (combined.contains('café') ||
+        combined.contains('cafe') ||
+        combined.contains('coffee')) return 'Café';
+    if (combined.contains('restaurant') ||
+        combined.contains('food') ||
+        combined.contains('dinner') ||
+        combined.contains('lunch') ||
+        combined.contains('meal') ||
+        combined.contains('brunch')) return 'Restaurant';
+    if (combined.contains('cinema') ||
+        combined.contains('movie') ||
+        combined.contains('film')) return 'Cinema';
+    if (combined.contains('entertainment') ||
+        combined.contains('bowling') ||
+        combined.contains('arcade')) return 'Entertainment';
+    if (combined.contains('adventure') || combined.contains('outdoor'))
+      return 'Adventure';
     return null;
   }
-
 
   List<_Activity> _activitiesFromApiOrGenerated() {
     if (widget.activityMaps != null && widget.activityMaps!.isNotEmpty) {
@@ -338,7 +355,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final screenWidth = MediaQuery.of(context).size.width;
-    final imageHeight = (screenWidth * 0.85).clamp(280.0, 500.0);
+    final imageHeight = 240.0;
 
     // Plan cover = plan thumbnail (from API)
     final planImages = widget.imageUrl.isNotEmpty
@@ -490,7 +507,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             ),
                             const SizedBox(height: 12),
                             // Location and Capacity
-                            if ((widget.location ?? '').isNotEmpty || (widget.capacity ?? 0) > 0)
+                            if ((widget.location ?? '').isNotEmpty ||
+                                (widget.capacity ?? 0) > 0)
                               Row(
                                 children: [
                                   if ((widget.location ?? '').isNotEmpty) ...[
@@ -508,7 +526,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                       ),
                                     ),
                                   ],
-                                  if ((widget.location ?? '').isNotEmpty && (widget.capacity ?? 0) > 0)
+                                  if ((widget.location ?? '').isNotEmpty &&
+                                      (widget.capacity ?? 0) > 0)
                                     const SizedBox(width: 16),
                                   if ((widget.capacity ?? 0) > 0) ...[
                                     Icon(
@@ -696,7 +715,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                                   color: textColor,
                                                 ),
                                               ),
-                                              if ((person.name ?? '').isNotEmpty)
+                                              if ((person.name ?? '')
+                                                  .isNotEmpty)
                                                 Text(
                                                   person.name ?? '',
                                                   style: TextStyle(
@@ -824,8 +844,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
     // Find the original activity map to get the vendorCategoryId
     String? vendorCategoryId;
-    if (widget.activityMaps != null && activityIndex < widget.activityMaps!.length) {
-      vendorCategoryId = widget.activityMaps![activityIndex]['vendorCategoryId'] as String?;
+    if (widget.activityMaps != null &&
+        activityIndex < widget.activityMaps!.length) {
+      vendorCategoryId =
+          widget.activityMaps![activityIndex]['vendorCategoryId'] as String?;
     }
 
     // Collect vendors for this specific activity
@@ -836,7 +858,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
 
     // If we have a category ID but are still loading, show spinner
-    if (vendorCategoryId != null && vendorCategoryId.isNotEmpty && _isLoadingVendors && vendors.isEmpty) {
+    if (vendorCategoryId != null &&
+        vendorCategoryId.isNotEmpty &&
+        _isLoadingVendors &&
+        vendors.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(color: innGreen),
       );
@@ -859,7 +884,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                   vendor['venueLocation'] ??
                   activity.location)
               .toString();
-          final placeDescription = (vendor['description'] ?? activity.description).toString();
+          final placeDescription =
+              (vendor['description'] ?? activity.description).toString();
           final profileImage = (vendor['profilePhotoUrl'] ??
                   vendor['profile_photo_url'] ??
                   vendor['logoUrl'] ??
@@ -898,7 +924,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         vendorCategoryId.isNotEmpty &&
         !_isLoadingVendors &&
         _vendorsByCategory.containsKey(vendorCategoryId)) {
-      return _buildNoVendorsEmptyState(activity.name, isDark, textColor, secondaryColor);
+      return _buildNoVendorsEmptyState(
+          activity.name, isDark, textColor, secondaryColor);
     }
 
     // Fallback: no vendorCategoryId for this activity → show old static cards
@@ -1509,7 +1536,10 @@ class _VendorCard extends StatelessWidget {
     final cardBg = Theme.of(context).cardColor;
     final name = vendor['businessName'] ?? vendor['name'] ?? 'Vendor';
     final location = vendor['location'] ?? vendor['venueLocation'] ?? '';
-    final imageUrl = vendor['profilePhotoUrl'] ?? vendor['logoUrl'] ?? vendor['coverPhotoUrl'] ?? '';
+    final imageUrl = vendor['profilePhotoUrl'] ??
+        vendor['logoUrl'] ??
+        vendor['coverPhotoUrl'] ??
+        '';
     final offerings =
         (vendor['offerings'] is List) ? (vendor['offerings'] as List) : null;
     String priceStr = '';
@@ -1517,7 +1547,8 @@ class _VendorCard extends StatelessWidget {
       final first = offerings[0];
       final offName = first['name'] ?? '';
       final offPrice = first['price']?.toString() ?? '0';
-      priceStr = offName.isNotEmpty ? '$offName - EGP $offPrice' : 'EGP $offPrice';
+      priceStr =
+          offName.isNotEmpty ? '$offName - EGP $offPrice' : 'EGP $offPrice';
     } else {
       final min = vendor['priceRangeMin']?.toString();
       final max = vendor['priceRangeMax']?.toString();
@@ -1634,7 +1665,6 @@ class _VendorCard extends StatelessWidget {
 
 // ─── Activity Vendor Card (for Tab View) ───
 
-
 class _ActivityVendorCard extends StatelessWidget {
   final _Activity activity;
   final bool isDark;
@@ -1672,7 +1702,8 @@ class _ActivityVendorCard extends StatelessWidget {
                 child: SizedBox(
                   width: 80,
                   height: 80,
-                  child: _networkOrDataImage(activity.imageUrl, width: 80, height: 80),
+                  child: _networkOrDataImage(activity.imageUrl,
+                      width: 80, height: 80),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1770,7 +1801,8 @@ class _ActivityCard extends StatelessWidget {
                   child: SizedBox(
                     width: 90,
                     height: 90,
-                    child: _networkOrDataImage(activity.imageUrl, width: 90, height: 90),
+                    child: _networkOrDataImage(activity.imageUrl,
+                        width: 90, height: 90),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1837,11 +1869,13 @@ class _ActivityCard extends StatelessWidget {
 // ─── Small Widgets ───
 
 /// Image that supports http/https and data:base64 (admin uploads).
-Widget _networkOrDataImage(String url, {double? width, double? height, BoxFit fit = BoxFit.cover}) {
+Widget _networkOrDataImage(String url,
+    {double? width, double? height, BoxFit fit = BoxFit.cover}) {
   if (url.isEmpty) {
     return Container(
       color: Colors.grey.shade200,
-      child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+      child: Icon(Icons.image_not_supported,
+          size: 40, color: Colors.grey.shade400),
     );
   }
   if (url.startsWith('data:image')) {
@@ -1854,13 +1888,15 @@ Widget _networkOrDataImage(String url, {double? width, double? height, BoxFit fi
         height: height,
         errorBuilder: (_, __, ___) => Container(
           color: Colors.grey.shade200,
-          child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+          child: Icon(Icons.image_not_supported,
+              size: 40, color: Colors.grey.shade400),
         ),
       );
     } catch (_) {
       return Container(
         color: Colors.grey.shade200,
-        child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+        child: Icon(Icons.image_not_supported,
+            size: 40, color: Colors.grey.shade400),
       );
     }
   }
@@ -1871,7 +1907,8 @@ Widget _networkOrDataImage(String url, {double? width, double? height, BoxFit fi
     height: height,
     errorBuilder: (_, __, ___) => Container(
       color: Colors.grey.shade200,
-      child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey.shade400),
+      child: Icon(Icons.image_not_supported,
+          size: 40, color: Colors.grey.shade400),
     ),
   );
 }

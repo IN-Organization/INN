@@ -270,7 +270,6 @@ class SettingsScreen extends StatelessWidget {
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     const cardBg = Colors.white;
-    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final dividerColor =
         isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
 
@@ -280,8 +279,7 @@ class SettingsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Account Section ──
-          _sectionLabel('Account & Preferences', secondaryColor),
+          // ── Settings Options ──
           const SizedBox(height: 12),
           Container(
             decoration: BoxDecoration(
@@ -292,7 +290,6 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 _SettingsTile(
                   icon: Icons.color_lens_outlined,
-                  iconColor: Colors.blue,
                   label: 'App Appearance',
                   onTap: () => _showAppearanceSheet(context),
                   textColor: textColor,
@@ -301,7 +298,6 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 _SettingsTile(
                   icon: Icons.person_rounded,
-                  iconColor: innGreen,
                   label: 'Edit Profile',
                   onTap: () => _push(context, EditProfileScreen(user: user)),
                   textColor: textColor,
@@ -310,37 +306,21 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 _SettingsTile(
                   icon: Icons.lock_rounded,
-                  iconColor: Colors.orange,
                   label: 'Change Password',
                   onTap: () => _push(context, const ChangePasswordScreen()),
                   textColor: textColor,
                   dividerColor: dividerColor,
+                  showDivider: true,
+                ),
+                _SettingsTile(
+                  icon: Icons.description_rounded,
+                  label: 'Terms & Privacy',
+                  onTap: () => _push(context, const TermsPrivacyScreen()),
+                  textColor: textColor,
+                  dividerColor: dividerColor,
                   showDivider: false,
                 ),
-                // NOTE: There used to be 2 "Change Password" tiles here.
-                // Keep only one to avoid duplication.
               ],
-            ),
-          ),
-
-          const SizedBox(height: 28),
-
-          // ── Support Section ──
-          _sectionLabel('Support', secondaryColor),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: _SettingsTile(
-              icon: Icons.description_rounded,
-              iconColor: Colors.grey,
-              label: 'Terms & Privacy',
-              onTap: () => _push(context, const TermsPrivacyScreen()),
-              textColor: textColor,
-              dividerColor: dividerColor,
-              showDivider: false,
             ),
           ),
 
@@ -380,24 +360,12 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget _sectionLabel(String title, Color color) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: color,
-      ),
-    );
-  }
 }
 
 // ─── Settings Tile ───
 
 class _SettingsTile extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
   final String label;
   final VoidCallback onTap;
   final Color textColor;
@@ -406,7 +374,6 @@ class _SettingsTile extends StatelessWidget {
 
   const _SettingsTile({
     required this.icon,
-    required this.iconColor,
     required this.label,
     required this.onTap,
     required this.textColor,
@@ -427,15 +394,7 @@ class _SettingsTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: iconColor.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 20, color: iconColor),
-                  ),
+                  Icon(icon, size: 20, color: Colors.black),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(

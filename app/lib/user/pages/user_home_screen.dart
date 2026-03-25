@@ -607,7 +607,7 @@ class _HomeTabState extends State<_HomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Activities others are hosting. Tap to see details and join.',
+                    'Activities others are hosting.',
                     style: TextStyle(
                       fontSize: 13,
                       color:

@@ -8,7 +8,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/my_friends_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
-import 'package:app/user/pages/my_reservations_screen.dart';
+import 'package:app/user/pages/user_plans_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -129,42 +129,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 _buildProfileHeader(
                     isDark, textColor, secondaryTextColor, cardBg),
 
-                const SizedBox(height: 24),
-
-                // ── My reservations ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'My reservations',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: textColor),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => MyReservationsScreen(
-                                user: widget.user,
-                              ),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'See all',
-                          style: TextStyle(
-                              fontSize: 15,
-                              color: innGreen,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 const SizedBox(height: 24),
 
                 // ── Friends Section ──
@@ -424,8 +388,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           color: cardBg,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
           children: [
             // ── Avatar with camera icon at bottom-left ──
             Stack(
@@ -444,27 +407,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           child: Image.network(
                             widget.user.profilePhotoUrl!,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Center(
-                              child: Text(
-                                _getInitials(widget.user.name),
-                                style: const TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
+                            errorBuilder: (_, __, ___) => Image.asset(
+                              'assets/no profile.jpg',
+                              fit: BoxFit.cover,
                             ),
                           ),
                         )
-                      : Center(
-                          child: Text(
-                            _getInitials(widget.user.name),
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                      : Image.asset(
+                          'assets/no profile.jpg',
+                          fit: BoxFit.cover,
                         ),
                 ),
                 // Camera button – bottom-left
@@ -500,80 +451,76 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ],
             ),
 
-            const SizedBox(width: 20),
+            const SizedBox(height: 20),
 
             // ── Name / username / stats ──
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          widget.user.name,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (widget.user.isVerified) ...[
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.verified_rounded,
-                          color: innGreen,
-                          size: 20,
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '@${widget.user.username}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: secondaryTextColor,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  RichText(
-                    text: TextSpan(
+            Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.user.name,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: textColor,
                       ),
-                      children: [
-                        TextSpan(text: _formatCount(_friendsCount)),
-                        TextSpan(
-                          text: ' friends',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                        TextSpan(
-                          text: ' · ',
-                          style: TextStyle(color: secondaryTextColor),
-                        ),
-                        TextSpan(text: _formatCount(_plansCount)),
-                        TextSpan(
-                          text: ' plans',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                      ],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                    if (widget.user.isVerified) ...[
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.verified_rounded,
+                        color: innGreen,
+                        size: 20,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '@${widget.user.username}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: secondaryTextColor,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                RichText(
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                    children: [
+                      TextSpan(text: _formatCount(_friendsCount)),
+                      TextSpan(
+                        text: ' friends',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' · ',
+                        style: TextStyle(color: secondaryTextColor),
+                      ),
+                      TextSpan(text: _formatCount(_plansCount)),
+                      TextSpan(
+                        text: ' plans',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
