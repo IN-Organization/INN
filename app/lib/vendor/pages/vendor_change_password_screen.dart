@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 
 class VendorChangePasswordScreen extends StatefulWidget {
   const VendorChangePasswordScreen({Key? key}) : super(key: key);
@@ -48,7 +49,8 @@ class _VendorChangePasswordScreenState
           backgroundColor: innGreen,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           margin: const EdgeInsets.all(16),
-          content: const Text('Password updated successfully'),
+          content: Text(vendorText(
+              context, 'Password updated successfully', 'تم تحديث كلمة المرور بنجاح')),
         ),
       );
       Navigator.of(context).pop();
@@ -101,9 +103,9 @@ class _VendorChangePasswordScreenState
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Change Password',
+                      vendorText(context, 'Change Password', 'تغيير كلمة المرور'),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -124,7 +126,11 @@ class _VendorChangePasswordScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Enter your current password and choose a new one. Use at least 8 characters.',
+                        vendorText(
+                          context,
+                          'Enter your current password and choose a new one. Use at least 8 characters.',
+                          'ادخل كلمة المرور الحالية واختر كلمة مرور جديدة. يجب أن تكون 8 أحرف على الأقل.',
+                        ),
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade600,
@@ -144,32 +150,40 @@ class _VendorChangePasswordScreenState
                         child: Column(
                           children: [
                             _PasswordField(
-                              label: 'Current password',
+                              label: vendorText(
+                                  context, 'Current password', 'كلمة المرور الحالية'),
                               controller: _currentController,
                               obscure: _obscureCurrent,
                               onToggle: () => setState(
                                 () => _obscureCurrent = !_obscureCurrent,
                               ),
                               validator: (v) =>
-                                  (v == null || v.isEmpty) ? 'Required' : null,
+                                  (v == null || v.isEmpty)
+                                      ? vendorText(context, 'Required', 'مطلوب')
+                                      : null,
                             ),
                             const SizedBox(height: 20),
                             _PasswordField(
-                              label: 'New password',
+                              label: vendorText(
+                                  context, 'New password', 'كلمة المرور الجديدة'),
                               controller: _newController,
                               obscure: _obscureNew,
                               onToggle: () =>
                                   setState(() => _obscureNew = !_obscureNew),
                               validator: (v) {
-                                if (v == null || v.isEmpty) return 'Required';
+                                if (v == null || v.isEmpty) {
+                                  return vendorText(context, 'Required', 'مطلوب');
+                                }
                                 if (v.length < 8)
-                                  return 'At least 8 characters';
+                                  return vendorText(
+                                      context, 'At least 8 characters', '8 أحرف على الأقل');
                                 return null;
                               },
                             ),
                             const SizedBox(height: 20),
                             _PasswordField(
-                              label: 'Confirm new password',
+                              label: vendorText(context, 'Confirm new password',
+                                  'تأكيد كلمة المرور الجديدة'),
                               controller: _confirmController,
                               obscure: _obscureConfirm,
                               onToggle: () => setState(
@@ -177,7 +191,8 @@ class _VendorChangePasswordScreenState
                               ),
                               validator: (v) {
                                 if (v != _newController.text)
-                                  return 'Passwords do not match';
+                                  return vendorText(context,
+                                      'Passwords do not match', 'كلمتا المرور غير متطابقتين');
                                 return null;
                               },
                             ),
@@ -209,8 +224,8 @@ class _VendorChangePasswordScreenState
                                     ),
                                   ),
                                 )
-                              : const Text(
-                                  'Update Password',
+                              : Text(
+                                  vendorText(context, 'Update Password', 'تحديث كلمة المرور'),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,

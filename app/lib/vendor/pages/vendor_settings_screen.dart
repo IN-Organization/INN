@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/vendor/pages/vendor_change_password_screen.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 
 class VendorSettingsScreen extends StatelessWidget {
   final AppUser vendor;
@@ -18,17 +19,18 @@ class VendorSettingsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
+        title: Text(vendorText(context, 'Logout', 'تسجيل الخروج')),
+        content: Text(vendorText(
+            context, 'Are you sure you want to logout?', 'هل تريد تسجيل الخروج؟')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(vendorText(context, 'Cancel', 'إلغاء')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              'Logout',
+              vendorText(context, 'Logout', 'تسجيل الخروج'),
               style: TextStyle(
                 color: Colors.red.shade700,
                 fontWeight: FontWeight.w600,
@@ -86,9 +88,9 @@ class VendorSettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Settings',
+                      vendorText(context, 'Settings', 'الإعدادات'),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -110,7 +112,7 @@ class VendorSettingsScreen extends StatelessWidget {
                   children: [
                     // Contact Information Section
                     Text(
-                      'Contact Information',
+                      vendorText(context, 'Contact Information', 'معلومات التواصل'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -122,21 +124,21 @@ class VendorSettingsScreen extends StatelessWidget {
                       children: [
                         _SettingsItem(
                           icon: Icons.phone_rounded,
-                          title: 'Phone',
+                          title: vendorText(context, 'Phone', 'الهاتف'),
                           subtitle: phone,
                           onTap: () {},
                         ),
                         const Divider(height: 1),
                         _SettingsItem(
                           icon: Icons.email_rounded,
-                          title: 'Email',
+                          title: vendorText(context, 'Email', 'البريد الإلكتروني'),
                           subtitle: email,
                           onTap: () {},
                         ),
                         const Divider(height: 1),
                         _SettingsItem(
                           icon: Icons.location_on_rounded,
-                          title: 'Address',
+                          title: vendorText(context, 'Address', 'العنوان'),
                           subtitle: address,
                           onTap: () {},
                         ),
@@ -145,7 +147,7 @@ class VendorSettingsScreen extends StatelessWidget {
                     const SizedBox(height: 28),
                     // Account Section
                     Text(
-                      'Account',
+                      vendorText(context, 'Account', 'الحساب'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -157,7 +159,7 @@ class VendorSettingsScreen extends StatelessWidget {
                       children: [
                         _SettingsItem(
                           icon: Icons.lock_outline,
-                          title: 'Change Password',
+                          title: vendorText(context, 'Change Password', 'تغيير كلمة المرور'),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -172,10 +174,15 @@ class VendorSettingsScreen extends StatelessWidget {
                         const Divider(height: 1),
                         _SettingsItem(
                           icon: Icons.logout_rounded,
-                          title: 'Logout',
+                          title: vendorText(context, 'Logout', 'تسجيل الخروج'),
                           onTap: () => _confirmLogout(context),
                           iconColor: Colors.red.shade700,
                           titleColor: Colors.red.shade700,
+                        ),
+                        const Divider(height: 1),
+                        _LanguageSelector(
+                          title:
+                              vendorText(context, 'App Language', 'لغة التطبيق'),
                         ),
                       ],
                     ),
@@ -230,6 +237,15 @@ class _SettingsItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final subtitleText = subtitle == null
+        ? null
+        : title == vendorText(context, 'Phone', 'الهاتف')
+            ? subtitle
+            : title == vendorText(context, 'Email', 'البريد الإلكتروني')
+                ? subtitle
+                : title == vendorText(context, 'Address', 'العنوان')
+                    ? subtitle
+                    : subtitle;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -255,7 +271,7 @@ class _SettingsItem extends StatelessWidget {
                     if (subtitle != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        subtitle!,
+                        subtitleText!,
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade600,
@@ -275,6 +291,59 @@ class _SettingsItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _LanguageSelector extends StatelessWidget {
+  final String title;
+
+  const _LanguageSelector({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Locale>(
+      valueListenable: VendorLanguageController.locale,
+      builder: (context, locale, _) {
+        final isArabic = locale.languageCode == 'ar';
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.language_rounded, color: innGreen, size: 24),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+              ToggleButtons(
+                isSelected: [!isArabic, isArabic],
+                borderRadius: BorderRadius.circular(8),
+                constraints: const BoxConstraints(minWidth: 42, minHeight: 30),
+                onPressed: (index) => VendorLanguageController.setLanguageCode(
+                  index == 1 ? 'ar' : 'en',
+                ),
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('EN', style: TextStyle(fontSize: 12)),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('AR', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -3,11 +3,11 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
-import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_change_password_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/services/auth_service.dart';
 
 class VendorProfileScreen extends StatelessWidget {
@@ -28,6 +28,20 @@ class VendorProfileScreen extends StatelessWidget {
     if (minutes == 90) return '1.5 hours';
     if (minutes == 120) return '2 hours';
     return '$minutes min';
+  }
+
+  static String _weekdayLabel(BuildContext context, String key) {
+    if (!VendorLanguageController.isArabic) return kWeekdayLabels[key] ?? key;
+    const ar = {
+      'sun': 'الأحد',
+      'mon': 'الاثنين',
+      'tue': 'الثلاثاء',
+      'wed': 'الأربعاء',
+      'thu': 'الخميس',
+      'fri': 'الجمعة',
+      'sat': 'السبت',
+    };
+    return ar[key] ?? (kWeekdayLabels[key] ?? key);
   }
 
   static String _timeToDisplay(String? time) {
@@ -73,7 +87,7 @@ class VendorProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Add photo',
+            VendorLanguageController.isArabic ? 'إضافة صورة' : 'Add photo',
             style: TextStyle(
               fontSize: 11,
               color: Colors.grey.shade500,
@@ -89,17 +103,18 @@ class VendorProfileScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
+        title: Text(vendorText(context, 'Logout', 'تسجيل الخروج')),
+        content: Text(vendorText(
+            context, 'Are you sure you want to logout?', 'هل تريد تسجيل الخروج؟')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(vendorText(context, 'Cancel', 'إلغاء')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              'Logout',
+              vendorText(context, 'Logout', 'تسجيل الخروج'),
               style: TextStyle(
                 color: Colors.red.shade700,
                 fontWeight: FontWeight.w600,
@@ -161,6 +176,23 @@ class VendorProfileScreen extends StatelessWidget {
             SliverToBoxAdapter(
               child: Column(
                 children: [
+                  const SizedBox(height: 28),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      children: [
+                        Text(
+                          vendorText(context, 'Profile', 'الملف الشخصي'),
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Stack(
                     children: [
                       // Three-dot menu on top-right
@@ -326,7 +358,7 @@ class VendorProfileScreen extends StatelessWidget {
                                   size: 18, color: innGreen),
                               const SizedBox(width: 6),
                               Text(
-                                'Reservable',
+                                vendorText(context, 'Reservable', 'قابل للحجز'),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -336,7 +368,7 @@ class VendorProfileScreen extends StatelessWidget {
                               if (vendor.reservationSlotMinutes != null &&
                                   vendor.reservationSlotMinutes! > 0) ...[
                                 Text(
-                                  ' • ${_slotLabel(vendor.reservationSlotMinutes!)} slots',
+                                  ' • ${_slotLabel(vendor.reservationSlotMinutes!)} ${vendorText(context, 'slots', 'فترات')}',
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: Colors.grey.shade700,
@@ -370,43 +402,7 @@ class VendorProfileScreen extends StatelessWidget {
                                   color: innGreen,
                                 ),
                                 label: Text(
-                                  'Edit Profile',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: innGreen,
-                                  ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: innGreen),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          VendorRevenueScreen(vendor: vendor),
-                                    ),
-                                  );
-                                },
-                                icon: Icon(
-                                  Icons.attach_money_rounded,
-                                  size: 18,
-                                  color: innGreen,
-                                ),
-                                label: Text(
-                                  'Revenue',
+                                  vendorText(context, 'Edit Profile', 'تعديل الملف'),
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
@@ -442,14 +438,14 @@ class VendorProfileScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: _ProfileCard(
-                    title: 'Venue details',
+                    title: vendorText(context, 'Venue details', 'تفاصيل المكان'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (vendor.partnerCategory != null &&
                             vendor.partnerCategory!.isNotEmpty) ...[
                           Text(
-                            'Category',
+                            vendorText(context, 'Category', 'التصنيف'),
                             style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -478,7 +474,7 @@ class VendorProfileScreen extends StatelessWidget {
                                   size: 20, color: innGreen),
                               const SizedBox(width: 10),
                               Text(
-                                'From EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}',
+                                '${vendorText(context, 'From', 'من')} EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}',
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -499,7 +495,7 @@ class VendorProfileScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _ProfileCard(
-                  title: 'Photos',
+                  title: vendorText(context, 'Photos', 'الصور'),
                   child: _PhotoCarousel(
                     vendor: vendor,
                     onVendorUpdated: onVendorUpdated,
@@ -514,7 +510,7 @@ class VendorProfileScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _ProfileCard(
-                  title: 'Operating Hours',
+                  title: vendorText(context, 'Operating Hours', 'ساعات العمل'),
                   child: Column(
                     children: [
                       for (final day in kWeekdayKeys) ...[
@@ -523,7 +519,7 @@ class VendorProfileScreen extends StatelessWidget {
                             SizedBox(
                               width: 88,
                               child: Text(
-                                kWeekdayLabels[day]!,
+                                _weekdayLabel(context, day),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -535,7 +531,7 @@ class VendorProfileScreen extends StatelessWidget {
                               child: Text(
                                 hoursMap[day]!.isOpen
                                     ? '${_timeToDisplay(hoursMap[day]!.openTime)} – ${_timeToDisplay(hoursMap[day]!.closeTime)}'
-                                    : 'Closed',
+                                    : vendorText(context, 'Closed', 'مغلق'),
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: hoursMap[day]!.isOpen
@@ -563,12 +559,12 @@ class VendorProfileScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: _ProfileCard(
-                  title: 'Default Settings',
+                  title: vendorText(context, 'Default Settings', 'الإعدادات الافتراضية'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Capacity',
+                        vendorText(context, 'Capacity', 'السعة'),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

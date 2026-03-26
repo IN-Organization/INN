@@ -7,7 +7,9 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_schedule_screen.dart';
+import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 class VendorHomeScreen extends StatefulWidget {
@@ -38,22 +40,53 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> tabs = [
-      VendorScheduleScreen(
-        vendor: widget.vendor,
-        calendarTab: _VendorHomeTab(vendor: widget.vendor),
-      ),
-      _ScanTab(vendor: widget.vendor),
-      VendorProfileScreen(
-        vendor: _vendor,
-        onLogout: () => _authService.signOut(),
-        onVendorUpdated: (updated) => setState(() => _vendor = updated),
-      ),
-    ];
+    return ValueListenableBuilder<Locale>(
+      valueListenable: VendorLanguageController.locale,
+      builder: (context, locale, _) {
+        final isArabic = locale.languageCode == 'ar';
+        final List<Widget> tabs = [
+          VendorScheduleScreen(
+            vendor: widget.vendor,
+            calendarTab: _VendorHomeTab(vendor: widget.vendor),
+          ),
+          VendorRevenueScreen(vendor: widget.vendor, showAppBar: false),
+          _ScanTab(vendor: widget.vendor),
+          _StatsTab(vendor: widget.vendor),
+          VendorProfileScreen(
+            vendor: _vendor,
+            onLogout: () => _authService.signOut(),
+            onVendorUpdated: (updated) => setState(() => _vendor = updated),
+          ),
+        ];
 
-    return Scaffold(
-      body: tabs[_currentIndex],
-      bottomNavigationBar: _buildBottomNav(context),
+        return Directionality(
+          textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              textTheme: isArabic
+                  ? Theme.of(context).textTheme.apply(fontFamily: 'Cairo')
+                  : Theme.of(context).textTheme,
+              primaryTextTheme: isArabic
+                  ? Theme.of(context).primaryTextTheme.apply(fontFamily: 'Cairo')
+                  : Theme.of(context).primaryTextTheme,
+            ),
+            child: CupertinoTheme(
+              data: CupertinoTheme.of(context).copyWith(
+                textTheme: CupertinoTextThemeData(
+                  textStyle: TextStyle(fontFamily: isArabic ? 'Cairo' : null),
+                ),
+              ),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(fontFamily: isArabic ? 'Cairo' : null),
+                child: Scaffold(
+                  body: tabs[_currentIndex],
+                  bottomNavigationBar: _buildBottomNav(context),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -62,7 +95,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     final border = cs.outlineVariant;
     return Container(
       decoration: BoxDecoration(
-        color: cs.surface,
+        color: Colors.white,
         border: Border(
           top: BorderSide(
             color: border,
@@ -72,28 +105,48 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
       ),
       child: SafeArea(
         child: Container(
-          height: 65,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+          height: 82,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _NavItem(
-                icon: Icons.calendar_today_rounded,
-                label: 'Bookings',
-                isSelected: _currentIndex == 0,
-                onTap: () => setState(() => _currentIndex = 0),
+              Expanded(
+                child: _NavItem(
+                  iconAsset: 'assets/bookings (1).svg',
+                  label: vendorText(context, 'Bookings', 'الحجوزات'),
+                  isSelected: _currentIndex == 0,
+                  onTap: () => setState(() => _currentIndex = 0),
+                ),
               ),
-              _NavItem(
-                icon: Icons.qr_code_scanner_rounded,
-                label: 'Scan',
-                isSelected: _currentIndex == 1,
-                onTap: () => setState(() => _currentIndex = 1),
+              Expanded(
+                child: _NavItem(
+                  iconAsset: 'assets/revenue.svg',
+                  label: vendorText(context, 'Revenue', 'الإيرادات'),
+                  isSelected: _currentIndex == 1,
+                  onTap: () => setState(() => _currentIndex = 1),
+                ),
               ),
-              _NavItem(
-                icon: Icons.more_horiz_rounded,
-                label: 'More',
-                isSelected: _currentIndex == 2,
-                onTap: () => setState(() => _currentIndex = 2),
+              Expanded(
+                child: _CenterScanNavItem(
+                  iconAsset: 'assets/scan.svg',
+                  isSelected: _currentIndex == 2,
+                  onTap: () => setState(() => _currentIndex = 2),
+                ),
+              ),
+              Expanded(
+                child: _NavItem(
+                  iconAsset: 'assets/stats.svg',
+                  label: vendorText(context, 'Stats', 'الإحصائيات'),
+                  isSelected: _currentIndex == 3,
+                  onTap: () => setState(() => _currentIndex = 3),
+                ),
+              ),
+              Expanded(
+                child: _NavItem(
+                  iconAsset: 'assets/menu.svg',
+                  label: vendorText(context, 'More', 'المزيد'),
+                  isSelected: _currentIndex == 4,
+                  onTap: () => setState(() => _currentIndex = 4),
+                ),
               ),
             ],
           ),
@@ -103,14 +156,53 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 }
 
+class _CenterScanNavItem extends StatelessWidget {
+  final String iconAsset;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _CenterScanNavItem({
+    required this.iconAsset,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(28),
+      child: Center(
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: const BoxDecoration(
+            color: innGreen,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: SvgPicture.asset(
+              iconAsset,
+              width: 24,
+              height: 24,
+              colorFilter:
+                  const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NavItem extends StatelessWidget {
-  final IconData icon;
+  final String iconAsset;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _NavItem({
-    required this.icon,
+    required this.iconAsset,
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -122,18 +214,21 @@ class _NavItem extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 24,
-              color: isSelected ? innGreen : inactive,
+            SvgPicture.asset(
+              iconAsset,
+              width: 24,
+              height: 24,
+              colorFilter: ColorFilter.mode(
+                isSelected ? innGreen : inactive,
+                BlendMode.srcIn,
+              ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 12),
             Text(
               label,
               style: TextStyle(
@@ -172,7 +267,7 @@ class _ScanTab extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               Text(
-                'QR Code Scanner',
+                vendorText(context, 'QR Code Scanner', 'ماسح رمز QR'),
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
@@ -181,10 +276,143 @@ class _ScanTab extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Coming Soon',
+                vendorText(context, 'Coming Soon', 'قريبا'),
                 style: TextStyle(
                   fontSize: 16,
                   color: sub,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatsTab extends StatelessWidget {
+  final AppUser vendor;
+
+  const _StatsTab({required this.vendor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 35),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  vendorText(context, 'Stats', 'الإحصائيات'),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: Theme.of(context).textTheme.bodyLarge?.color ??
+                        Colors.black,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: _KPICard(
+                      icon: Icons.calendar_today_rounded,
+                      value: '12',
+                      label: vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _KPICard(
+                      icon: Icons.people_rounded,
+                      value: '45',
+                      label: vendorText(context, 'Total Guests', 'إجمالي الضيوف'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.grey.shade800,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _ActivityCard(
+                title: 'Lunch Special',
+                time: '12:30 PM',
+                participants: 4,
+                status: ActivityStatus.upcoming,
+                onTap: () => showVendorReservationInfoModal(
+                  context: context,
+                  customerName: 'Sarah Johnson',
+                  email: 'sarah.j@email.com',
+                  plan: 'Lunch Special',
+                  date: DateTime.now(),
+                  time: '12:30 PM',
+                  guests: 4,
+                  attendanceStatus: 'Confirmed',
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ActivityCard(
+                title: 'Dinner Reservation',
+                time: '7:00 PM',
+                participants: 2,
+                status: ActivityStatus.upcoming,
+                onTap: () => showVendorReservationInfoModal(
+                  context: context,
+                  customerName: 'Mike Chen',
+                  email: 'mike.chen@email.com',
+                  plan: 'Dinner Reservation',
+                  date: DateTime.now(),
+                  time: '7:00 PM',
+                  guests: 2,
+                  attendanceStatus: 'Confirmed',
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ActivityCard(
+                title: 'Happy Hour',
+                time: '5:30 PM',
+                participants: 6,
+                status: ActivityStatus.upcoming,
+                onTap: () => showVendorReservationInfoModal(
+                  context: context,
+                  customerName: 'Alex Rivera',
+                  email: 'alex.r@email.com',
+                  plan: 'Happy Hour',
+                  date: DateTime.now(),
+                  time: '5:30 PM',
+                  guests: 6,
+                  attendanceStatus: 'Confirmed',
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ActivityCard(
+                title: 'Breakfast Meeting',
+                time: '9:00 AM',
+                participants: 3,
+                status: ActivityStatus.completed,
+                onTap: () => showVendorReservationInfoModal(
+                  context: context,
+                  customerName: 'Jordan Lee',
+                  email: 'jordan.lee@email.com',
+                  plan: 'Breakfast Meeting',
+                  date: DateTime.now(),
+                  time: '9:00 AM',
+                  guests: 3,
+                  attendanceStatus: 'Completed',
                 ),
               ),
             ],
@@ -296,43 +524,19 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                 ),
               ),
               const SizedBox(height: 24),
-              // KPI cards
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _KPICard(
-                        icon: Icons.calendar_today_rounded,
-                        value: '12',
-                        label: "Today's Bookings",
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _KPICard(
-                        icon: Icons.people_rounded,
-                        value: '45',
-                        label: 'Total Guests',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
               // Calendar/Bookings Toggle Tabs
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
                     _ScheduleTab(
-                      label: 'Calendar',
+                      label: vendorText(context, 'Calendar', 'التقويم'),
                       isSelected: _selectedTabIndex == 0,
                       onTap: () => setState(() => _selectedTabIndex = 0),
                     ),
                     const SizedBox(width: 12),
                     _ScheduleTab(
-                      label: 'Bookings',
+                      label: vendorText(context, 'Bookings', 'الحجوزات'),
                       isSelected: _selectedTabIndex == 1,
                       onTap: () => setState(() => _selectedTabIndex = 1),
                     ),
@@ -348,89 +552,22 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                   child: _CalendarWithTimeSlots(vendor: widget.vendor),
                 ),
               ] else ...[
-                // Today's Bookings
+                // Cards moved to Stats tab
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Today's Bookings",
+                  child: SizedBox(
+                    height: 180,
+                    child: Center(
+                      child: Text(
+                        vendorText(context, 'Open Stats tab for booking cards.',
+                            'افتح تبويب الإحصائيات لبطاقات الحجوزات.'),
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.grey.shade800,
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      _ActivityCard(
-                        title: 'Lunch Special',
-                        time: '12:30 PM',
-                        participants: 4,
-                        status: ActivityStatus.upcoming,
-                        onTap: () => showVendorReservationInfoModal(
-                          context: context,
-                          customerName: 'Sarah Johnson',
-                          email: 'sarah.j@email.com',
-                          plan: 'Lunch Special',
-                          date: DateTime.now(),
-                          time: '12:30 PM',
-                          guests: 4,
-                          attendanceStatus: 'Confirmed',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _ActivityCard(
-                        title: 'Dinner Reservation',
-                        time: '7:00 PM',
-                        participants: 2,
-                        status: ActivityStatus.upcoming,
-                        onTap: () => showVendorReservationInfoModal(
-                          context: context,
-                          customerName: 'Mike Chen',
-                          email: 'mike.chen@email.com',
-                          plan: 'Dinner Reservation',
-                          date: DateTime.now(),
-                          time: '7:00 PM',
-                          guests: 2,
-                          attendanceStatus: 'Confirmed',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _ActivityCard(
-                        title: 'Happy Hour',
-                        time: '5:30 PM',
-                        participants: 6,
-                        status: ActivityStatus.upcoming,
-                        onTap: () => showVendorReservationInfoModal(
-                          context: context,
-                          customerName: 'Alex Rivera',
-                          email: 'alex.r@email.com',
-                          plan: 'Happy Hour',
-                          date: DateTime.now(),
-                          time: '5:30 PM',
-                          guests: 6,
-                          attendanceStatus: 'Confirmed',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _ActivityCard(
-                        title: 'Breakfast Meeting',
-                        time: '9:00 AM',
-                        participants: 3,
-                        status: ActivityStatus.completed,
-                        onTap: () => showVendorReservationInfoModal(
-                          context: context,
-                          customerName: 'Jordan Lee',
-                          email: 'jordan.lee@email.com',
-                          plan: 'Breakfast Meeting',
-                          date: DateTime.now(),
-                          time: '9:00 AM',
-                          guests: 3,
-                          attendanceStatus: 'Completed',
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -619,7 +756,9 @@ class _ActivityCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  isUpcoming ? 'Upcoming' : 'Completed',
+                  isUpcoming
+                      ? vendorText(context, 'Upcoming', 'قادمة')
+                      : vendorText(context, 'Completed', 'مكتملة'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -683,7 +822,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _bookingsError = 'Could not load reserved slots.';
+        _bookingsError =
+            vendorText(context, 'Could not load reserved slots.', 'تعذر تحميل الحجوزات.');
         _loadingBookings = false;
       });
     }
@@ -699,9 +839,11 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     if (date.year == now.year &&
         date.month == now.month &&
         date.day == now.day) {
-      return 'Today';
+      return vendorText(context, 'Today', 'اليوم');
     }
-    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.weekday % 7];
+    return VendorLanguageController.isArabic
+        ? ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][date.weekday % 7]
+        : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.weekday % 7];
   }
 
   DateTime? _parseDate(dynamic value) {
@@ -716,7 +858,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
   String _slotLabelFromDate(DateTime dt) {
     final h24 = dt.hour;
     final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
-    final period = h24 < 12 ? 'AM' : 'PM';
+    final period = h24 < 12
+        ? vendorText(context, 'AM', 'ص')
+        : vendorText(context, 'PM', 'م');
     return '$hour12:${dt.minute.toString().padLeft(2, '0')} $period';
   }
 
@@ -755,8 +899,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       await _loadBookings();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Slot marked as external reserved'),
+        SnackBar(
+          content: Text(vendorText(
+              context, 'Slot marked as external reserved', 'تم حجز الفترة كخارجي')),
           behavior: SnackBarBehavior.floating,
           backgroundColor: innGreen,
         ),
@@ -765,7 +910,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Failed to mark slot as external'),
+          content: Text(vendorText(context, 'Failed to mark slot as external',
+              'فشل تعيين الفترة كحجز خارجي')),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red.shade700,
         ),
@@ -780,8 +926,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       await _loadBookings();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('External reservation removed'),
+        SnackBar(
+          content: Text(vendorText(
+              context, 'External reservation removed', 'تمت إزالة الحجز الخارجي')),
           behavior: SnackBarBehavior.floating,
           backgroundColor: innGreen,
         ),
@@ -790,7 +937,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Failed to remove external reservation'),
+          content: Text(vendorText(context, 'Failed to remove external reservation',
+              'فشل إزالة الحجز الخارجي')),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red.shade700,
         ),
@@ -929,7 +1077,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Time Slots for Selected Day',
+                  vendorText(context, 'Time Slots for Selected Day',
+                      'الفترات الزمنية لليوم المحدد'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -976,7 +1125,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                       const SizedBox(height: 8),
                       TextButton(
                         onPressed: _loadBookings,
-                        child: const Text('Retry'),
+                        child: Text(vendorText(context, 'Retry', 'إعادة المحاولة')),
                       ),
                     ],
                   ),
@@ -987,24 +1136,24 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                 height: 120,
                 child: Center(
                   child: Text(
-                    'No slots for this day.',
+                    vendorText(
+                        context, 'No slots for this day.', 'لا توجد فترات لهذا اليوم.'),
                     style: TextStyle(color: Colors.grey.shade600),
                   ),
                 ),
               )
             else
-              SizedBox(
-                height: 400,
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    childAspectRatio: 1.5,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: timeSlots.length,
-                  itemBuilder: (context, index) {
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  childAspectRatio: 1.5,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemCount: timeSlots.length,
+                itemBuilder: (context, index) {
                     final timeSlot = timeSlots[index];
                     final booking = bookingsBySlot[timeSlot];
                     final bookingType =
@@ -1029,13 +1178,18 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           showDialog(
                             context: context,
                             builder: (ctx) => CupertinoAlertDialog(
-                              title: const Text('Reserve Externally'),
+                              title: Text(vendorText(
+                                  context, 'Reserve Externally', 'حجز خارجي')),
                               content: Text(
-                                  'Mark $timeSlot as externally reserved? It will be hidden from user reservations.'),
+                                  vendorText(
+                                context,
+                                'Mark $timeSlot as externally reserved? It will be hidden from user reservations.',
+                                'تعيين $timeSlot كحجز خارجي؟ سيتم إخفاؤه من حجوزات المستخدمين.',
+                              )),
                               actions: [
                                 CupertinoDialogAction(
                                   onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('Cancel'),
+                                  child: Text(vendorText(context, 'Cancel', 'إلغاء')),
                                 ),
                                 CupertinoDialogAction(
                                   isDefaultAction: true,
@@ -1043,7 +1197,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                                     Navigator.pop(ctx);
                                     await _markExternalSlot(startDt, endDt);
                                   },
-                                  child: const Text('Mark External'),
+                                  child: Text(vendorText(
+                                      context, 'Mark External', 'تعيين كخارجي')),
                                 ),
                               ],
                             ),
@@ -1058,13 +1213,18 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           showDialog(
                             context: context,
                             builder: (ctx) => CupertinoAlertDialog(
-                              title: const Text('Mark as Available'),
+                              title: Text(vendorText(
+                                  context, 'Mark as Available', 'تعيين كمتاح')),
                               content: Text(
-                                  'Remove external reservation for $timeSlot and make it available?'),
+                                  vendorText(
+                                context,
+                                'Remove external reservation for $timeSlot and make it available?',
+                                'إزالة الحجز الخارجي للفترة $timeSlot وجعلها متاحة؟',
+                              )),
                               actions: [
                                 CupertinoDialogAction(
                                   onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('Cancel'),
+                                  child: Text(vendorText(context, 'Cancel', 'إلغاء')),
                                 ),
                                 CupertinoDialogAction(
                                   isDefaultAction: true,
@@ -1072,7 +1232,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                                     Navigator.pop(ctx);
                                     await _removeExternalSlot(externalId);
                                   },
-                                  child: const Text('Mark Available'),
+                                  child: Text(vendorText(
+                                      context, 'Mark Available', 'تعيين كمتاح')),
                                 ),
                               ],
                             ),
@@ -1142,25 +1303,24 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     );
                   },
                 ),
-              ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 16),
             // Legend
             Row(
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 _LegendItem(
                     color: innGreen.withOpacity(0.15),
-                    label: 'IN',
+                    label: vendorText(context, 'IN', 'داخل IN'),
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
                     color: Color(0xFFE3137A).withOpacity(0.15),
-                    label: 'External',
+                    label: vendorText(context, 'External', 'خارجي'),
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
                     color: Colors.white,
-                    label: 'Available',
+                    label: vendorText(context, 'Available', 'متاح'),
                     borderColor: Colors.grey.shade100),
               ],
             ),
