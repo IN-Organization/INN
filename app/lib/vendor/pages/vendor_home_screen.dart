@@ -58,11 +58,14 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 
   Widget _buildBottomNav(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final border = cs.outlineVariant;
     return Container(
       decoration: BoxDecoration(
+        color: cs.surface,
         border: Border(
           top: BorderSide(
-            color: Colors.grey.shade300,
+            color: border,
             width: 1,
           ),
         ),
@@ -115,6 +118,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final inactive = Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -127,7 +131,7 @@ class _NavItem extends StatelessWidget {
             Icon(
               icon,
               size: 24,
-              color: isSelected ? innGreen : Colors.grey.shade600,
+              color: isSelected ? innGreen : inactive,
             ),
             const SizedBox(height: 2),
             Text(
@@ -135,7 +139,7 @@ class _NavItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? innGreen : Colors.grey.shade600,
+                color: isSelected ? innGreen : inactive,
               ),
             ),
           ],
@@ -152,8 +156,10 @@ class _ScanTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -170,7 +176,7 @@ class _ScanTab extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
+                  color: textColor,
                 ),
               ),
               const SizedBox(height: 12),
@@ -178,7 +184,7 @@ class _ScanTab extends StatelessWidget {
                 'Coming Soon',
                 style: TextStyle(
                   fontSize: 16,
-                  color: Colors.grey.shade600,
+                  color: sub,
                 ),
               ),
             ],
@@ -207,7 +213,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
         5; // TODO: Replace with actual notification count
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         top: true,
         child: SingleChildScrollView(

@@ -69,6 +69,11 @@ class PlanService {
     return _api.createBooking(planActivityId);
   }
 
+  /// Call after hosting checkout (cash) so the plan appears under My Plans.
+  Future<void> recordHostCashPayment(String planId, double amount) async {
+    await _api.recordHostCashPayment(planId, amount: amount);
+  }
+
   /// Cancel a reservation (PATCH /api/bookings/:id). Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
     return _api.cancelBooking(bookingId);

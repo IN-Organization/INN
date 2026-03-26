@@ -19,7 +19,6 @@ class UserPlansScreen extends StatefulWidget {
 
 class _UserPlansScreenState extends State<UserPlansScreen> {
   final PlanService _planService = PlanService();
-  final List<Map<String, dynamic>> _createdPlans = [];
   int _refreshKey = 0;
 
   void _openCreatePlan() {
@@ -59,33 +58,32 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                     ),
                   ),
                   const Spacer(),
-                  GestureDetector(
-                    onTap: _openCreatePlan,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
+                  TextButton.icon(
+                    onPressed: _openCreatePlan,
+                    icon: const Icon(Icons.add_rounded,
+                        size: 18, color: innGreen),
+                    label: const Text(
+                      'New Plan',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                         color: innGreen,
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add_rounded,
-                              size: 18, color: Colors.white),
-                          SizedBox(width: 4),
-                          Text(
-                            'New Plan',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: innGreen,
+                      iconColor: innGreen,
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 0,
+                      overlayColor: innGreen.withValues(alpha: 0.12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ],
@@ -133,7 +131,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                       );
                     }
                     final hosted = snap.data ?? [];
-                    final hasAny = hosted.isNotEmpty || _createdPlans.isNotEmpty;
+                    final hasAny = hosted.isNotEmpty;
                     if (!hasAny) {
                       return SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -150,7 +148,6 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                       textColor,
                       secondaryColor,
                       hostedPlans: hosted,
-                      createdPlans: _createdPlans,
                     );
                   },
                 ),
@@ -184,7 +181,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'No plans yet',
+              'No hosted plans yet',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -193,7 +190,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tell us what you\'re in the mood for and we\'ll build the perfect plan for you.',
+              'Plans you host appear here after you finish hosting setup and pay at checkout (cash).',
               style: TextStyle(
                 fontSize: 14,
                 color: secondaryColor,
@@ -234,7 +231,6 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
     Color textColor,
     Color secondaryColor, {
     required List<HostedPlan> hostedPlans,
-    required List<Map<String, dynamic>> createdPlans,
   }) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(
@@ -254,15 +250,6 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             ),
           );
         }),
-        ...createdPlans.map((plan) => Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _PlanListItem(
-                plan: plan,
-                isDark: isDark,
-                textColor: textColor,
-                secondaryColor: secondaryColor,
-              ),
-            )),
       ],
     );
   }
@@ -286,6 +273,7 @@ class _HostedPlanTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = hostedPlan.template;
+    final vendorPhotoUrls = _orderedVendorPhotoUrls(t.activities);
     final hasImage = t.imageUrl.isNotEmpty;
     final statusColor = _statusColor(hostedPlan.status);
     final statusLabel = _statusLabel(hostedPlan.status);
@@ -413,39 +401,64 @@ class _HostedPlanTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Icon(Icons.list_alt_rounded,
-                          size: 14, color: secondaryColor),
-                      const SizedBox(width: 4),
+                      if (vendorPhotoUrls.isNotEmpty) ...[
+                        _VendorAvatarStack(
+                          imageUrls: vendorPhotoUrls,
+                          isDark: isDark,
+                          borderColor: Theme.of(context).cardColor,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       Text(
                         '${t.activities.length} activit${t.activities.length == 1 ? 'y' : 'ies'}',
                         style:
                             TextStyle(fontSize: 12, color: secondaryColor),
                       ),
-                      if (hostedPlan.maxParticipants != null) ...[
-                        const SizedBox(width: 14),
-                        Icon(Icons.people_outline_rounded,
-                            size: 14, color: secondaryColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Up to ${hostedPlan.maxParticipants}',
-                          style: TextStyle(
-                              fontSize: 12, color: secondaryColor),
+                      const Spacer(),
+                      Text(
+                        _myPlansSpentLabel(hostedPlan),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: innGreen,
+                          letterSpacing: -0.2,
                         ),
-                      ],
-                      if (hostedPlan.scheduledDate != null) ...[
-                        const SizedBox(width: 14),
-                        Icon(Icons.calendar_today_rounded,
-                            size: 13, color: secondaryColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          _formatDate(hostedPlan.scheduledDate!),
-                          style: TextStyle(
-                              fontSize: 12, color: secondaryColor),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
+                  if (hostedPlan.maxParticipants != null ||
+                      hostedPlan.scheduledDate != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        if (hostedPlan.maxParticipants != null) ...[
+                          Icon(Icons.people_outline_rounded,
+                              size: 14, color: secondaryColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Up to ${hostedPlan.maxParticipants}',
+                            style: TextStyle(
+                                fontSize: 12, color: secondaryColor),
+                          ),
+                        ],
+                        if (hostedPlan.maxParticipants != null &&
+                            hostedPlan.scheduledDate != null)
+                          const SizedBox(width: 14),
+                        if (hostedPlan.scheduledDate != null) ...[
+                          Icon(Icons.calendar_today_rounded,
+                              size: 13, color: secondaryColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            _formatDate(hostedPlan.scheduledDate!),
+                            style: TextStyle(
+                                fontSize: 12, color: secondaryColor),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -492,117 +505,114 @@ class _HostedPlanTile extends StatelessWidget {
   }
 }
 
-class _PlanListItem extends StatelessWidget {
-  final Map<String, dynamic> plan;
-  final bool isDark;
-  final Color textColor;
-  final Color secondaryColor;
+/// Unique vendor profile photo URLs in activity order (for avatar stack).
+List<String> _orderedVendorPhotoUrls(List<PlanActivity> activities) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final a in activities) {
+    final u = (a.vendorProfilePhotoUrl ?? '').trim();
+    if (u.isEmpty) continue;
+    if (seen.add(u)) out.add(u);
+  }
+  return out;
+}
 
-  const _PlanListItem({
-    required this.plan,
+double _myPlansSpentValue(HostedPlan p) {
+  if (p.hostPaidAmount != null && p.hostPaidAmount! > 0) {
+    return p.hostPaidAmount!;
+  }
+  double s = 0;
+  for (final a in p.template.activities) {
+    final pr = a.price;
+    if (pr != null && pr > 0) s += pr;
+  }
+  return s;
+}
+
+String _myPlansSpentLabel(HostedPlan p) {
+  final v = _myPlansSpentValue(p);
+  final whole = v == v.roundToDouble();
+  return 'EGP ${whole ? v.round().toString() : v.toStringAsFixed(2)}';
+}
+
+/// Overlapping vendor avatars (max 4 + "+N").
+class _VendorAvatarStack extends StatelessWidget {
+  final List<String> imageUrls;
+  final bool isDark;
+  final Color borderColor;
+
+  const _VendorAvatarStack({
+    required this.imageUrls,
     required this.isDark,
-    required this.textColor,
-    required this.secondaryColor,
+    required this.borderColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final tags = plan['tags'] as List<String>? ?? [];
-    final activities = plan['activities'] as List? ?? [];
+    const double size = 24;
+    const double overlap = 14;
+    final show = imageUrls.take(4).toList();
+    final extra = imageUrls.length - show.length;
+    if (show.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final w = size +
+        (show.length > 1 ? (show.length - 1) * overlap : 0) +
+        (extra > 0 ? overlap : 0);
+
+    return SizedBox(
+      width: w,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  plan['title'] as String? ?? 'My Plan',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+          for (int i = 0; i < show.length; i++)
+            Positioned(
+              left: i * overlap,
+              child: Container(
+                width: size,
+                height: size,
                 decoration: BoxDecoration(
-                  color: innGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor, width: 2),
+                  color: isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200,
                 ),
-                child: Text(
-                  plan['date'] as String? ?? '',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: innGreen,
+                child: ClipOval(
+                  child: Image.network(
+                    show[i],
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.storefront_rounded,
+                      size: 13,
+                      color: isDark ? Colors.white54 : Colors.grey.shade600,
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Activity count + people
-          Row(
-            children: [
-              Icon(Icons.list_rounded, size: 15, color: secondaryColor),
-              const SizedBox(width: 4),
-              Text(
-                '${activities.length} activities',
-                style: TextStyle(fontSize: 12, color: secondaryColor),
-              ),
-              const SizedBox(width: 14),
-              Icon(Icons.people_outline_rounded,
-                  size: 15, color: secondaryColor),
-              const SizedBox(width: 4),
-              Text(
-                plan['groupSize'] as String? ?? '',
-                style: TextStyle(fontSize: 12, color: secondaryColor),
-              ),
-              const SizedBox(width: 14),
-              Icon(Icons.location_on_outlined, size: 15, color: secondaryColor),
-              const SizedBox(width: 4),
-              Text(
-                plan['location'] as String? ?? '',
-                style: TextStyle(fontSize: 12, color: secondaryColor),
-              ),
-            ],
-          ),
-          if (tags.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              children: tags
-                  .take(3)
-                  .map((t) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: innGreen.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          t,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: innGreen,
-                          ),
-                        ),
-                      ))
-                  .toList(),
             ),
-          ],
+          if (extra > 0)
+            Positioned(
+              left: show.length * overlap,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark
+                      ? const Color(0xFF3D3D3D)
+                      : Colors.grey.shade400,
+                  border: Border.all(color: borderColor, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '+$extra',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : Colors.white,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

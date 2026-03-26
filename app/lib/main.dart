@@ -15,6 +15,7 @@ import 'package:app/vendor/pages/vendor_home_screen.dart';
 import 'package:app/admin/pages/admin_home_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:app/theme_provider.dart';
+import 'package:app/app_theme.dart';
 import 'package:app/config/api_config.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'firebase_options.dart';
@@ -30,9 +31,11 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   debugPrint('IN API URL: $kInnApiBaseUrl');
+  final themeProvider = ThemeProvider();
+  await themeProvider.loadFromPrefs();
   runApp(
     ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+      create: (_) => themeProvider,
       child: const MyApp(),
     ),
   );
@@ -51,26 +54,8 @@ class MyApp extends StatelessWidget {
           themeMode: themeProvider.themeMode,
           themeAnimationDuration: const Duration(milliseconds: 350),
           themeAnimationCurve: Curves.easeInOut,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF02c0a7),
-              brightness: Brightness.light,
-            ),
-            fontFamily: 'Poppins',
-            scaffoldBackgroundColor: Colors.white,
-            cardColor: const Color(0xFFEDF2F5),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF02c0a7),
-              brightness: Brightness.dark,
-            ),
-            fontFamily: 'Poppins',
-            scaffoldBackgroundColor: Colors.black,
-            cardColor: const Color(0xFF181818),
-            useMaterial3: true,
-          ),
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
           home: const AppStartupWrapper(),
         );
       },

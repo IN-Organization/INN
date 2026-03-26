@@ -55,6 +55,12 @@ class PlanActivity {
   final String? scheduledEnd;
   final String? vendorId;
 
+  /// Vendor profile image from backend join (My Plans avatar stack).
+  final String? vendorProfilePhotoUrl;
+
+  /// Per-activity price when set on `plan_activities`.
+  final double? price;
+
   /// 'pending' | 'confirmed' | 'cancelled' (when user has a booking for this activity).
   final String? bookingStatus;
 
@@ -74,6 +80,8 @@ class PlanActivity {
     this.scheduledStart,
     this.scheduledEnd,
     this.vendorId,
+    this.vendorProfilePhotoUrl,
+    this.price,
     this.bookingStatus,
     this.isAvailable,
     this.vendorCategoryId,
@@ -91,6 +99,8 @@ class PlanActivity {
         if (scheduledStart != null) 'scheduledStart': scheduledStart,
         if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
         if (vendorId != null) 'vendorId': vendorId,
+        if (vendorProfilePhotoUrl != null) 'vendorProfilePhotoUrl': vendorProfilePhotoUrl,
+        if (price != null) 'price': price,
         if (bookingStatus != null) 'bookingStatus': bookingStatus,
         if (isAvailable != null) 'isAvailable': isAvailable,
         if (vendorCategoryId != null) 'vendorCategoryId': vendorCategoryId,
@@ -128,12 +138,22 @@ class PlanActivity {
       scheduledStart: start?.toString(),
       scheduledEnd: end?.toString(),
       vendorId: map['vendorId']?.toString() ?? map['vendor_id']?.toString(),
+      vendorProfilePhotoUrl: map['vendorProfilePhotoUrl']?.toString() ??
+          map['vendor_profile_photo_url']?.toString(),
+      price: _parseDouble(map['price']),
       bookingStatus:
           map['bookingStatus'] as String? ?? map['booking_status'] as String?,
       isAvailable: map['isAvailable'] as bool? ?? map['is_available'] as bool?,
       vendorCategoryId: map['vendorCategoryId']?.toString() ??
           map['vendor_category_id']?.toString(),
     );
+  }
+
+  static double? _parseDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v);
+    return null;
   }
 }
 
@@ -149,6 +169,9 @@ class HostedPlan {
   final String status;
   final DateTime createdAt;
 
+  /// Recorded host cash payment (from `participant_payments`), when present on API.
+  final double? hostPaidAmount;
+
   const HostedPlan({
     required this.id,
     required this.hostUid,
@@ -159,6 +182,7 @@ class HostedPlan {
     this.activityTimes,
     this.status = 'draft',
     required this.createdAt,
+    this.hostPaidAmount,
   });
 
   Map<String, dynamic> toMap() => {
@@ -170,6 +194,7 @@ class HostedPlan {
         'activityTimes': activityTimes,
         'status': status,
         'createdAt': createdAt.toIso8601String(),
+        if (hostPaidAmount != null) 'hostPaidAmount': hostPaidAmount,
       };
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
@@ -235,6 +260,8 @@ class HostedPlan {
               : null),
       status: map['status'] as String? ?? 'draft',
       createdAt: createdAt,
+      hostPaidAmount: PlanActivity._parseDouble(
+          map['hostPaidAmount'] ?? map['host_paid_amount']),
     );
   }
 
@@ -259,6 +286,7 @@ class HostedPlan {
     Map<String, String>? activityTimes,
     String? status,
     DateTime? createdAt,
+    double? hostPaidAmount,
   }) =>
       HostedPlan(
         id: id ?? this.id,
@@ -270,6 +298,7 @@ class HostedPlan {
         activityTimes: activityTimes ?? this.activityTimes,
         status: status ?? this.status,
         createdAt: createdAt ?? this.createdAt,
+        hostPaidAmount: hostPaidAmount ?? this.hostPaidAmount,
       );
 }
 

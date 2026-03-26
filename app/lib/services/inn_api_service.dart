@@ -77,6 +77,17 @@ class InnApiService {
     return _client.get('/api/plans/$id');
   }
 
+  /// POST /api/plans/:id/host-payment — host completed cash checkout; required for My Plans list.
+  Future<Map<String, dynamic>> recordHostCashPayment(
+    String planId, {
+    required double amount,
+  }) async {
+    return _client.post(
+      '/api/plans/${Uri.encodeComponent(planId)}/host-payment',
+      body: {'amount': amount, 'method': 'cash'},
+    );
+  }
+
   /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
   Future<Map<String, dynamic>> getPlansByHost(String hostUserId) async {
     return _client

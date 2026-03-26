@@ -31,7 +31,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   final FriendService _friendService = FriendService();
   final InnApiService _apiService = InnApiService();
 
-  // Flow: 0 = pick vendors, 1 = alone or friends, 2 = select friends
+  // Flow: 0 = pick vendors, 1 = alone or friends, 2 = select friends, 3 = checkout
   int _step = 0;
   bool _withFriends = false;
   final Set<String> _selectedFriendIds = {};
@@ -242,6 +242,58 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     );
   }
 
+  // ── Dash stepper (private flow) ───────────────────────────────────────────
+
+  /// Without friends: 3 segments (vendors → who's in → payment), skipping step 2.
+  /// With friends: 4 segments including friend selection.
+  int get _privateFlowDashCount => _withFriends ? 4 : 3;
+
+  int get _privateFlowActiveDashIndex {
+    if (!_withFriends) {
+      switch (_step) {
+        case 0:
+          return 0;
+        case 1:
+          return 1;
+        case 3:
+          return 2;
+        default:
+          return 0;
+      }
+    }
+    if (_step < 0) return 0;
+    if (_step > 3) return 3;
+    return _step;
+  }
+
+  Widget _privateFlowDashStepper(
+    bool isDark, {
+    EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(24, 0, 24, 16),
+  }) {
+    final count = _privateFlowDashCount;
+    final active = _privateFlowActiveDashIndex.clamp(0, count - 1);
+    final inactive = isDark ? const Color(0xFF3A3A3A) : Colors.grey.shade300;
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: List.generate(count, (i) {
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: i < count - 1 ? 8 : 0),
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i == active ? innGreen : inactive,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
   // ── Build ───────────────────────────────────────────────────────────────
 
   @override
@@ -301,10 +353,21 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         ),
       ),
       body: _loadingVendors
-          ? const Center(child: CircularProgressIndicator(color: innGreen))
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _privateFlowDashStepper(isDark),
+                const Expanded(
+                  child: Center(
+                    child: CircularProgressIndicator(color: innGreen),
+                  ),
+                ),
+              ],
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _privateFlowDashStepper(isDark),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                   child: Column(
@@ -592,6 +655,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _privateFlowDashStepper(
+              isDark,
+              padding: const EdgeInsets.only(bottom: 16),
+            ),
             Text(
               'Who\'s in?',
               style: TextStyle(
@@ -688,6 +755,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         isPublic: false,
       );
       await _reserveHostSlots(id);
+      await _planService.recordHostCashPayment(id, _calculateTotal());
       if (mounted) {
         setState(() => _isCreating = false);
         // Navigate directly to the newly created plan detail screen
@@ -771,11 +839,22 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         ),
       ),
       body: _loadingFriends
-          ? const Center(child: CircularProgressIndicator(color: innGreen))
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _privateFlowDashStepper(isDark),
+                const Expanded(
+                  child: Center(
+                    child: CircularProgressIndicator(color: innGreen),
+                  ),
+                ),
+              ],
+            )
           : Column(
               children: [
+                _privateFlowDashStepper(isDark),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
                   child: Text(
                     'Tap to select who to invite. They can accept or decline.',
                     style: TextStyle(fontSize: 13, color: sub),
@@ -918,6 +997,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         status: 'published',
       );
       await _reserveHostSlots(id);
+      await _planService.recordHostCashPayment(id, _calculateTotal());
       await _planService.createInvites(
         hostedPlanId: id,
         inviterUid: widget.user.uid,
@@ -985,6 +1065,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _privateFlowDashStepper(
+              isDark,
+              padding: const EdgeInsets.only(bottom: 16),
+            ),
             Text(
               'Payment',
               style: TextStyle(

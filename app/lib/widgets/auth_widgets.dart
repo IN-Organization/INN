@@ -206,13 +206,15 @@ class AuthOrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final outline = Theme.of(context).colorScheme.outline.withOpacity(0.35);
+    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Divider(
-              color: Color(0xFFE2E4E7),
+              color: outline,
               thickness: 1,
             ),
           ),
@@ -221,14 +223,14 @@ class AuthOrDivider extends StatelessWidget {
             child: Text(
               'Or',
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: sub,
                 fontSize: 14,
               ),
             ),
           ),
-          const Expanded(
+          Expanded(
             child: Divider(
-              color: Color(0xFFE2E4E7),
+              color: outline,
               thickness: 1,
             ),
           ),
@@ -255,20 +257,21 @@ class SocialSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
       height: 54,
       child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFE2E4E7)),
+          backgroundColor: cs.surface,
+          side: BorderSide(color: cs.outline.withOpacity(0.35)),
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),
           ),
-          foregroundColor: Colors.black,
+          foregroundColor: cs.onSurface,
           overlayColor: MaterialStateColor.resolveWith((states) {
             if (states.contains(MaterialState.pressed)) {
               return Colors.transparent;

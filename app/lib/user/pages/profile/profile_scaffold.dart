@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:app/app_colors.dart';
 
 /// Reusable profile sub-screen layout: back button, title, and body.
 class ProfileScaffold extends StatelessWidget {
@@ -24,7 +23,6 @@ class ProfileScaffold extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final cardBg = Theme.of(context).cardColor;
 
     return Scaffold(
       backgroundColor:
@@ -60,7 +58,7 @@ class ProfileScaffold extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: Colors.black,
+                        color: textColor,
                       ),
                     ),
                   ),

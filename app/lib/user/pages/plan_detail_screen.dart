@@ -1629,27 +1629,15 @@ class _VendorCard extends StatelessWidget {
                     ],
                     // Price
                     if (priceStr.isNotEmpty)
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.payments_outlined,
-                            size: 12,
-                            color: innGreen,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              priceStr,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: innGreen,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        priceStr,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: innGreen,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                   ],
                 ),

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/theme_provider.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
-import 'package:app/user/pages/profile/my_friends_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -147,48 +145,52 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withOpacity(0.4),
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Title and message section
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-              child: Column(
-                children: [
-                  const Text(
-                    'Log Out',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        final onSurface = cs.onSurface;
+        final divider = cs.outlineVariant;
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          backgroundColor: cs.surface,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Title and message section
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                child: Column(
+                  children: [
+                    Text(
+                      'Log Out',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: onSurface,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Are you sure you want to log out?',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.black.withOpacity(0.6),
-                      height: 1.4,
+                    const SizedBox(height: 8),
+                    Text(
+                      'Are you sure you want to log out?',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: onSurface.withOpacity(0.65),
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Horizontal divider
-            Container(
-              height: 0.5,
-              color: const Color(0xFFD1D1D6),
-            ),
+              // Horizontal divider
+              Container(
+                height: 0.5,
+                color: divider,
+              ),
             // Buttons row
             SizedBox(
               height: 44,
@@ -222,7 +224,7 @@ class SettingsScreen extends StatelessWidget {
                   Container(
                     width: 0.5,
                     height: 44,
-                    color: const Color(0xFFD1D1D6),
+                    color: divider,
                   ),
                   // Log Out button
                   Expanded(
@@ -260,7 +262,8 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+        );
+      },
     );
   }
 
@@ -269,13 +272,13 @@ class SettingsScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    const cardBg = Colors.white;
+    final cardBg = Theme.of(context).cardColor;
     final dividerColor =
         isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
 
     return ProfileScaffold(
       title: 'Settings',
-      backgroundColor: const Color(0xFFF8F8F8),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

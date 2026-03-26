@@ -64,10 +64,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryTextColor =
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final cardBg = Colors.white;
+    final cardBg = Theme.of(context).cardColor;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
@@ -125,9 +125,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                 const SizedBox(height: 28),
 
-                // ── Profile Header Card ──
-                _buildProfileHeader(
-                    isDark, textColor, secondaryTextColor, cardBg),
+                // ── Profile header (no card panel) ──
+                _buildProfileHeader(isDark, textColor, secondaryTextColor),
 
                 const SizedBox(height: 24),
 
@@ -264,11 +263,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   ];
 
   Widget _buildPlanCard(
-      Map<String, dynamic> plan, Color textColor, Color secondaryTextColor) {
+    Map<String, dynamic> plan,
+    Color textColor,
+    Color secondaryTextColor,
+    Color cardBg,
+  ) {
     return Container(
       width: 220,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -378,18 +381,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   // ─── Profile Header ───
   Widget _buildProfileHeader(
-      bool isDark, Color textColor, Color secondaryTextColor, Color cardBg) {
+      bool isDark, Color textColor, Color secondaryTextColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
+      child: Column(
+        children: [
             // ── Avatar with camera icon at bottom-left ──
             Stack(
               clipBehavior: Clip.none,
@@ -524,7 +520,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 

@@ -32,6 +32,10 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   int _currentIndex = 0;
   late final List<Widget> _screens;
 
+  static const double _navIconPaddingTop = 8;
+  static const double _navIconPaddingBottom = 8;
+  static const double _profileNavAvatarSize = 30;
+
   Widget _profileNavIcon({required bool active}) {
     final url = widget.user.profilePhotoUrl;
     final hasPhoto = url != null && url.isNotEmpty;
@@ -40,17 +44,20 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
     if (!hasPhoto) {
       return Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 10),
+        padding: const EdgeInsets.only(
+          top: _navIconPaddingTop,
+          bottom: _navIconPaddingBottom,
+        ),
         child: ClipOval(
           child: Image.asset(
             'assets/no profile.jpg',
-            width: 24,
-            height: 24,
+            width: _profileNavAvatarSize,
+            height: _profileNavAvatarSize,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => SvgPicture.asset(
               'assets/fi-rr-user.svg',
-              width: 24,
-              height: 24,
+              width: _profileNavAvatarSize,
+              height: _profileNavAvatarSize,
               colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
             ),
           ),
@@ -59,33 +66,38 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 10),
-      child: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: color.withOpacity(active ? 1 : 0.35),
-            width: active ? 2 : 1,
+      padding: const EdgeInsets.only(
+        top: _navIconPaddingTop,
+        bottom: _navIconPaddingBottom,
+      ),
+      child: SizedBox(
+        width: _profileNavAvatarSize,
+        height: _profileNavAvatarSize,
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: color.withOpacity(active ? 1 : 0.35),
+              width: active ? 2 : 1,
+            ),
           ),
-        ),
-        child: ClipOval(
-          child: Image.network(
-            url,
-            width: 24,
-            height: 24,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Image.asset(
-              'assets/no profile.jpg',
-              width: 24,
-              height: 24,
+          child: ClipOval(
+            child: Image.network(
+              url,
+              width: _profileNavAvatarSize,
+              height: _profileNavAvatarSize,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => SvgPicture.asset(
-                'assets/fi-rr-user.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              errorBuilder: (_, __, ___) => Image.asset(
+                'assets/no profile.jpg',
+                width: _profileNavAvatarSize,
+                height: _profileNavAvatarSize,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => SvgPicture.asset(
+                  'assets/fi-rr-user.svg',
+                  width: _profileNavAvatarSize,
+                  height: _profileNavAvatarSize,
+                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                ),
               ),
             ),
           ),
@@ -107,6 +119,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final inactiveNav = cs.onSurface.withOpacity(0.55);
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -137,28 +151,34 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
             },
             type: BottomNavigationBarType.fixed,
             selectedItemColor: innGreen,
-            unselectedItemColor: Colors.grey,
+            unselectedItemColor: inactiveNav,
             selectedFontSize: 12,
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
             unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-            backgroundColor: Colors.white,
+            backgroundColor: cs.surface,
             elevation: 0,
             enableFeedback: false,
             items: [
               BottomNavigationBarItem(
                 icon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/home.svg',
                     width: 24,
                     height: 24,
                     colorFilter:
-                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                        ColorFilter.mode(inactiveNav, BlendMode.srcIn),
                   ),
                 ),
                 activeIcon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/home.svg',
                     width: 24,
@@ -171,17 +191,23 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
               ),
               BottomNavigationBarItem(
                 icon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/fi-rr-calendar.svg',
                     width: 24,
                     height: 24,
                     colorFilter:
-                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                        ColorFilter.mode(inactiveNav, BlendMode.srcIn),
                   ),
                 ),
                 activeIcon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/fi-rr-calendar.svg',
                     width: 24,
@@ -194,17 +220,23 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
               ),
               BottomNavigationBarItem(
                 icon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/fi-rr-flame.svg',
                     width: 24,
                     height: 24,
                     colorFilter:
-                        const ColorFilter.mode(Colors.grey, BlendMode.srcIn),
+                        ColorFilter.mode(inactiveNav, BlendMode.srcIn),
                   ),
                 ),
                 activeIcon: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
                   child: SvgPicture.asset(
                     'assets/fi-rr-flame.svg',
                     width: 24,
@@ -601,7 +633,7 @@ class _HomeTabState extends State<_HomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Activities others are hosting. Tap to see details and join.',
+                    'Activities others are hosting.',
                     style: TextStyle(
                       fontSize: 13,
                       color:
