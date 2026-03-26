@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:app/app_colors.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/theme_provider.dart';
@@ -11,6 +13,7 @@ import 'package:app/user/pages/profile/terms_privacy_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppUser user;
+  static const String _appVersionLabel = 'v1.0.0';
 
   const SettingsScreen({Key? key, required this.user}) : super(key: key);
 
@@ -267,79 +270,156 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  // Front-end only feedback modal (not sent to backend).
+  void _showFeedbackDialog(BuildContext context) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send your feedback'),
+        content: TextField(
+          controller: controller,
+          minLines: 4,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Tell us what you think about the app...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Thanks! Feedback noted (front-end only).'),
+                ),
+              );
+            },
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final cardBg = Theme.of(context).cardColor;
-    final dividerColor =
-        isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200;
+    final defaultIconColor = isDark ? Colors.white : Colors.black;
+    const logoutColor = Color(0xFFE53935);
 
     return ProfileScaffold(
       title: 'Settings',
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      disableScroll: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Settings Options ──
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
-                _SettingsTile(
-                  icon: Icons.color_lens_outlined,
-                  label: 'App Appearance',
-                  onTap: () => _showAppearanceSheet(context),
-                  textColor: textColor,
-                  dividerColor: dividerColor,
-                  showDivider: true,
+          const SizedBox(height: 18),
+          _SettingsTile(
+            iconAsset: 'assets/edit profile.svg',
+            label: 'Edit Profile',
+            onTap: () => _push(context, EditProfileScreen(user: user)),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor:
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/password.svg',
+            label: 'Change Password',
+            onTap: () => _push(context, const ChangePasswordScreen()),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor:
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/appearance.svg',
+            label: 'App Appearance',
+            onTap: () => _showAppearanceSheet(context),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor:
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/tearms & policy.svg',
+            label: 'Terms & Privacy',
+            onTap: () => _push(context, const TermsPrivacyScreen()),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor:
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/feedback.svg',
+            label: 'Send your feedback',
+            onTap: () => _showFeedbackDialog(context),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor:
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/flame.svg',
+            label: 'Public Activities',
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            isEnabled: false,
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: innGreen,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                'Soon',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
-                _SettingsTile(
-                  icon: Icons.person_rounded,
-                  label: 'Edit Profile',
-                  onTap: () => _push(context, EditProfileScreen(user: user)),
-                  textColor: textColor,
-                  dividerColor: dividerColor,
-                  showDivider: true,
-                ),
-                _SettingsTile(
-                  icon: Icons.lock_rounded,
-                  label: 'Change Password',
-                  onTap: () => _push(context, const ChangePasswordScreen()),
-                  textColor: textColor,
-                  dividerColor: dividerColor,
-                  showDivider: true,
-                ),
-                _SettingsTile(
-                  icon: Icons.description_rounded,
-                  label: 'Terms & Privacy',
-                  onTap: () => _push(context, const TermsPrivacyScreen()),
-                  textColor: textColor,
-                  dividerColor: dividerColor,
-                  showDivider: false,
-                ),
-              ],
+              ),
             ),
           ),
-
-          const SizedBox(height: 32),
-
-          // ── Logout Button ──
+          const SizedBox(height: 28),
           _SettingsTile(
-            icon: Icons.logout_rounded,
+            iconAsset: 'assets/logout.svg',
             label: 'Log Out',
             onTap: () => _showLogoutDialog(context),
-            textColor: textColor,
-            dividerColor: dividerColor,
-            showDivider: false,
+            textColor: logoutColor,
+            iconColor: logoutColor,
+            trailing: const SizedBox.shrink(),
           ),
 
-          const SizedBox(height: 32),
+          const Spacer(),
+          Center(
+            child: Text(
+              _appVersionLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.65)
+                    : const Color(0xFF5F6064).withValues(alpha: 0.8),
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
         ],
       ),
     );
@@ -349,63 +429,65 @@ class SettingsScreen extends StatelessWidget {
 // ─── Settings Tile ───
 
 class _SettingsTile extends StatelessWidget {
-  final IconData icon;
+  final String iconAsset;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color textColor;
-  final Color dividerColor;
-  final bool showDivider;
+  final Color iconColor;
+  final Widget? trailing;
+  final bool isEnabled;
+  final Color? chevronColor;
 
   const _SettingsTile({
-    required this.icon,
+    required this.iconAsset,
     required this.label,
-    required this.onTap,
+    this.onTap,
     required this.textColor,
-    required this.dividerColor,
-    required this.showDivider,
+    required this.iconColor,
+    this.trailing,
+    this.isEnabled = true,
+    this.chevronColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(icon, size: 20, color: Colors.black),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                    ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: isEnabled ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+          child: Row(
+            children: [
+              SvgPicture.asset(
+                iconAsset,
+                width: 20,
+                height: 20,
+                colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
                   ),
+                ),
+              ),
+              trailing ??
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 22,
-                    color: textColor.withOpacity(0.4),
+                    color: chevronColor ??
+                        textColor.withValues(alpha: 0.4),
                   ),
-                ],
-              ),
-            ),
+            ],
           ),
         ),
-        if (showDivider)
-          Padding(
-            padding: const EdgeInsets.only(left: 70),
-            child: Divider(height: 1, color: dividerColor),
-          ),
-      ],
+      ),
     );
   }
 }

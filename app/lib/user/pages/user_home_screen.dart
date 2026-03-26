@@ -245,7 +245,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
                         const ColorFilter.mode(innGreen, BlendMode.srcIn),
                   ),
                 ),
-                label: 'Community',
+                label: 'Activities',
               ),
               BottomNavigationBarItem(
                 icon: _profileNavIcon(active: false),
@@ -491,7 +491,7 @@ class _HomeTabState extends State<_HomeTab> {
                     );
                   },
                 ),
-                const SizedBox(height: 36),
+                const SizedBox(height: 52),
                 // IN Plans Section
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -616,17 +616,40 @@ class _HomeTabState extends State<_HomeTab> {
                     },
                   ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 56),
                 // Public Plans Section (already hosted – join, not host)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Public activities',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.bodyLarge?.color,
-                    ),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Public activities',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).textTheme.bodyLarge?.color,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: innGreen,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'Soon',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 6),

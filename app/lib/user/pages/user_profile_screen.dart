@@ -64,7 +64,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryTextColor =
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final cardBg = Theme.of(context).cardColor;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -105,18 +104,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             ),
                           );
                         },
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.settings_rounded,
-                            size: 22,
-                            color: secondaryTextColor,
-                          ),
+                        child: Icon(
+                          Icons.more_vert_rounded,
+                          size: 26,
+                          color: secondaryTextColor,
                         ),
                       ),
                     ],
@@ -421,26 +412,27 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 Container(
                   width: 104,
                   height: 104,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: innGreen,
+                    color: isDark ? Colors.transparent : innGreen,
                   ),
-                  child: widget.user.profilePhotoUrl != null &&
-                          widget.user.profilePhotoUrl!.isNotEmpty
-                      ? ClipOval(
-                          child: Image.network(
+                  child: ClipOval(
+                    child: widget.user.profilePhotoUrl != null &&
+                            widget.user.profilePhotoUrl!.isNotEmpty
+                        ? Image.network(
                             widget.user.profilePhotoUrl!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Image.asset(
                               'assets/no profile.jpg',
                               fit: BoxFit.cover,
                             ),
+                          )
+                        : Image.asset(
+                            'assets/no profile.jpg',
+                            fit: BoxFit.cover,
                           ),
-                        )
-                      : Image.asset(
-                          'assets/no profile.jpg',
-                          fit: BoxFit.cover,
-                        ),
+                  ),
                 ),
                 // Camera button – bottom-left
                 Positioned(

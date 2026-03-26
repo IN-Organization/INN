@@ -32,7 +32,7 @@ class ProfileScaffold extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 35, 24, 8),
+              padding: const EdgeInsets.fromLTRB(32, 35, 32, 8),
               child: Stack(
                 children: [
                   Align(
@@ -73,12 +73,12 @@ class ProfileScaffold extends StatelessWidget {
             Expanded(
               child: disableScroll
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                      padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
                       child: child,
                     )
                   : SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                      padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
                       child: child,
                     ),
             ),
