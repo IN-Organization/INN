@@ -6,8 +6,8 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/user/pages/profile/my_friends_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
+import 'package:app/user/pages/profile/friends_list_screen.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
@@ -147,8 +147,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  MyFriendsScreen(user: widget.user),
+                              builder: (_) => FriendsListScreen(user: widget.user),
                             ),
                           );
                         },
@@ -168,60 +167,89 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                 SizedBox(
                   height: 110,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: 4,
-                    separatorBuilder: (_, __) => const SizedBox(width: 20),
-                    itemBuilder: (context, index) {
-                      final List<Map<String, String>> friends = [
-                        {
-                          'name': 'Zeyad',
-                          'image':
-                              'https://randomuser.me/api/portraits/men/1.jpg',
-                        },
-                        {
-                          'name': 'Ahmad Muham...',
-                          'image':
-                              'https://randomuser.me/api/portraits/men/2.jpg',
-                        },
-                        {
-                          'name': 'Faris Sharara',
-                          'image':
-                              'https://randomuser.me/api/portraits/men/3.jpg',
-                        },
-                        {
-                          'name': 'Marwan Hassan',
-                          'image':
-                              'https://randomuser.me/api/portraits/men/4.jpg',
-                        },
-                      ];
-                      final friend = friends[index];
-                      return Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 38,
-                            backgroundImage: NetworkImage(friend['image']!),
-                            onBackgroundImageError: (friend['image'] != null)
-                                ? (exception, stackTrace) {}
-                                : null,
-                          ),
-                          const SizedBox(height: 6),
-                          SizedBox(
-                            width: 76,
-                            child: Text(
-                              friend['name']!,
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: textColor),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
+                  child: StreamBuilder<List<String>>(
+                    stream: _friendService.getFriendsStream(widget.user.uid),
+                    builder: (context, snap) {
+                      final friendUids = snap.data ?? const <String>[];
+                      if (snap.connectionState == ConnectionState.waiting &&
+                          friendUids.isEmpty) {
+                        return const Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: innGreen,
                             ),
                           ),
-                        ],
+                        );
+                      }
+                      if (friendUids.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'No friends yet',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        itemCount: friendUids.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 28),
+                        itemBuilder: (context, index) {
+                          return FutureBuilder<AppUser?>(
+                            future: _friendService.getUserByUid(friendUids[index]),
+                            builder: (context, userSnap) {
+                              final friend = userSnap.data;
+                              if (friend == null) return const SizedBox.shrink();
+                              return Column(
+                                children: [
+                                  SizedBox(
+                                    width: 76,
+                                    height: 76,
+                                    child: ClipOval(
+                                      child: (friend.profilePhotoUrl != null &&
+                                              friend.profilePhotoUrl!.isNotEmpty)
+                                          ? Image.network(
+                                              friend.profilePhotoUrl!,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  Image.asset(
+                                                'assets/no profile.jpg',
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          : Image.asset(
+                                              'assets/no profile.jpg',
+                                              fit: BoxFit.cover,
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SizedBox(
+                                    width: 76,
+                                    child: Text(
+                                      friend.name,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: textColor,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
                       );
                     },
                   ),

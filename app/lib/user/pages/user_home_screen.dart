@@ -11,7 +11,7 @@ import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
-import 'package:app/user/pages/user_community_screen.dart';
+import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
@@ -112,7 +112,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     _screens = [
       _HomeTab(user: widget.user),
       UserPlansScreen(user: widget.user),
-      UserCommunityScreen(user: widget.user),
+      UserCommunityComingSoonScreen(user: widget.user),
       UserProfileScreen(user: widget.user),
     ];
   }
