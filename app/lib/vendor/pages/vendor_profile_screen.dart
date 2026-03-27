@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
@@ -70,11 +71,6 @@ class VendorProfileScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.grey.shade100,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Colors.grey.shade300,
-          width: 1.5,
-          style: BorderStyle.solid,
-        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -84,15 +80,6 @@ class VendorProfileScreen extends StatelessWidget {
             Icons.add_photo_alternate_outlined,
             size: 32,
             color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            VendorLanguageController.isArabic ? 'إضافة صورة' : 'Add photo',
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.grey.shade500,
-              fontWeight: FontWeight.w500,
-            ),
           ),
         ],
       ),
@@ -132,13 +119,19 @@ class VendorProfileScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (context) =>
-            VendorSettingsScreen(vendor: vendor, onLogout: onLogout),
+            VendorSettingsScreen(
+              vendor: vendor,
+              onLogout: onLogout,
+              onVendorUpdated: onVendorUpdated,
+            ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isArabic = Directionality.of(context) == TextDirection.rtl ||
+        VendorLanguageController.isArabic;
     final businessName = vendor.vendorDisplayName;
     final description = (vendor.description != null &&
             vendor.description!.isNotEmpty)
@@ -189,46 +182,33 @@ class VendorProfileScreen extends StatelessWidget {
                             color: Colors.black87,
                           ),
                         ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => _showSettingsMenu(context),
+                          child: Icon(
+                            Icons.more_vert,
+                            size: 24,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 8),
                   Stack(
                     children: [
-                      // Three-dot menu on top-right
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: GestureDetector(
-                          onTap: () => _showSettingsMenu(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.08),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.more_vert,
-                              size: 22,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                        ),
-                      ),
                       // Circular profile picture centered
                       Padding(
                         padding: const EdgeInsets.only(top: 40),
-                        child: Center(
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Align(
+                            alignment: isArabic
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
                               Container(
                                 width: 120,
                                 height: 120,
@@ -239,13 +219,6 @@ class VendorProfileScreen extends StatelessWidget {
                                     color: Colors.grey.shade200,
                                     width: 3,
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
                                 ),
                                 child: ClipOval(
                                   child: vendor.profilePhotoUrl != null &&
@@ -283,39 +256,8 @@ class VendorProfileScreen extends StatelessWidget {
                                         ),
                                 ),
                               ),
-                              // Camera icon for editing profile picture
-                              if (onVendorUpdated != null)
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: GestureDetector(
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => VendorProfileEditScreen(
-                                          vendor: vendor,
-                                          onSaved: onVendorUpdated!,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: innGreen,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white,
-                                          width: 3,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.camera_alt_rounded,
-                                        color: Colors.white,
-                                        size: 18,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -324,179 +266,90 @@ class VendorProfileScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   // Name and status
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
+                      crossAxisAlignment: isArabic
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          businessName,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                          textAlign: TextAlign.center,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (isArabic && vendor.isReservable == true)
+                              _ReservableBadge(
+                                reservationSlotMinutes:
+                                    vendor.reservationSlotMinutes,
+                              ),
+                            if (isArabic && vendor.isReservable == true)
+                              const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                businessName,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black87,
+                                ),
+                                textAlign: isArabic
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                              ),
+                            ),
+                            if (!isArabic && vendor.isReservable == true)
+                              const SizedBox(width: 10),
+                            if (!isArabic && vendor.isReservable == true)
+                              _ReservableBadge(
+                                reservationSlotMinutes:
+                                    vendor.reservationSlotMinutes,
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         // Description
-                        Text(
-                          description,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade700,
-                            height: 1.5,
+                        Align(
+                          alignment: isArabic
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Text(
+                            description,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade700,
+                              height: 1.5,
+                            ),
+                            textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          textAlign: TextAlign.center,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (vendor.isReservable == true) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.event_available_rounded,
-                                  size: 18, color: innGreen),
-                              const SizedBox(width: 6),
-                              Text(
-                                vendorText(context, 'Reservable', 'قابل للحجز'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: innGreen,
-                                ),
-                              ),
-                              if (vendor.reservationSlotMinutes != null &&
-                                  vendor.reservationSlotMinutes! > 0) ...[
-                                Text(
-                                  ' • ${_slotLabel(vendor.reservationSlotMinutes!)} ${vendorText(context, 'slots', 'فترات')}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey.shade700,
-                                  ),
-                                ),
-                              ],
-                            ],
+                        if ((vendor.partnerCategory != null &&
+                                vendor.partnerCategory!.isNotEmpty) ||
+                            (vendor.priceRangeMin != null) ||
+                            address.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _VenueMetaRow(
+                            category: vendor.partnerCategory,
+                            location: address,
+                            capacityText: defaultCapacity,
+                            feesText: vendor.priceRangeMin != null
+                                ? 'EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}'
+                                : null,
                           ),
                         ],
-                        const SizedBox(height: 16),
-                        // Edit Profile and Share buttons
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: onVendorUpdated == null
-                                    ? null
-                                    : () => Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                VendorProfileEditScreen(
-                                              vendor: vendor,
-                                              onSaved: onVendorUpdated!,
-                                            ),
-                                          ),
-                                        ),
-                                icon: Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: innGreen,
-                                ),
-                                label: Text(
-                                  vendorText(context, 'Edit Profile', 'تعديل الملف'),
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: innGreen,
-                                  ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: innGreen),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 44),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            // Location, categories & price (discovery details)
-            if ((vendor.partnerCategory != null &&
-                    vendor.partnerCategory!.isNotEmpty) ||
-                (vendor.priceRangeMin != null)) ...[
-              SliverToBoxAdapter(child: SizedBox(height: 24)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _ProfileCard(
-                    title: vendorText(context, 'Venue details', 'تفاصيل المكان'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (vendor.partnerCategory != null &&
-                            vendor.partnerCategory!.isNotEmpty) ...[
-                          Text(
-                            vendorText(context, 'Category', 'التصنيف'),
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey.shade600),
-                          ),
-                          const SizedBox(height: 8),
-                          Chip(
-                            label: Text(vendor.partnerCategory!,
-                                style: const TextStyle(fontSize: 12)),
-                            backgroundColor: innGreen.withOpacity(0.12),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          if (vendor.priceRangeMin != null)
-                            Divider(
-                                height: 20,
-                                color: Colors.grey.shade300.withOpacity(0.6)),
-                        ],
-                        if (vendor.priceRangeMin != null) ...[
-                          Row(
-                            children: [
-                              Icon(Icons.payments_outlined,
-                                  size: 20, color: innGreen),
-                              const SizedBox(width: 10),
-                              Text(
-                                '${vendorText(context, 'From', 'من')} EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}',
-                                style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey.shade800),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(child: SizedBox(height: 24)),
-            ],
             // Place photos (carousel with max 4 photos)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _ProfileCard(
-                  title: vendorText(context, 'Photos', 'الصور'),
-                  child: _PhotoCarousel(
+                  title: vendorText(context, 'Place photos', 'صور المكان'),
+                  child: _PhotoGrid(
                     vendor: vendor,
                     onVendorUpdated: onVendorUpdated,
                     buildAddPhotoPlaceholder: _buildAddPhotoPlaceholder,
@@ -504,11 +357,11 @@ class VendorProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverToBoxAdapter(child: SizedBox(height: 44)),
             // Operating Hours card
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _ProfileCard(
                   title: vendorText(context, 'Operating Hours', 'ساعات العمل'),
                   child: Column(
@@ -516,8 +369,7 @@ class VendorProfileScreen extends StatelessWidget {
                       for (final day in kWeekdayKeys) ...[
                         Row(
                           children: [
-                            SizedBox(
-                              width: 88,
+                            Expanded(
                               child: Text(
                                 _weekdayLabel(context, day),
                                 style: TextStyle(
@@ -525,6 +377,9 @@ class VendorProfileScreen extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: Colors.grey.shade800,
                                 ),
+                                textAlign: VendorLanguageController.isArabic
+                                    ? TextAlign.right
+                                    : TextAlign.left,
                               ),
                             ),
                             Expanded(
@@ -538,6 +393,9 @@ class VendorProfileScreen extends StatelessWidget {
                                       ? Colors.grey.shade800
                                       : Colors.grey.shade600,
                                 ),
+                                textAlign: VendorLanguageController.isArabic
+                                    ? TextAlign.left
+                                    : TextAlign.right,
                               ),
                             ),
                           ],
@@ -545,40 +403,10 @@ class VendorProfileScreen extends StatelessWidget {
                         if (day != kWeekdayKeys.last)
                           Divider(
                             height: 20,
-                            color: Colors.grey.shade300.withOpacity(0.6),
+                            color:
+                                const Color(0xFFD1D1D1).withValues(alpha: 0.35),
                           ),
                       ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(child: SizedBox(height: 24)),
-            // Default Settings card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ProfileCard(
-                  title: vendorText(context, 'Default Settings', 'الإعدادات الافتراضية'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        vendorText(context, 'Capacity', 'السعة'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        defaultCapacity,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade800,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -593,15 +421,75 @@ class VendorProfileScreen extends StatelessWidget {
   }
 }
 
-class _PhotoCarousel extends StatefulWidget {
+class _PhotoGrid extends StatelessWidget {
   final AppUser vendor;
   final void Function(AppUser)? onVendorUpdated;
   final Widget Function() buildAddPhotoPlaceholder;
 
-  const _PhotoCarousel({
+  const _PhotoGrid({
     required this.vendor,
     required this.onVendorUpdated,
     required this.buildAddPhotoPlaceholder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = vendor.placePhotoUrls ?? [];
+    final maxPhotos = 4;
+    final items = <Widget>[];
+    for (int i = 0; i < maxPhotos; i++) {
+      if (i < urls.length && urls[i].isNotEmpty) {
+        items.add(
+          GestureDetector(
+            onTap: onVendorUpdated != null
+                ? () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VendorProfileEditScreen(
+                          vendor: vendor,
+                          onSaved: onVendorUpdated!,
+                        ),
+                      ),
+                    )
+                : null,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                urls[i],
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                errorBuilder: (_, __, ___) => buildAddPhotoPlaceholder(),
+              ),
+            ),
+          ),
+        );
+      } else {
+        items.add(buildAddPhotoPlaceholder());
+      }
+    }
+    return Row(
+      children: List.generate(items.length, (index) {
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: index == items.length - 1 ? 0 : 8),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: items[index],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+// Hot-reload compatibility shim:
+// keeps legacy symbols alive so stale widget instances can unmount cleanly.
+class _PhotoCarousel extends StatefulWidget {
+  const _PhotoCarousel({
+    required AppUser vendor,
+    required void Function(AppUser)? onVendorUpdated,
+    required Widget Function() buildAddPhotoPlaceholder,
   });
 
   @override
@@ -609,7 +497,6 @@ class _PhotoCarousel extends StatefulWidget {
 }
 
 class _PhotoCarouselState extends State<_PhotoCarousel> {
-  int _currentPage = 0;
   final PageController _pageController = PageController();
 
   @override
@@ -619,88 +506,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final urls = widget.vendor.placePhotoUrls ?? [];
-    final maxPhotos = 4;
-
-    // Create list of items (photos + add photo slots up to max 4)
-    final items = <Widget>[];
-    for (int i = 0; i < maxPhotos; i++) {
-      if (i < urls.length && urls[i].isNotEmpty) {
-        // Existing photo
-        items.add(
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              urls[i],
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              errorBuilder: (_, __, ___) => widget.buildAddPhotoPlaceholder(),
-            ),
-          ),
-        );
-      } else {
-        // Add photo placeholder
-        items.add(widget.buildAddPhotoPlaceholder());
-      }
-    }
-
-    final totalPages = items.length;
-
-    return Column(
-      children: [
-        // Carousel
-        SizedBox(
-          height: 200,
-          child: PageView.builder(
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() {
-                _currentPage = index;
-              });
-            },
-            itemCount: totalPages,
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                onTap: widget.onVendorUpdated != null
-                    ? () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => VendorProfileEditScreen(
-                              vendor: widget.vendor,
-                              onSaved: widget.onVendorUpdated!,
-                            ),
-                          ),
-                        )
-                    : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                  child: items[index],
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Page indicators
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            totalPages,
-            (index) => Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              width: _currentPage == index ? 24 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: _currentPage == index ? innGreen : Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _ProfileCard extends StatelessWidget {
@@ -711,35 +517,194 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.grey.shade800,
           ),
-        ],
-      ),
-      child: Column(
+        ),
+        const SizedBox(height: 14),
+        child,
+      ],
+    );
+  }
+}
+
+class _DetailInfoTile extends StatelessWidget {
+  final String iconAsset;
+  final String text;
+
+  const _DetailInfoTile({
+    required this.iconAsset,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isArabic = Directionality.of(context) == TextDirection.rtl ||
+        VendorLanguageController.isArabic;
+    return Align(
+      alignment: isArabic ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment:
+            isArabic ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Colors.grey.shade800,
+          if (!isArabic) ...[
+            SvgPicture.asset(
+              iconAsset,
+              width: 18,
+              height: 18,
+              colorFilter:
+                  ColorFilter.mode(Colors.grey.shade600, BlendMode.srcIn),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade800,
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          child,
+          if (isArabic) ...[
+            const SizedBox(width: 6),
+            SvgPicture.asset(
+              iconAsset,
+              width: 18,
+              height: 18,
+              colorFilter:
+                  ColorFilter.mode(Colors.grey.shade600, BlendMode.srcIn),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _VenueMetaRow extends StatelessWidget {
+  final String? category;
+  final String? location;
+  final String? capacityText;
+  final String? feesText;
+
+  const _VenueMetaRow({
+    this.category,
+    this.location,
+    this.capacityText,
+    this.feesText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final firstRow = <Widget>[];
+    if (category != null && category!.trim().isNotEmpty) {
+      firstRow.add(Expanded(
+        child: _DetailInfoTile(
+          iconAsset: 'assets/category.svg',
+          text: category!.trim(),
+        ),
+      ));
+    }
+    if (location != null && location!.trim().isNotEmpty) {
+      if (firstRow.isNotEmpty) firstRow.add(_metaDivider());
+      firstRow.add(Expanded(
+        child: _DetailInfoTile(
+          iconAsset: 'assets/location.svg',
+          text: location!.trim(),
+        ),
+      ));
+    }
+
+    final secondRow = <Widget>[];
+    if (capacityText != null && capacityText!.trim().isNotEmpty) {
+      secondRow.add(Expanded(
+        child: _DetailInfoTile(
+          iconAsset: 'assets/capacity.svg',
+          text: capacityText!.trim(),
+        ),
+      ));
+    }
+    if (feesText != null && feesText!.trim().isNotEmpty) {
+      if (secondRow.isNotEmpty) secondRow.add(_metaDivider());
+      secondRow.add(Expanded(
+        child: _DetailInfoTile(
+          iconAsset: 'assets/money.svg',
+          text: feesText!.trim(),
+        ),
+      ));
+    }
+
+    return Column(
+      children: [
+        if (firstRow.isNotEmpty) Row(children: firstRow),
+        if (firstRow.isNotEmpty && secondRow.isNotEmpty)
+          const SizedBox(height: 10),
+        if (secondRow.isNotEmpty) Row(children: secondRow),
+      ],
+    );
+  }
+
+  Widget _metaDivider() {
+    return Container(
+      width: 1,
+      height: 22,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: const Color(0xFFD1D1D1).withValues(alpha: 0.45),
+    );
+  }
+}
+
+class _ReservableBadge extends StatelessWidget {
+  final int? reservationSlotMinutes;
+
+  const _ReservableBadge({this.reservationSlotMinutes});
+
+  @override
+  Widget build(BuildContext context) {
+    final isArabic = Directionality.of(context) == TextDirection.rtl ||
+        VendorLanguageController.isArabic;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!isArabic) ...[
+          Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+          const SizedBox(width: 6),
+        ],
+        Text(
+          vendorText(context, 'Reservable', 'قابل للحجز'),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: innGreen,
+          ),
+        ),
+        if (reservationSlotMinutes != null && reservationSlotMinutes! > 0)
+          Text(
+            ' • ${VendorProfileScreen._slotLabel(reservationSlotMinutes!)} ${vendorText(context, 'slots', 'فترات')}',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey.shade700,
+            ),
+          ),
+        if (isArabic) ...[
+          const SizedBox(width: 6),
+          Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+        ],
+      ],
     );
   }
 }

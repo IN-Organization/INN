@@ -73,164 +73,166 @@ class _VendorChangePasswordScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.of(context).pop();
-                    },
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.arrow_back_rounded,
-                        size: 22,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      vendorText(context, 'Change Password', 'تغيير كلمة المرور'),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                child: Form(
-                  key: _formKey,
+    return ValueListenableBuilder<Locale>(
+      valueListenable: VendorLanguageController.locale,
+      builder: (context, locale, _) {
+        final isArabic = locale.languageCode == 'ar';
+        final themed = Theme.of(context).copyWith(
+          textTheme: isArabic
+              ? Theme.of(context).textTheme.apply(fontFamily: 'Cairo')
+              : Theme.of(context).textTheme,
+          primaryTextTheme: isArabic
+              ? Theme.of(context).primaryTextTheme.apply(fontFamily: 'Cairo')
+              : Theme.of(context).primaryTextTheme,
+        );
+        return Directionality(
+          textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+          child: Theme(
+            data: themed,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(fontFamily: isArabic ? 'Cairo' : null),
+              child: Scaffold(
+                backgroundColor: Colors.white,
+                body: SafeArea(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        vendorText(
-                          context,
-                          'Enter your current password and choose a new one. Use at least 8 characters.',
-                          'ادخل كلمة المرور الحالية واختر كلمة مرور جديدة. يجب أن تكون 8 أحرف على الأقل.',
-                        ),
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade600,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 20,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(32, 35, 32, 8),
+                        child: Row(
                           children: [
-                            _PasswordField(
-                              label: vendorText(
-                                  context, 'Current password', 'كلمة المرور الحالية'),
-                              controller: _currentController,
-                              obscure: _obscureCurrent,
-                              onToggle: () => setState(
-                                () => _obscureCurrent = !_obscureCurrent,
-                              ),
-                              validator: (v) =>
-                                  (v == null || v.isEmpty)
-                                      ? vendorText(context, 'Required', 'مطلوب')
-                                      : null,
-                            ),
-                            const SizedBox(height: 20),
-                            _PasswordField(
-                              label: vendorText(
-                                  context, 'New password', 'كلمة المرور الجديدة'),
-                              controller: _newController,
-                              obscure: _obscureNew,
-                              onToggle: () =>
-                                  setState(() => _obscureNew = !_obscureNew),
-                              validator: (v) {
-                                if (v == null || v.isEmpty) {
-                                  return vendorText(context, 'Required', 'مطلوب');
-                                }
-                                if (v.length < 8)
-                                  return vendorText(
-                                      context, 'At least 8 characters', '8 أحرف على الأقل');
-                                return null;
+                            GestureDetector(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).pop();
                               },
-                            ),
-                            const SizedBox(height: 20),
-                            _PasswordField(
-                              label: vendorText(context, 'Confirm new password',
-                                  'تأكيد كلمة المرور الجديدة'),
-                              controller: _confirmController,
-                              obscure: _obscureConfirm,
-                              onToggle: () => setState(
-                                () => _obscureConfirm = !_obscureConfirm,
+                              child: Icon(
+                                Icons.chevron_left_rounded,
+                                size: 32,
+                                color: themed.brightness == Brightness.dark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade700,
                               ),
-                              validator: (v) {
-                                if (v != _newController.text)
-                                  return vendorText(context,
-                                      'Passwords do not match', 'كلمتا المرور غير متطابقتين');
-                                return null;
-                              },
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                vendorText(
+                                    context, 'Change Password', 'تغيير كلمة المرور'),
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.black87,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 28),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: innGreen,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                      const SizedBox(height: 32),
+                      _PasswordField(
+                        label: vendorText(
+                            context, 'Current password', 'كلمة المرور الحالية'),
+                        hintText: vendorText(context, 'Enter current password',
+                            'ادخل كلمة المرور الحالية'),
+                        controller: _currentController,
+                        obscure: _obscureCurrent,
+                        onToggle: () => setState(
+                          () => _obscureCurrent = !_obscureCurrent,
+                        ),
+                        validator: (v) =>
+                            (v == null || v.isEmpty)
+                                ? vendorText(context, 'Required', 'مطلوب')
+                                : null,
+                      ),
+                      const SizedBox(height: 32),
+                      _PasswordField(
+                        label: vendorText(
+                            context, 'New password', 'كلمة المرور الجديدة'),
+                        hintText: vendorText(
+                            context, 'Enter new password', 'ادخل كلمة المرور الجديدة'),
+                        controller: _newController,
+                        obscure: _obscureNew,
+                        onToggle: () =>
+                            setState(() => _obscureNew = !_obscureNew),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return vendorText(context, 'Required', 'مطلوب');
+                          }
+                          if (v.length < 8) {
+                            return vendorText(
+                                context, 'At least 8 characters', '8 أحرف على الأقل');
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 32),
+                      _PasswordField(
+                        label: vendorText(context, 'Confirm new password',
+                            'تأكيد كلمة المرور الجديدة'),
+                        hintText: vendorText(context, 'Confirm new password',
+                            'أكد كلمة المرور الجديدة'),
+                        controller: _confirmController,
+                        obscure: _obscureConfirm,
+                        onToggle: () => setState(
+                          () => _obscureConfirm = !_obscureConfirm,
+                        ),
+                        validator: (v) {
+                          if (v != _newController.text) {
+                            return vendorText(context, 'Passwords do not match',
+                                'كلمتا المرور غير متطابقتين');
+                          }
+                          return null;
+                        },
+                      ),
+                              ],
                             ),
                           ),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _submit,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: innGreen,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  )
+                                : Text(
+                                    vendorText(context, 'Update Password', 'تحديث كلمة المرور'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                )
-                              : Text(
-                                  vendorText(context, 'Update Password', 'تحديث كلمة المرور'),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                          ),
                         ),
                       ),
                     ],
@@ -238,15 +240,16 @@ class _VendorChangePasswordScreenState
                 ),
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _PasswordField extends StatelessWidget {
   final String label;
+  final String hintText;
   final TextEditingController controller;
   final bool obscure;
   final VoidCallback onToggle;
@@ -254,6 +257,7 @@ class _PasswordField extends StatelessWidget {
 
   const _PasswordField({
     required this.label,
+    required this.hintText,
     required this.controller,
     required this.obscure,
     required this.onToggle,
@@ -284,13 +288,8 @@ class _PasswordField extends StatelessWidget {
             color: Colors.black87,
           ),
           decoration: InputDecoration(
-            hintText: '••••••••',
+            hintText: hintText,
             hintStyle: TextStyle(color: Colors.grey.shade600),
-            prefixIcon: const Icon(
-              Icons.lock_rounded,
-              size: 20,
-              color: innGreen,
-            ),
             suffixIcon: IconButton(
               icon: Icon(
                 obscure

@@ -6,6 +6,7 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/services/storage_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 
 class VendorProfileEditScreen extends StatefulWidget {
   final AppUser vendor;
@@ -147,13 +148,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       if (mounted && url != null) setState(() => _profilePhotoUrl = url);
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profile photo updated')));
+            SnackBar(content: Text(vendorText(context, 'Profile photo updated', 'تم تحديث صورة الملف'))));
     } catch (e) {
       if (mounted) {
         final msg = '$e'.contains('object-not-found') ||
                 '$e'.contains('permission-denied')
-            ? 'Upload failed. In Firebase Console → Storage → Rules, allow write to vendors/{userId} for authenticated users.'
-            : 'Upload failed: $e';
+            ? vendorText(
+                context,
+                'Upload failed. In Firebase Console -> Storage -> Rules, allow write to vendors/{userId} for authenticated users.',
+                'فشل الرفع. تحقق من قواعد التخزين في Firebase للسماح بالكتابة للمستخدم الموثق.')
+            : '${vendorText(context, 'Upload failed', 'فشل الرفع')}: $e';
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
       }
@@ -170,13 +174,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       if (mounted && url != null) setState(() => _placePhotoUrls[index] = url);
       if (mounted)
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Photo added')));
+            .showSnackBar(SnackBar(content: Text(vendorText(context, 'Photo added', 'تمت إضافة الصورة'))));
     } catch (e) {
       if (mounted) {
         final msg = '$e'.contains('object-not-found') ||
                 '$e'.contains('permission-denied')
-            ? 'Upload failed. In Firebase Console → Storage → Rules, allow write to vendors/{userId} for authenticated users.'
-            : 'Upload failed: $e';
+            ? vendorText(
+                context,
+                'Upload failed. In Firebase Console -> Storage -> Rules, allow write to vendors/{userId} for authenticated users.',
+                'فشل الرفع. تحقق من قواعد التخزين في Firebase للسماح بالكتابة للمستخدم الموثق.')
+            : '${vendorText(context, 'Upload failed', 'فشل الرفع')}: $e';
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(msg), duration: const Duration(seconds: 5)));
       }
@@ -200,7 +207,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     final h = int.tryParse(parts[0]) ?? 0;
     final m = int.tryParse(parts[1]) ?? 0;
     final hour12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
-    final period = h < 12 ? 'AM' : 'PM';
+    final period = h < 12
+        ? (VendorLanguageController.isArabic ? 'ص' : 'AM')
+        : (VendorLanguageController.isArabic ? 'م' : 'PM');
     return '$hour12:${m.toString().padLeft(2, '0')} $period';
   }
 
@@ -270,13 +279,13 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       if (mounted) {
         widget.onSaved(updated);
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Profile saved')));
+            .showSnackBar(SnackBar(content: Text(vendorText(context, 'Profile saved', 'تم حفظ الملف'))));
         Navigator.of(context).pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed to save: $e')));
+            .showSnackBar(SnackBar(content: Text('${vendorText(context, 'Failed to save', 'فشل الحفظ')}: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -290,15 +299,33 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       ...kWeekdayKeys.where((day) => day != 'sun'),
     ];
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
+    return ValueListenableBuilder<Locale>(
+      valueListenable: VendorLanguageController.locale,
+      builder: (context, locale, _) {
+        final isArabic = locale.languageCode == 'ar';
+        final themed = Theme.of(context).copyWith(
+          textTheme: isArabic
+              ? Theme.of(context).textTheme.apply(fontFamily: 'Cairo')
+              : Theme.of(context).textTheme,
+          primaryTextTheme: isArabic
+              ? Theme.of(context).primaryTextTheme.apply(fontFamily: 'Cairo')
+              : Theme.of(context).primaryTextTheme,
+        );
+        return Directionality(
+          textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+          child: Theme(
+            data: themed,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(fontFamily: isArabic ? 'Cairo' : null),
+              child: Scaffold(
+                backgroundColor: Colors.white,
+                body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+            padding: const EdgeInsets.fromLTRB(32, 0, 32, 40),
             children: [
-              const SizedBox(height: 32),
+              const SizedBox(height: 35),
               Row(
                 children: [
                   InkWell(
@@ -308,19 +335,19 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       padding: EdgeInsets.all(2),
                       child: Icon(
                         Icons.chevron_left_rounded,
-                        size: 30,
+                        size: 32,
                         color: Colors.black,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      'Edit Profile',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.grey.shade900,
+                      vendorText(context, 'Edit Profile', 'تعديل الملف الشخصي'),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.black87,
                       ),
                     ),
                   ),
@@ -335,8 +362,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                               color: innGreen,
                             ),
                           )
-                        : const Text(
-                            'Save',
+                        : Text(
+                            vendorText(context, 'Save', 'حفظ'),
                             style: TextStyle(
                               color: innGreen,
                               fontWeight: FontWeight.w600,
@@ -346,7 +373,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              _sectionTitle('Place logo'),
+              _sectionTitle(vendorText(context, 'Place logo', 'شعار المكان')),
               const SizedBox(height: 12),
               _PlaceLogoPicker(
                 imageUrl: _profilePhotoUrl,
@@ -358,7 +385,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                         : null,
               ),
               _sectionDivider(),
-              _sectionTitle('Place photos (up to 4)'),
+              _sectionTitle(
+                  vendorText(context, 'Place photos (up to 4)', 'صور المكان (حتى 4)')),
               const SizedBox(height: 12),
               _PlacePhotosStrip(
                 imageUrls: _placePhotoUrls,
@@ -367,9 +395,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 onRemove: _removePlacePhoto,
               ),
               _sectionDivider(),
-              _sectionTitle('Business Information'),
+              _sectionTitle(vendorText(context, 'Business Information', 'معلومات النشاط')),
               const SizedBox(height: 12),
-              _fieldLabel('Business Name'),
+              _fieldLabel(vendorText(context, 'Business Name', 'اسم النشاط')),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _businessNameController,
@@ -377,7 +405,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 textCapitalization: TextCapitalization.words,
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Description'),
+              _fieldLabel(vendorText(context, 'Description', 'الوصف')),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _descriptionController,
@@ -385,7 +413,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 maxLines: 3,
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Phone'),
+              _fieldLabel(vendorText(context, 'Phone', 'الهاتف')),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _phoneController,
@@ -393,7 +421,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Email'),
+              _fieldLabel(vendorText(context, 'Email', 'البريد الإلكتروني')),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _emailController,
@@ -402,9 +430,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 readOnly: true,
               ),
               _sectionDivider(),
-              _sectionTitle('Discovery & filtering'),
+              _sectionTitle(
+                  vendorText(context, 'Discovery & filtering', 'الاكتشاف والتصفية')),
               const SizedBox(height: 12),
-              _fieldLabel('Partner categories'),
+              _fieldLabel(vendorText(context, 'Partner categories', 'فئات الشريك')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _selectedPartnerCategory != null &&
@@ -413,8 +442,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                     : null,
                 decoration: _inputDecoration(),
                 hint: Text(_isLoadingCategories
-                    ? 'Loading categories...'
-                    : 'Select category'),
+                    ? vendorText(context, 'Loading categories...', 'جاري تحميل الفئات...')
+                    : vendorText(context, 'Select category', 'اختر فئة')),
                 isExpanded: true,
                 icon: _isLoadingCategories
                     ? const SizedBox(
@@ -442,7 +471,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       },
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Location (area)'),
+              _fieldLabel(vendorText(context, 'Location (area)', 'الموقع (المنطقة)')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _selectedLocation != null &&
@@ -468,7 +497,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _sectionDivider(),
               _buildOfferingsSection(),
               _sectionDivider(),
-              _sectionTitle('Operating Hours'),
+              _sectionTitle(vendorText(context, 'Operating Hours', 'ساعات العمل')),
               const SizedBox(height: 16),
               Container(
                 decoration: BoxDecoration(
@@ -516,7 +545,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 ),
               ),
               _sectionDivider(),
-              _sectionTitle('Reservations'),
+              _sectionTitle(vendorText(context, 'Reservations', 'الحجوزات')),
               const SizedBox(height: 16),
               Container(
                 decoration: BoxDecoration(
@@ -536,7 +565,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Accept reservations',
+                                    vendorText(context, 'Accept reservations', 'قبول الحجوزات'),
                                     style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
@@ -545,8 +574,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     _isReservable
-                                        ? 'Customers can book time slots'
-                                        : 'Reservations are disabled',
+                                        ? vendorText(context,
+                                            'Customers can book time slots', 'يمكن للعملاء حجز الفترات')
+                                        : vendorText(context,
+                                            'Reservations are disabled', 'الحجوزات معطلة'),
                                     style: TextStyle(
                                         fontSize: 13,
                                         color: Colors.grey.shade600),
@@ -574,7 +605,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Slot duration per reservation',
+                                vendorText(context, 'Slot duration per reservation',
+                                    'مدة الفترة لكل حجز'),
                                 style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
@@ -600,7 +632,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                                     fontSize: 14, color: Colors.black87),
                                 items: _slotOptions
                                     .map((o) => DropdownMenuItem<int>(
-                                        value: o.minutes, child: Text(o.label)))
+                                        value: o.minutes,
+                                        child: Text(
+                                          o.minutes == 30
+                                              ? vendorText(context, '30 minutes', '30 دقيقة')
+                                              : o.minutes == 60
+                                                  ? vendorText(context, '1 hour', 'ساعة واحدة')
+                                                  : o.minutes == 90
+                                                      ? vendorText(context, '1.5 hours', 'ساعة ونصف')
+                                                      : vendorText(context, '2 hours', 'ساعتان'),
+                                        )))
                                     .toList(),
                                 onChanged: (v) => setState(
                                     () => _reservationSlotMinutes = v ?? 60),
@@ -614,9 +655,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 ),
               ),
               _sectionDivider(),
-              _sectionTitle('Default Settings'),
+              _sectionTitle(vendorText(context, 'Default Settings', 'الإعدادات الافتراضية')),
               const SizedBox(height: 12),
-              _fieldLabel('Default Capacity (guests)'),
+              _fieldLabel(vendorText(
+                  context, 'Default Capacity (guests)', 'السعة الافتراضية (ضيوف)')),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _defaultCapacityController,
@@ -624,7 +666,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 keyboardType: TextInputType.number,
                 validator: (v) {
                   final n = int.tryParse(v ?? '');
-                  if (n == null || n < 1) return 'Enter a valid number';
+                  if (n == null || n < 1) {
+                    return vendorText(
+                        context, 'Enter a valid number', 'ادخل رقما صحيحا');
+                  }
                   return null;
                 },
               ),
@@ -648,13 +693,18 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                           height: 24,
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white))
-                      : const Text('Save changes'),
+                      : Text(vendorText(context, 'Save changes', 'حفظ التغييرات')),
                 ),
               ),
             ],
           ),
         ),
-      ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -742,7 +792,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _sectionTitle('Offerings & Prices'),
+            _sectionTitle(vendorText(context, 'Offerings & Prices', 'العروض والأسعار')),
             if (_offerings.isEmpty)
               TextButton(
                 onPressed: () {
@@ -750,7 +800,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                     _offerings.add({'name': '', 'price': 0, 'description': ''});
                   });
                 },
-                child: const Text('+ Add', style: TextStyle(color: innGreen)),
+                child: Text(vendorText(context, '+ Add', '+ إضافة'),
+                    style: const TextStyle(color: innGreen)),
               ),
           ],
         ),
@@ -758,10 +809,12 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         if (_isLoadingOfferings)
           const Center(child: CircularProgressIndicator(color: innGreen))
         else if (_offerings.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('No offerings added yet. Add your price points.',
-                style: TextStyle(color: Colors.grey, fontSize: 13)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+                vendorText(context, 'No offerings added yet. Add your price points.',
+                    'لا توجد عروض بعد. أضف نقاط الأسعار.'),
+                style: const TextStyle(color: Colors.grey, fontSize: 13)),
           )
         else
           ..._offerings.asMap().entries.map((entry) {
@@ -783,7 +836,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                         child: TextFormField(
                           initialValue: off['name'],
                           decoration: _inputDecoration(
-                              hintText: 'Offering name (e.g. Adult Ticket)'),
+                              hintText: vendorText(context,
+                                  'Offering name (e.g. Adult Ticket)', 'اسم العرض (مثال: تذكرة بالغ)')),
                           onChanged: (v) => _offerings[idx]['name'] = v,
                         ),
                       ),
@@ -804,7 +858,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                           initialValue:
                               off['price'] == 0 ? '' : off['price'].toString(),
                           decoration: _inputDecoration(
-                              hintText: 'Price', prefixText: 'EGP '),
+                              hintText: vendorText(context, 'Price', 'السعر'),
+                              prefixText: 'EGP '),
                           keyboardType: TextInputType.number,
                           onChanged: (v) =>
                               _offerings[idx]['price'] = double.tryParse(v) ?? 0,
@@ -816,7 +871,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                         child: TextFormField(
                           initialValue: off['description'] ?? '',
                           decoration:
-                              _inputDecoration(hintText: 'Short description'),
+                              _inputDecoration(
+                                  hintText: vendorText(context, 'Short description', 'وصف قصير')),
                           onChanged: (v) => _offerings[idx]['description'] = v,
                         ),
                       ),
@@ -1175,13 +1231,26 @@ class _OperatingHoursRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      kWeekdayLabels[day]!,
+                      VendorLanguageController.isArabic
+                          ? ({
+                              'sun': 'الأحد',
+                              'mon': 'الاثنين',
+                              'tue': 'الثلاثاء',
+                              'wed': 'الأربعاء',
+                              'thu': 'الخميس',
+                              'fri': 'الجمعة',
+                              'sat': 'السبت',
+                            }[day] ??
+                              kWeekdayLabels[day]!)
+                          : kWeekdayLabels[day]!,
                       style: const TextStyle(
                           fontWeight: FontWeight.w600, fontSize: 15),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      hours.isOpen ? 'Open' : 'Closed',
+                      hours.isOpen
+                          ? vendorText(context, 'Open', 'مفتوح')
+                          : vendorText(context, 'Closed', 'مغلق'),
                       style:
                           TextStyle(fontSize: 13, color: Colors.grey.shade600),
                     ),
