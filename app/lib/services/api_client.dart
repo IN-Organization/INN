@@ -108,13 +108,15 @@ class ApiClient {
   }
 
   /// Throws on non-2xx or timeout. Returns decoded JSON object body.
-  Future<Map<String, dynamic>> get(String path) async {
+  /// Pass [bypassCache] to send `Cache-Control: no-cache` (e.g. on pull-to-refresh).
+  Future<Map<String, dynamic>> get(String path,
+      {bool bypassCache = false}) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
     return _withRetry('GET', uri, () async {
       final response = await _sharedClient
-          .get(uri, headers: _headers(token))
+          .get(uri, headers: _headers(token, bypassCache: bypassCache))
           .timeout(_timeout, onTimeout: () {
         throw ApiException(
           0,
@@ -126,13 +128,14 @@ class ApiClient {
   }
 
   /// Like [get] but accepts a JSON array or object (e.g. `/api/banners`).
-  Future<dynamic> getJson(String path) async {
+  /// Pass [bypassCache] to send `Cache-Control: no-cache` (e.g. on pull-to-refresh).
+  Future<dynamic> getJson(String path, {bool bypassCache = false}) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
     return _withRetry('GET', uri, () async {
       final response = await _sharedClient
-          .get(uri, headers: _headers(token))
+          .get(uri, headers: _headers(token, bypassCache: bypassCache))
           .timeout(_timeout, onTimeout: () {
         throw ApiException(
           0,
@@ -189,7 +192,7 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Map<String, String> _headers(String? token) {
+  Map<String, String> _headers(String? token, {bool bypassCache = false}) {
     final map = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -197,6 +200,9 @@ class ApiClient {
     };
     if (token != null && token.isNotEmpty) {
       map['Authorization'] = 'Bearer $token';
+    }
+    if (bypassCache) {
+      map['Cache-Control'] = 'no-cache';
     }
     return map;
   }
