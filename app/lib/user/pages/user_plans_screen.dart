@@ -18,9 +18,6 @@ class UserPlansScreen extends StatefulWidget {
 }
 
 class _UserPlansScreenState extends State<UserPlansScreen> {
-  final PlanService _planService = PlanService();
-  int _refreshKey = 0;
-
   void _openCreatePlan() {
     HapticFeedback.lightImpact();
     Navigator.of(context).push(
@@ -93,12 +90,10 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
             // Content
             Expanded(
               child: RefreshIndicator(
-                onRefresh: () async {
-                  setState(() => _refreshKey++);
-                },
+                onRefresh: PlanService.refreshMyHostedPlansSession,
                 child: StreamBuilder<List<HostedPlan>>(
-                  key: ValueKey(_refreshKey),
-                  stream: _planService.streamHostedPlansForUser(widget.user.uid),
+                  stream: PlanService.myHostedPlansSessionStream,
+                  initialData: PlanService.myHostedPlansSessionCache,
                   builder: (context, snap) {
                     final isLoading =
                         snap.connectionState == ConnectionState.waiting &&

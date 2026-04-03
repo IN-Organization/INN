@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
-import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
 import 'package:app/user/pages/profile/friends_list_screen.dart';
-import 'package:app/user/pages/user_plans_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -19,24 +16,28 @@ class UserProfileScreen extends StatefulWidget {
 }
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
-  final AuthService _authService = AuthService();
   final FriendService _friendService = FriendService();
-  final PlanService _planService = PlanService();
 
   int _friendsCount = 0;
-  int _plansCount = 0;
   List<String> _friendUids = [];
   bool _loadingFriends = true;
 
   @override
   void initState() {
     super.initState();
+    final cached = FriendService.cachedFriendIds;
+    if (cached != null) {
+      _friendUids = cached;
+      _friendsCount = cached.length;
+      _loadingFriends = false;
+    }
     _loadFriendsStrip();
-    _loadPlansCount();
   }
 
   Future<void> _loadFriendsStrip() async {
-    if (mounted) setState(() => _loadingFriends = true);
+    if (FriendService.cachedFriendIds == null && mounted) {
+      setState(() => _loadingFriends = true);
+    }
     try {
       final uids = await _friendService.getFriends();
       if (mounted) {
@@ -55,20 +56,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  Future<void> _loadPlansCount() async {
-    try {
-      final count =
-          await _planService.getHostedPlansCountForUser(widget.user.uid);
-      if (mounted) setState(() => _plansCount = count);
-    } catch (_) {}
-  }
-
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
-    await Future.wait([
-      _loadFriendsStrip(),
-      _loadPlansCount(),
-    ]);
+    await _loadFriendsStrip();
   }
 
   @override
@@ -279,151 +269,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  // ─── Plan Card ───
-  static const List<Map<String, dynamic>> _mockPlans = [
-    {
-      'title': 'Weekend Brunch',
-      'host': 'Faris Sharara',
-      'date': 'Sat, Mar 1',
-      'image':
-          'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400',
-      'tags': ['Food', 'Social'],
-    },
-    {
-      'title': 'City Hike',
-      'host': 'Ahmad M.',
-      'date': 'Sun, Mar 2',
-      'image':
-          'https://images.unsplash.com/photo-1551632811-561732d1e306?w=400',
-      'tags': ['Outdoors', 'Active'],
-    },
-    {
-      'title': 'Movie Night',
-      'host': 'She Ma',
-      'date': 'Fri, Feb 28',
-      'image':
-          'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400',
-      'tags': ['Entertainment'],
-    },
-  ];
-
-  Widget _buildPlanCard(
-    Map<String, dynamic> plan,
-    Color textColor,
-    Color secondaryTextColor,
-    Color cardBg,
-  ) {
-    return Container(
-      width: 220,
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Image
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: Image.network(
-              plan['image'] as String,
-              height: 120,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                height: 120,
-                color: innGreen.withOpacity(0.15),
-                child: Icon(Icons.image_rounded,
-                    size: 40, color: innGreen.withOpacity(0.5)),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  plan['title'] as String,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Icon(Icons.calendar_today_rounded,
-                        size: 12, color: secondaryTextColor),
-                    const SizedBox(width: 4),
-                    Text(
-                      plan['date'] as String,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: secondaryTextColor,
-                          fontWeight: FontWeight.w500),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Icon(Icons.person_outline_rounded,
-                        size: 12, color: secondaryTextColor),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        plan['host'] as String,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: secondaryTextColor,
-                            fontWeight: FontWeight.w500),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 4,
-                  children: (plan['tags'] as List<String>)
-                      .map((tag) => Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: innGreen.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              tag,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: innGreen,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ))
-                      .toList(),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ─── Profile Header ───
   Widget _buildProfileHeader(
       bool isDark, Color textColor, Color secondaryTextColor) {
@@ -547,18 +392,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           color: secondaryTextColor,
                         ),
                       ),
-                      TextSpan(
-                        text: ' · ',
-                        style: TextStyle(color: secondaryTextColor),
-                      ),
-                      TextSpan(text: _formatCount(_plansCount)),
-                      TextSpan(
-                        text: ' plans',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w500,
-                          color: secondaryTextColor,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -567,15 +400,5 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ],
         ),
     );
-  }
-
-  // ─── Helpers ───
-  String _getInitials(String name) {
-    if (name.isEmpty) return '?';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
@@ -29,6 +30,15 @@ class PlanFeedImage extends StatelessWidget {
       } catch (_) {
         return _placeholder(context);
       }
+    }
+    final u = imageUrl.trim();
+    if (u.startsWith('http://') || u.startsWith('https://')) {
+      return CachedNetworkImage(
+        imageUrl: u,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => _placeholder(context),
+        errorWidget: (_, __, ___) => _placeholder(context),
+      );
     }
     return Image.network(
       imageUrl,

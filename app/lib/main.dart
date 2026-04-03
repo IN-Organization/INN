@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -137,6 +138,28 @@ class _AuthWrapperState extends State<AuthWrapper> {
     _authStream = _authService.authStateChanges();
   }
 
+  Widget _homeForAppUser(AppUser user) {
+    if (user.userType == 'admin') {
+      return AdminHomeScreen(admin: user);
+    }
+    if (user.userType == 'vendor') {
+      final vendor =
+          (_cachedVendor != null && _cachedVendor!.uid == user.uid)
+              ? _cachedVendor!
+              : user;
+      if (!VendorOnboardingScreen.isComplete(vendor)) {
+        return VendorOnboardingScreen(
+          vendor: vendor,
+          onComplete: (updated) {
+            setState(() => _cachedVendor = updated);
+          },
+        );
+      }
+      return VendorHomeScreen(vendor: vendor);
+    }
+    return UserHomeScreen(user: user);
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AppUser?>(
@@ -146,37 +169,30 @@ class _AuthWrapperState extends State<AuthWrapper> {
           debugPrint('IN Auth stream error: ${snapshot.error}');
           return _buildAuthScreen();
         }
-        // User is logged in
-        if (snapshot.connectionState == ConnectionState.active) {
-          if (snapshot.hasData && snapshot.data != null) {
-            AppUser user = snapshot.data!;
-            // Route based on user type - automatically detect
-            if (user.userType == 'admin') {
-              return AdminHomeScreen(admin: user);
-            } else if (user.userType == 'vendor') {
-              final vendor =
-                  (_cachedVendor != null && _cachedVendor!.uid == user.uid)
-                      ? _cachedVendor!
-                      : user;
-              if (!VendorOnboardingScreen.isComplete(vendor)) {
-                return VendorOnboardingScreen(
-                  vendor: vendor,
-                  onComplete: (updated) {
-                    setState(() => _cachedVendor = updated);
-                  },
-                );
-              }
-              return VendorHomeScreen(vendor: vendor);
-            } else {
-              return UserHomeScreen(user: user);
-            }
-          }
 
-          // User is not logged in - show auth screens
+        final AppUser? appUser = snapshot.data;
+        if (appUser != null) {
+          return _homeForAppUser(appUser);
+        }
+
+        // Firebase session exists but profile is still loading (asyncMap in flight)
+        final firebaseUser = FirebaseAuth.instance.currentUser;
+        if (firebaseUser != null &&
+            snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            body: const SafeArea(
+              child: InnAuthBootstrapSkeleton(),
+            ),
+          );
+        }
+
+        // Stream has settled: no AppUser → show login/sign-up (or profile fetch returned null)
+        if (snapshot.connectionState == ConnectionState.active) {
           return _buildAuthScreen();
         }
 
-        // Auth stream not ready yet
+        // Initial subscription / first frame
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: const SafeArea(
@@ -236,11 +252,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
       case 'login':
       default:
         return LoginScreen(
-          onLoginSuccess: () {
-            setState(() {
-              _currentScreen = 'login';
-            });
-          },
+          // Home is driven by authStateChanges + backend profile; avoid setState here —
+          // it rebuilt with a stale stream snapshot before asyncMap emitted AppUser.
+          onLoginSuccess: () {},
           onNavigateToSignUp: () {
             setState(() {
               _currentScreen = 'account_type';

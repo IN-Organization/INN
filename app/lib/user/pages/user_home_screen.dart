@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' show min;
+
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/material.dart';
@@ -26,8 +29,14 @@ class UserHomeScreen extends StatefulWidget {
   State<UserHomeScreen> createState() => _UserHomeScreenState();
 }
 
-class _UserHomeScreenState extends State<UserHomeScreen> {
+class _UserHomeScreenState extends State<UserHomeScreen>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
+
+  /// Single bundle: one HTTP round-trip via [InnApiService.loadHomeFeed] (or cache).
+  late Future<InnHomeFeedData> _homeFeedBundle;
+  late Future<List<dynamic>> _homeCuratedPlansFuture;
+  late Future<List<dynamic>> _homeBannersFuture;
 
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
@@ -103,10 +112,57 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     );
   }
 
+  void _rebindHomeFeed({required bool bypassCache}) {
+    final api = InnApiService();
+    _homeFeedBundle = api.loadHomeFeed(bypassCache: bypassCache);
+    _homeCuratedPlansFuture = _homeFeedBundle.then((d) => d.curated);
+    _homeBannersFuture = _homeFeedBundle.then((d) => d.banners);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _rebindHomeFeed(bypassCache: false);
+    PlanService.bindMyHostedPlansSession(widget.user.uid);
+    PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PlanService.unbindMyHostedPlansSession();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      PlanService.setMyHostedPlansAppPaused(true);
+    } else if (state == AppLifecycleState.resumed) {
+      PlanService.setMyHostedPlansAppPaused(false);
+    }
+  }
+
+  Future<void> _refreshHomeFeed() async {
+    InnApiService.invalidateHomeFeedCache();
+    setState(() {
+      _rebindHomeFeed(bypassCache: true);
+    });
+    await _homeFeedBundle;
+  }
+
   Widget _tabBody(int index) {
     switch (index) {
       case 0:
-        return _HomeTab(user: widget.user);
+        return _HomeTab(
+          user: widget.user,
+          curatedPlansFuture: _homeCuratedPlansFuture,
+          bannersFuture: _homeBannersFuture,
+          onRefreshHomeFeed: _refreshHomeFeed,
+        );
       case 1:
         return UserPlansScreen(user: widget.user);
       case 2:
@@ -114,7 +170,12 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
       case 3:
         return UserProfileScreen(user: widget.user);
       default:
-        return _HomeTab(user: widget.user);
+        return _HomeTab(
+          user: widget.user,
+          curatedPlansFuture: _homeCuratedPlansFuture,
+          bannersFuture: _homeBannersFuture,
+          onRefreshHomeFeed: _refreshHomeFeed,
+        );
     }
   }
 
@@ -123,8 +184,9 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     final cs = Theme.of(context).colorScheme;
     final inactiveNav = cs.onSurface.withOpacity(0.55);
     return Scaffold(
-      // Only mount the active tab so off-screen tabs don’t keep streams/timers
-      // (e.g. My Plans polls GET /api/plans?hostUserId=… every 8s while subscribed).
+      // Only mount the active tab for lightweight widgets.
+      // Home feed [Future]s live in this State. Hosted plans polling is owned by
+      // [PlanService] (My Plans only); we only toggle visibility when the tab changes.
       body: _tabBody(_currentIndex),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -145,9 +207,13 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           child: BottomNavigationBar(
             currentIndex: _currentIndex,
             onTap: (index) {
+              final prev = _currentIndex;
               setState(() {
                 _currentIndex = index;
               });
+              if (prev != index) {
+                PlanService.setMyHostedPlansTabVisible(index == 1);
+              }
             },
             type: BottomNavigationBarType.fixed,
             selectedItemColor: innGreen,
@@ -260,43 +326,329 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
   }
 }
 
-class _HomeTab extends StatefulWidget {
-  final AppUser user;
+/// Home banners: many repeated cycles + start in the middle + invisible [jumpToPage] near the
+/// edges = swipe left (forward) through … 1,2,3,1,2,3 … without hitting the end. Auto 3s.
+/// [PageView] + [PageScrollPhysics] with [_peekViewportFraction] for L/R peek;
+/// each page is wider than the card by [_gap] so neighbors stay on-screen; card is
+/// centered in the page so snaps align banner center with the viewport center.
+class _HomeBannerCarousel extends StatefulWidget {
+  final List<dynamic> banners;
+  final double screenWidth;
 
-  const _HomeTab({required this.user});
+  const _HomeBannerCarousel({
+    required this.banners,
+    required this.screenWidth,
+  });
 
   @override
-  State<_HomeTab> createState() => _HomeTabState();
+  State<_HomeBannerCarousel> createState() => _HomeBannerCarouselState();
 }
 
-class _HomeTabState extends State<_HomeTab> {
-  late Future<List<dynamic>> _curatedPlansFuture;
-  late Future<List<dynamic>> _bannersFuture;
+class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
+  static const int _kBufferCycles = 100;
+  static const Duration _autoAdvanceInterval = Duration(seconds: 3);
+  static const Duration _resumeCooldown = Duration(seconds: 3);
+  static const Duration _snapDuration = Duration(milliseconds: 480);
+  /// Width ratio of each page vs the viewport; remainder shows equal L/R peek.
+  static const double _peekViewportFraction = 0.88;
+  static const double _gap = 12;
+  static const double _height = 200;
+  /// Max logical width for a single full-width banner (narrow screens use full width).
+  static const double _singleBannerMaxWidth = 1440;
+
+  PageController? _pageController;
+  Timer? _timer;
+  Timer? _resumeCooldownTimer;
+  bool _rebalancing = false;
+  bool _pausedByUser = false;
+  bool _programmaticMove = false;
+
+  double get _viewportWidth =>
+      widget.screenWidth.clamp(1.0, double.infinity);
+
+  /// Scroll/page stride; [PageController] snaps per page so the active page stays viewport-centered.
+  double get _pageWidth => _viewportWidth * _peekViewportFraction;
+
+  /// Fills most of the page; `_gap` is the rest so neighbors stay visible and aren’t clipped away.
+  double get _carouselCardWidth =>
+      (_pageWidth - _gap).clamp(48.0, double.infinity);
+
+  List<Map<String, dynamic>> _bannerMaps() {
+    return widget.banners
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+  }
+
+  int get _n => _bannerMaps().length;
+
+  int get _itemCount => _n <= 1 ? _n : _n * _kBufferCycles;
+
+  void _attachPageController() {
+    _pageController?.removeListener(_onPageChanged);
+    _pageController?.dispose();
+    final n = _n;
+    final initialPage = n <= 1 ? 0 : n * (_kBufferCycles ~/ 2);
+    final vf = n <= 1 ? 1.0 : _peekViewportFraction;
+    _pageController = PageController(
+      initialPage: initialPage,
+      viewportFraction: vf,
+    );
+    if (n > 1) {
+      _pageController!.addListener(_onPageChanged);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _curatedPlansFuture = InnApiService().getCuratedPlans();
-    // Slight stagger so the LAN backend isn’t hit by two heavy GETs in the same tick.
-    _bannersFuture = Future.delayed(
-      const Duration(milliseconds: 120),
-      () => InnApiService().getBanners(),
+    _attachPageController();
+    _startTimer();
+  }
+
+  void _onPageChanged() => _rebalancePages(synchronous: false);
+
+  void _rebalancePages({required bool synchronous}) {
+    if (_rebalancing || !mounted) return;
+    final c = _pageController;
+    if (c == null || !c.hasClients || _n <= 1) return;
+    final page = c.page;
+    if (page == null) return;
+    final i = page.round();
+    final maxIdx = _itemCount - 1;
+    final leadPages = 3 * _n;
+    final shiftPages = 25 * _n;
+    int? target;
+    if (i < leadPages) {
+      target = (i + shiftPages).clamp(0, maxIdx);
+    } else if (i > maxIdx - leadPages) {
+      target = (i - shiftPages).clamp(0, maxIdx);
+    }
+    if (target == null || target == i) return;
+
+    void apply(int dest) {
+      if (!mounted || _pageController == null || !_pageController!.hasClients) {
+        _rebalancing = false;
+        return;
+      }
+      _pageController!.jumpToPage(dest);
+      _rebalancing = false;
+    }
+
+    _rebalancing = true;
+    final dest = target;
+    if (synchronous) {
+      apply(dest);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => apply(dest));
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (_n <= 1) return;
+    _timer = Timer.periodic(_autoAdvanceInterval, (_) => _advance());
+  }
+
+  void _pauseAutoPlayFromUser() {
+    if (_n <= 1) return;
+    _timer?.cancel();
+    _timer = null;
+    _resumeCooldownTimer?.cancel();
+    _resumeCooldownTimer = null;
+    _pausedByUser = true;
+  }
+
+  void _scheduleResumeCooldown() {
+    if (_n <= 1 || !_pausedByUser) return;
+    _resumeCooldownTimer?.cancel();
+    _resumeCooldownTimer = Timer(_resumeCooldown, () {
+      _resumeCooldownTimer = null;
+      if (!mounted) return;
+      _pausedByUser = false;
+      _startTimer();
+    });
+  }
+
+  bool _isScrollBusy() {
+    final c = _pageController;
+    if (c == null || !c.hasClients) return false;
+    return c.position.isScrollingNotifier.value;
+  }
+
+  void _onUserPointerDown(PointerDownEvent event) {
+    _pauseAutoPlayFromUser();
+  }
+
+  void _onUserPointerUpOrCancel() {
+    if (_n <= 1 || !_pausedByUser) return;
+    if (!_isScrollBusy()) {
+      _scheduleResumeCooldown();
+    }
+  }
+
+  bool _onScrollNotification(ScrollNotification n) {
+    if (n is ScrollStartNotification && n.dragDetails != null) {
+      _pauseAutoPlayFromUser();
+    }
+    if (n is ScrollEndNotification) {
+      if (_pausedByUser && !_programmaticMove) {
+        _scheduleResumeCooldown();
+      }
+    }
+    return false;
+  }
+
+  void _advance({int layoutRetries = 8}) {
+    if (!mounted || _n <= 1) return;
+    final c = _pageController;
+    if (c == null || !c.hasClients) {
+      if (layoutRetries <= 0) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _advance(layoutRetries: layoutRetries - 1);
+      });
+      return;
+    }
+    final pos = c.position;
+    if (pos.isScrollingNotifier.value) return;
+    final cur =
+        (c.page ?? c.initialPage.toDouble()).round().clamp(0, _itemCount - 1);
+    final next = (cur + 1).clamp(0, _itemCount - 1);
+    _programmaticMove = true;
+    c.animateToPage(
+      next,
+      duration: _snapDuration,
+      curve: Curves.easeOutCubic,
+    ).whenComplete(() {
+      if (!mounted) {
+        _programmaticMove = false;
+        return;
+      }
+      try {
+        _rebalancePages(synchronous: true);
+      } finally {
+        _programmaticMove = false;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _HomeBannerCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.banners.length != widget.banners.length) {
+      _resumeCooldownTimer?.cancel();
+      _resumeCooldownTimer = null;
+      _pausedByUser = false;
+      _attachPageController();
+      _startTimer();
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _resumeCooldownTimer?.cancel();
+    _pageController?.removeListener(_onPageChanged);
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maps = _bannerMaps();
+    final cardW = _n <= 1
+        ? min(_singleBannerMaxWidth, _viewportWidth)
+        : _carouselCardWidth;
+    return SizedBox(
+      height: _height,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: Listener(
+          onPointerDown: _onUserPointerDown,
+          onPointerUp: (_) => _onUserPointerUpOrCancel(),
+          onPointerCancel: (_) => _onUserPointerUpOrCancel(),
+          child: PageView.builder(
+            controller: _pageController!,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(
+              parent: PageScrollPhysics(),
+            ),
+            padEnds: true,
+            itemCount: _itemCount,
+            itemBuilder: (context, index) {
+              final b = maps[_n <= 1 ? 0 : index % _n];
+              final imageUrl =
+                  (b['imageUrl'] ?? b['image_url'] ?? '').toString();
+              final linkUrl =
+                  (b['linkUrl'] ?? b['link_url'] ?? '').toString();
+
+              return Center(
+                child: GestureDetector(
+                  onTap: () async {
+                    if (linkUrl.isNotEmpty) {
+                      final uri = Uri.parse(linkUrl);
+                      try {
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri,
+                              mode: LaunchMode.externalApplication);
+                        }
+                      } catch (e) {
+                        debugPrint('Failed to launch banner link: $e');
+                      }
+                    }
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      children: [
+                        SizedBox(
+                          width: cardW,
+                          height: _height,
+                          child: PlanFeedImage(imageUrl: imageUrl),
+                        ),
+                        SizedBox(
+                          width: cardW,
+                          height: _height,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withOpacity(0.2),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
+}
 
-  Future<void> _refreshData() async {
-    setState(() {
-      _curatedPlansFuture =
-          InnApiService().getCuratedPlans(bypassCache: true);
-      _bannersFuture = Future.delayed(
-        const Duration(milliseconds: 120),
-        () => InnApiService().getBanners(bypassCache: true),
-      );
-    });
-    await Future.wait([_curatedPlansFuture, _bannersFuture]);
-  }
+class _HomeTab extends StatelessWidget {
+  final AppUser user;
+  final Future<List<dynamic>> curatedPlansFuture;
+  final Future<List<dynamic>> bannersFuture;
+  final Future<void> Function() onRefreshHomeFeed;
 
-  String _getNotificationCountText(int count) {
+  const _HomeTab({
+    required this.user,
+    required this.curatedPlansFuture,
+    required this.bannersFuture,
+    required this.onRefreshHomeFeed,
+  });
+
+  static String _notificationCountText(int count) {
     if (count > 9) {
       return '+9';
     }
@@ -305,7 +657,6 @@ class _HomeTabState extends State<_HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.user;
     final screenWidth = MediaQuery.of(context).size.width;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final int notificationCount =
@@ -314,7 +665,7 @@ class _HomeTabState extends State<_HomeTab> {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _refreshData,
+          onRefresh: onRefreshHomeFeed,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
@@ -383,7 +734,8 @@ class _HomeTabState extends State<_HomeTab> {
                                   minHeight: 18,
                                 ),
                                 child: Text(
-                                  _getNotificationCountText(notificationCount),
+                                  _HomeTab._notificationCountText(
+                                      notificationCount),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 10,
@@ -401,7 +753,7 @@ class _HomeTabState extends State<_HomeTab> {
                 const SizedBox(height: 24),
                 // Banners - Dynamic from Backend
                 FutureBuilder<List<dynamic>>(
-                  future: _bannersFuture,
+                  future: bannersFuture,
                   builder: (context, snap) {
                     if (snap.connectionState == ConnectionState.waiting &&
                         !snap.hasData) {
@@ -423,72 +775,9 @@ class _HomeTabState extends State<_HomeTab> {
                       return const SizedBox.shrink();
                     }
 
-                    return SizedBox(
-                      height: 180,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        itemCount: banners.length,
-                        itemBuilder: (context, index) {
-                          final b = banners[index] as Map<String, dynamic>;
-                          final title = b['title'] as String? ?? '';
-                          final imageUrl =
-                              (b['imageUrl'] ?? b['image_url'] ?? '')
-                                  .toString();
-                          final linkUrl =
-                              (b['linkUrl'] ?? b['link_url'] ?? '').toString();
-
-                          return GestureDetector(
-                            onTap: () async {
-                              if (linkUrl.isNotEmpty) {
-                                final uri = Uri.parse(linkUrl);
-                                try {
-                                  if (await canLaunchUrl(uri)) {
-                                    await launchUrl(uri,
-                                        mode: LaunchMode.externalApplication);
-                                  }
-                                } catch (e) {
-                                  debugPrint(
-                                      'Failed to launch banner link: $e');
-                                }
-                              }
-                            },
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: index < banners.length - 1 ? 12 : 0,
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Stack(
-                                  children: [
-                                    // Banner Image
-                                    Container(
-                                      width: screenWidth * 0.85,
-                                      height: 180,
-                                      child: PlanFeedImage(imageUrl: imageUrl),
-                                    ),
-                                    // Gradient Overlay (Subtle depth)
-                                    Container(
-                                      width: screenWidth * 0.85,
-                                      height: 180,
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.transparent,
-                                            Colors.black.withOpacity(0.2),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                    return _HomeBannerCarousel(
+                      banners: banners,
+                      screenWidth: screenWidth,
                     );
                   },
                 ),
@@ -516,7 +805,7 @@ class _HomeTabState extends State<_HomeTab> {
                 SizedBox(
                   height: 325,
                   child: FutureBuilder<List<dynamic>>(
-                    future: _curatedPlansFuture,
+                    future: curatedPlansFuture,
                     builder: (context, snap) {
                       if (snap.connectionState == ConnectionState.waiting &&
                           !snap.hasData) {
@@ -608,7 +897,6 @@ class _HomeTabState extends State<_HomeTab> {
                                 curatedLocation: location,
                                 curatedPrice: price,
                                 curatedCapacity: capacity,
-                                onReturnFromDetail: _refreshData,
                               ),
                             ),
                           );

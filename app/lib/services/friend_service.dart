@@ -8,8 +8,16 @@ class FriendService {
   /// Coalesces overlapping [getFriends] calls (e.g. StreamBuilder rebuild spam).
   static Future<List<String>>? _friendsInFlight;
 
+  /// Last successful friend-uid list for the current session (token user).
+  /// Survives profile tab being disposed; cleared by [invalidateFriendsListCache] / sign-out.
+  static List<String>? _friendIdsCache;
+
   /// Cached profiles so [FutureBuilder] rebuilds do not re-hit the API.
   static final Map<String, AppUser?> _userByUidCache = {};
+
+  /// Snapshot for UI init without a network round-trip (e.g. reopening Profile).
+  static List<String>? get cachedFriendIds =>
+      _friendIdsCache == null ? null : List<String>.from(_friendIdsCache!);
 
   Future<List<AppUser>> searchUsers(String query, String currentUid) async {
     try {
@@ -89,6 +97,7 @@ class FriendService {
   /// Clears memoized user futures + profile cache so the next loads hit the network.
   /// Call after accept/decline/remove friend or pull-to-refresh.
   static void invalidateFriendsListCache() {
+    _friendIdsCache = null;
     clearUserByUidMemoFutures();
     invalidateUserProfileCache();
   }
@@ -103,19 +112,32 @@ class FriendService {
   }
 
   /// One-shot fetch of friend UIDs. Overlapping calls share one HTTP request.
+  /// Uses [_friendIdsCache] so leaving Profile and returning does not call the API again
+  /// until [invalidateFriendsListCache] or pull-to-refresh.
   Future<List<String>> getFriends() async {
-    if (_friendsInFlight != null) {
-      return await _friendsInFlight!;
+    if (_friendIdsCache != null) {
+      return List<String>.from(_friendIdsCache!);
     }
-    final future = _fetchFriendIds();
+    if (_friendsInFlight != null) {
+      final ids = await _friendsInFlight!;
+      return List<String>.from(ids);
+    }
+    final future = _fetchAndRememberFriendIds();
     _friendsInFlight = future;
     try {
-      return await future;
+      final ids = await future;
+      return List<String>.from(ids);
     } finally {
       if (identical(_friendsInFlight, future)) {
         _friendsInFlight = null;
       }
     }
+  }
+
+  Future<List<String>> _fetchAndRememberFriendIds() async {
+    final ids = await _fetchFriendIds();
+    _friendIdsCache = List<String>.from(ids);
+    return _friendIdsCache!;
   }
 
   Future<List<String>> _fetchFriendIds() async {

@@ -18,25 +18,33 @@ class ApiClient {
   static final http.Client _sharedClient = http.Client();
 
   static const Duration _timeout = Duration(seconds: 45);
-  static const int _maxAttempts = 5;
+  /// Idempotent GETs: fewer retries limits duplicate DB reads under flaky networks.
+  static const int _maxAttempts = 3;
   static const Duration _baseRetryDelay = Duration(milliseconds: 400);
 
-  /// Prints the current Firebase ID token to the console so you can copy it
-  /// (e.g. for Postman or backend testing). Call after login. Only in Flutter app.
+  /// Prints the Firebase ID token for Postman/backend tests only when enabled:
+  /// `flutter run --dart-define=INN_PRINT_FIREBASE_TOKEN=true`
+  /// Never enable in release builds; tokens are secrets.
   static Future<void> printFirebaseIdTokenForCopy() async {
+    const enabled = bool.fromEnvironment(
+      'INN_PRINT_FIREBASE_TOKEN',
+      defaultValue: false,
+    );
+    if (!kDebugMode || !enabled) return;
+
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      print('FIREBASE_ID_TOKEN: Not signed in. Log in first.');
+      debugPrint('FIREBASE_ID_TOKEN: Not signed in.');
       return;
     }
     final token = await user.getIdToken();
     if (token == null || token.isEmpty) {
-      print('FIREBASE_ID_TOKEN: Failed to get token.');
+      debugPrint('FIREBASE_ID_TOKEN: Failed to get token.');
       return;
     }
-    print('========== FIREBASE_ID_TOKEN (copy the line below) ==========');
-    print(token);
-    print('========== END FIREBASE_ID_TOKEN ==========');
+    debugPrint('========== FIREBASE_ID_TOKEN (copy below) ==========');
+    debugPrint(token);
+    debugPrint('========== END FIREBASE_ID_TOKEN ==========');
   }
 
   /// Returns current Firebase ID token, or null if not signed in.

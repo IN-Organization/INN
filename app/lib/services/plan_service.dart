@@ -6,7 +6,8 @@ import 'package:app/services/inn_api_service.dart';
 
 class PlanService {
   final InnApiService _api = InnApiService();
-  static const Duration _pollInterval = Duration(seconds: 8);
+  /// Host poll while My Plans tab is visible (reduces DB load vs 8s).
+  static const Duration _pollInterval = Duration(seconds: 30);
 
   Future<String> createHostedPlan({
     required String hostUid,
@@ -105,6 +106,14 @@ class PlanService {
     await _api.deleteVendorExternalSlot(externalSlotId);
   }
 
+  /// One-shot load (same rules as stream poll). Use for pull-to-refresh; may throw.
+  Future<List<HostedPlan>> refreshHostedPlansForUser(String uid) async {
+    final res = await _api.getPlansByHost(uid);
+    final list = _plansFromResponse(res);
+    return list.where((p) => p.status != 'cancelled').toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].
   /// Survives transient network errors: keeps last good list and retries on the next tick.
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
@@ -112,10 +121,7 @@ class PlanService {
 
     Future<List<HostedPlan>> fetch() async {
       try {
-        final res = await _api.getPlansByHost(uid);
-        final list = _plansFromResponse(res);
-        final out = list.where((p) => p.status != 'cancelled').toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final out = await refreshHostedPlansForUser(uid);
         lastGood = out;
         return out;
       } catch (e) {
@@ -130,24 +136,6 @@ class PlanService {
     await for (final _ in Stream.periodic(_pollInterval)) {
       yield await fetch();
     }
-  }
-
-  Stream<List<HostedPlan>> streamPublicHostedPlans({String? excludeHostUid}) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
-      final res = await _api.getPublicPlans(excludeHostUserId: excludeHostUid);
-      return _plansFromResponse(res);
-    });
-  }
-
-  /// All public (discover) plans. Backend must return every plan where isPublic && status != 'cancelled', from any host.
-  Stream<List<HostedPlan>> streamPublicHostedPlansSimple() {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
-      final res = await _api.getPublicPlans();
-      final list = _plansFromResponse(res);
-      list.removeWhere((p) => p.status == 'cancelled');
-      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return list;
-    });
   }
 
   List<HostedPlan> _plansFromResponse(Map<String, dynamic> res) {
@@ -223,16 +211,6 @@ class PlanService {
 
   Future<void> rejectJoinRequest(String requestId) async {
     await _api.rejectJoinRequest(requestId);
-  }
-
-  /// One-time count of hosted plans for a user (e.g. profile stats).
-  Future<int> getHostedPlansCountForUser(String uid) async {
-    try {
-      final res = await _api.getHostedPlansCount(uid);
-      return (res['count'] as num?)?.toInt() ?? 0;
-    } catch (_) {
-      return 0;
-    }
   }
 
   static const String testHostUid = 'TEST_HOST_SEED';
@@ -319,5 +297,103 @@ class PlanService {
       created++;
     }
     return created;
+  }
+
+  // ─── Shared session: "My Plans" tab only (not home banners/curated) ─────
+
+  static StreamController<List<HostedPlan>>? _myHostedSessionCtrl;
+  static StreamSubscription<List<HostedPlan>>? _myHostedSessionSub;
+  static String? _myHostedSessionUid;
+  static List<HostedPlan>? _myHostedSessionCache;
+  static final PlanService _myHostedSessionApi = PlanService();
+  static bool _myPlansTabSelected = false;
+  static bool _myPlansAppPaused = false;
+
+  /// Stream for [UserPlansScreen]. Requires [bindMyHostedPlansSession] first (from main shell).
+  static Stream<List<HostedPlan>> get myHostedPlansSessionStream {
+    final c = _myHostedSessionCtrl;
+    if (c == null) {
+      throw StateError(
+        'Call PlanService.bindMyHostedPlansSession before UserPlansScreen builds.',
+      );
+    }
+    return c.stream;
+  }
+
+  static List<HostedPlan>? get myHostedPlansSessionCache =>
+      _myHostedSessionCache;
+
+  /// Start or replace the hosted-plans poller for this host. Call from user shell [initState].
+  static void bindMyHostedPlansSession(String hostUid) {
+    if (_myHostedSessionUid == hostUid && _myHostedSessionSub != null) {
+      return;
+    }
+    unbindMyHostedPlansSession();
+    _myHostedSessionUid = hostUid;
+    _myHostedSessionCtrl = StreamController<List<HostedPlan>>.broadcast();
+    _myHostedSessionSub =
+        _myHostedSessionApi.streamHostedPlansForUser(hostUid).listen(
+      (plans) {
+        _myHostedSessionCache = plans;
+        final ctrl = _myHostedSessionCtrl;
+        if (ctrl != null && !ctrl.isClosed) ctrl.add(plans);
+      },
+      onError: (Object e, StackTrace st) {
+        final ctrl = _myHostedSessionCtrl;
+        if (ctrl != null && !ctrl.isClosed) ctrl.addError(e, st);
+      },
+    );
+    // Home is selected first, so [setMyHostedPlansTabVisible] pauses the poller
+    // before its first yield. That can race with [StreamBuilder] (broadcast drops
+    // events with no listeners; initialData was still null). One-shot refresh fills
+    // [myHostedPlansSessionCache] so My Plans always has data to show.
+    unawaited(refreshMyHostedPlansSession());
+  }
+
+  /// Pause polling when app is backgrounded; otherwise follow My Plans tab visibility.
+  static void setMyHostedPlansAppPaused(bool appPaused) {
+    _myPlansAppPaused = appPaused;
+    _applyMyHostedPlansPauseState();
+  }
+
+  /// Pause/resume polling when the user leaves or returns to the My Plans tab.
+  static void setMyHostedPlansTabVisible(bool tabSelected) {
+    _myPlansTabSelected = tabSelected;
+    _applyMyHostedPlansPauseState();
+  }
+
+  static void _applyMyHostedPlansPauseState() {
+    final sub = _myHostedSessionSub;
+    if (sub == null) return;
+    if (_myPlansAppPaused || !_myPlansTabSelected) {
+      sub.pause();
+    } else {
+      sub.resume();
+    }
+  }
+
+  static Future<void> refreshMyHostedPlansSession() async {
+    final uid = _myHostedSessionUid;
+    final ctrl = _myHostedSessionCtrl;
+    if (uid == null || ctrl == null || ctrl.isClosed) return;
+    try {
+      final plans = await _myHostedSessionApi.refreshHostedPlansForUser(uid);
+      _myHostedSessionCache = plans;
+      ctrl.add(plans);
+    } catch (e, st) {
+      ctrl.addError(e, st);
+    }
+  }
+
+  /// Call when the main user shell is disposed (e.g. logout / leave user home).
+  static void unbindMyHostedPlansSession() {
+    _myHostedSessionSub?.cancel();
+    _myHostedSessionSub = null;
+    _myHostedSessionCtrl?.close();
+    _myHostedSessionCtrl = null;
+    _myHostedSessionUid = null;
+    _myHostedSessionCache = null;
+    _myPlansTabSelected = false;
+    _myPlansAppPaused = false;
   }
 }

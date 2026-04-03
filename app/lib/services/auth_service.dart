@@ -232,6 +232,8 @@ class AuthService {
 
   Future<void> signOut() async {
     FriendService.invalidateFriendsListCache();
+    InnApiService.invalidateHomeFeedCache();
+    InnApiService.invalidateVendorDirectoryCache();
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }

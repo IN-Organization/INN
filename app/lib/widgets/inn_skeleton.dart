@@ -61,7 +61,7 @@ class InnSkeletonBox extends StatelessWidget {
   }
 }
 
-/// Home tab: horizontal banner strip (~180px).
+/// Home tab: horizontal banner strip (~200 logical px).
 class InnHomeBannersSkeleton extends StatelessWidget {
   const InnHomeBannersSkeleton({super.key});
 
@@ -70,7 +70,7 @@ class InnHomeBannersSkeleton extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final cardW = w * 0.85;
     return SizedBox(
-      height: 180,
+      height: 200,
       child: InnShimmer(
         child: ListView.builder(
           scrollDirection: Axis.horizontal,
@@ -80,7 +80,7 @@ class InnHomeBannersSkeleton extends StatelessWidget {
             padding: EdgeInsets.only(right: i == 0 ? 12 : 0),
             child: InnSkeletonBox(
               width: cardW,
-              height: 180,
+              height: 200,
               borderRadius: BorderRadius.circular(16),
             ),
           ),

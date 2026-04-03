@@ -1,9 +1,104 @@
 import 'package:app/services/api_client.dart';
 
+/// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
+class InnHomeFeedData {
+  final List<dynamic> curated;
+  final List<dynamic> banners;
+
+  const InnHomeFeedData({required this.curated, required this.banners});
+}
+
 /// All backend API calls for IN. Backend verifies Firebase ID token and uses uid.
 /// Source of truth for app data is PostgreSQL; this service does not use Firestore.
 class InnApiService {
   final ApiClient _client = ApiClient();
+
+  /// Session cache for home tab ([loadHomeFeed]); cleared by pull-to-refresh / [invalidateHomeFeedCache].
+  static InnHomeFeedData? _cachedHomeFeed;
+  static DateTime? _homeFeedFetchedAt;
+  static const Duration _homeFeedTtl = Duration(minutes: 10);
+
+  static bool _homeFeedCacheValid() {
+    if (_cachedHomeFeed == null || _homeFeedFetchedAt == null) return false;
+    return DateTime.now().difference(_homeFeedFetchedAt!) < _homeFeedTtl;
+  }
+
+  static void invalidateHomeFeedCache() {
+    _cachedHomeFeed = null;
+    _homeFeedFetchedAt = null;
+  }
+
+  /// One round-trip when backend exposes `GET /api/home-feed`; falls back to curated + banners.
+  /// Respects [_homeFeedTtl] when [bypassCache] is false.
+  Future<InnHomeFeedData> loadHomeFeed({bool bypassCache = false}) async {
+    if (!bypassCache && _homeFeedCacheValid()) {
+      final c = _cachedHomeFeed!;
+      return InnHomeFeedData(
+        curated: List<dynamic>.from(c.curated),
+        banners: List<dynamic>.from(c.banners),
+      );
+    }
+
+    try {
+      final decoded =
+          await _client.getJson('/api/home-feed', bypassCache: bypassCache);
+      if (decoded is Map<String, dynamic>) {
+        final curated = _parseCuratedOrBannersList(decoded['curated']);
+        final banners = _parseCuratedOrBannersList(decoded['banners']);
+        final data = InnHomeFeedData(curated: curated, banners: banners);
+        if (!bypassCache) {
+          _cachedHomeFeed = InnHomeFeedData(
+            curated: List<dynamic>.from(curated),
+            banners: List<dynamic>.from(banners),
+          );
+          _homeFeedFetchedAt = DateTime.now();
+        }
+        return data;
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) rethrow;
+      // 404 or 5xx: fall back to legacy two-endpoint load (older servers / partial deploy).
+    }
+
+    final pair = await Future.wait([
+      getCuratedPlans(bypassCache: bypassCache),
+      getBanners(bypassCache: bypassCache),
+    ]);
+    final data =
+        InnHomeFeedData(curated: pair[0], banners: pair[1]);
+    if (!bypassCache) {
+      _cachedHomeFeed = InnHomeFeedData(
+        curated: List<dynamic>.from(pair[0]),
+        banners: List<dynamic>.from(pair[1]),
+      );
+      _homeFeedFetchedAt = DateTime.now();
+    }
+    return data;
+  }
+
+  static List<dynamic> _parseCuratedOrBannersList(dynamic raw) {
+    if (raw is List<dynamic>) return raw;
+    if (raw is Map<String, dynamic>) {
+      return (raw['items'] as List<dynamic>?) ??
+          (raw['banners'] as List<dynamic>?) ??
+          (raw['plans'] as List<dynamic>?) ??
+          [];
+    }
+    return [];
+  }
+
+  /// Vendor grid + category chips (Activities tab). Cleared by pull-to-refresh or
+  /// [invalidateVendorDirectoryCache].
+  static List<Map<String, dynamic>>? _cachedVendorsDirectory;
+  static List<Map<String, dynamic>>? _cachedVendorCategoriesRaw;
+
+  static bool get hasCachedVendorDirectoryData =>
+      _cachedVendorsDirectory != null && _cachedVendorCategoriesRaw != null;
+
+  static void invalidateVendorDirectoryCache() {
+    _cachedVendorsDirectory = null;
+    _cachedVendorCategoriesRaw = null;
+  }
 
   // ─── Users ─────────────────────────────────────────────────────────────
 
@@ -95,7 +190,11 @@ class InnApiService {
   }
 
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
+  /// Uses [loadHomeFeed] session cache when fresh (same TTL as home bundle).
   Future<List<dynamic>> getCuratedPlans({bool bypassCache = false}) async {
+    if (!bypassCache && _homeFeedCacheValid()) {
+      return List<dynamic>.from(_cachedHomeFeed!.curated);
+    }
     final decoded =
         await _client.getJson('/api/plans/curated', bypassCache: bypassCache);
     if (decoded == null) return [];
@@ -122,12 +221,25 @@ class InnApiService {
   }
 
   /// GET /api/vendors/all — all active/approved vendors (Activities browse grid).
-  Future<List<Map<String, dynamic>>> getAllVendorsForDirectory() async {
-    final res = await _client.get('/api/vendors/all');
+  Future<List<Map<String, dynamic>>> getAllVendorsForDirectory({
+    bool bypassCache = false,
+  }) async {
+    if (!bypassCache && _cachedVendorsDirectory != null) {
+      return _cachedVendorsDirectory!
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
+    final res =
+        await _client.get('/api/vendors/all', bypassCache: bypassCache);
     final raw = res['items'] as List<dynamic>? ?? [];
-    return raw
+    final out = raw
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList(growable: false);
+    if (!bypassCache) {
+      _cachedVendorsDirectory =
+          out.map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
+    }
+    return out;
   }
 
   /// GET /api/vendors/:id — fetch a single vendor's public profile.
@@ -199,10 +311,22 @@ class InnApiService {
   /// GET /api/vendors/categories — list vendor categories with full data (id + name).
   Future<List<Map<String, dynamic>>> getVendorCategoriesRaw(
       {bool bypassCache = false}) async {
+    if (!bypassCache && _cachedVendorCategoriesRaw != null) {
+      return _cachedVendorCategoriesRaw!
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
     final res = await _client.get('/api/vendors/categories',
         bypassCache: bypassCache);
     final items = (res['items'] as List<dynamic>?) ?? [];
-    return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final out = items
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+    if (!bypassCache) {
+      _cachedVendorCategoriesRaw =
+          out.map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
+    }
+    return out;
   }
 
   /// GET /api/plans/:planId/join-requests
@@ -223,12 +347,6 @@ class InnApiService {
   Future<void> rejectJoinRequest(String requestId) async {
     await _client.patch('/api/plans/join-requests/$requestId',
         body: {'status': 'rejected'});
-  }
-
-  /// GET /api/plans/count-by-host?hostUserId=:uid — count hosted plans (e.g. for profile).
-  Future<Map<String, dynamic>> getHostedPlansCount(String hostUserId) async {
-    return _client.get(
-        '/api/plans/count-by-host?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
   // ─── Bookings (reservation slots) ─────────────────────────────────────────
@@ -363,7 +481,11 @@ class InnApiService {
   }
 
   /// GET /api/banners — list active banners for home screen.
+  /// Uses home feed session cache when fresh ([loadHomeFeed]).
   Future<List<dynamic>> getBanners({bool bypassCache = false}) async {
+    if (!bypassCache && _homeFeedCacheValid()) {
+      return List<dynamic>.from(_cachedHomeFeed!.banners);
+    }
     final decoded =
         await _client.getJson('/api/banners', bypassCache: bypassCache);
     if (decoded == null) return [];

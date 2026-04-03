@@ -47,10 +47,13 @@ class _UserCommunityComingSoonScreenState
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    final skipSpinner = InnApiService.hasCachedVendorDirectoryData;
+    if (!skipSpinner && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final results = await Future.wait<List<Map<String, dynamic>>>([
         _api.getAllVendorsForDirectory(),
@@ -77,6 +80,12 @@ class _UserCommunityComingSoonScreenState
         _error = e.toString();
       });
     }
+  }
+
+  /// Pull-to-refresh: bypass session cache and hit the API again.
+  Future<void> _refreshFromNetwork() async {
+    InnApiService.invalidateVendorDirectoryCache();
+    await _load();
   }
 
   List<Map<String, dynamic>> get _visibleVendors {
@@ -281,7 +290,7 @@ class _UserCommunityComingSoonScreenState
             const SizedBox(height: 24),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _load,
+                onRefresh: _refreshFromNetwork,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
