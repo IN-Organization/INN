@@ -5,6 +5,12 @@ import 'package:app/services/inn_api_service.dart';
 class FriendService {
   final InnApiService _api = InnApiService();
 
+  /// Coalesces overlapping [getFriends] calls (e.g. StreamBuilder rebuild spam).
+  static Future<List<String>>? _friendsInFlight;
+
+  /// Cached profiles so [FutureBuilder] rebuilds do not re-hit the API.
+  static final Map<String, AppUser?> _userByUidCache = {};
+
   Future<List<AppUser>> searchUsers(String query, String currentUid) async {
     try {
       final items = await _api.searchUsers(query.trim());
@@ -80,8 +86,39 @@ class FriendService {
     }
   }
 
-  /// One-shot fetch of friend UIDs. Use for immediate load (e.g. select-friends screen).
+  /// Clears memoized user futures + profile cache so the next loads hit the network.
+  /// Call after accept/decline/remove friend or pull-to-refresh.
+  static void invalidateFriendsListCache() {
+    clearUserByUidMemoFutures();
+    invalidateUserProfileCache();
+  }
+
+  /// Clears cached user profiles (one uid or entire map).
+  static void invalidateUserProfileCache([String? uid]) {
+    if (uid != null) {
+      _userByUidCache.remove(uid);
+    } else {
+      _userByUidCache.clear();
+    }
+  }
+
+  /// One-shot fetch of friend UIDs. Overlapping calls share one HTTP request.
   Future<List<String>> getFriends() async {
+    if (_friendsInFlight != null) {
+      return await _friendsInFlight!;
+    }
+    final future = _fetchFriendIds();
+    _friendsInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_friendsInFlight, future)) {
+        _friendsInFlight = null;
+      }
+    }
+  }
+
+  Future<List<String>> _fetchFriendIds() async {
     try {
       final items = await _api.getFriends();
       return items
@@ -99,7 +136,8 @@ class FriendService {
     }
   }
 
-  /// Stream of friend UIDs for [uid]. Emits once on listen (no polling). Use pull-to-refresh to reload.
+  /// Prefer explicit [getFriends] + state in UI. If you use this stream, **reuse the same
+  /// Stream instance** (e.g. store in `late final` in [initState]) — do not call in [build].
   Stream<List<String>> getFriendsStream(String uid) async* {
     yield await getFriends();
   }
@@ -115,11 +153,27 @@ class FriendService {
   }
 
   Future<AppUser?> getUserByUid(String uid) async {
+    if (_userByUidCache.containsKey(uid)) {
+      return _userByUidCache[uid];
+    }
     try {
       final map = await _api.getUser(uid);
-      return AppUser.fromMap(map, uid);
+      final u = AppUser.fromMap(map, uid);
+      _userByUidCache[uid] = u;
+      return u;
     } catch (_) {
       return null;
     }
+  }
+
+  /// Stable [Future] per uid for [FutureBuilder] (same instance across rebuilds).
+  Future<AppUser?> getUserByUidMemo(String uid) {
+    return _userByUidMemoFutures.putIfAbsent(uid, () => getUserByUid(uid));
+  }
+
+  static final Map<String, Future<AppUser?>> _userByUidMemoFutures = {};
+
+  static void clearUserByUidMemoFutures() {
+    _userByUidMemoFutures.clear();
   }
 }

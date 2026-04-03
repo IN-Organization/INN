@@ -22,15 +22,51 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
   final Map<String, AppUser> _requestUsersByUid = {};
   bool _loadingRequests = true;
   final Set<String> _actingOnRequest = {};
+  List<String> _friendUids = [];
+  bool _loadingFriends = true;
 
   @override
   void initState() {
     super.initState();
-    _loadRequests();
+    _loadInitial();
+  }
+
+  Future<void> _loadInitial() async {
+    await Future.wait([
+      _loadFriendUids(),
+      _loadRequests(),
+    ]);
+  }
+
+  Future<void> _loadFriendUids({bool showRefreshing = false}) async {
+    if (showRefreshing && mounted) {
+      setState(() => _loadingFriends = true);
+    }
+    try {
+      final uids = await _friendService.getFriends();
+      if (mounted) {
+        setState(() {
+          _friendUids = uids;
+          _loadingFriends = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingFriends = false);
+    }
+  }
+
+  Future<void> _refreshAll() async {
+    FriendService.invalidateFriendsListCache();
+    await Future.wait([
+      _loadFriendUids(showRefreshing: true),
+      _loadRequests(),
+    ]);
   }
 
   Future<void> _removeFriend(AppUser friend) async {
     await _friendService.removeFriend(widget.user.uid, friend.uid);
+    FriendService.invalidateFriendsListCache();
+    await _loadFriendUids();
   }
 
   Future<void> _loadRequests() async {
@@ -77,6 +113,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     setState(() => _actingOnRequest.add(id));
     try {
       await _friendService.acceptFriendRequest(id);
+      FriendService.invalidateFriendsListCache();
       if (mounted) {
         setState(() {
           _receivedRequests.removeWhere(
@@ -84,6 +121,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
           _actingOnRequest.remove(id);
         });
       }
+      await _loadFriendUids();
     } catch (_) {
       if (mounted) {
         setState(() => _actingOnRequest.remove(id));
@@ -145,19 +183,13 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
         ),
       ],
       child: RefreshIndicator(
-        onRefresh: _loadRequests,
+        onRefresh: _refreshAll,
         color: innGreen,
-        child: StreamBuilder<List<String>>(
-          stream: _friendService.getFriendsStream(widget.user.uid),
-          builder: (context, snapshot) {
-          if (!snapshot.hasData &&
-              snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: innGreen),
-            );
-          }
-          final friendUids = snapshot.data ?? [];
-          return ListView(
+        child: _loadingFriends && _friendUids.isEmpty
+            ? const Center(
+                child: CircularProgressIndicator(color: innGreen),
+              )
+            : ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               Text(
@@ -271,7 +303,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (friendUids.isEmpty)
+              if (_friendUids.isEmpty)
                 Text(
                   'No friends yet',
                   style: TextStyle(
@@ -280,11 +312,11 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                   ),
                 )
               else
-                ...friendUids.map((uid) {
+                ..._friendUids.map((uid) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: FutureBuilder<AppUser?>(
-                      future: _friendService.getUserByUid(uid),
+                      future: _friendService.getUserByUidMemo(uid),
                       builder: (context, userSnap) {
                         final friend = userSnap.data;
                         if (friend == null) return const SizedBox.shrink();
@@ -308,9 +340,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                   );
                 }),
             ],
-          );
-        },
-        ),
+          ),
       ),
     );
   }

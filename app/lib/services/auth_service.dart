@@ -5,6 +5,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/services/friend_service.dart';
 
 class AuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -230,6 +231,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    FriendService.invalidateFriendsListCache();
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }

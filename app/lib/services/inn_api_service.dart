@@ -118,6 +118,15 @@ class InnApiService {
         '/api/vendors?categoryId=${Uri.encodeComponent(categoryId)}');
   }
 
+  /// GET /api/vendors/all — all active/approved vendors (Activities browse grid).
+  Future<List<Map<String, dynamic>>> getAllVendorsForDirectory() async {
+    final res = await _client.get('/api/vendors/all');
+    final raw = res['items'] as List<dynamic>? ?? [];
+    return raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+  }
+
   /// GET /api/vendors/:id — fetch a single vendor's public profile.
   Future<Map<String, dynamic>?> getVendorById(String id) async {
     try {

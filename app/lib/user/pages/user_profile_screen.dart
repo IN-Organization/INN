@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
@@ -26,19 +25,37 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   int _friendsCount = 0;
   int _plansCount = 0;
-  StreamSubscription<List<String>>? _friendsSub;
+  List<String> _friendUids = [];
+  bool _loadingFriends = true;
 
   @override
   void initState() {
     super.initState();
-    _loadStats();
+    _loadFriendsStrip();
+    _loadPlansCount();
   }
 
-  Future<void> _loadStats() async {
-    _friendsSub =
-        _friendService.getFriendsStream(widget.user.uid).listen((friends) {
-      if (mounted) setState(() => _friendsCount = friends.length);
-    });
+  Future<void> _loadFriendsStrip() async {
+    if (mounted) setState(() => _loadingFriends = true);
+    try {
+      final uids = await _friendService.getFriends();
+      if (mounted) {
+        setState(() {
+          _friendUids = uids;
+          _friendsCount = uids.length;
+          _loadingFriends = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingFriends = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadPlansCount() async {
     try {
       final count =
           await _planService.getHostedPlansCountForUser(widget.user.uid);
@@ -46,9 +63,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     } catch (_) {}
   }
 
+  Future<void> _refreshAll() async {
+    FriendService.invalidateFriendsListCache();
+    await Future.wait([
+      _loadFriendsStrip(),
+      _loadPlansCount(),
+    ]);
+  }
+
   @override
   void dispose() {
-    _friendsSub?.cancel();
     super.dispose();
   }
 
@@ -69,9 +93,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async {
-            _loadStats();
-          },
+          onRefresh: _refreshAll,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
@@ -135,12 +157,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             color: textColor),
                       ),
                       GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).push(
+                        onTap: () async {
+                          await Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => FriendsListScreen(user: widget.user),
+                              builder: (_) =>
+                                  FriendsListScreen(user: widget.user),
                             ),
                           );
+                          if (mounted) await _loadFriendsStrip();
                         },
                         child: Text(
                           'See all',
@@ -158,13 +182,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                 SizedBox(
                   height: 110,
-                  child: StreamBuilder<List<String>>(
-                    stream: _friendService.getFriendsStream(widget.user.uid),
-                    builder: (context, snap) {
-                      final friendUids = snap.data ?? const <String>[];
-                      if (snap.connectionState == ConnectionState.waiting &&
-                          friendUids.isEmpty) {
-                        return const Center(
+                  child: _loadingFriends && _friendUids.isEmpty
+                      ? const Center(
                           child: SizedBox(
                             width: 18,
                             height: 18,
@@ -173,77 +192,84 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               color: innGreen,
                             ),
                           ),
-                        );
-                      }
-                      if (friendUids.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'No friends yet',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: secondaryTextColor,
-                            ),
-                          ),
-                        );
-                      }
-
-                      return ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        itemCount: friendUids.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 28),
-                        itemBuilder: (context, index) {
-                          return FutureBuilder<AppUser?>(
-                            future: _friendService.getUserByUid(friendUids[index]),
-                            builder: (context, userSnap) {
-                              final friend = userSnap.data;
-                              if (friend == null) return const SizedBox.shrink();
-                              return Column(
-                                children: [
-                                  SizedBox(
-                                    width: 76,
-                                    height: 76,
-                                    child: ClipOval(
-                                      child: (friend.profilePhotoUrl != null &&
-                                              friend.profilePhotoUrl!.isNotEmpty)
-                                          ? Image.network(
-                                              friend.profilePhotoUrl!,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) =>
-                                                  Image.asset(
-                                                'assets/no profile.jpg',
-                                                fit: BoxFit.cover,
-                                              ),
-                                            )
-                                          : Image.asset(
-                                              'assets/no profile.jpg',
-                                              fit: BoxFit.cover,
+                        )
+                      : _friendUids.isEmpty
+                          ? Center(
+                              child: Text(
+                                'No friends yet',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 24),
+                              itemCount: _friendUids.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 28),
+                              itemBuilder: (context, index) {
+                                final uid = _friendUids[index];
+                                return FutureBuilder<AppUser?>(
+                                  future:
+                                      _friendService.getUserByUidMemo(uid),
+                                  builder: (context, userSnap) {
+                                    final friend = userSnap.data;
+                                    if (friend == null) {
+                                      return const SizedBox(
+                                        width: 76,
+                                        height: 76,
+                                      );
+                                    }
+                                    return Column(
+                                      children: [
+                                        SizedBox(
+                                          width: 76,
+                                          height: 76,
+                                          child: ClipOval(
+                                            child: (friend.profilePhotoUrl !=
+                                                        null &&
+                                                    friend.profilePhotoUrl!
+                                                        .isNotEmpty)
+                                                ? Image.network(
+                                                    friend.profilePhotoUrl!,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, __,
+                                                            ___) =>
+                                                        Image.asset(
+                                                      'assets/no profile.jpg',
+                                                      fit: BoxFit.cover,
+                                                    ),
+                                                  )
+                                                : Image.asset(
+                                                    'assets/no profile.jpg',
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        SizedBox(
+                                          width: 76,
+                                          child: Text(
+                                            friend.name,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              color: textColor,
                                             ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    width: 76,
-                                    child: Text(
-                                      friend.name,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: textColor,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                );
+                              },
+                            ),
                 ),
               ],
             ),

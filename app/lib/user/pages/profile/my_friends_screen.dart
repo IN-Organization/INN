@@ -22,6 +22,29 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   List<AppUser> _searchResults = [];
   bool _isSearching = false;
   Timer? _searchDebounce;
+  List<String> _friendUids = [];
+  bool _loadingMyFriends = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFriendUids();
+  }
+
+  Future<void> _loadFriendUids() async {
+    if (mounted) setState(() => _loadingMyFriends = true);
+    try {
+      final uids = await _friendService.getFriends();
+      if (mounted) {
+        setState(() {
+          _friendUids = uids;
+          _loadingMyFriends = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingMyFriends = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -129,40 +152,35 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   }
 
   Widget _buildMyFriends(bool isDark) {
-    return StreamBuilder<List<String>>(
-      stream: _friendService.getFriendsStream(widget.user.uid),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: innGreen),
-          );
-        }
-        final friendUids = snapshot.data ?? [];
+    if (_loadingMyFriends && _friendUids.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: innGreen),
+      );
+    }
 
-        if (friendUids.isEmpty) {
-          return _buildEmptyFriendsState(isDark);
-        }
+    if (_friendUids.isEmpty) {
+      return _buildEmptyFriendsState(isDark);
+    }
 
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: friendUids.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            return FutureBuilder<AppUser?>(
-              future: _friendService.getUserByUid(friendUids[index]),
-              builder: (context, userSnap) {
-                if (!userSnap.hasData) return const SizedBox.shrink();
-                final friend = userSnap.data!;
-                return _buildUserTile(
-                  friend,
-                  isDark,
-                  trailing: IconButton(
-                    icon: Icon(Icons.close_rounded,
-                        color: Colors.grey.shade400, size: 20),
-                    onPressed: () => _showRemoveFriendDialog(friend),
-                  ),
-                );
-              },
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: _friendUids.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final uid = _friendUids[index];
+        return FutureBuilder<AppUser?>(
+          future: _friendService.getUserByUidMemo(uid),
+          builder: (context, userSnap) {
+            if (!userSnap.hasData) return const SizedBox.shrink();
+            final friend = userSnap.data!;
+            return _buildUserTile(
+              friend,
+              isDark,
+              trailing: IconButton(
+                icon: Icon(Icons.close_rounded,
+                    color: Colors.grey.shade400, size: 20),
+                onPressed: () => _showRemoveFriendDialog(friend),
+              ),
             );
           },
         );
@@ -451,6 +469,8 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
             onPressed: () async {
               Navigator.pop(context);
               await _friendService.removeFriend(widget.user.uid, friend.uid);
+              FriendService.invalidateFriendsListCache();
+              await _loadFriendUids();
             },
             child: const Text('Remove', style: TextStyle(color: Colors.red)),
           ),
