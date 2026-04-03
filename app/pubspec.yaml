@@ -37,8 +37,9 @@ dependencies:
   firebase_storage: ^12.3.0
   google_sign_in: ^6.2.0
 
-  # Image picking
+  # Image picking & compression
   image_picker: ^1.0.7
+  flutter_image_compress: ^2.3.0
 
   # State Management
   provider: ^6.1.0

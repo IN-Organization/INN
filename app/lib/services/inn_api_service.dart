@@ -95,8 +95,9 @@ class InnApiService {
   }
 
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
-  Future<List<dynamic>> getCuratedPlans() async {
-    final decoded = await _client.getJson('/api/plans/curated');
+  Future<List<dynamic>> getCuratedPlans({bool bypassCache = false}) async {
+    final decoded =
+        await _client.getJson('/api/plans/curated', bypassCache: bypassCache);
     if (decoded == null) return [];
     if (decoded is List<dynamic>) return decoded;
     if (decoded is! Map<String, dynamic>) return [];
@@ -113,9 +114,11 @@ class InnApiService {
 
   /// GET /api/vendors?categoryId=<uuid> — list vendors in a vendor category.
   /// Used by plan_detail_screen to fetch real vendor cards per activity slot.
-  Future<Map<String, dynamic>> getVendorsByCategory(String categoryId) async {
+  Future<Map<String, dynamic>> getVendorsByCategory(String categoryId,
+      {bool bypassCache = false}) async {
     return _client.get(
-        '/api/vendors?categoryId=${Uri.encodeComponent(categoryId)}');
+        '/api/vendors?categoryId=${Uri.encodeComponent(categoryId)}',
+        bypassCache: bypassCache);
   }
 
   /// GET /api/vendors/all — all active/approved vendors (Activities browse grid).
@@ -128,9 +131,11 @@ class InnApiService {
   }
 
   /// GET /api/vendors/:id — fetch a single vendor's public profile.
-  Future<Map<String, dynamic>?> getVendorById(String id) async {
+  Future<Map<String, dynamic>?> getVendorById(String id,
+      {bool bypassCache = false}) async {
     try {
-      return await _client.get('/api/vendors/${Uri.encodeComponent(id)}');
+      return await _client.get('/api/vendors/${Uri.encodeComponent(id)}',
+          bypassCache: bypassCache);
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;
@@ -140,12 +145,12 @@ class InnApiService {
   /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
   /// Do not pass excludeHostUserId so the backend returns every public plan.
   Future<Map<String, dynamic>> getPublicPlans(
-      {String? excludeHostUserId}) async {
+      {String? excludeHostUserId, bool bypassCache = false}) async {
     if (excludeHostUserId != null && excludeHostUserId!.isNotEmpty) {
       final q = '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId!)}';
-      return _client.get('/api/plans/public$q');
+      return _client.get('/api/plans/public$q', bypassCache: bypassCache);
     }
-    return _client.get('/api/plans/public');
+    return _client.get('/api/plans/public', bypassCache: bypassCache);
   }
 
   /// GET /api/plans/:planId/join-requests/me — my join request for a plan (if any).
@@ -184,15 +189,18 @@ class InnApiService {
   }
 
   /// GET /api/vendors/categories — list dynamic vendor categories
-  Future<List<String>> getVendorCategories() async {
-    final res = await _client.get('/api/vendors/categories');
+  Future<List<String>> getVendorCategories({bool bypassCache = false}) async {
+    final res = await _client.get('/api/vendors/categories',
+        bypassCache: bypassCache);
     final items = (res['items'] as List<dynamic>?) ?? [];
     return items.map((e) => (e['name'] ?? '').toString()).toList();
   }
 
   /// GET /api/vendors/categories — list vendor categories with full data (id + name).
-  Future<List<Map<String, dynamic>>> getVendorCategoriesRaw() async {
-    final res = await _client.get('/api/vendors/categories');
+  Future<List<Map<String, dynamic>>> getVendorCategoriesRaw(
+      {bool bypassCache = false}) async {
+    final res = await _client.get('/api/vendors/categories',
+        bypassCache: bypassCache);
     final items = (res['items'] as List<dynamic>?) ?? [];
     return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -355,8 +363,9 @@ class InnApiService {
   }
 
   /// GET /api/banners — list active banners for home screen.
-  Future<List<dynamic>> getBanners() async {
-    final decoded = await _client.getJson('/api/banners');
+  Future<List<dynamic>> getBanners({bool bypassCache = false}) async {
+    final decoded =
+        await _client.getJson('/api/banners', bypassCache: bypassCache);
     if (decoded == null) return [];
     if (decoded is List<dynamic>) return decoded;
     if (decoded is Map<String, dynamic>) {
@@ -370,8 +379,10 @@ class InnApiService {
   // ─── Vendor Offerings ──────────────────────────────────────────────────
 
   /// GET /api/vendors/:id/offerings — list a vendor's offerings.
-  Future<List<dynamic>> getVendorOfferings(String vendorId) async {
-    final res = await _client.get('/api/vendors/$vendorId/offerings');
+  Future<List<dynamic>> getVendorOfferings(String vendorId,
+      {bool bypassCache = false}) async {
+    final res = await _client.get('/api/vendors/$vendorId/offerings',
+        bypassCache: bypassCache);
     return (res['items'] as List<dynamic>?) ?? [];
   }
 

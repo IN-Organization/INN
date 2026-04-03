@@ -286,10 +286,11 @@ class _HomeTabState extends State<_HomeTab> {
 
   Future<void> _refreshData() async {
     setState(() {
-      _curatedPlansFuture = InnApiService().getCuratedPlans();
+      _curatedPlansFuture =
+          InnApiService().getCuratedPlans(bypassCache: true);
       _bannersFuture = Future.delayed(
         const Duration(milliseconds: 120),
-        () => InnApiService().getBanners(),
+        () => InnApiService().getBanners(bypassCache: true),
       );
     });
     await Future.wait([_curatedPlansFuture, _bannersFuture]);
