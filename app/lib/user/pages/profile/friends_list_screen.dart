@@ -28,6 +28,11 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = FriendService.cachedFriendIds;
+    if (cached != null) {
+      _friendUids = List<String>.from(cached);
+      _loadingFriends = false;
+    }
     _loadInitial();
   }
 

@@ -33,6 +33,12 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     with WidgetsBindingObserver {
   int _currentIndex = 0;
 
+  /// Lazily build tab bodies so opening the app does not mount Activities/Profile/Plans.
+  final Set<int> _tabsEverOpened = {0};
+  Widget? _plansTab;
+  Widget? _activitiesTab;
+  Widget? _profileTab;
+
   /// Single bundle: one HTTP round-trip via [InnApiService.loadHomeFeed] (or cache).
   late Future<InnHomeFeedData> _homeFeedBundle;
   late Future<List<dynamic>> _homeCuratedPlansFuture;
@@ -154,29 +160,46 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     await _homeFeedBundle;
   }
 
-  Widget _tabBody(int index) {
-    switch (index) {
-      case 0:
-        return _HomeTab(
-          user: widget.user,
-          curatedPlansFuture: _homeCuratedPlansFuture,
-          bannersFuture: _homeBannersFuture,
-          onRefreshHomeFeed: _refreshHomeFeed,
-        );
-      case 1:
-        return UserPlansScreen(user: widget.user);
-      case 2:
-        return UserCommunityComingSoonScreen(user: widget.user);
-      case 3:
-        return UserProfileScreen(user: widget.user);
-      default:
-        return _HomeTab(
-          user: widget.user,
-          curatedPlansFuture: _homeCuratedPlansFuture,
-          bannersFuture: _homeBannersFuture,
-          onRefreshHomeFeed: _refreshHomeFeed,
-        );
+  Widget _lazyTabShellBody() {
+    final children = <Widget>[];
+    if (_tabsEverOpened.contains(0)) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 0,
+          child: _HomeTab(
+            user: widget.user,
+            curatedPlansFuture: _homeCuratedPlansFuture,
+            bannersFuture: _homeBannersFuture,
+            onRefreshHomeFeed: _refreshHomeFeed,
+          ),
+        ),
+      );
     }
+    if (_plansTab != null) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 1,
+          child: _plansTab!,
+        ),
+      );
+    }
+    if (_activitiesTab != null) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 2,
+          child: _activitiesTab!,
+        ),
+      );
+    }
+    if (_profileTab != null) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 3,
+          child: _profileTab!,
+        ),
+      );
+    }
+    return Stack(fit: StackFit.expand, children: children);
   }
 
   @override
@@ -184,10 +207,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     final cs = Theme.of(context).colorScheme;
     final inactiveNav = cs.onSurface.withOpacity(0.55);
     return Scaffold(
-      // Only mount the active tab for lightweight widgets.
-      // Home feed [Future]s live in this State. Hosted plans polling is owned by
-      // [PlanService] (My Plans only); we only toggle visibility when the tab changes.
-      body: _tabBody(_currentIndex),
+      // Offstage stack: tabs are created on first visit and kept alive (see [_tabsEverOpened]).
+      // Home feed [Future]s live in this State. My Plans polling follows tab + app lifecycle.
+      body: _lazyTabShellBody(),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(
@@ -210,6 +232,15 @@ class _UserHomeScreenState extends State<UserHomeScreen>
               final prev = _currentIndex;
               setState(() {
                 _currentIndex = index;
+                _tabsEverOpened.add(index);
+                if (index == 1) {
+                  _plansTab ??= UserPlansScreen(user: widget.user);
+                } else if (index == 2) {
+                  _activitiesTab ??=
+                      UserCommunityComingSoonScreen(user: widget.user);
+                } else if (index == 3) {
+                  _profileTab ??= UserProfileScreen(user: widget.user);
+                }
               });
               if (prev != index) {
                 PlanService.setMyHostedPlansTabVisible(index == 1);

@@ -110,6 +110,15 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final api = InnApiService();
     await Future.wait(categoryIds.map((catId) async {
       try {
+        final fromDir = InnApiService.vendorsFromDirectoryForCategoryId(catId);
+        if (fromDir != null) {
+          if (mounted) {
+            setState(() {
+              _vendorsByCategory[catId] = fromDir;
+            });
+          }
+          return;
+        }
         final res = await api.getVendorsByCategory(catId);
         final items = (res['items'] as List<dynamic>?) ?? [];
         final vendors =

@@ -10,6 +10,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
+import 'package:app/mixins/route_visible_poll_mixin.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -1748,7 +1749,7 @@ class _OptionTile extends StatelessWidget {
 
 // ── Checklist view ────────────────────────────────────────────────────────
 
-class _ChecklistView extends StatelessWidget {
+class _ChecklistView extends StatefulWidget {
   final AppUser user;
   final String hostedPlanId;
   final String planTitle;
@@ -1764,12 +1765,41 @@ class _ChecklistView extends StatelessWidget {
   });
 
   @override
+  State<_ChecklistView> createState() => _ChecklistViewState();
+}
+
+class _ChecklistViewState extends State<_ChecklistView>
+    with RouteAware, RouteVisiblePollMixin<_ChecklistView> {
+  late final PlanService _planService = PlanService();
+  late final FriendService _friendService = FriendService();
+  late final Stream<List<PlanInvite>> _inviteStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _inviteStream = _planService.streamInvitesForPlan(
+      widget.hostedPlanId,
+      shouldPoll: () => routePollVisible && mounted,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final planService = PlanService();
-    final friendService = FriendService();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -1787,7 +1817,7 @@ class _ChecklistView extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<List<PlanInvite>>(
-        stream: planService.streamInvitesForPlan(hostedPlanId),
+        stream: _inviteStream,
         builder: (context, snap) {
           if (!snap.hasData) {
             return const Center(
@@ -1814,8 +1844,8 @@ class _ChecklistView extends StatelessWidget {
               final inv = invites[i - 1];
               return _InviteTile(
                 invite: inv,
-                friendService: friendService,
-                planService: planService,
+                friendService: _friendService,
+                planService: _planService,
                 isDark: isDark,
                 textColor: textColor,
               );
@@ -1827,7 +1857,7 @@ class _ChecklistView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
           child: ElevatedButton(
-            onPressed: onDone,
+            onPressed: widget.onDone,
             style: ElevatedButton.styleFrom(
               backgroundColor: innGreen,
               foregroundColor: Colors.white,

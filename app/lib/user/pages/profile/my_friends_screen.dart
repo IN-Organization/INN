@@ -28,11 +28,18 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = FriendService.cachedFriendIds;
+    if (cached != null) {
+      _friendUids = List<String>.from(cached);
+      _loadingMyFriends = false;
+    }
     _loadFriendUids();
   }
 
   Future<void> _loadFriendUids() async {
-    if (mounted) setState(() => _loadingMyFriends = true);
+    if (FriendService.cachedFriendIds == null && mounted) {
+      setState(() => _loadingMyFriends = true);
+    }
     try {
       final uids = await _friendService.getFriends();
       if (mounted) {

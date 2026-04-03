@@ -11,6 +11,7 @@ import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/mixins/route_visible_poll_mixin.dart';
 
 class HostedPlanDetailScreen extends StatelessWidget {
   final AppUser user;
@@ -456,7 +457,7 @@ class _NoActivitiesEmptyState extends StatelessWidget {
   }
 }
 
-class _PublicParticipantsList extends StatelessWidget {
+class _PublicParticipantsList extends StatefulWidget {
   final String hostedPlanId;
   final String hostUid;
   final bool isDark;
@@ -472,12 +473,41 @@ class _PublicParticipantsList extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final planService = PlanService();
-    final friendService = FriendService();
+  State<_PublicParticipantsList> createState() =>
+      _PublicParticipantsListState();
+}
 
+class _PublicParticipantsListState extends State<_PublicParticipantsList>
+    with RouteAware, RouteVisiblePollMixin<_PublicParticipantsList> {
+  late final PlanService _planService = PlanService();
+  late final FriendService _friendService = FriendService();
+  late final Stream<List<PlanJoinRequest>> _joinStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _joinStream = _planService.streamJoinRequestsForPlan(
+      widget.hostedPlanId,
+      shouldPoll: () => routePollVisible && mounted,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return StreamBuilder<List<PlanJoinRequest>>(
-      stream: planService.streamJoinRequestsForPlan(hostedPlanId),
+      stream: _joinStream,
       builder: (context, snap) {
         if (!snap.hasData) {
           return const Padding(
@@ -497,6 +527,9 @@ class _PublicParticipantsList extends StatelessWidget {
         final requests = snap.data!;
         final pending = requests.where((r) => r.status == 'pending').toList();
         final approved = requests.where((r) => r.status == 'approved').toList();
+        final sub = widget.sub;
+        final isDark = widget.isDark;
+        final textColor = widget.textColor;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,8 +546,8 @@ class _PublicParticipantsList extends StatelessWidget {
               const SizedBox(height: 6),
               ...pending.map((r) => _JoinRequestTile(
                     request: r,
-                    planService: planService,
-                    friendService: friendService,
+                    planService: _planService,
+                    friendService: _friendService,
                     isDark: isDark,
                     textColor: textColor,
                     sub: sub,
@@ -533,7 +566,7 @@ class _PublicParticipantsList extends StatelessWidget {
               const SizedBox(height: 6),
               ...approved.map((r) => _UserTile(
                     uid: r.requesterUid,
-                    friendService: friendService,
+                    friendService: _friendService,
                     label: 'In',
                     labelColor: innGreen,
                     isDark: isDark,
@@ -652,7 +685,7 @@ class _JoinRequestTile extends StatelessWidget {
   }
 }
 
-class _PrivateParticipantsList extends StatelessWidget {
+class _PrivateParticipantsList extends StatefulWidget {
   final String hostedPlanId;
   final String hostUid;
   final AppUser currentUser;
@@ -670,12 +703,41 @@ class _PrivateParticipantsList extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final planService = PlanService();
-    final friendService = FriendService();
+  State<_PrivateParticipantsList> createState() =>
+      _PrivateParticipantsListState();
+}
 
+class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
+    with RouteAware, RouteVisiblePollMixin<_PrivateParticipantsList> {
+  late final PlanService _planService = PlanService();
+  late final FriendService _friendService = FriendService();
+  late final Stream<List<PlanInvite>> _inviteStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _inviteStream = _planService.streamInvitesForPlan(
+      widget.hostedPlanId,
+      shouldPoll: () => routePollVisible && mounted,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return StreamBuilder<List<PlanInvite>>(
-      stream: planService.streamInvitesForPlan(hostedPlanId),
+      stream: _inviteStream,
       builder: (context, snap) {
         if (!snap.hasData) {
           return const Padding(
@@ -693,11 +755,14 @@ class _PrivateParticipantsList extends StatelessWidget {
           );
         }
         final invites = snap.data!;
+        final isDark = widget.isDark;
+        final textColor = widget.textColor;
+        final sub = widget.sub;
         return Column(
           children: [
             _UserTile(
-              uid: hostUid,
-              friendService: friendService,
+              uid: widget.hostUid,
+              friendService: _friendService,
               label: 'Host',
               labelColor: innGreen,
               isDark: isDark,
@@ -721,7 +786,7 @@ class _PrivateParticipantsList extends StatelessWidget {
               }
               return _UserTile(
                 uid: inv.inviteeUid,
-                friendService: friendService,
+                friendService: _friendService,
                 label: label,
                 labelColor: labelColor,
                 isDark: isDark,

@@ -172,15 +172,24 @@ class PlanService {
     await _api.createInvites(hostedPlanId, inviteeUids);
   }
 
-  Stream<List<PlanInvite>> streamInvitesForPlan(String hostedPlanId) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+  /// When [shouldPoll] is false (e.g. route covered), waits without hitting the API.
+  Stream<List<PlanInvite>> streamInvitesForPlan(
+    String hostedPlanId, {
+    bool Function()? shouldPoll,
+  }) async* {
+    final go = shouldPoll ?? () => true;
+    while (true) {
+      while (!go()) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
       final items = await _api.getInvitesForPlan(hostedPlanId);
-      return items.map((e) {
+      yield items.map((e) {
         final map = Map<String, dynamic>.from(e as Map);
         final id = map['id'] as String? ?? '';
         return PlanInvite.fromMap(id, map);
       }).toList();
-    });
+      await Future<void>.delayed(_pollInterval);
+    }
   }
 
   Future<void> respondToInvite(String inviteId, String status) async {
@@ -194,15 +203,23 @@ class PlanService {
     await _api.createJoinRequest(hostedPlanId);
   }
 
-  Stream<List<PlanJoinRequest>> streamJoinRequestsForPlan(String hostedPlanId) {
-    return Stream.periodic(_pollInterval, (_) {}).asyncMap((_) async {
+  Stream<List<PlanJoinRequest>> streamJoinRequestsForPlan(
+    String hostedPlanId, {
+    bool Function()? shouldPoll,
+  }) async* {
+    final go = shouldPoll ?? () => true;
+    while (true) {
+      while (!go()) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
       final items = await _api.getJoinRequestsForPlan(hostedPlanId);
-      return items.map((e) {
+      yield items.map((e) {
         final map = Map<String, dynamic>.from(e as Map);
         final id = map['id'] as String? ?? '';
         return PlanJoinRequest.fromMap(id, map);
       }).toList();
-    });
+      await Future<void>.delayed(_pollInterval);
+    }
   }
 
   Future<void> approveJoinRequest(String requestId) async {

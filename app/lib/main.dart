@@ -19,6 +19,7 @@ import 'package:app/theme_provider.dart';
 import 'package:app/app_theme.dart';
 import 'package:app/config/api_config.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/inn_route_observer.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -52,6 +53,7 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'IN',
           debugShowCheckedModeBanner: false,
+          navigatorObservers: [innRouteObserver],
           themeMode: themeProvider.themeMode,
           themeAnimationDuration: const Duration(milliseconds: 350),
           themeAnimationCurve: Curves.easeInOut,

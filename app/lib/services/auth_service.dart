@@ -234,6 +234,7 @@ class AuthService {
     FriendService.invalidateFriendsListCache();
     InnApiService.invalidateHomeFeedCache();
     InnApiService.invalidateVendorDirectoryCache();
+    InnApiService.invalidateQuestionnaireCache();
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }

@@ -5,6 +5,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/mixins/route_visible_poll_mixin.dart';
 
 class HostPlanPublicFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -112,6 +113,7 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
         ],
       ),
     );
+  }
 
   Widget _buildSkipToMaxPeople() {
     return Padding(
@@ -414,7 +416,7 @@ class _NumberChip extends StatelessWidget {
   }
 }
 
-class _JoinRequestsView extends StatelessWidget {
+class _JoinRequestsView extends StatefulWidget {
   final AppUser user;
   final String hostedPlanId;
   final String planTitle;
@@ -426,13 +428,42 @@ class _JoinRequestsView extends StatelessWidget {
   });
 
   @override
+  State<_JoinRequestsView> createState() => _JoinRequestsViewState();
+}
+
+class _JoinRequestsViewState extends State<_JoinRequestsView>
+    with RouteAware, RouteVisiblePollMixin<_JoinRequestsView> {
+  late final PlanService _planService = PlanService();
+  late final FriendService _friendService = FriendService();
+  late final Stream<List<PlanJoinRequest>> _joinStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _joinStream = _planService.streamJoinRequestsForPlan(
+      widget.hostedPlanId,
+      shouldPoll: () => routePollVisible && mounted,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final planService = PlanService();
-    final friendService = FriendService();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -476,157 +507,164 @@ class _JoinRequestsView extends StatelessWidget {
           const SizedBox(height: 16),
           Expanded(
             child: StreamBuilder<List<PlanJoinRequest>>(
-        stream: planService.streamJoinRequestsForPlan(hostedPlanId),
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return const Center(
-                child: CircularProgressIndicator(color: innGreen));
-          }
-          final list = snap.data!;
+              stream: _joinStream,
+              builder: (context, snap) {
+                if (!snap.hasData) {
+                  return const Center(
+                      child: CircularProgressIndicator(color: innGreen));
+                }
+                final list = snap.data!;
 
-          if (list.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_add_alt_1_outlined,
-                      size: 48,
-                      color:
-                          isDark ? Colors.grey.shade600 : Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No join requests yet',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
+                if (list.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.person_add_alt_1_outlined,
+                            size: 48,
+                            color: isDark
+                                ? Colors.grey.shade600
+                                : Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No join requests yet',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'When someone requests to join, they\'ll show up here.',
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'When someone requests to join, they\'ll show up here.',
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: isDark
-                              ? Colors.grey.shade400
-                              : Colors.grey.shade600),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+                  );
+                }
 
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            itemCount: list.length,
-            itemBuilder: (context, i) {
-              final r = list[i];
-              return FutureBuilder(
-                future: friendService.getUserByUid(r.requesterUid),
-                builder: (context, userSnap) {
-                  final u = userSnap.data;
-                  final name = u?.name ?? 'Unknown';
-                  final username = u?.username ?? '';
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: innGreen,
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : '?',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
+                return ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final r = list[i];
+                    return FutureBuilder(
+                      future: _friendService.getUserByUid(r.requesterUid),
+                      builder: (context, userSnap) {
+                        final u = userSnap.data;
+                        final name = u?.name ?? 'Unknown';
+                        final username = u?.username ?? '';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
                             children: [
-                              Text(
-                                name,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: textColor,
+                              CircleAvatar(
+                                backgroundColor: innGreen,
+                                child: Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                              Text(
-                                '@$username',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark
-                                        ? Colors.grey.shade400
-                                        : Colors.grey.shade600),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                    Text(
+                                      '@$username',
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: isDark
+                                              ? Colors.grey.shade400
+                                              : Colors.grey.shade600),
+                                    ),
+                                  ],
+                                ),
                               ),
+                              if (r.status == 'pending') ...[
+                                TextButton(
+                                  onPressed: () async {
+                                    await _planService.rejectJoinRequest(r.id);
+                                  },
+                                  child: Text('Delete',
+                                      style: TextStyle(
+                                          color: Colors.grey.shade600,
+                                          fontSize: 13)),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton(
+                                  onPressed: () async {
+                                    await _planService.approveJoinRequest(r.id);
+                                  },
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: innGreen,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text('Confirm',
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600)),
+                                ),
+                              ] else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: r.status == 'approved'
+                                        ? innGreen.withOpacity(0.1)
+                                        : Colors.grey.withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    r.status == 'approved' ? 'In' : 'Rejected',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: r.status == 'approved'
+                                          ? innGreen
+                                          : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
-                        ),
-                        if (r.status == 'pending') ...[
-                          TextButton(
-                            onPressed: () async {
-                              await planService.rejectJoinRequest(r.id);
-                            },
-                            child: Text('Delete',
-                                style: TextStyle(
-                                    color: Colors.grey.shade600, fontSize: 13)),
-                          ),
-                          const SizedBox(width: 4),
-                          TextButton(
-                            onPressed: () async {
-                              await planService.approveJoinRequest(r.id);
-                            },
-                            style: TextButton.styleFrom(
-                              backgroundColor: innGreen,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Confirm',
-                                style: TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w600)),
-                          ),
-                        ] else
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: r.status == 'approved'
-                                  ? innGreen.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              r.status == 'approved' ? 'In' : 'Rejected',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: r.status == 'approved'
-                                    ? innGreen
-                                    : Colors.grey.shade600,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          );
-        },
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

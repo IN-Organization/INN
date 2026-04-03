@@ -7,6 +7,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/mixins/route_visible_poll_mixin.dart';
 
 /// Shown when user taps a plan from the Public Plans section (join flow).
 class PublicPlanDetailScreen extends StatelessWidget {
@@ -1136,7 +1137,7 @@ class _NoActivitiesEmptyState extends StatelessWidget {
   }
 }
 
-class _WhoIsInList extends StatelessWidget {
+class _WhoIsInList extends StatefulWidget {
   final String hostedPlanId;
   final String hostUid;
   final PlanService planService;
@@ -1156,7 +1157,39 @@ class _WhoIsInList extends StatelessWidget {
   });
 
   @override
+  State<_WhoIsInList> createState() => _WhoIsInListState();
+}
+
+class _WhoIsInListState extends State<_WhoIsInList>
+    with RouteAware, RouteVisiblePollMixin<_WhoIsInList> {
+  late final Stream<List<PlanJoinRequest>> _joinStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _joinStream = widget.planService.streamJoinRequestsForPlan(
+      widget.hostedPlanId,
+      shouldPoll: () => routePollVisible && mounted,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final textColor = widget.textColor;
+    final sub = widget.sub;
+    final isDark = widget.isDark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1183,7 +1216,7 @@ class _WhoIsInList extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         StreamBuilder<List<PlanJoinRequest>>(
-          stream: planService.streamJoinRequestsForPlan(hostedPlanId),
+          stream: _joinStream,
           builder: (context, snap) {
             if (!snap.hasData) {
               return Padding(
@@ -1198,7 +1231,7 @@ class _WhoIsInList extends StatelessWidget {
             final approved =
                 requests.where((r) => r.status == 'approved').toList();
             final participantUids =
-                [hostUid] + approved.map((r) => r.requesterUid).toList();
+                [widget.hostUid] + approved.map((r) => r.requesterUid).toList();
 
             if (participantUids.isEmpty) {
               return Padding(
@@ -1212,10 +1245,10 @@ class _WhoIsInList extends StatelessWidget {
 
             return Column(
               children: participantUids.map((uid) {
-                final isHost = uid == hostUid;
+                final isHost = uid == widget.hostUid;
                 return _ParticipantTile(
                   uid: uid,
-                  friendService: friendService,
+                  friendService: widget.friendService,
                   label: isHost ? 'Host' : 'In',
                   labelColor: isHost
                       ? innGreen

@@ -100,6 +100,51 @@ class InnApiService {
     _cachedVendorCategoriesRaw = null;
   }
 
+  /// When [hasCachedVendorDirectoryData], resolves [vendorCategoryId] to a category name
+  /// and returns vendors whose [activity_categories] match (same logic as Activities tab).
+  /// Returns null if the id is unknown in the cached category list (caller should use API).
+  static List<Map<String, dynamic>>? vendorsFromDirectoryForCategoryId(
+    String vendorCategoryId,
+  ) {
+    final cid = vendorCategoryId.trim();
+    if (cid.isEmpty) return [];
+    if (_cachedVendorsDirectory == null || _cachedVendorCategoriesRaw == null) {
+      return null;
+    }
+    String? catName;
+    for (final m in _cachedVendorCategoriesRaw!) {
+      if ((m['id'] ?? '').toString() == cid) {
+        catName = (m['name'] ?? '').toString().trim();
+        break;
+      }
+    }
+    if (catName == null || catName.isEmpty) return null;
+    final f = catName.toLowerCase();
+    final out = <Map<String, dynamic>>[];
+    for (final v in _cachedVendorsDirectory!) {
+      final raw = v['activityCategories'] ?? v['activity_categories'];
+      if (raw is! List) continue;
+      var match = false;
+      for (final c in raw) {
+        final s = c.toString().toLowerCase();
+        if (s == f || s.contains(f) || f.contains(s)) {
+          match = true;
+          break;
+        }
+      }
+      if (match) out.add(Map<String, dynamic>.from(v));
+    }
+    return out;
+  }
+
+  static Map<String, dynamic>? _cachedQuestionnaire;
+  static bool _questionnaireCacheInitialized = false;
+
+  static void invalidateQuestionnaireCache() {
+    _cachedQuestionnaire = null;
+    _questionnaireCacheInitialized = false;
+  }
+
   // ─── Users ─────────────────────────────────────────────────────────────
 
   /// GET /api/users/me — current user (uid from token).
@@ -408,12 +453,23 @@ class InnApiService {
   // ─── Questionnaire (create-plan flow) ────────────────────────────────────
 
   /// GET /api/questionnaire — active questionnaire with questions (for dynamic create-plan steps).
-  /// Returns null if no active questionnaire (404).
+  /// Returns null if no active questionnaire (404). Session-cached until [invalidateQuestionnaireCache].
   Future<Map<String, dynamic>?> getQuestionnaire() async {
+    if (_questionnaireCacheInitialized) {
+      final c = _cachedQuestionnaire;
+      return c == null ? null : Map<String, dynamic>.from(c);
+    }
     try {
-      return await _client.get('/api/questionnaire');
+      final data = await _client.get('/api/questionnaire');
+      _cachedQuestionnaire = Map<String, dynamic>.from(data);
+      _questionnaireCacheInitialized = true;
+      return Map<String, dynamic>.from(_cachedQuestionnaire!);
     } on ApiException catch (e) {
-      if (e.statusCode == 404) return null;
+      if (e.statusCode == 404) {
+        _cachedQuestionnaire = null;
+        _questionnaireCacheInitialized = true;
+        return null;
+      }
       rethrow;
     }
   }
