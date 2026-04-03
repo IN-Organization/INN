@@ -31,6 +31,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _defaultCapacityController = TextEditingController();
+  final _locationLinkController = TextEditingController();
   final _storageService = StorageService();
   final List<Map<String, dynamic>> _offerings = [];
   bool _isLoadingOfferings = true;
@@ -81,6 +82,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         _slotOptions.any((o) => o.minutes == slot) ? slot : 60;
     _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.businessAddress;
+    _locationLinkController.text = widget.vendor.locationLink ?? '';
     _fetchCategories();
     _fetchOfferings();
   }
@@ -137,6 +139,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _phoneController.dispose();
     _emailController.dispose();
     _defaultCapacityController.dispose();
+    _locationLinkController.dispose();
     super.dispose();
   }
 
@@ -253,6 +256,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         partnerCategory: _selectedPartnerCategory,
         businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        locationLink: _locationLinkController.text.trim(),
       );
 
       // Sync offerings
@@ -275,6 +279,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         partnerCategory: _selectedPartnerCategory,
         businessAddress:
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
+        locationLink: _locationLinkController.text.trim().isEmpty
+            ? null
+            : _locationLinkController.text.trim(),
       );
       if (mounted) {
         widget.onSaved(updated);
@@ -492,6 +499,30 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                         (loc) => DropdownMenuItem(value: loc, child: Text(loc)))
                     .toList(),
                 onChanged: (v) => setState(() => _selectedLocation = v),
+              ),
+              const SizedBox(height: 24),
+              _fieldLabel(vendorText(
+                context,
+                'Directions link (Maps)',
+                'رابط الاتجاهات (خرائط)',
+              )),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _locationLinkController,
+                decoration: _inputDecoration().copyWith(
+                  hintText: 'https://maps.google.com/...',
+                ),
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                vendorText(
+                  context,
+                  'Guests tap directions on the plan screen to open this link.',
+                  'يضغط الضيوط على الاتجاهات في خطة الفعالية لفتح هذا الرابط.',
+                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
               ),
               const SizedBox(height: 24),
               _sectionDivider(),

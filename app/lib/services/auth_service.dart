@@ -330,6 +330,7 @@ class AuthService {
     int? reservationSlotMinutes,
     String? partnerCategory,
     String? venueLocation,
+    String? locationLink,
     int? priceRangeMin,
     int? priceRangeMax,
   }) async {
@@ -355,6 +356,7 @@ class AuthService {
     if (partnerCategory != null)
       updateData['partnerCategory'] = partnerCategory;
     if (venueLocation != null) updateData['venueLocation'] = venueLocation;
+    if (locationLink != null) updateData['locationLink'] = locationLink;
     if (priceRangeMin != null) updateData['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) updateData['priceRangeMax'] = priceRangeMax;
     if (updateData.isNotEmpty) await _api.updateVendor(uid, updateData);

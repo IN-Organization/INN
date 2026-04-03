@@ -949,6 +949,7 @@ class _ChosenVendorRow extends StatelessWidget {
         final name = (vendor['businessName'] ?? vendor['business_name'] ?? vendor['name'] ?? 'Vendor').toString();
         final imageUrl = (vendor['profilePhotoUrl'] ?? vendor['profile_photo_url'] ?? vendor['coverPhotoUrl'] ?? vendor['cover_photo_url'] ?? '').toString();
         final location = (vendor['location'] ?? '').toString();
+        final locationLink = (vendor['locationLink'] ?? vendor['location_link'] ?? '').toString().trim();
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 4),
@@ -1000,12 +1001,10 @@ class _ChosenVendorRow extends StatelessWidget {
               const SizedBox(width: 8),
               GestureDetector(
                 onTap: () async {
-                  if (location.isNotEmpty) {
-                    final url = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}');
-                    if (await canLaunchUrl(url)) {
-                      await launchUrl(url, mode: LaunchMode.externalApplication);
-                    }
-                  }
+                  await _ChosenVendorRow.openDirections(
+                    locationLabel: location,
+                    locationLink: locationLink,
+                  );
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1025,6 +1024,35 @@ class _ChosenVendorRow extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Prefer admin/vendor-configured [locationLink] (Maps URL); else search by area label.
+  static Future<void> openDirections({
+    required String locationLabel,
+    required String locationLink,
+  }) async {
+    if (locationLink.isNotEmpty) {
+      var uri = Uri.tryParse(locationLink);
+      if (uri != null && !uri.hasScheme && locationLink.contains('.')) {
+        uri = Uri.parse(
+          locationLink.startsWith('//')
+              ? 'https:$locationLink'
+              : 'https://$locationLink',
+        );
+      }
+      if (uri != null && await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    }
+    if (locationLabel.isNotEmpty) {
+      final url = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(locationLabel)}',
+      );
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      }
+    }
   }
 
   static Widget _vendorImage(String url, bool isDark) {

@@ -41,7 +41,8 @@ class AppUser {
   /// Vendor-only: partner category (e.g. Restaurant, Café, Padel)
   final String? partnerCategory;
 
-
+  /// Vendor-only: Maps/directions URL for guests (opened from plan activity row).
+  final String? locationLink;
 
   /// Vendor-only: price range min (e.g. starting price)
   final int? priceRangeMin;
@@ -72,6 +73,7 @@ class AppUser {
     this.isReservable,
     this.reservationSlotMinutes,
     this.partnerCategory,
+    this.locationLink,
 
     this.priceRangeMin,
     this.priceRangeMax,
@@ -105,6 +107,7 @@ class AppUser {
     if (reservationSlotMinutes != null)
       m['reservationSlotMinutes'] = reservationSlotMinutes;
     if (partnerCategory != null) m['partnerCategory'] = partnerCategory;
+    if (locationLink != null) m['locationLink'] = locationLink;
 
     if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
@@ -150,6 +153,8 @@ class AppUser {
       reservationSlotMinutes: _intFrom(
           map['reservationSlotMinutes'] ?? map['reservation_slot_minutes']),
       partnerCategory: _parsePartnerCategory(map),
+      locationLink:
+          (map['locationLink'] ?? map['location_link']) as String?,
 
       priceRangeMin: _intFrom(map['priceRangeMin'] ?? map['price_range_min']),
       priceRangeMax: _intFrom(map['priceRangeMax'] ?? map['price_range_max']),
@@ -191,6 +196,7 @@ class AppUser {
     bool? isReservable,
     int? reservationSlotMinutes,
     String? partnerCategory,
+    String? locationLink,
 
     int? priceRangeMin,
     int? priceRangeMax,
@@ -217,6 +223,7 @@ class AppUser {
       reservationSlotMinutes:
           reservationSlotMinutes ?? this.reservationSlotMinutes,
       partnerCategory: partnerCategory ?? this.partnerCategory,
+      locationLink: locationLink ?? this.locationLink,
 
       priceRangeMin: priceRangeMin ?? this.priceRangeMin,
       priceRangeMax: priceRangeMax ?? this.priceRangeMax,
