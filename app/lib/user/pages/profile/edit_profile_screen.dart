@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
+import 'package:app/services/auth_service.dart';
+import 'package:app/services/friend_service.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -16,38 +19,87 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _usernameController;
-  late TextEditingController _emailController;
   final _formKey = GlobalKey<FormState>();
+  final _authService = AuthService();
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.user.name);
     _usernameController = TextEditingController(text: widget.user.username);
-    _emailController = TextEditingController(text: widget.user.email);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _usernameController.dispose();
-    _emailController.dispose();
     super.dispose();
   }
 
-  void _save() {
+  String _normalizeUsername(String raw) {
+    var s = raw.trim();
+    if (s.startsWith('@')) s = s.substring(1);
+    return s.trim();
+  }
+
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: innGreen,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.all(16),
-        content: const Text('Profile updated successfully'),
-      ),
-    );
-    Navigator.of(context).pop();
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final username = _normalizeUsername(_usernameController.text);
+      await _authService.updateUserProfile(
+        uid: widget.user.uid,
+        name: _nameController.text.trim(),
+        username: username,
+      );
+      final fresh = await _authService.getCurrentUser();
+      if (!mounted) return;
+      FriendService.invalidateUserProfileCache(widget.user.uid);
+      if (fresh == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not reload profile. Try again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        setState(() => _saving = false);
+        return;
+      }
+      HapticFeedback.lightImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: innGreen,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.all(16),
+          content: const Text('Profile updated successfully'),
+        ),
+      );
+      Navigator.of(context).pop(fresh);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      final msg = e.statusCode == 409
+          ? 'That username is already taken.'
+          : e.message;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -61,15 +113,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       title: 'Edit Profile',
       actions: [
         TextButton(
-          onPressed: _save,
-          child: const Text(
-            'Save',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: innGreen,
-            ),
-          ),
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: innGreen),
+                )
+              : const Text(
+                  'Save',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: innGreen,
+                  ),
+                ),
         ),
       ],
       child: Form(
@@ -99,33 +157,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _EditField(
                     label: 'Username',
                     controller: _usernameController,
-                    hint: '@username',
+                    hint: 'username',
                     hintColor: hintColor,
                     textColor: textColor,
                     icon: Icons.alternate_email_rounded,
                     prefix: '@',
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Username is required';
+                      if (v == null || _normalizeUsername(v).isEmpty) {
+                        return 'Username is required';
+                      }
                       if (v.contains(' ')) return 'No spaces allowed';
                       return null;
                     },
                   ),
                   const SizedBox(height: 20),
-                  _EditField(
-                    label: 'Email',
-                    controller: _emailController,
-                    hint: 'you@example.com',
+                  _ReadOnlyEmailField(
+                    email: widget.user.email,
                     hintColor: hintColor,
                     textColor: textColor,
-                    icon: Icons.email_rounded,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Email is required';
-                      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
-                        return 'Enter a valid email';
-                      }
-                      return null;
-                    },
                   ),
                 ],
               ),
@@ -133,6 +182,69 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ReadOnlyEmailField extends StatelessWidget {
+  final String email;
+  final Color hintColor;
+  final Color textColor;
+
+  const _ReadOnlyEmailField({
+    required this.email,
+    required this.hintColor,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final display = email.isEmpty ? '—' : email;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Email',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: hintColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.email_rounded, size: 20, color: innGreen),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  display,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              Icon(Icons.lock_outline_rounded, size: 18, color: hintColor),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Email cannot be changed here',
+            style: TextStyle(fontSize: 12, color: hintColor),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -145,7 +257,6 @@ class _EditField extends StatelessWidget {
   final Color textColor;
   final IconData icon;
   final String? prefix;
-  final TextInputType? keyboardType;
   final String? Function(String?)? validator;
 
   const _EditField({
@@ -156,7 +267,6 @@ class _EditField extends StatelessWidget {
     required this.textColor,
     required this.icon,
     this.prefix,
-    this.keyboardType,
     this.validator,
   });
 
@@ -176,7 +286,6 @@ class _EditField extends StatelessWidget {
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
-          keyboardType: keyboardType,
           validator: validator,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: textColor),
           decoration: InputDecoration(

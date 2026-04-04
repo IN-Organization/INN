@@ -310,11 +310,13 @@ class AuthService {
   Future<void> updateUserProfile({
     required String uid,
     String? name,
+    String? username,
     String? phoneNumber,
     String? profilePhotoUrl,
   }) async {
     final updateData = <String, dynamic>{};
     if (name != null) updateData['name'] = name;
+    if (username != null) updateData['username'] = username;
     if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
     if (profilePhotoUrl != null) {
       updateData['profilePhotoUrl'] = profilePhotoUrl;

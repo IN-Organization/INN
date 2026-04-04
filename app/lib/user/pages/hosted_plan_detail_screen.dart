@@ -12,6 +12,43 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 
+/// Activities with vendor check-in complete are shown last; order otherwise preserved.
+List<PlanActivity> _hostedDetailActivitiesDisplayOrder(
+    List<PlanActivity> activities) {
+  bool vendorCompleted(PlanActivity a) {
+    if (a.vendorId == null || a.vendorId!.isEmpty) return false;
+    if (!a.needsReservation) return false;
+    final t = a.reservationBookingCheckedInAt?.trim() ?? '';
+    return t.isNotEmpty;
+  }
+
+  final entries = activities.asMap().entries.toList();
+  entries.sort((a, b) {
+    final ca = vendorCompleted(a.value);
+    final cb = vendorCompleted(b.value);
+    if (ca != cb) {
+      return ca ? 1 : -1;
+    }
+    return a.key.compareTo(b.key);
+  });
+  return entries.map((e) => e.value).toList();
+}
+
+/// Hosted plan detail already polls the plan JSON; invites/join streams use the same
+/// default (30s) elsewhere, but here we stretch intervals to avoid triple DB hits.
+const Duration _kHostedDetailPlanPoll = Duration(seconds: 90);
+const Duration _kHostedDetailParticipantsPoll = Duration(seconds: 90);
+
+const double _kHostedDetailBodyTopGap = 44;
+
+/// Grayscale matrix (luminance) for completed vendor row image.
+const List<double> _kVendorCompletedGreyscaleMatrix = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
 class HostedPlanDetailScreen extends StatefulWidget {
   final AppUser user;
   final String hostedPlanId;
@@ -27,24 +64,48 @@ class HostedPlanDetailScreen extends StatefulWidget {
 }
 
 class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
-    with RouteAware, RouteVisiblePollMixin<HostedPlanDetailScreen> {
+    with RouteAware, RouteVisiblePollMixin<HostedPlanDetailScreen>, WidgetsBindingObserver {
   final PlanService _planService = PlanService();
   HostedPlan? _plan;
   Object? _loadError;
   bool _loading = true;
   bool _planLoadInFlight = false;
   Timer? _pollTimer;
+  DateTime? _lastForegroundPlanRefresh;
+  /// True after [PlanService.beginHostedPlanDetailOverlay] ran (post-frame).
+  bool _myPlansOverlayRegistered = false;
 
   @override
   void initState() {
     super.initState();
-    PlanService.beginHostedPlanDetailOverlay();
+    WidgetsBinding.instance.addObserver(this);
+    // Defer so we don't cancel/restart the My Plans poller during the same frame as
+    // [Navigator.push] (avoids races / instability when opening from My Plans).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      PlanService.beginHostedPlanDetailOverlay();
+      _myPlansOverlayRegistered = true;
+    });
     _loadPlan();
-    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _pollTimer = Timer.periodic(_kHostedDetailPlanPoll, (_) {
       if (routePollVisible && mounted) {
         _loadPlan(silent: true);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state != AppLifecycleState.resumed) return;
+    if (!routePollVisible || !mounted) return;
+    final now = DateTime.now();
+    if (_lastForegroundPlanRefresh != null &&
+        now.difference(_lastForegroundPlanRefresh!) < const Duration(seconds: 12)) {
+      return;
+    }
+    _lastForegroundPlanRefresh = now;
+    _loadPlan(silent: true);
   }
 
   @override
@@ -55,8 +116,11 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
-    PlanService.endHostedPlanDetailOverlay();
+    if (_myPlansOverlayRegistered) {
+      PlanService.endHostedPlanDetailOverlay();
+    }
     disposeRoutePollSubscription();
     super.dispose();
   }
@@ -98,64 +162,58 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
+    final topInset = MediaQuery.of(context).padding.top;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            centerTitle: true,
-            leading: IconButton(
+      body: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          RefreshIndicator(
+            onRefresh: () => _loadPlan(silent: true),
+            child: () {
+              final plan = _plan;
+              if (_loading && plan == null) {
+                return InnPlanDetailBodySkeleton(
+                  contentPadding: EdgeInsets.fromLTRB(24, topInset + _kHostedDetailBodyTopGap, 24, 0),
+                  leadingScrollGap: 0,
+                );
+              }
+              if (plan != null) {
+                return _buildPlanBody(
+                  context,
+                  plan,
+                  isDark,
+                  textColor,
+                  sub,
+                );
+              }
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(24, topInset + 56, 24, 24),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.3,
+                    child: Center(
+                      child: Text(
+                        'Couldn\'t load this plan.',
+                        style: TextStyle(color: sub),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }(),
+          ),
+          Positioned(
+            top: topInset,
+            left: 0,
+            child: IconButton(
               icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            actions: [
-              IconButton(
-                icon: Icon(Icons.cancel_outlined, color: textColor, size: 22),
-                tooltip: 'Cancel plan',
-                onPressed: () => _showCancelPlanDialog(
-                  context,
-                  widget.hostedPlanId,
-                  _planService,
-                ),
-              ),
-            ],
           ),
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => _loadPlan(silent: true),
-        child: _loading && _plan == null
-            ? const InnPlanDetailBodySkeleton()
-            : _loadError != null || _plan == null
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.35,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              'Couldn\'t load this plan.',
-                              style: TextStyle(color: sub),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : _buildPlanBody(
-                    context,
-                    _plan!,
-                    isDark,
-                    textColor,
-                    sub,
-                  ),
+        ],
       ),
     );
   }
@@ -168,15 +226,17 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
     Color sub,
   ) {
     final template = plan.template;
+    final displayActivities =
+        _hostedDetailActivitiesDisplayOrder(template.activities);
     final completed = plan.status.toLowerCase() == 'completed';
 
+    final topInset = MediaQuery.of(context).padding.top;
     return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.fromLTRB(24, topInset + _kHostedDetailBodyTopGap, 24, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 10),
                 if (completed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
@@ -211,17 +271,10 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                 Center(
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                       borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -298,7 +351,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                     sub: sub,
                   )
                 else
-                  ...template.activities.asMap().entries.map((entry) {
+                  ...displayActivities.asMap().entries.map((entry) {
                     final index = entry.key;
                     final activity = entry.value;
                     final timeLabel = _formatActivityTime(
@@ -315,42 +368,41 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Activity header
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    activity.name,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
-                                    ),
-                                  ),
-                                  if (timeLabel.isNotEmpty &&
-                                      timeLabel != '—') ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      timeLabel,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: sub,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                  if (activity.description != null &&
+                              // Time + description only (vendor row shows venue name)
+                              if (timeLabel.isNotEmpty &&
+                                      timeLabel != '—' ||
+                                  (activity.description != null &&
                                       activity.description!.trim().isNotEmpty &&
-                                      activity.description!.trim().toLowerCase() != activity.name.trim().toLowerCase()) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      activity.description!,
-                                      style:
-                                          TextStyle(fontSize: 13, color: sub),
-                                    ),
+                                      activity.description!.trim().toLowerCase() !=
+                                          activity.name.trim().toLowerCase()))
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (timeLabel.isNotEmpty &&
+                                        timeLabel != '—')
+                                      Text(
+                                        timeLabel,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: sub,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    if (activity.description != null &&
+                                        activity.description!.trim().isNotEmpty &&
+                                        activity.description!.trim().toLowerCase() !=
+                                            activity.name.trim().toLowerCase()) ...[
+                                      if (timeLabel.isNotEmpty &&
+                                          timeLabel != '—')
+                                        const SizedBox(height: 4),
+                                      Text(
+                                        activity.description!,
+                                        style: TextStyle(
+                                            fontSize: 13, color: sub),
+                                      ),
+                                    ],
                                   ],
-                                ],
-                              ),
+                                ),
                               // Chosen vendor row
                               if (activity.vendorId != null &&
                                   activity.vendorId!.isNotEmpty) ...[
@@ -389,7 +441,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                             ],
                           ),
                         ),
-                        if (index < template.activities.length - 1)
+                        if (index < displayActivities.length - 1)
                           Divider(
                             height: 32,
                             thickness: 1,
@@ -489,59 +541,6 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
 
 }
 
-
-Future<void> _showCancelPlanDialog(
-  BuildContext context,
-  String hostedPlanId,
-  PlanService planService,
-) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Cancel this plan?'),
-      content: const Text(
-        'This plan will be cancelled and removed from public view. You can\'t undo this.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Keep plan', style: TextStyle(color: innGreen)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            'Cancel plan',
-            style: TextStyle(color: Colors.red.shade700),
-          ),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return;
-  try {
-    await planService.cancelHostedPlan(hostedPlanId);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Plan cancelled'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: innGreen,
-        ),
-      );
-      Navigator.of(context).pop();
-    }
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not cancel: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-}
-
 class _NoActivitiesEmptyState extends StatelessWidget {
   final bool isDark;
   final Color textColor;
@@ -632,6 +631,7 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
     _joinStream = _planService.streamJoinRequestsForPlan(
       widget.hostedPlanId,
       shouldPoll: () => routePollVisible && mounted,
+      pollInterval: _kHostedDetailParticipantsPoll,
     );
   }
 
@@ -652,6 +652,15 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
     return StreamBuilder<List<PlanJoinRequest>>(
       stream: _joinStream,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              'Could not load join requests.',
+              style: TextStyle(fontSize: 13, color: widget.sub),
+            ),
+          );
+        }
         if (!snap.hasData) {
           return const Padding(
             padding: EdgeInsets.only(top: 16),
@@ -862,6 +871,7 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
     _inviteStream = _planService.streamInvitesForPlan(
       widget.hostedPlanId,
       shouldPoll: () => routePollVisible && mounted,
+      pollInterval: _kHostedDetailParticipantsPoll,
     );
   }
 
@@ -882,6 +892,15 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
     return StreamBuilder<List<PlanInvite>>(
       stream: _inviteStream,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              'Could not load invites.',
+              style: TextStyle(fontSize: 13, color: widget.sub),
+            ),
+          );
+        }
         if (!snap.hasData) {
           return const Padding(
             padding: EdgeInsets.only(top: 16),
@@ -974,11 +993,7 @@ class _UserTile extends StatelessWidget {
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
               CircleAvatar(
@@ -1118,7 +1133,11 @@ class _ChosenVendorRow extends StatelessWidget {
                 child: SizedBox(
                   width: 48,
                   height: 48,
-                  child: _vendorImage(imageUrl, isDark),
+                  child: _vendorImage(
+                    imageUrl,
+                    isDark,
+                    desaturated: vendorCheckInComplete,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1128,21 +1147,20 @@ class _ChosenVendorRow extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textColor),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            vendorCheckInComplete ? sub : textColor,
+                        decoration: vendorCheckInComplete
+                            ? TextDecoration.lineThrough
+                            : null,
+                        decorationColor: sub,
+                        decorationThickness: 1.5,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (vendorCheckInComplete) ...[
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Completed',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: innGreen,
-                        ),
-                      ),
-                    ],
                     if (location.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Row(
@@ -1150,13 +1168,24 @@ class _ChosenVendorRow extends StatelessWidget {
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Icon(Icons.place_rounded, size: 12, color: sub),
+                            child: Icon(
+                              Icons.place_rounded,
+                              size: 12,
+                              color: vendorCheckInComplete
+                                  ? sub.withValues(alpha: 0.65)
+                                  : sub,
+                            ),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               location,
-                              style: TextStyle(fontSize: 12, color: sub),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: vendorCheckInComplete
+                                    ? sub.withValues(alpha: 0.65)
+                                    : sub,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1168,23 +1197,29 @@ class _ChosenVendorRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () async {
-                  await _ChosenVendorRow.openDirections(
-                    locationLabel: location,
-                    locationLink: locationLink,
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Icon(
-                    Icons.directions_rounded,
-                    color: isDark ? Colors.white : Colors.black87,
-                    size: 22,
+              Opacity(
+                opacity: vendorCheckInComplete ? 0.45 : 1,
+                child: GestureDetector(
+                  onTap: () async {
+                    await _ChosenVendorRow.openDirections(
+                      locationLabel: location,
+                      locationLink: locationLink,
+                    );
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.1)
+                          : Colors.black.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Icon(
+                      Icons.directions_rounded,
+                      color: isDark ? Colors.white : Colors.black87,
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
@@ -1224,21 +1259,43 @@ class _ChosenVendorRow extends StatelessWidget {
     }
   }
 
-  static Widget _vendorImage(String url, bool isDark) {
+  static Widget _vendorImage(
+    String url,
+    bool isDark, {
+    bool desaturated = false,
+  }) {
     final placeholder = Container(
       color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
       child: Icon(Icons.store_outlined, size: 16, color: Colors.grey.shade400),
     );
-    if (url.isEmpty) return placeholder;
-    if (url.startsWith('data:image')) {
+    Widget child;
+    if (url.isEmpty) {
+      child = placeholder;
+    } else if (url.startsWith('data:image')) {
       try {
         final b64 = url.contains(',') ? url.split(',').last : url;
-        return Image.memory(base64Decode(b64), fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+        child = Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder,
+        );
       } catch (_) {
-        return placeholder;
+        child = placeholder;
       }
+    } else {
+      child = Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => placeholder,
+      );
     }
-    return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+    if (desaturated) {
+      child = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(_kVendorCompletedGreyscaleMatrix),
+        child: Opacity(opacity: 0.55, child: child),
+      );
+    }
+    return child;
   }
 }
 

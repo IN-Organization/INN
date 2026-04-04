@@ -327,7 +327,18 @@ class SettingsScreen extends StatelessWidget {
           _SettingsTile(
             iconAsset: 'assets/edit profile.svg',
             label: 'Edit Profile',
-            onTap: () => _push(context, EditProfileScreen(user: user)),
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              final updated = await Navigator.of(context).push<AppUser?>(
+                MaterialPageRoute(
+                  builder: (_) => EditProfileScreen(user: user),
+                ),
+              );
+              if (!context.mounted) return;
+              if (updated != null) {
+                Navigator.of(context).pop(updated);
+              }
+            },
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:

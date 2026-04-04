@@ -365,17 +365,25 @@ class InnTimeSlotGridSkeleton extends StatelessWidget {
 
 /// Hosted / public plan detail first paint.
 class InnPlanDetailBodySkeleton extends StatelessWidget {
-  const InnPlanDetailBodySkeleton({super.key});
+  final EdgeInsetsGeometry contentPadding;
+  /// Gap below [contentPadding.top] before the QR placeholder (default matches legacy layout).
+  final double leadingScrollGap;
+
+  const InnPlanDetailBodySkeleton({
+    super.key,
+    this.contentPadding = const EdgeInsets.symmetric(horizontal: 24),
+    this.leadingScrollGap = 10,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: contentPadding,
       child: InnShimmer(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 10),
+            if (leadingScrollGap > 0) SizedBox(height: leadingScrollGap),
             Center(
               child: InnSkeletonBox(
                 width: MediaQuery.sizeOf(context).width - 48,

@@ -190,9 +190,13 @@ class PlanService {
   }
 
   /// When [shouldPoll] is false (e.g. route covered), waits without hitting the API.
+  ///
+  /// [pollInterval] defaults to [_pollInterval]; use a longer value on screens that
+  /// also poll the plan document (e.g. hosted plan detail) to cut duplicate DB load.
   Stream<List<PlanInvite>> streamInvitesForPlan(
     String hostedPlanId, {
     bool Function()? shouldPoll,
+    Duration pollInterval = _pollInterval,
   }) async* {
     final go = shouldPoll ?? () => true;
     while (true) {
@@ -200,12 +204,19 @@ class PlanService {
         await Future<void>.delayed(const Duration(milliseconds: 400));
       }
       final items = await _api.getInvitesForPlan(hostedPlanId);
-      yield items.map((e) {
-        final map = Map<String, dynamic>.from(e as Map);
-        final id = map['id'] as String? ?? '';
-        return PlanInvite.fromMap(id, map);
-      }).toList();
-      await Future<void>.delayed(_pollInterval);
+      final out = <PlanInvite>[];
+      for (final e in items) {
+        if (e is! Map) continue;
+        try {
+          final map = Map<String, dynamic>.from(e);
+          final id = map['id']?.toString() ?? '';
+          out.add(PlanInvite.fromMap(id, map));
+        } catch (err, st) {
+          debugPrint('[PlanService] skip invite row: $err\n$st');
+        }
+      }
+      yield out;
+      await Future<void>.delayed(pollInterval);
     }
   }
 
@@ -220,9 +231,11 @@ class PlanService {
     await _api.createJoinRequest(hostedPlanId);
   }
 
+  /// See [streamInvitesForPlan] for [pollInterval].
   Stream<List<PlanJoinRequest>> streamJoinRequestsForPlan(
     String hostedPlanId, {
     bool Function()? shouldPoll,
+    Duration pollInterval = _pollInterval,
   }) async* {
     final go = shouldPoll ?? () => true;
     while (true) {
@@ -230,12 +243,19 @@ class PlanService {
         await Future<void>.delayed(const Duration(milliseconds: 400));
       }
       final items = await _api.getJoinRequestsForPlan(hostedPlanId);
-      yield items.map((e) {
-        final map = Map<String, dynamic>.from(e as Map);
-        final id = map['id'] as String? ?? '';
-        return PlanJoinRequest.fromMap(id, map);
-      }).toList();
-      await Future<void>.delayed(_pollInterval);
+      final out = <PlanJoinRequest>[];
+      for (final e in items) {
+        if (e is! Map) continue;
+        try {
+          final map = Map<String, dynamic>.from(e);
+          final id = map['id']?.toString() ?? '';
+          out.add(PlanJoinRequest.fromMap(id, map));
+        } catch (err, st) {
+          debugPrint('[PlanService] skip join request row: $err\n$st');
+        }
+      }
+      yield out;
+      await Future<void>.delayed(pollInterval);
     }
   }
 
@@ -336,7 +356,7 @@ class PlanService {
   // ─── Shared session: "My Plans" tab only (not home banners/curated) ─────
 
   static StreamController<List<HostedPlan>>? _myHostedSessionCtrl;
-  static StreamSubscription<List<HostedPlan>>? _myHostedSessionSub;
+  static Timer? _myHostedSessionTimer;
   static String? _myHostedSessionUid;
   static List<HostedPlan>? _myHostedSessionCache;
   static final PlanService _myHostedSessionApi = PlanService();
@@ -361,29 +381,16 @@ class PlanService {
 
   /// Start or replace the hosted-plans poller for this host. Call from user shell [initState].
   static void bindMyHostedPlansSession(String hostUid) {
-    if (_myHostedSessionUid == hostUid && _myHostedSessionSub != null) {
+    if (_myHostedSessionUid == hostUid && _myHostedSessionCtrl != null) {
       return;
     }
     unbindMyHostedPlansSession();
     _myHostedSessionUid = hostUid;
     _myHostedSessionCtrl = StreamController<List<HostedPlan>>.broadcast();
-    _myHostedSessionSub =
-        _myHostedSessionApi.streamHostedPlansForUser(hostUid).listen(
-      (plans) {
-        _myHostedSessionCache = plans;
-        final ctrl = _myHostedSessionCtrl;
-        if (ctrl != null && !ctrl.isClosed) ctrl.add(plans);
-      },
-      onError: (Object e, StackTrace st) {
-        final ctrl = _myHostedSessionCtrl;
-        if (ctrl != null && !ctrl.isClosed) ctrl.addError(e, st);
-      },
-    );
-    // Home is selected first, so [setMyHostedPlansTabVisible] pauses the poller
-    // before its first yield. That can race with [StreamBuilder] (broadcast drops
-    // events with no listeners; initialData was still null). One-shot refresh fills
-    // [myHostedPlansSessionCache] so My Plans always has data to show.
-    unawaited(refreshMyHostedPlansSession());
+    // Timer-based polling only when My Plans tab is visible (see [_applyMyHostedPlansPauseState]).
+    // Avoids [StreamSubscription.pause] on async* + Stream.periodic: the generator still ran
+    // [fetch] on each tick before the yield could block, so GET /plans?hostUserId kept firing.
+    _applyMyHostedPlansPauseState();
   }
 
   /// Pause polling when app is backgrounded; otherwise follow My Plans tab visibility.
@@ -412,18 +419,44 @@ class PlanService {
     _applyMyHostedPlansPauseState();
   }
 
-  static void _applyMyHostedPlansPauseState() {
-    final sub = _myHostedSessionSub;
-    if (sub == null) return;
-    if (_myPlansAppPaused ||
-        !_myPlansTabSelected ||
-        _myPlansHostedDetailOverlayCount > 0) {
-      sub.pause();
-    } else {
-      sub.resume();
+  static bool _myHostedPlansShouldPoll() {
+    return !_myPlansAppPaused &&
+        _myPlansTabSelected &&
+        _myPlansHostedDetailOverlayCount <= 0;
+  }
+
+  static Future<void> _pollMyHostedSessionOnce() async {
+    final uid = _myHostedSessionUid;
+    final ctrl = _myHostedSessionCtrl;
+    if (uid == null || ctrl == null || ctrl.isClosed) return;
+    if (!_myHostedPlansShouldPoll()) return;
+    try {
+      final plans = await _myHostedSessionApi.refreshHostedPlansForUser(uid);
+      _myHostedSessionCache = plans;
+      if (!ctrl.isClosed) ctrl.add(plans);
+    } catch (e, st) {
+      if (!ctrl.isClosed) ctrl.addError(e, st);
     }
   }
 
+  static void _applyMyHostedPlansPauseState() {
+    final ctrl = _myHostedSessionCtrl;
+    if (ctrl == null) return;
+
+    _myHostedSessionTimer?.cancel();
+    _myHostedSessionTimer = null;
+
+    if (!_myHostedPlansShouldPoll()) {
+      return;
+    }
+
+    unawaited(_pollMyHostedSessionOnce());
+    _myHostedSessionTimer = Timer.periodic(_pollInterval, (_) {
+      unawaited(_pollMyHostedSessionOnce());
+    });
+  }
+
+  /// Pull-to-refresh on My Plans: always fetches (user explicitly asked).
   static Future<void> refreshMyHostedPlansSession() async {
     final uid = _myHostedSessionUid;
     final ctrl = _myHostedSessionCtrl;
@@ -439,8 +472,8 @@ class PlanService {
 
   /// Call when the main user shell is disposed (e.g. logout / leave user home).
   static void unbindMyHostedPlansSession() {
-    _myHostedSessionSub?.cancel();
-    _myHostedSessionSub = null;
+    _myHostedSessionTimer?.cancel();
+    _myHostedSessionTimer = null;
     _myHostedSessionCtrl?.close();
     _myHostedSessionCtrl = null;
     _myHostedSessionUid = null;

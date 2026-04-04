@@ -42,12 +42,24 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
         final rawType = (b['scheduleType'] ?? b['schedule_type'] ?? 'in')
             .toString()
             .toLowerCase();
-        final dotType =
-            rawType == 'external' ? ScheduleDotType.external : ScheduleDotType.in_;
+        final ScheduleDotType dotType;
+        if (rawType == 'external') {
+          dotType = ScheduleDotType.external;
+        } else if (_bookingCheckedIn(b)) {
+          dotType = ScheduleDotType.checkedIn;
+        } else {
+          dotType = ScheduleDotType.inPending;
+        }
         map.putIfAbsent(dt.day, () => []).add(dotType);
       }
     }
     return map;
+  }
+
+  static bool _bookingCheckedIn(Map<String, dynamic> b) {
+    final v = b['checkedInAt'] ?? b['checked_in_at'];
+    if (v == null) return false;
+    return v.toString().trim().isNotEmpty;
   }
 
   static DateTime? _parseDate(dynamic v) {
@@ -266,10 +278,12 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
       b['activityName']?.toString() ??
       b['activity_name']?.toString() ??
       'Activity';
-  static String _bookingStatus(Map<String, dynamic> b) =>
-      b['bookingStatus']?.toString() ??
-      b['booking_status']?.toString() ??
-      'Confirmed';
+  static String _bookingStatus(Map<String, dynamic> b) {
+    if (_bookingCheckedIn(b)) return 'Checked in';
+    return b['bookingStatus']?.toString() ??
+        b['booking_status']?.toString() ??
+        'Confirmed';
+  }
 
   Widget _buildBookingsTab() {
     if (_bookings.isEmpty) {
@@ -426,12 +440,14 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildLegend() {
-    return const Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _LegendItem(color: innGreen, label: 'IN'),
-        SizedBox(width: 16),
-        _LegendItem(color: Colors.orange, label: 'External'),
+        const _LegendItem(color: innCheckInSuccessGreen, label: 'Checked in'),
+        const SizedBox(width: 12),
+        _LegendItem(color: Colors.amber.shade700, label: 'Pending'),
+        const SizedBox(width: 12),
+        const _LegendItem(color: Colors.orange, label: 'External'),
       ],
     );
   }
@@ -475,11 +491,13 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     final timeStr = _formatBookingTime(b);
     final activityName = _activityName(b);
     final status = _bookingStatus(b);
+    final checkedIn = _bookingCheckedIn(b);
     return _ScheduleBookingCard(
       time: timeStr,
       title: activityName,
       guests: 1,
       status: status,
+      isCheckedIn: checkedIn,
       onTap: () {
         final date = startDt ?? _selectedDate;
         final rawType =
@@ -495,13 +513,15 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
           time: timeStr,
           guests: 1,
           bookingId: (!isExternal && bid.isNotEmpty) ? bid : null,
+          checkedInInitially: checkedIn,
+          onMarkedCheckedIn: _loadBookings,
         );
       },
     );
   }
 }
 
-enum ScheduleDotType { in_, external }
+enum ScheduleDotType { inPending, checkedIn, external }
 
 class _ScheduleTab extends StatelessWidget {
   final String label;
@@ -553,8 +573,10 @@ class _CalendarDayCell extends StatelessWidget {
 
   Color _dotColor(ScheduleDotType t) {
     switch (t) {
-      case ScheduleDotType.in_:
-        return innGreen;
+      case ScheduleDotType.inPending:
+        return Colors.amber.shade700;
+      case ScheduleDotType.checkedIn:
+        return innCheckInSuccessGreen;
       case ScheduleDotType.external:
         return Colors.orange;
     }
@@ -651,6 +673,7 @@ class _ScheduleBookingCard extends StatelessWidget {
   final String title;
   final int guests;
   final String status;
+  final bool isCheckedIn;
   final VoidCallback onTap;
 
   const _ScheduleBookingCard({
@@ -658,6 +681,7 @@ class _ScheduleBookingCard extends StatelessWidget {
     required this.title,
     required this.guests,
     required this.status,
+    this.isCheckedIn = false,
     required this.onTap,
   });
 
@@ -722,15 +746,26 @@ class _ScheduleBookingCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: innGreen.withValues(alpha: 0.15),
+                  color: isCheckedIn
+                      ? innCheckInSuccessGreen
+                      : innGreen.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
+                  boxShadow: isCheckedIn
+                      ? [
+                          BoxShadow(
+                            color: innCheckInSuccessGreen.withValues(alpha: 0.35),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Text(
                   status,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: innGreen,
+                    color: isCheckedIn ? Colors.white : innGreen,
                   ),
                 ),
               ),
@@ -754,6 +789,8 @@ void showVendorReservationInfoModal({
   required String time,
   required int guests,
   String? bookingId,
+  bool checkedInInitially = false,
+  VoidCallback? onMarkedCheckedIn,
 }) {
   final planService = PlanService();
   showModalBottomSheet(
@@ -769,6 +806,8 @@ void showVendorReservationInfoModal({
       date: date,
       time: time,
       guests: guests,
+      checkedInInitially: checkedInInitially,
+      onMarkedCheckedIn: onMarkedCheckedIn,
       onClose: () => Navigator.pop(ctx),
     ),
   );
@@ -784,6 +823,8 @@ class ReservationInfoModal extends StatefulWidget {
   final DateTime date;
   final String time;
   final int guests;
+  final bool checkedInInitially;
+  final VoidCallback? onMarkedCheckedIn;
   final VoidCallback onClose;
 
   const ReservationInfoModal({
@@ -796,6 +837,8 @@ class ReservationInfoModal extends StatefulWidget {
     required this.date,
     required this.time,
     required this.guests,
+    this.checkedInInitially = false,
+    this.onMarkedCheckedIn,
     required this.onClose,
   });
 
@@ -968,75 +1011,115 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                     const SizedBox(height: 26),
                     SizedBox(
                       height: 52,
-                      child: ElevatedButton.icon(
-                        onPressed: _checkInBusy
-                            ? null
-                            : () async {
-                                setState(() => _checkInBusy = true);
-                                try {
-                                  await widget.planService
-                                      .vendorMarkBookingCheckedIn(
-                                          widget.bookingId!.trim());
-                                  if (!mounted || !context.mounted) return;
-                                  Navigator.of(context).pop();
-                                  final root = widget.rootContext;
-                                  if (root.mounted) {
-                                    ScaffoldMessenger.of(root).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          vendorText(
-                                            root,
-                                            'Guest checked in',
-                                            'تم تسجيل حضور الضيف',
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                } catch (e) {
-                                  if (!mounted) return;
-                                  setState(() => _checkInBusy = false);
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '${vendorText(context, 'Could not check in', 'تعذر تسجيل الحضور')}: $e',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        icon: _checkInBusy
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                      child: widget.checkedInInitially
+                          ? ElevatedButton.icon(
+                              onPressed: null,
+                              icon: const Icon(
+                                Icons.check_circle_rounded,
+                                size: 22,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                vendorText(
+                                  context,
+                                  'Checked in',
+                                  'تم تسجيل الحضور',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
                                   color: Colors.white,
                                 ),
-                              )
-                            : const Icon(Icons.how_to_reg_outlined, size: 22),
-                        label: Text(
-                          vendorText(
-                            context,
-                            'Mark as checked in',
-                            'تسجيل الحضور',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: innGreen,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: innCheckInSuccessGreen,
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: innCheckInSuccessGreen,
+                                disabledForegroundColor: Colors.white,
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            )
+                          : ElevatedButton.icon(
+                              onPressed: _checkInBusy
+                                  ? null
+                                  : () async {
+                                      setState(() => _checkInBusy = true);
+                                      try {
+                                        await widget.planService
+                                            .vendorMarkBookingCheckedIn(
+                                                widget.bookingId!.trim());
+                                        if (!mounted || !context.mounted) {
+                                          return;
+                                        }
+                                        widget.onMarkedCheckedIn?.call();
+                                        Navigator.of(context).pop();
+                                        final root = widget.rootContext;
+                                        if (root.mounted) {
+                                          ScaffoldMessenger.of(root)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                vendorText(
+                                                  root,
+                                                  'Guest checked in',
+                                                  'تم تسجيل حضور الضيف',
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        setState(() => _checkInBusy = false);
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '${vendorText(context, 'Could not check in', 'تعذر تسجيل الحضور')}: $e',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                              icon: _checkInBusy
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.how_to_reg_outlined,
+                                      size: 22,
+                                    ),
+                              label: Text(
+                                vendorText(
+                                  context,
+                                  'Mark as checked in',
+                                  'تسجيل الحضور',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: innGreen,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
                     ),
                   ],
                 ],

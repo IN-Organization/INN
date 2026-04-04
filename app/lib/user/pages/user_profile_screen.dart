@@ -22,6 +22,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final AuthService _authService = AuthService();
   final StorageService _storageService = StorageService();
 
+  AppUser? _userOverride;
+
+  AppUser get _displayUser => _userOverride ?? widget.user;
+
   int _friendsCount = 0;
   String? _profilePhotoOverride;
   bool _profileUploading = false;
@@ -68,6 +72,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant UserProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.uid != widget.user.uid) {
+      _userOverride = null;
+    }
+  }
+
+  @override
   void dispose() {
     super.dispose();
   }
@@ -80,7 +92,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   String? get _profilePhotoToShow {
     final o = _profilePhotoOverride;
     if (o != null && o.isNotEmpty) return o;
-    final u = widget.user.profilePhotoUrl;
+    final u = _displayUser.profilePhotoUrl;
     if (u != null && u.isNotEmpty) return u;
     return null;
   }
@@ -90,14 +102,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() => _profileUploading = true);
     try {
       final url =
-          await _storageService.pickAndUploadUserProfile(widget.user.uid);
+          await _storageService.pickAndUploadUserProfile(_displayUser.uid);
       if (!mounted) return;
       if (url == null) {
         setState(() => _profileUploading = false);
         return;
       }
       await _authService.updateUserProfile(
-        uid: widget.user.uid,
+        uid: _displayUser.uid,
         profilePhotoUrl: url,
       );
       if (!mounted) return;
@@ -159,13 +171,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       ),
                       const Spacer(),
                       GestureDetector(
-                        onTap: () {
+                        onTap: () async {
                           HapticFeedback.lightImpact();
-                          Navigator.of(context).push(
+                          final updated = await Navigator.of(context)
+                              .push<AppUser?>(
                             MaterialPageRoute(
-                              builder: (_) => SettingsScreen(user: widget.user),
+                              builder: (_) =>
+                                  SettingsScreen(user: _displayUser),
                             ),
                           );
+                          if (updated != null && mounted) {
+                            setState(() => _userOverride = updated);
+                          }
                         },
                         child: Icon(
                           Icons.more_vert_rounded,
@@ -202,7 +219,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           await Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
-                                  FriendsListScreen(user: widget.user),
+                                  FriendsListScreen(user: _displayUser),
                             ),
                           );
                           if (mounted) await _loadFriendsStrip();
@@ -416,7 +433,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      widget.user.name,
+                      _displayUser.name,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -425,7 +442,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (widget.user.isVerified) ...[
+                    if (_displayUser.isVerified) ...[
                       const SizedBox(width: 6),
                       const Icon(
                         Icons.verified_rounded,
@@ -437,7 +454,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '@${widget.user.username}',
+                  '@${_displayUser.username}',
                   style: TextStyle(
                     fontSize: 14,
                     color: secondaryTextColor,

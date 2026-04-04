@@ -941,6 +941,12 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return rawType == 'external' ? 'External' : 'IN';
   }
 
+  bool _bookingCheckedIn(Map<String, dynamic> booking) {
+    final v = booking['checkedInAt'] ?? booking['checked_in_at'];
+    if (v == null) return false;
+    return v.toString().trim().isNotEmpty;
+  }
+
   Map<String, Map<String, dynamic>> _bookingsBySlotForDay(DateTime day) {
     final map = <String, Map<String, dynamic>>{};
     for (final b in _vendorBookings) {
@@ -977,18 +983,22 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return '$startLabel - ${_slotLabelFromDate(end)}';
   }
 
-  Color _getSlotColor(String? bookingType) {
-    if (bookingType == null) return Colors.white;
-    if (bookingType == 'IN') return innGreen.withValues(alpha: 0.15);
-    if (bookingType == 'External') return const Color(0xFFE3137A).withValues(alpha: 0.15);
-    return Colors.white;
+  Color _getSlotColor(Map<String, dynamic>? booking) {
+    if (booking == null) return Colors.white;
+    if (_bookingType(booking) == 'External') {
+      return const Color(0xFFE3137A).withValues(alpha: 0.15);
+    }
+    if (_bookingCheckedIn(booking)) {
+      return innCheckInSuccessGreen.withValues(alpha: 0.28);
+    }
+    return innGreen.withValues(alpha: 0.15);
   }
 
-  Color _getSlotTextColor(String? bookingType) {
-    if (bookingType == null) return Colors.grey.shade700;
-    if (bookingType == 'IN') return innGreen;
-    if (bookingType == 'External') return const Color(0xFFE3137A);
-    return Colors.grey.shade700;
+  Color _getSlotTextColor(Map<String, dynamic>? booking) {
+    if (booking == null) return Colors.grey.shade700;
+    if (_bookingType(booking) == 'External') return const Color(0xFFE3137A);
+    if (_bookingCheckedIn(booking)) return innCheckInSuccessGreen;
+    return innGreen;
   }
 
   @override
@@ -1146,8 +1156,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     final booking = bookingsBySlot[timeSlot];
                     final bookingType =
                         booking == null ? null : _bookingType(booking);
-                    final slotColor = _getSlotColor(bookingType);
-                    final textColor = _getSlotTextColor(bookingType);
+                    final slotColor = _getSlotColor(booking);
+                    final textColor = _getSlotTextColor(booking);
 
                     final timeParts = timeSlot.split(' ');
                     final time = timeParts[0];
@@ -1248,6 +1258,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           bookingId: (bookingType == 'External' || bid.isEmpty)
                               ? null
                               : bid,
+                          checkedInInitially: _bookingCheckedIn(booking),
+                          onMarkedCheckedIn: _loadBookings,
                         );
                       },
                       child: Container(

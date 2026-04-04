@@ -106,8 +106,10 @@ class FriendService {
   static void invalidateUserProfileCache([String? uid]) {
     if (uid != null) {
       _userByUidCache.remove(uid);
+      _userByUidMemoFutures.remove(uid);
     } else {
       _userByUidCache.clear();
+      _userByUidMemoFutures.clear();
     }
   }
 
