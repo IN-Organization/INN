@@ -6,16 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
-import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
-import 'package:app/user/pages/user_favorite_plans_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
@@ -23,7 +20,7 @@ import 'package:app/user/widgets/public_activities_strip.dart';
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserHomeScreen({Key? key, required this.user}) : super(key: key);
+  const UserHomeScreen({super.key, required this.user});
 
   @override
   State<UserHomeScreen> createState() => _UserHomeScreenState();
@@ -89,7 +86,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: color.withOpacity(active ? 1 : 0.35),
+              color: color.withValues(alpha: active ? 1 : 0.35),
               width: active ? 2 : 1,
             ),
           ),
@@ -205,7 +202,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final inactiveNav = cs.onSurface.withOpacity(0.55);
+    final inactiveNav = cs.onSurface.withValues(alpha: 0.55);
     return Scaffold(
       // Offstage stack: tabs are created on first visit and kept alive (see [_tabsEverOpened]).
       // Home feed [Future]s live in this State. My Plans polling follows tab + app lifecycle.
@@ -647,7 +644,7 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
                                 end: Alignment.bottomCenter,
                                 colors: [
                                   Colors.transparent,
-                                  Colors.black.withOpacity(0.2),
+                                  Colors.black.withValues(alpha: 0.2),
                                 ],
                               ),
                             ),
@@ -690,7 +687,7 @@ class _HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final int notificationCount =
+    const int notificationCount =
         12; // TODO: Replace with actual notification count
 
     return Scaffold(
@@ -947,179 +944,3 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
-/// Empty state for Public Plans. Auto-seeds mock plans (as if by others) once per app run.
-class _PublicPlansEmptyState extends StatefulWidget {
-  final bool isDark;
-  final VoidCallback? onAddTestPlans;
-
-  const _PublicPlansEmptyState({
-    required this.isDark,
-    this.onAddTestPlans,
-  });
-
-  @override
-  State<_PublicPlansEmptyState> createState() => _PublicPlansEmptyStateState();
-}
-
-class _PublicPlansEmptyStateState extends State<_PublicPlansEmptyState> {
-  static bool _didAutoSeed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_didAutoSeed) {
-      _didAutoSeed = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        try {
-          await PlanService().seedTestPublicPlans();
-        } catch (_) {}
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No public activities yet. Host one from My Plans, or add test activities.',
-              style: TextStyle(
-                fontSize: 14,
-                color:
-                    widget.isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            TextButton.icon(
-              onPressed: widget.onAddTestPlans,
-              icon: const Icon(Icons.add_circle_outline,
-                  size: 18, color: innGreen),
-              label: const Text('Add test activities'),
-              style: TextButton.styleFrom(
-                foregroundColor: innGreen,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Wrapper widget that fetches host info for public plans
-class _PublicPlanCardWithHost extends StatelessWidget {
-  final AppUser user;
-  final HostedPlan plan;
-  final String heroTag;
-
-  const _PublicPlanCardWithHost({
-    required this.user,
-    required this.plan,
-    required this.heroTag,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<AppUser?>(
-      future: FriendService().getUserByUid(plan.hostUid),
-      builder: (context, snapshot) {
-        final hostUser = snapshot.data;
-        final t = plan.template;
-
-        // Mock participant images for demonstration (2-6 users who joined)
-        final mockParticipants = _generateMockParticipants(plan.id.hashCode);
-
-        return PlanFeedCard(
-          user: user,
-          hostedPlanId: plan.id,
-          isHostView: false,
-          imageUrl: t.imageUrl.isNotEmpty
-              ? t.imageUrl
-              : 'https://via.placeholder.com/400x200',
-          title: t.title,
-          description: t.description,
-          tags: t.tags,
-          isSaved: false,
-          heroTag: heroTag,
-          hostUsername: hostUser?.name ?? 'Creator',
-          hostImageUrl: hostUser?.profilePhotoUrl,
-          hostUid: plan.hostUid,
-          mockParticipantImages: mockParticipants,
-          openOnTap: false,
-        );
-      },
-    );
-  }
-
-  /// Generate mock participant avatar URLs based on plan ID hash
-  List<String?> _generateMockParticipants(int seed) {
-    final random = seed % 10;
-    final count = 2 + (random % 5); // 2-6 participants
-
-    final mockAvatars = [
-      'https://randomuser.me/api/portraits/men/1.jpg',
-      'https://randomuser.me/api/portraits/women/2.jpg',
-      'https://randomuser.me/api/portraits/men/3.jpg',
-      'https://randomuser.me/api/portraits/women/4.jpg',
-      'https://randomuser.me/api/portraits/men/5.jpg',
-      'https://randomuser.me/api/portraits/women/6.jpg',
-    ];
-
-    return List.generate(count, (i) => mockAvatars[i % mockAvatars.length]);
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-
-  const _FilterChip({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: isSelected ? innGreen : Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: isSelected
-                ? Colors.white
-                : (Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF8B8B8B)
-                    : Colors.grey.shade700),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: isSelected
-                  ? Colors.white
-                  : (Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF8B8B8B)
-                      : Colors.grey.shade800),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

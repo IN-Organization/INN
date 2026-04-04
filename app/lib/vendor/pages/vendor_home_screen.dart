@@ -15,7 +15,7 @@ import 'package:app/widgets/inn_skeleton.dart';
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
 
-  const VendorHomeScreen({Key? key, required this.vendor}) : super(key: key);
+  const VendorHomeScreen({super.key, required this.vendor});
 
   @override
   State<VendorHomeScreen> createState() => _VendorHomeScreenState();
@@ -210,7 +210,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inactive = Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
+    final inactive = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -252,7 +252,7 @@ class _ScanTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = Theme.of(context).colorScheme.onSurface;
-    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
+    final sub = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -260,7 +260,7 @@ class _ScanTab extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              const Icon(
                 Icons.qr_code_scanner_rounded,
                 size: 120,
                 color: innGreen,
@@ -356,12 +356,9 @@ class _StatsTab extends StatelessWidget {
                 onTap: () => showVendorReservationInfoModal(
                   context: context,
                   customerName: 'Sarah Johnson',
-                  email: 'sarah.j@email.com',
-                  plan: 'Lunch Special',
                   date: DateTime.now(),
                   time: '12:30 PM',
                   guests: 4,
-                  attendanceStatus: 'Confirmed',
                 ),
               ),
               const SizedBox(height: 12),
@@ -373,12 +370,9 @@ class _StatsTab extends StatelessWidget {
                 onTap: () => showVendorReservationInfoModal(
                   context: context,
                   customerName: 'Mike Chen',
-                  email: 'mike.chen@email.com',
-                  plan: 'Dinner Reservation',
                   date: DateTime.now(),
                   time: '7:00 PM',
                   guests: 2,
-                  attendanceStatus: 'Confirmed',
                 ),
               ),
               const SizedBox(height: 12),
@@ -390,12 +384,9 @@ class _StatsTab extends StatelessWidget {
                 onTap: () => showVendorReservationInfoModal(
                   context: context,
                   customerName: 'Alex Rivera',
-                  email: 'alex.r@email.com',
-                  plan: 'Happy Hour',
                   date: DateTime.now(),
                   time: '5:30 PM',
                   guests: 6,
-                  attendanceStatus: 'Confirmed',
                 ),
               ),
               const SizedBox(height: 12),
@@ -407,12 +398,9 @@ class _StatsTab extends StatelessWidget {
                 onTap: () => showVendorReservationInfoModal(
                   context: context,
                   customerName: 'Jordan Lee',
-                  email: 'jordan.lee@email.com',
-                  plan: 'Breakfast Meeting',
                   date: DateTime.now(),
                   time: '9:00 AM',
                   guests: 3,
-                  attendanceStatus: 'Completed',
                 ),
               ),
             ],
@@ -437,7 +425,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final int notificationCount =
+    const int notificationCount =
         5; // TODO: Replace with actual notification count
 
     return Scaffold(
@@ -751,7 +739,7 @@ class _ActivityCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: isUpcoming
-                      ? innGreen.withOpacity(0.15)
+                      ? innGreen.withValues(alpha: 0.15)
                       : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -991,15 +979,15 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
 
   Color _getSlotColor(String? bookingType) {
     if (bookingType == null) return Colors.white;
-    if (bookingType == 'IN') return innGreen.withOpacity(0.15);
-    if (bookingType == 'External') return Color(0xFFE3137A).withOpacity(0.15);
+    if (bookingType == 'IN') return innGreen.withValues(alpha: 0.15);
+    if (bookingType == 'External') return const Color(0xFFE3137A).withValues(alpha: 0.15);
     return Colors.white;
   }
 
   Color _getSlotTextColor(String? bookingType) {
     if (bookingType == null) return Colors.grey.shade700;
     if (bookingType == 'IN') return innGreen;
-    if (bookingType == 'External') return Color(0xFFE3137A);
+    if (bookingType == 'External') return const Color(0xFFE3137A);
     return Colors.grey.shade700;
   }
 
@@ -1244,29 +1232,22 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                                 booking['scheduledStart'] ??
                                     booking['scheduled_start']) ??
                             selectedDate;
-                        final status = (booking['bookingStatus'] ??
-                                booking['booking_status'] ??
-                                'confirmed')
-                            .toString();
+                        final bid = (booking['id'] ?? '').toString();
                         showVendorReservationInfoModal(
                           context: context,
                           customerName: (booking['guestName'] ??
                                   booking['guest_name'] ??
                                   'Guest')
                               .toString(),
-                          email:
-                              (booking['guestEmail'] ?? booking['guest_email'] ?? '')
-                                  .toString(),
-                          plan: (booking['planTitle'] ??
-                                  booking['plan_title'] ??
-                                  booking['activityName'] ??
-                                  booking['activity_name'] ??
-                                  'Reservation')
-                              .toString(),
+                          guestPhotoUrl: (booking['guestProfilePhotoUrl'] ??
+                                  booking['guest_profile_photo_url'])
+                              ?.toString(),
                           date: startDt,
                           time: _formatBookingTimeRange(booking),
                           guests: 1,
-                          attendanceStatus: status,
+                          bookingId: (bookingType == 'External' || bid.isEmpty)
+                              ? null
+                              : bid,
                         );
                       },
                       child: Container(
@@ -1294,7 +1275,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600,
-                                color: textColor.withOpacity(0.8),
+                                color: textColor.withValues(alpha: 0.8),
                               ),
                             ),
                           ],
@@ -1309,12 +1290,12 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 _LegendItem(
-                    color: innGreen.withOpacity(0.15),
+                    color: innGreen.withValues(alpha: 0.15),
                     label: vendorText(context, 'IN', 'داخل IN'),
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
-                    color: Color(0xFFE3137A).withOpacity(0.15),
+                    color: const Color(0xFFE3137A).withValues(alpha: 0.15),
                     label: vendorText(context, 'External', 'خارجي'),
                     borderColor: null),
                 const SizedBox(width: 16),

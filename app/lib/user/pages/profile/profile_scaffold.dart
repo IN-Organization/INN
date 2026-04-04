@@ -10,13 +10,13 @@ class ProfileScaffold extends StatelessWidget {
   final bool disableScroll;
 
   const ProfileScaffold({
-    Key? key,
+    super.key,
     required this.title,
     required this.child,
     this.actions,
     this.backgroundColor,
     this.disableScroll = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

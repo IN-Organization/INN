@@ -224,9 +224,10 @@ class AuthService {
     if (firebaseUser == null) throw Exception('Failed to login');
     // If backend returns 404 (user not in Postgres), create user from Firebase and retry
     final appUser = await _getUserDataOrCreateFromFirebase(firebaseUser);
-    if (appUser == null)
+    if (appUser == null) {
       throw Exception(
           'User data not found. Check backend is running and GET/POST /api/users are implemented.');
+    }
     return appUser;
   }
 
@@ -235,6 +236,7 @@ class AuthService {
     InnApiService.invalidateHomeFeedCache();
     InnApiService.invalidateVendorDirectoryCache();
     InnApiService.invalidateQuestionnaireCache();
+    InnApiService.clearVendorByIdMemo();
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }
@@ -272,8 +274,9 @@ class AuthService {
 
   Future<AppUser> signInWithGoogleAsAdmin({required String adminKey}) async {
     final isValid = await isValidAdminKey(adminKey);
-    if (!isValid)
+    if (!isValid) {
       throw Exception('Invalid or expired admin key. Access denied.');
+    }
     return signInWithGoogle(userType: 'admin');
   }
 
@@ -308,10 +311,14 @@ class AuthService {
     required String uid,
     String? name,
     String? phoneNumber,
+    String? profilePhotoUrl,
   }) async {
     final updateData = <String, dynamic>{};
     if (name != null) updateData['name'] = name;
     if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
+    if (profilePhotoUrl != null) {
+      updateData['profilePhotoUrl'] = profilePhotoUrl;
+    }
     if (updateData.isNotEmpty) await _api.updateUser(uid, updateData);
   }
 
@@ -336,25 +343,30 @@ class AuthService {
   }) async {
     final updateData = <String, dynamic>{};
     if (businessName != null) updateData['businessName'] = businessName;
-    if (businessAddress != null)
+    if (businessAddress != null) {
       updateData['businessAddress'] = businessAddress;
+    }
     if (description != null) updateData['description'] = description;
-    if (defaultCapacity != null)
+    if (defaultCapacity != null) {
       updateData['defaultCapacity'] = defaultCapacity;
+    }
     if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
     if (coverPhotoUrl != null) updateData['coverPhotoUrl'] = coverPhotoUrl;
-    if (profilePhotoUrl != null)
+    if (profilePhotoUrl != null) {
       updateData['profilePhotoUrl'] = profilePhotoUrl;
+    }
     if (placePhotoUrls != null) updateData['placePhotoUrls'] = placePhotoUrls;
     if (operatingHours != null) {
       updateData['operatingHours'] =
           operatingHours.map((k, v) => MapEntry(k, v.toMap()));
     }
     if (isReservable != null) updateData['isReservable'] = isReservable;
-    if (reservationSlotMinutes != null)
+    if (reservationSlotMinutes != null) {
       updateData['reservationSlotMinutes'] = reservationSlotMinutes;
-    if (partnerCategory != null)
+    }
+    if (partnerCategory != null) {
       updateData['partnerCategory'] = partnerCategory;
+    }
     if (venueLocation != null) updateData['venueLocation'] = venueLocation;
     if (locationLink != null) updateData['locationLink'] = locationLink;
     if (priceRangeMin != null) updateData['priceRangeMin'] = priceRangeMin;
@@ -424,8 +436,9 @@ class AuthService {
     if (u.profilePhotoUrl != null) m['profilePhotoUrl'] = u.profilePhotoUrl;
     if (u.placePhotoUrls != null) m['placePhotoUrls'] = u.placePhotoUrls;
     if (u.isReservable != null) m['isReservable'] = u.isReservable;
-    if (u.reservationSlotMinutes != null)
+    if (u.reservationSlotMinutes != null) {
       m['reservationSlotMinutes'] = u.reservationSlotMinutes;
+    }
     if (u.partnerCategory != null) m['partnerCategory'] = u.partnerCategory;
     if (u.priceRangeMin != null) m['priceRangeMin'] = u.priceRangeMin;
     if (u.priceRangeMax != null) m['priceRangeMax'] = u.priceRangeMax;

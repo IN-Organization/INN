@@ -5,7 +5,7 @@ import 'package:app/services/auth_service.dart';
 class AdminHomeScreen extends StatefulWidget {
   final AppUser admin;
 
-  const AdminHomeScreen({Key? key, required this.admin}) : super(key: key);
+  const AdminHomeScreen({super.key, required this.admin});
 
   @override
   State<AdminHomeScreen> createState() => _AdminHomeScreenState();

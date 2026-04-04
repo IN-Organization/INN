@@ -33,10 +33,10 @@ class VendorOnboardingScreen extends StatefulWidget {
   final void Function(AppUser updatedVendor) onComplete;
 
   const VendorOnboardingScreen({
-    Key? key,
+    super.key,
     required this.vendor,
     required this.onComplete,
-  }) : super(key: key);
+  });
 
   /// Returns true if vendor has already completed onboarding (description, capacity, category, location, price).
   static bool isComplete(AppUser vendor) {
@@ -227,8 +227,9 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
               keyboardType: TextInputType.number,
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n < 1)
+                if (n == null || n < 1) {
                   return 'Enter a valid capacity (at least 1)';
+                }
                 return null;
               },
             ),
@@ -236,7 +237,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             _sectionTitle('Partner category'),
             const SizedBox(height: 6),
             DropdownButtonFormField<String>(
-              value: _selectedPartnerCategory,
+              initialValue: _selectedPartnerCategory,
               decoration: const InputDecoration(
                 labelText: 'Category',
                 border: OutlineInputBorder(),
@@ -263,7 +264,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _selectedLocation != null &&
+              initialValue: _selectedLocation != null &&
                       kVenueLocationOptions.contains(_selectedLocation)
                   ? _selectedLocation
                   : null,

@@ -244,7 +244,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -269,7 +269,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withOpacity(0.4),
+                              Colors.black.withValues(alpha: 0.4),
                             ],
                           ),
                         ),
@@ -278,7 +278,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                     if (widget.isSoldOut)
                       Positioned.fill(
                         child: Container(
-                          color: Colors.black.withOpacity(0.6),
+                          color: Colors.black.withValues(alpha: 0.6),
                           child: Center(
                             child: Container(
                               padding: const EdgeInsets.symmetric(

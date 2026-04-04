@@ -11,8 +11,7 @@ class CreatePlanScreen extends StatefulWidget {
   final AppUser? user;
   final void Function(Map<String, dynamic> plan) onPlanCreated;
 
-  const CreatePlanScreen({Key? key, this.user, required this.onPlanCreated})
-      : super(key: key);
+  const CreatePlanScreen({super.key, this.user, required this.onPlanCreated});
 
   @override
   State<CreatePlanScreen> createState() => _CreatePlanScreenState();
@@ -494,7 +493,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             duration: const Duration(milliseconds: 180),
             decoration: BoxDecoration(
               color: selected
-                  ? innGreen.withOpacity(0.1)
+                  ? innGreen.withValues(alpha: 0.1)
                   : Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -510,7 +509,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                   height: 30,
                   decoration: BoxDecoration(
                     color: selected
-                        ? innGreen.withOpacity(0.12)
+                        ? innGreen.withValues(alpha: 0.12)
                         : (isDark ? const Color(0xFF1F1F1F) : Colors.grey.shade100),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
@@ -592,7 +591,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             decoration: BoxDecoration(
               color: selected
-                  ? innGreen.withOpacity(0.1)
+                  ? innGreen.withValues(alpha: 0.1)
                   : Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -607,7 +606,7 @@ class _CreatePlanScreenState extends State<CreatePlanScreen> {
                   height: 32,
                   decoration: BoxDecoration(
                     color: selected
-                        ? innGreen.withOpacity(0.12)
+                        ? innGreen.withValues(alpha: 0.12)
                         : (isDark ? const Color(0xFF1F1F1F) : Colors.grey.shade100),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(

@@ -17,10 +17,10 @@ class HostPlanPrivateFlowScreen extends StatefulWidget {
   final PlanTemplate template;
 
   const HostPlanPrivateFlowScreen({
-    Key? key,
+    super.key,
     required this.user,
     required this.template,
-  }) : super(key: key);
+  });
 
   @override
   State<HostPlanPrivateFlowScreen> createState() =>
@@ -224,8 +224,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           imageUrl: activity.imageUrl,
           needsReservation:
               vendorIsReservable ? activity.needsReservation : false,
-          scheduledStart: selectedStart?.toIso8601String(),
-          scheduledEnd: selectedEnd?.toIso8601String(),
+          // Must be UTC ISO (…Z). Naive local strings are read by Postgres as server TZ (often UTC)
+          // and shift vendor/user displays by the device offset (e.g. +2h for Africa/Cairo).
+          scheduledStart: selectedStart?.toUtc().toIso8601String(),
+          scheduledEnd: selectedEnd?.toUtc().toIso8601String(),
           vendorId: (vendor['uid'] ?? vendor['id'])?.toString(),
           bookingStatus: activity.bookingStatus,
           isAvailable: activity.isAvailable,
@@ -688,8 +690,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               subtitle: 'Coming soon',
               selected: false,
               isDark: isDark,
-              textColor: textColor.withOpacity(0.5),
-              sub: sub.withOpacity(0.5),
+              textColor: textColor.withValues(alpha: 0.5),
+              sub: sub.withValues(alpha: 0.5),
               onTap: () {
                 HapticFeedback.mediumImpact();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1087,8 +1089,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               subtitle: 'Coming soon',
               selected: false,
               isDark: isDark,
-              textColor: textColor.withOpacity(0.5),
-              sub: sub.withOpacity(0.5),
+              textColor: textColor.withValues(alpha: 0.5),
+              sub: sub.withValues(alpha: 0.5),
               onTap: () {
                 HapticFeedback.mediumImpact();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1234,7 +1236,7 @@ class _VendorSelectionTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        color: isSelected ? innGreen.withOpacity(0.04) : Colors.transparent,
+        color: isSelected ? innGreen.withValues(alpha: 0.04) : Colors.transparent,
         child: Row(
           children: [
             ClipRRect(
@@ -1380,10 +1382,21 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     final newId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
     if (oldId != newId) {
       _loadReservedSlots();
+    } else if (!oldWidget.isSelectedVendor && widget.isSelectedVendor) {
+      // User tapped this venue — refresh so slots others just took disappear.
+      _loadReservedSlots();
     }
   }
 
-  String _slotKey(DateTime dt) => dt.toUtc().toIso8601String();
+  /// UTC calendar minute — matches generated slots to API `scheduled_start` despite ms/ISO quirks.
+  static String _slotKeyUtcMinute(DateTime dt) {
+    final u = dt.toUtc();
+    final mm = u.month.toString().padLeft(2, '0');
+    final dd = u.day.toString().padLeft(2, '0');
+    final hh = u.hour.toString().padLeft(2, '0');
+    final min = u.minute.toString().padLeft(2, '0');
+    return '${u.year}-$mm-${dd}T$hh:$min';
+  }
 
   DateTime? _toDate(dynamic v) {
     if (v == null) return null;
@@ -1392,29 +1405,30 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   }
 
   Future<void> _loadReservedSlots() async {
-    final localSlotsRaw =
+    final embeddedRaw =
         widget.vendor['reservedSlots'] ?? widget.vendor['reserved_slots'];
-    final localSlots = _extractReservedSlotKeys(localSlotsRaw);
-    if (localSlots.isNotEmpty) {
+    final embedded = _extractReservedSlotKeys(embeddedRaw);
+
+    final vendorId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
+    if (vendorId == null || vendorId.isEmpty) {
       if (mounted) {
         setState(() {
-          _reservedSlotKeys = localSlots;
+          _reservedSlotKeys = embedded;
           _loadingReserved = false;
         });
       }
       return;
     }
 
-    final vendorId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
-    if (vendorId == null || vendorId.isEmpty) return;
-
     if (mounted) {
       setState(() {
+        _reservedSlotKeys = embedded;
         _loadingReserved = true;
       });
     }
     try {
-      final vendorDetails = await _apiService.getVendorById(vendorId);
+      final vendorDetails =
+          await _apiService.getVendorById(vendorId, bypassCache: true);
       final remoteRaw =
           vendorDetails?['reservedSlots'] ?? vendorDetails?['reserved_slots'];
       if (!mounted) return;
@@ -1438,7 +1452,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
       final map = Map<String, dynamic>.from(item);
       final start = _toDate(map['scheduledStart'] ?? map['scheduled_start']);
       if (start != null) {
-        keys.add(_slotKey(start));
+        keys.add(_slotKeyUtcMinute(start));
       }
     }
     return keys;
@@ -1472,7 +1486,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
         final start = startOfDay.add(Duration(minutes: m));
         final end = start.add(Duration(minutes: slotMinutes));
         if (!start.isAfter(now)) continue;
-        if (_reservedSlotKeys.contains(_slotKey(start))) continue;
+        if (_reservedSlotKeys.contains(_slotKeyUtcMinute(start))) continue;
 
         final h24 = start.hour;
         final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
@@ -1510,6 +1524,21 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
         widget.vendor['reservationSlotMinutes'] ??
             widget.vendor['reservation_slot_minutes'],
         60);
+
+    final vendorIdForSlots =
+        (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
+    if (vendorIdForSlots != null &&
+        vendorIdForSlots.isNotEmpty &&
+        _loadingReserved) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        child: Text(
+          'Loading available times...',
+          style: TextStyle(fontSize: 12, color: widget.sub),
+        ),
+      );
+    }
+
     final slots = _buildAvailableSlots(hours, slotMinutes);
 
     if (slots.isEmpty) {
@@ -1628,7 +1657,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? innGreen.withOpacity(0.12)
+                          ? innGreen.withValues(alpha: 0.12)
                           : (widget.isDark
                               ? const Color(0xFF1E1E1E)
                               : Colors.grey.shade100),
@@ -1637,7 +1666,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
                         color: isSelected
                             ? innGreen
                             : (isActiveVendor
-                                ? innGreen.withOpacity(0.2)
+                                ? innGreen.withValues(alpha: 0.2)
                                 : Colors.transparent),
                         width: 1,
                       ),
@@ -1711,7 +1740,7 @@ class _OptionTile extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: selected
-                      ? innGreen.withOpacity(0.15)
+                      ? innGreen.withValues(alpha: 0.15)
                       : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1962,7 +1991,7 @@ class _InviteTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

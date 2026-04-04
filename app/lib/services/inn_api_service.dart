@@ -287,6 +287,16 @@ class InnApiService {
     return out;
   }
 
+  /// Shared client for [getVendorByIdMemo] so memo keys are global, not per-widget instance.
+  static final InnApiService _vendorByIdMemoApi = InnApiService();
+  static final Map<String, Future<Map<String, dynamic>?>> _vendorByIdMemoFutures =
+      {};
+
+  /// Clears memoized vendor profile futures (e.g. after logout).
+  static void clearVendorByIdMemo() {
+    _vendorByIdMemoFutures.clear();
+  }
+
   /// GET /api/vendors/:id — fetch a single vendor's public profile.
   Future<Map<String, dynamic>?> getVendorById(String id,
       {bool bypassCache = false}) async {
@@ -299,12 +309,26 @@ class InnApiService {
     }
   }
 
+  /// Stable [Future] per vendor id for [FutureBuilder] (same instance across rebuilds).
+  /// When [bypassCache] is true, always hits the network (not memoized).
+  Future<Map<String, dynamic>?> getVendorByIdMemo(String id,
+      {bool bypassCache = false}) {
+    if (bypassCache) {
+      return getVendorById(id, bypassCache: true);
+    }
+    return _vendorByIdMemoFutures.putIfAbsent(
+      id,
+      () => _vendorByIdMemoApi.getVendorById(id, bypassCache: false),
+    );
+  }
+
   /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
   /// Do not pass excludeHostUserId so the backend returns every public plan.
   Future<Map<String, dynamic>> getPublicPlans(
       {String? excludeHostUserId, bool bypassCache = false}) async {
-    if (excludeHostUserId != null && excludeHostUserId!.isNotEmpty) {
-      final q = '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId!)}';
+    if (excludeHostUserId != null && excludeHostUserId.isNotEmpty) {
+      final q =
+          '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId)}';
       return _client.get('/api/plans/public$q', bypassCache: bypassCache);
     }
     return _client.get('/api/plans/public', bypassCache: bypassCache);
@@ -406,6 +430,11 @@ class InnApiService {
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
     return _client
         .patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
+  }
+
+  /// POST /api/bookings/:id/check-in — vendor marks guest checked in (sets checked_in_at).
+  Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
+    return _client.post('/api/bookings/$bookingId/check-in', body: {});
   }
 
   /// GET /api/users/me/bookings — current user's reservations.

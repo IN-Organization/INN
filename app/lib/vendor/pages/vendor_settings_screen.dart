@@ -15,11 +15,11 @@ class VendorSettingsScreen extends StatelessWidget {
   static const String _appVersionLabel = 'v1.0.0';
 
   const VendorSettingsScreen({
-    Key? key,
+    super.key,
     required this.vendor,
     required this.onLogout,
     this.onVendorUpdated,
-  }) : super(key: key);
+  });
 
   void _push(BuildContext context, Widget screen) {
     HapticFeedback.lightImpact();

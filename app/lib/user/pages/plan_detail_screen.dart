@@ -28,7 +28,7 @@ class PlanDetailScreen extends StatefulWidget {
   final int? capacity;
 
   const PlanDetailScreen({
-    Key? key,
+    super.key,
     required this.imageUrl,
     required this.title,
     required this.description,
@@ -43,7 +43,7 @@ class PlanDetailScreen extends StatefulWidget {
     this.location,
     this.price,
     this.capacity,
-  }) : super(key: key);
+  });
 
   @override
   State<PlanDetailScreen> createState() => _PlanDetailScreenState();
@@ -51,7 +51,6 @@ class PlanDetailScreen extends StatefulWidget {
 
 class _PlanDetailScreenState extends State<PlanDetailScreen>
     with TickerProviderStateMixin {
-  late bool _isSaved;
   int _currentImageIndex = 0;
   late final PageController _imagePageController;
   late final TabController _tabController;
@@ -69,7 +68,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   @override
   void initState() {
     super.initState();
-    _isSaved = widget.isSaved;
     _imagePageController = PageController();
     _activities = _activitiesFromApiOrGenerated();
 
@@ -163,24 +161,35 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         combined.contains('football') ||
         combined.contains('gym') ||
         combined.contains('match') ||
-        combined.contains('court')) return 'Sport';
+        combined.contains('court')) {
+      return 'Sport';
+    }
     if (combined.contains('café') ||
         combined.contains('cafe') ||
-        combined.contains('coffee')) return 'Café';
+        combined.contains('coffee')) {
+      return 'Café';
+    }
     if (combined.contains('restaurant') ||
         combined.contains('food') ||
         combined.contains('dinner') ||
         combined.contains('lunch') ||
         combined.contains('meal') ||
-        combined.contains('brunch')) return 'Restaurant';
+        combined.contains('brunch')) {
+      return 'Restaurant';
+    }
     if (combined.contains('cinema') ||
         combined.contains('movie') ||
-        combined.contains('film')) return 'Cinema';
+        combined.contains('film')) {
+      return 'Cinema';
+    }
     if (combined.contains('entertainment') ||
         combined.contains('bowling') ||
-        combined.contains('arcade')) return 'Entertainment';
-    if (combined.contains('adventure') || combined.contains('outdoor'))
+        combined.contains('arcade')) {
+      return 'Entertainment';
+    }
+    if (combined.contains('adventure') || combined.contains('outdoor')) {
       return 'Adventure';
+    }
     return null;
   }
 
@@ -211,153 +220,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     super.dispose();
   }
 
-  void _toggleSave() {
-    setState(() {
-      _isSaved = !_isSaved;
-    });
-    HapticFeedback.lightImpact();
-  }
-
-  List<_Activity> _generateActivities() {
-    final lower = widget.title.toLowerCase();
-
-    if (lower.contains('sunset') || lower.contains('dinner')) {
-      return [
-        _Activity(
-          name: 'Meet & Greet',
-          category: 'Entertainment',
-          time: '6:00 PM',
-          endTime: '6:30 PM',
-          location: 'The Olive Garden Lounge',
-          description:
-              'Arrive and meet the group at the lounge entrance. Complimentary welcome drinks will be served.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400',
-        ),
-        _Activity(
-          name: 'Sunset Viewing',
-          category: 'Entertainment',
-          time: '6:30 PM',
-          endTime: '7:15 PM',
-          location: 'Skyline Terrace, 12th Floor',
-          description:
-              'Head to the open-air terrace for golden hour views over the city skyline.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=400',
-        ),
-        _Activity(
-          name: 'Dinner',
-          category: 'Food',
-          time: '7:30 PM',
-          endTime: '9:15 PM',
-          location: 'Nara Restaurant',
-          description:
-              'Three-course set menu with vegetarian and dietary options available. Drinks not included.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400',
-        ),
-        _Activity(
-          name: 'Wrap Up & Socials',
-          category: 'Coffee',
-          time: '9:15 PM',
-          endTime: '10:00 PM',
-          location: 'Nara Lounge Area',
-          description:
-              'Wind down with dessert and coffee. Exchange contacts and plan your next outing.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400',
-        ),
-      ];
-    } else if (lower.contains('padel') || lower.contains('brunch')) {
-      return [
-        _Activity(
-          name: 'Warm-Up & Teams',
-          category: 'Padel',
-          time: '9:00 AM',
-          endTime: '9:30 AM',
-          location: 'Urban Padel Club',
-          description:
-              'Quick warm-up session and team formation. All skill levels welcome, equipment provided.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?w=400',
-        ),
-        _Activity(
-          name: 'Padel Matches',
-          category: 'Padel',
-          time: '9:30 AM',
-          endTime: '11:00 AM',
-          location: 'Courts 3 & 4, Urban Padel Club',
-          description:
-              'Round-robin format so everyone plays. Water and towels provided courtside.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
-        ),
-        _Activity(
-          name: 'Brunch',
-          category: 'Food',
-          time: '11:30 AM',
-          endTime: '1:00 PM',
-          location: 'The Hamptons Cafe',
-          description:
-              'Laid-back brunch spread with avocado toast, fresh juices, and more. Dine-in seating reserved.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400',
-        ),
-      ];
-    } else {
-      return [
-        _Activity(
-          name: 'Arrival & Kit Up',
-          category: 'Entertainment',
-          time: '5:00 PM',
-          endTime: '5:30 PM',
-          location: 'Al Barsha Sports Complex',
-          description:
-              'Check in at the front desk, pick up your jersey, and get warmed up on the pitch.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?w=400',
-        ),
-        _Activity(
-          name: 'Friendly Match',
-          category: 'Entertainment',
-          time: '5:30 PM',
-          endTime: '7:00 PM',
-          location: 'Pitch 2, Al Barsha Sports Complex',
-          description:
-              'Two 30-minute halves with a short break. Mixed ability teams, referee provided.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400',
-        ),
-        _Activity(
-          name: 'Street Food Tour',
-          category: 'Food',
-          time: '7:30 PM',
-          endTime: '9:00 PM',
-          location: '2nd December Street',
-          description:
-              'Walk through the local food stalls and try shawarma, manakish, and fresh juices from three vendors.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1504544750208-dc0358e63f7f?w=400',
-        ),
-        _Activity(
-          name: 'Chai & Chill',
-          category: 'Coffee',
-          time: '9:00 PM',
-          endTime: '9:45 PM',
-          location: 'Karak House',
-          description:
-              'End the night with traditional karak chai and casual conversation.',
-          imageUrl:
-              'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=400',
-        ),
-      ];
-    }
-  }
-
-  List<_Activity> _getActivitiesByCategory(String category) {
-    return _activities.where((a) => a.category == category).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -365,7 +227,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final screenWidth = MediaQuery.of(context).size.width;
-    final imageHeight = 240.0;
+    const imageHeight = 240.0;
 
     // Plan cover = plan thumbnail (from API)
     final planImages = widget.imageUrl.isNotEmpty
@@ -415,7 +277,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withOpacity(0.9),
+                              Colors.black.withValues(alpha: 0.9),
                             ],
                           ),
                         ),
@@ -508,7 +370,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             // Title
                             Text(
                               widget.title,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
@@ -522,7 +384,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               Row(
                                 children: [
                                   if ((widget.location ?? '').isNotEmpty) ...[
-                                    Icon(
+                                    const Icon(
                                       Icons.location_on_outlined,
                                       size: 16,
                                       color: Colors.white70,
@@ -540,7 +402,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                       (widget.capacity ?? 0) > 0)
                                     const SizedBox(width: 16),
                                   if ((widget.capacity ?? 0) > 0) ...[
-                                    Icon(
+                                    const Icon(
                                       Icons.people_outline_rounded,
                                       size: 16,
                                       color: Colors.white70,
@@ -725,10 +587,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                                   color: textColor,
                                                 ),
                                               ),
-                                              if ((person.name ?? '')
-                                                  .isNotEmpty)
+                                              if (person.name.isNotEmpty)
                                                 Text(
-                                                  person.name ?? '',
+                                                  person.name,
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     color: secondaryColor,
@@ -740,7 +601,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                       ],
                                     ),
                                   ))
-                              .toList(),
+                              ,
                         ],
 
                         const SizedBox(height: 18),
@@ -970,13 +831,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.store_outlined,
                 size: 22,
-                color: innGreen.withOpacity(0.7),
+                color: innGreen.withValues(alpha: 0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -1017,13 +878,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.event_note_outlined,
                 size: 22,
-                color: innGreen.withOpacity(0.7),
+                color: innGreen.withValues(alpha: 0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -1048,31 +909,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildQuickInfo(bool isDark, Color secondaryColor) {
-    final bgColor = isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF4F6F8);
-
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        if ((widget.capacity ?? 0) > 0)
-          _QuickChip(
-            icon: Icons.people_outline_rounded,
-            text: 'Up to ${widget.capacity}',
-            bgColor: bgColor,
-            secondaryColor: secondaryColor,
-          ),
-        if ((widget.location ?? '').isNotEmpty)
-          _QuickChip(
-            icon: Icons.location_on_outlined,
-            text: widget.location!,
-            bgColor: bgColor,
-            secondaryColor: secondaryColor,
-          ),
-      ],
     );
   }
 
@@ -1194,7 +1030,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -1312,7 +1148,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final imageList =
         urls.isEmpty ? [activity.imageUrl] : urls.take(4).toList();
 
-    int _currentImageIndex = 0;
+    int currentImageIndex = 0;
 
     showModalBottomSheet(
       context: context,
@@ -1369,7 +1205,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               width: double.infinity,
                               child: PageView.builder(
                                 onPageChanged: (index) {
-                                  setState(() => _currentImageIndex = index);
+                                  setState(() => currentImageIndex = index);
                                 },
                                 itemCount: imageList.length,
                                 itemBuilder: (context, index) {
@@ -1396,7 +1232,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  '${_currentImageIndex + 1}/${imageList.length}',
+                                  '${currentImageIndex + 1}/${imageList.length}',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,
@@ -1435,7 +1271,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.location_on_rounded,
                             size: 20,
                             color: innGreen,
@@ -1444,31 +1280,6 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                           Expanded(
                             child: Text(
                               activity.location,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: textColor,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Capacity
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.people_outline_rounded,
-                            size: 20,
-                            color: innGreen,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              activity.capacity,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -1505,8 +1316,6 @@ class _Activity {
   // Private nullable backing field so hot-reload instances never throw
   final List<String>? _imageUrls;
   List<String> get imageUrls => _imageUrls ?? const [];
-  final String capacity;
-  final String budgetRange;
 
   _Activity({
     required this.name,
@@ -1517,8 +1326,6 @@ class _Activity {
     required this.description,
     required this.imageUrl,
     List<String>? imageUrls,
-    this.capacity = 'Up to 12 people',
-    this.budgetRange = 'AED 120 - AED 280',
   }) : _imageUrls = imageUrls;
 }
 
@@ -1754,114 +1561,6 @@ class _ActivityVendorCard extends StatelessWidget {
   }
 }
 
-// ─── Activity Card (Legacy) ───
-
-class _ActivityCard extends StatelessWidget {
-  final _Activity activity;
-  final int index;
-  final bool isDark;
-  final Color textColor;
-  final Color secondaryColor;
-  final VoidCallback onTap;
-
-  const _ActivityCard({
-    required this.activity,
-    required this.index,
-    required this.isDark,
-    required this.textColor,
-    required this.secondaryColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = Theme.of(context).cardColor;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Thumbnail on the left
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: 90,
-                    height: 90,
-                    child: _networkOrDataImage(activity.imageUrl,
-                        width: 90, height: 90),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Content on the right
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Activity name
-                      Text(
-                        activity.name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      // Category placeholder
-                      Text(
-                        activity.category,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: innGreen,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      // Location
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 12,
-                            color: secondaryColor,
-                          ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              activity.location,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: secondaryColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Small Widgets ───
 
 /// Image that supports http/https and data:base64 (admin uploads).
@@ -1965,12 +1664,10 @@ class _CoverImage extends StatelessWidget {
 
 class _CircleButton extends StatelessWidget {
   final IconData icon;
-  final Color? iconColor;
   final VoidCallback onTap;
 
   const _CircleButton({
     required this.icon,
-    this.iconColor,
     required this.onTap,
   });
 
@@ -1981,80 +1678,15 @@ class _CircleButton extends StatelessWidget {
       child: Container(
         width: 42,
         height: 42,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
-          color: iconColor ?? Colors.grey.shade800,
+          color: Colors.grey.shade800,
           size: 26,
         ),
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  final String label;
-  const _Tag({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: innGreen.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: innGreen.withOpacity(0.25)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: innGreen,
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color bgColor;
-  final Color secondaryColor;
-
-  const _QuickChip({
-    required this.icon,
-    required this.text,
-    required this.bgColor,
-    required this.secondaryColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: secondaryColor),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: secondaryColor,
-            ),
-          ),
-        ],
       ),
     );
   }

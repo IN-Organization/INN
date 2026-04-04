@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 
 class VendorTermsPrivacyScreen extends StatefulWidget {
-  const VendorTermsPrivacyScreen({Key? key}) : super(key: key);
+  const VendorTermsPrivacyScreen({super.key});
 
   @override
   State<VendorTermsPrivacyScreen> createState() => _VendorTermsPrivacyScreenState();

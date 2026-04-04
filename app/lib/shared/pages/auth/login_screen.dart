@@ -9,10 +9,10 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback onNavigateToSignUp;
 
   const LoginScreen({
-    Key? key,
+    super.key,
     required this.onLoginSuccess,
     required this.onNavigateToSignUp,
-  }) : super(key: key);
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 48),
                       // Welcome Back
-                      Text(
+                      const Text(
                         'Welcome Back',
                         style: TextStyle(
                           fontSize: 30,
@@ -254,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             }
                             try {
                               await _authService.resetPassword(email: email);
-                              if (!mounted) return;
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -263,7 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               );
                             } catch (e) {
-                              if (!mounted) return;
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -276,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               );
                             }
                           },
-                          child: Text(
+                          child: const Text(
                             'Forgot Password?',
                             style: TextStyle(
                                 color: innGreen, fontWeight: FontWeight.w500),

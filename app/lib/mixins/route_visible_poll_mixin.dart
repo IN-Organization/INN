@@ -24,11 +24,13 @@ mixin RouteVisiblePollMixin<T extends StatefulWidget> on State<T>, RouteAware {
 
   @override
   void didPushNext() {
+    if (!mounted) return;
     setState(() => routePollVisible = false);
   }
 
   @override
   void didPopNext() {
+    if (!mounted) return;
     setState(() => routePollVisible = true);
   }
 }

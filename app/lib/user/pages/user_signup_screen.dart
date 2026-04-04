@@ -9,10 +9,10 @@ class UserSignUpScreen extends StatefulWidget {
   final VoidCallback onNavigateToLogin;
 
   const UserSignUpScreen({
-    Key? key,
+    super.key,
     required this.onSignUpSuccess,
     required this.onNavigateToLogin,
-  }) : super(key: key);
+  });
 
   @override
   State<UserSignUpScreen> createState() => _UserSignUpScreenState();
@@ -179,7 +179,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 ),
                 const SizedBox(height: 48),
                 // Create an account
-                Text(
+                const Text(
                   'Create an account',
                   style: TextStyle(
                     fontSize: 30,

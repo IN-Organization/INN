@@ -26,7 +26,7 @@ class AppUser {
   /// Vendor-only: cover image URL
   final String? coverPhotoUrl;
 
-  /// Vendor-only: profile/logo image URL
+  /// Profile image URL: from `users.profile_photo_url` and/or vendor logo for vendor accounts.
   final String? profilePhotoUrl;
 
   /// Vendor-only: up to 4 place photos (URLs)
@@ -104,8 +104,9 @@ class AppUser {
     if (profilePhotoUrl != null) m['profilePhotoUrl'] = profilePhotoUrl;
     if (placePhotoUrls != null) m['placePhotoUrls'] = placePhotoUrls;
     if (isReservable != null) m['isReservable'] = isReservable;
-    if (reservationSlotMinutes != null)
+    if (reservationSlotMinutes != null) {
       m['reservationSlotMinutes'] = reservationSlotMinutes;
+    }
     if (partnerCategory != null) m['partnerCategory'] = partnerCategory;
     if (locationLink != null) m['locationLink'] = locationLink;
 

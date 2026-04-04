@@ -15,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
   final AppUser user;
   static const String _appVersionLabel = 'v1.0.0';
 
-  const SettingsScreen({Key? key, required this.user}) : super(key: key);
+  const SettingsScreen({super.key, required this.user});
 
   void _push(BuildContext context, Widget screen) {
     HapticFeedback.lightImpact();
@@ -147,7 +147,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withOpacity(0.4),
+      barrierColor: Colors.black.withValues(alpha: 0.4),
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
         final onSurface = cs.onSurface;
@@ -181,7 +181,7 @@ class SettingsScreen extends StatelessWidget {
                       'Are you sure you want to log out?',
                       style: TextStyle(
                         fontSize: 13,
-                        color: onSurface.withOpacity(0.65),
+                        color: onSurface.withValues(alpha: 0.65),
                         height: 1.4,
                       ),
                       textAlign: TextAlign.center,
@@ -331,7 +331,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -341,7 +341,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -351,7 +351,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -361,7 +361,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -371,7 +371,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withOpacity(0.4),
+                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(

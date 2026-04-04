@@ -7,7 +7,7 @@ import 'package:app/user/pages/profile/profile_scaffold.dart';
 class EditProfileScreen extends StatefulWidget {
   final AppUser user;
 
-  const EditProfileScreen({Key? key, required this.user}) : super(key: key);
+  const EditProfileScreen({super.key, required this.user});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -62,7 +62,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       actions: [
         TextButton(
           onPressed: _save,
-          child: Text(
+          child: const Text(
             'Save',
             style: TextStyle(
               fontSize: 16,
@@ -186,7 +186,7 @@ class _EditField extends StatelessWidget {
             prefixText: prefix,
             filled: true,
             fillColor: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white.withOpacity(0.05)
+                ? Colors.white.withValues(alpha: 0.05)
                 : Colors.grey.shade50,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),

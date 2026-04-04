@@ -4,9 +4,6 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
-import 'package:app/vendor/pages/vendor_change_password_screen.dart';
-import 'package:app/vendor/pages/vendor_settings_screen.dart';
-import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/services/auth_service.dart';
@@ -17,11 +14,11 @@ class VendorProfileScreen extends StatelessWidget {
   final void Function(AppUser updatedVendor)? onVendorUpdated;
 
   const VendorProfileScreen({
-    Key? key,
+    super.key,
     required this.vendor,
     required this.onLogout,
     this.onVendorUpdated,
-  }) : super(key: key);
+  });
 
   static String _slotLabel(int minutes) {
     if (minutes == 30) return '30 min';
@@ -86,34 +83,6 @@ class VendorProfileScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmLogout(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(vendorText(context, 'Logout', 'تسجيل الخروج')),
-        content: Text(vendorText(
-            context, 'Are you sure you want to logout?', 'هل تريد تسجيل الخروج؟')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(vendorText(context, 'Cancel', 'إلغاء')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              vendorText(context, 'Logout', 'تسجيل الخروج'),
-              style: TextStyle(
-                color: Colors.red.shade700,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && context.mounted) onLogout();
-  }
-
   void _showSettingsMenu(BuildContext context) {
     Navigator.push(
       context,
@@ -137,10 +106,6 @@ class VendorProfileScreen extends StatelessWidget {
             vendor.description!.isNotEmpty)
         ? vendor.description!
         : 'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
-    final phone = vendor.phoneNumber.isNotEmpty
-        ? vendor.phoneNumber
-        : '+1 (555) 123-4567';
-    final email = vendor.email.isNotEmpty ? vendor.email : 'info@cozycafe.com';
     final address =
         (vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty)
             ? vendor.businessAddress!
@@ -176,7 +141,7 @@ class VendorProfileScreen extends StatelessWidget {
                       children: [
                         Text(
                           vendorText(context, 'Profile', 'الملف الشخصي'),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
                             color: Colors.black87,
@@ -357,7 +322,7 @@ class VendorProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: SizedBox(height: 44)),
+            const SliverToBoxAdapter(child: SizedBox(height: 44)),
             // Operating Hours card
             SliverToBoxAdapter(
               child: Padding(
@@ -412,7 +377,7 @@ class VendorProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: SizedBox(height: 100)),
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
           ],
         ),
         ),
@@ -435,7 +400,7 @@ class _PhotoGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final urls = vendor.placePhotoUrls ?? [];
-    final maxPhotos = 4;
+    const maxPhotos = 4;
     final items = <Widget>[];
     for (int i = 0; i < maxPhotos; i++) {
       if (i < urls.length && urls[i].isNotEmpty) {
@@ -681,7 +646,7 @@ class _ReservableBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!isArabic) ...[
-          Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+          const Icon(Icons.event_available_rounded, size: 18, color: innGreen),
           const SizedBox(width: 6),
         ],
         Text(
@@ -702,50 +667,8 @@ class _ReservableBadge extends StatelessWidget {
           ),
         if (isArabic) ...[
           const SizedBox(width: 6),
-          Icon(Icons.event_available_rounded, size: 18, color: innGreen),
+          const Icon(Icons.event_available_rounded, size: 18, color: innGreen),
         ],
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData? icon;
-
-  const _InfoRow({required this.label, required this.value, this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 18, color: Colors.grey.shade600),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.grey.shade800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey.shade800,
-            height: 1.35,
-          ),
-        ),
       ],
     );
   }

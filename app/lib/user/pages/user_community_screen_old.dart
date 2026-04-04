@@ -9,7 +9,7 @@ import 'package:app/services/friend_service.dart';
 class UserCommunityScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserCommunityScreen({Key? key, required this.user}) : super(key: key);
+  const UserCommunityScreen({super.key, required this.user});
 
   @override
   State<UserCommunityScreen> createState() => _UserCommunityScreenState();
@@ -293,11 +293,16 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   String _getRelationshipStatus(String otherUid) {
     if (_friends.any((f) => f.uid == otherUid) ||
-        _recentlyAccepted.contains(otherUid)) return 'friends';
+        _recentlyAccepted.contains(otherUid)) {
+      return 'friends';
+    }
     if (_sentRequests.any((r) => r['toUid'] == otherUid) ||
-        _recentlySentTo.contains(otherUid)) return 'requested';
-    if (_receivedRequests.any((r) => r['fromUid'] == otherUid))
+        _recentlySentTo.contains(otherUid)) {
+      return 'requested';
+    }
+    if (_receivedRequests.any((r) => r['fromUid'] == otherUid)) {
       return 'received';
+    }
     return 'none';
   }
 
@@ -518,8 +523,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
           if (_isSearchActive)
             GestureDetector(
               onTap: _cancelSearch,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 14),
+              child: const Padding(
+                padding: EdgeInsets.only(left: 14),
                 child: Text(
                   'Cancel',
                   style: TextStyle(
@@ -899,7 +904,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
-                Icon(Icons.inbox_rounded, size: 18, color: innGreen),
+                const Icon(Icons.inbox_rounded, size: 18, color: innGreen),
                 const SizedBox(width: 8),
                 Text(
                   'Requests to you',
@@ -914,7 +919,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: innGreen.withOpacity(0.15),
+                    color: innGreen.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -974,7 +979,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   decoration: BoxDecoration(
                     color:
                         (isDark ? Colors.grey.shade700 : Colors.grey.shade200)
-                            .withOpacity(0.8),
+                            .withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(

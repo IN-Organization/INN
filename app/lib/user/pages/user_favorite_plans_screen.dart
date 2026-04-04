@@ -5,8 +5,7 @@ import 'package:app/models/user_model.dart';
 class UserFavoritePlansScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserFavoritePlansScreen({Key? key, required this.user})
-      : super(key: key);
+  const UserFavoritePlansScreen({super.key, required this.user});
 
   @override
   State<UserFavoritePlansScreen> createState() =>
@@ -127,7 +126,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                   Icon(
                     Icons.favorite_border_rounded,
                     size: 80,
-                    color: secondaryTextColor.withOpacity(0.5),
+                    color: secondaryTextColor.withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -188,7 +187,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
               ? null
               : [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -201,7 +200,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
             Container(
               height: 160,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(16),
                   topRight: Radius.circular(16),
@@ -214,7 +213,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                     child: Icon(
                       _getCategoryIcon(plan.category),
                       size: 48,
-                      color: innGreen.withOpacity(0.3),
+                      color: innGreen.withValues(alpha: 0.3),
                     ),
                   ),
                   // Favorite button
@@ -249,7 +248,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -279,12 +278,12 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: innGreen.withOpacity(0.1),
+                      color: innGreen.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       plan.category,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: innGreen,

@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/intl.dart';
 
 class VendorScheduleScreen extends StatefulWidget {
@@ -10,8 +12,7 @@ class VendorScheduleScreen extends StatefulWidget {
   /// When set, the Calendar tab shows this widget (e.g. old vendor home UI) instead of the API calendar.
   final Widget? calendarTab;
 
-  const VendorScheduleScreen({Key? key, required this.vendor, this.calendarTab})
-      : super(key: key);
+  const VendorScheduleScreen({super.key, required this.vendor, this.calendarTab});
 
   @override
   State<VendorScheduleScreen> createState() => _VendorScheduleScreenState();
@@ -261,10 +262,6 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
 
   static String _guestName(Map<String, dynamic> b) =>
       b['guestName']?.toString() ?? b['guest_name']?.toString() ?? 'Guest';
-  static String _guestEmail(Map<String, dynamic> b) =>
-      b['guestEmail']?.toString() ?? b['guest_email']?.toString() ?? '';
-  static String _planTitle(Map<String, dynamic> b) =>
-      b['planTitle']?.toString() ?? b['plan_title']?.toString() ?? 'Plan';
   static String _activityName(Map<String, dynamic> b) =>
       b['activityName']?.toString() ??
       b['activity_name']?.toString() ??
@@ -367,7 +364,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -429,11 +426,11 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildLegend() {
-    return Row(
+    return const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _LegendItem(color: innGreen, label: 'IN'),
-        const SizedBox(width: 16),
+        SizedBox(width: 16),
         _LegendItem(color: Colors.orange, label: 'External'),
       ],
     );
@@ -485,15 +482,19 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
       status: status,
       onTap: () {
         final date = startDt ?? _selectedDate;
+        final rawType =
+            (b['scheduleType'] ?? b['schedule_type'] ?? 'in').toString();
+        final isExternal = rawType.toLowerCase() == 'external';
+        final bid = (b['id'] ?? '').toString();
         showVendorReservationInfoModal(
           context: context,
           customerName: _guestName(b),
-          email: _guestEmail(b),
-          plan: _planTitle(b),
+          guestPhotoUrl: (b['guestProfilePhotoUrl'] ?? b['guest_profile_photo_url'])
+              ?.toString(),
           date: date,
           time: timeStr,
           guests: 1,
-          attendanceStatus: status,
+          bookingId: (!isExternal && bid.isNotEmpty) ? bid : null,
         );
       },
     );
@@ -665,7 +666,7 @@ class _ScheduleBookingCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      shadowColor: Colors.black.withOpacity(0.06),
+      shadowColor: Colors.black.withValues(alpha: 0.06),
       elevation: 2,
       child: InkWell(
         onTap: onTap,
@@ -721,7 +722,7 @@ class _ScheduleBookingCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: innGreen.withOpacity(0.15),
+                  color: innGreen.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -748,230 +749,297 @@ class _ScheduleBookingCard extends StatelessWidget {
 void showVendorReservationInfoModal({
   required BuildContext context,
   required String customerName,
-  required String email,
-  required String plan,
+  String? guestPhotoUrl,
   required DateTime date,
   required String time,
   required int guests,
-  required String attendanceStatus,
+  String? bookingId,
 }) {
+  final planService = PlanService();
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => ReservationInfoModal(
+      rootContext: context,
+      planService: planService,
+      bookingId: bookingId,
       customerName: customerName,
-      email: email,
-      plan: plan,
+      guestPhotoUrl: guestPhotoUrl,
       date: date,
       time: time,
       guests: guests,
-      attendanceStatus: attendanceStatus,
       onClose: () => Navigator.pop(ctx),
-      onMarkCheckedIn: () {
-        Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Marked as Checked In')),
-        );
-      },
-      onMarkNoShow: () {
-        Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Marked as No Show')),
-        );
-      },
     ),
   );
 }
 
 /// Modal shown when tapping a booking. Displays reservation details and actions.
-class ReservationInfoModal extends StatelessWidget {
+class ReservationInfoModal extends StatefulWidget {
+  final BuildContext rootContext;
+  final PlanService planService;
+  final String? bookingId;
   final String customerName;
-  final String email;
-  final String plan;
+  final String? guestPhotoUrl;
   final DateTime date;
   final String time;
   final int guests;
-  final String attendanceStatus;
   final VoidCallback onClose;
-  final VoidCallback onMarkCheckedIn;
-  final VoidCallback onMarkNoShow;
 
   const ReservationInfoModal({
-    Key? key,
+    super.key,
+    required this.rootContext,
+    required this.planService,
+    this.bookingId,
     required this.customerName,
-    required this.email,
-    required this.plan,
+    this.guestPhotoUrl,
     required this.date,
     required this.time,
     required this.guests,
-    required this.attendanceStatus,
     required this.onClose,
-    required this.onMarkCheckedIn,
-    required this.onMarkNoShow,
-  }) : super(key: key);
+  });
 
-  String get _dateTimeLabel =>
-      '${DateFormat('MMM d, yyyy').format(date)} at $time';
+  @override
+  State<ReservationInfoModal> createState() => _ReservationInfoModalState();
+}
+
+class _ReservationInfoModalState extends State<ReservationInfoModal> {
+  bool _checkInBusy = false;
+
+  String _dateTimeLabel(BuildContext context) {
+    final dateStr = DateFormat('MMM d, yyyy').format(widget.date);
+    final at = vendorText(context, 'at', 'في');
+    return '$dateStr $at ${widget.time}';
+  }
+
+  String _displayName(BuildContext context) {
+    final t = widget.customerName.trim();
+    if (t.isEmpty) {
+      return vendorText(context, 'Guest', 'ضيف');
+    }
+    return t;
+  }
+
+  static bool _usablePhotoUrl(String? url) {
+    final u = url?.trim() ?? '';
+    if (u.isEmpty) return false;
+    final lower = u.toLowerCase();
+    return lower.startsWith('http://') || lower.startsWith('https://');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final name = _displayName(context);
+    final initial = name.isNotEmpty
+        ? name.characters.first.toUpperCase()
+        : '?';
+    final photoUrl = widget.guestPhotoUrl?.trim();
+    final showPhoto = _usablePhotoUrl(photoUrl);
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: 24 + MediaQuery.of(context).padding.bottom,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title + close
-          Row(
-            children: [
-              Text(
-                'Reservation Info',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
-                ),
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(999),
               ),
-              const Spacer(),
-              IconButton(
-                onPressed: onClose,
-                icon: Icon(Icons.close, color: Colors.grey.shade700, size: 24),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 20),
-          // Customer: small label + icon, then name large
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: innGreen.withOpacity(0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    customerName.isNotEmpty
-                        ? customerName[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: innGreen,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(24, 16, 24, 20 + bottomInset),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vendorText(
+                            context,
+                            'Reservation',
+                            'تفاصيل الحجز',
+                          ),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: Colors.grey.shade900,
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.grey.shade100,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: widget.onClose,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 22,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _ReservationGuestAvatar(
+                        showPhoto: showPhoto,
+                        photoUrl: photoUrl ?? '',
+                        initial: initial,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                            color: Colors.grey.shade900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Column(
+                      children: [
+                        _ReservationInfoDetailRow(
+                          icon: Icons.schedule_rounded,
+                          label: vendorText(
+                            context,
+                            'Date & time',
+                            'التاريخ والوقت',
+                          ),
+                          value: _dateTimeLabel(context),
+                        ),
+                        Divider(height: 1, color: Colors.grey.shade200),
+                        _ReservationInfoDetailRow(
+                          icon: Icons.people_outline_rounded,
+                          label: vendorText(context, 'Guests', 'الضيوف'),
+                          value: vendorText(
+                            context,
+                            widget.guests == 1 ? '1 guest' : '${widget.guests} guests',
+                            widget.guests == 1 ? 'ضيف واحد' : '${widget.guests} ضيوف',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                customerName,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            customerName,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 20),
-          // Details: Plan, Date & Time, Guests, Email
-          _DetailRow(label: 'Plan', value: plan),
-          const SizedBox(height: 10),
-          _DetailRow(label: 'Date & Time', value: _dateTimeLabel),
-          const SizedBox(height: 10),
-          _DetailRow(label: 'Guests', value: '$guests people'),
-          const SizedBox(height: 10),
-          _DetailRow(label: 'Email', value: email),
-          const SizedBox(height: 24),
-          // Attendance Status
-          Text(
-            'Attendance Status',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE3F2FD),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              attendanceStatus,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1976D2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 28),
-          // Mark as Checked In
-          SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              onPressed: onMarkCheckedIn,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: innGreen,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Mark as Checked In',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          // Mark as No Show
-          SizedBox(
-            height: 52,
-            child: OutlinedButton(
-              onPressed: onMarkNoShow,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red.shade700,
-                side: BorderSide(color: Colors.red.shade300),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                'Mark as No Show',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                  if (widget.bookingId != null &&
+                      widget.bookingId!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 26),
+                    SizedBox(
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _checkInBusy
+                            ? null
+                            : () async {
+                                setState(() => _checkInBusy = true);
+                                try {
+                                  await widget.planService
+                                      .vendorMarkBookingCheckedIn(
+                                          widget.bookingId!.trim());
+                                  if (!mounted || !context.mounted) return;
+                                  Navigator.of(context).pop();
+                                  final root = widget.rootContext;
+                                  if (root.mounted) {
+                                    ScaffoldMessenger.of(root).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          vendorText(
+                                            root,
+                                            'Guest checked in',
+                                            'تم تسجيل حضور الضيف',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (!mounted) return;
+                                  setState(() => _checkInBusy = false);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${vendorText(context, 'Could not check in', 'تعذر تسجيل الحضور')}: $e',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                        icon: _checkInBusy
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.how_to_reg_outlined, size: 22),
+                        label: Text(
+                          vendorText(
+                            context,
+                            'Mark as checked in',
+                            'تسجيل الحضور',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: innGreen,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -981,39 +1049,113 @@ class ReservationInfoModal extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
+class _ReservationGuestAvatar extends StatelessWidget {
+  final bool showPhoto;
+  final String photoUrl;
+  final String initial;
 
-  const _DetailRow({required this.label, required this.value});
+  const _ReservationGuestAvatar({
+    required this.showPhoto,
+    required this.photoUrl,
+    required this.initial,
+  });
+
+  static const double _size = 56;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 90,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
+    if (showPhoto) {
+      return ClipOval(
+        child: CachedNetworkImage(
+          imageUrl: photoUrl,
+          width: _size,
+          height: _size,
+          fit: BoxFit.cover,
+          placeholder: (context, url) => Container(
+            width: _size,
+            height: _size,
+            color: innGreen.withValues(alpha: 0.18),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: innGreen,
+              ),
             ),
           ),
+          errorWidget: (context, url, error) => _letterFallback(initial),
         ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+      );
+    }
+    return _letterFallback(initial);
+  }
+
+  Widget _letterFallback(String letter) {
+    return CircleAvatar(
+      radius: _size / 2,
+      backgroundColor: innGreen.withValues(alpha: 0.18),
+      child: Text(
+        letter,
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: innGreen,
+        ),
+      ),
+    );
+  }
+}
+
+class _ReservationInfoDetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _ReservationInfoDetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 22, color: Colors.grey.shade500),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade500,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                    color: Colors.grey.shade900,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

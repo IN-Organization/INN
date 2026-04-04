@@ -7,10 +7,10 @@ class AdminSignUpScreen extends StatefulWidget {
   final VoidCallback onNavigateToLogin;
 
   const AdminSignUpScreen({
-    Key? key,
+    super.key,
     required this.onSignUpSuccess,
     required this.onNavigateToLogin,
-  }) : super(key: key);
+  });
 
   @override
   State<AdminSignUpScreen> createState() => _AdminSignUpScreenState();

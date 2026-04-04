@@ -11,7 +11,7 @@ import 'package:app/widgets/inn_skeleton.dart';
 class UserPlansScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserPlansScreen({Key? key, required this.user}) : super(key: key);
+  const UserPlansScreen({super.key, required this.user});
 
   @override
   State<UserPlansScreen> createState() => _UserPlansScreenState();
@@ -165,13 +165,13 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.08),
+                color: innGreen.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.explore_rounded,
                 size: 36,
-                color: innGreen.withOpacity(0.6),
+                color: innGreen.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 20),
@@ -320,7 +320,7 @@ class _HostedPlanTile extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withOpacity(0.45),
+                            Colors.black.withValues(alpha: 0.45),
                           ],
                         ),
                       ),
@@ -334,7 +334,7 @@ class _HostedPlanTile extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.92),
+                        color: statusColor.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -353,12 +353,12 @@ class _HostedPlanTile extends StatelessWidget {
               // No image fallback — colored banner
               Container(
                 height: 64,
-                color: innGreen.withOpacity(0.08),
+                color: innGreen.withValues(alpha: 0.08),
                 child: Row(
                   children: [
                     const SizedBox(width: 16),
                     Icon(Icons.event_rounded,
-                        size: 28, color: innGreen.withOpacity(0.7)),
+                        size: 28, color: innGreen.withValues(alpha: 0.7)),
                     const Spacer(),
                     Container(
                       margin: const EdgeInsets.only(right: 12),

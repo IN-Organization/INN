@@ -54,13 +54,16 @@ class PlanService {
   Future<HostedPlan?> getHostedPlan(String id) async {
     try {
       final raw = await _api.getPlan(id);
-      // Backend may wrap plan in "data" or "plan"
-      final data = (raw['data'] ?? raw['plan']) is Map<String, dynamic>
-          ? Map<String, dynamic>.from((raw['data'] ?? raw['plan']) as Map)
-          : raw;
+      final root = Map<String, dynamic>.from(raw);
+      // Backend may wrap plan in "data" or "plan" (any Map subtype from JSON).
+      final nested = root['data'] ?? root['plan'];
+      final Map<String, dynamic> data = nested is Map
+          ? Map<String, dynamic>.from(nested)
+          : root;
       final idStr = data['id']?.toString() ?? id;
       return HostedPlan.fromMap(idStr, data);
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[PlanService] getHostedPlan: $e\n$st');
       return null;
     }
   }
@@ -78,6 +81,11 @@ class PlanService {
   /// Cancel a reservation (PATCH /api/bookings/:id). Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
     return _api.cancelBooking(bookingId);
+  }
+
+  /// Vendor marks a booking checked in (POST /api/bookings/:id/check-in).
+  Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
+    return _api.vendorMarkBookingCheckedIn(bookingId);
   }
 
   /// Current user's reservations (GET /api/users/me/bookings).
@@ -142,16 +150,25 @@ class PlanService {
     dynamic raw = res['items'] ?? res['plans'];
     if (raw == null && res['data'] != null) {
       final d = res['data'];
-      if (d is List)
+      if (d is List) {
         raw = d;
-      else if (d is Map) raw = (d as Map)['items'] ?? (d as Map)['plans'];
+      } else if (d is Map) {
+        raw = d['items'] ?? d['plans'];
+      }
     }
     final items = (raw as List<dynamic>?) ?? [];
-    return items.map((e) {
-      final map = Map<String, dynamic>.from(e as Map);
-      final id = map['id']?.toString() ?? '';
-      return HostedPlan.fromMap(id, map);
-    }).toList();
+    final out = <HostedPlan>[];
+    for (final e in items) {
+      if (e is! Map) continue;
+      try {
+        final map = Map<String, dynamic>.from(e);
+        final id = map['id']?.toString() ?? '';
+        out.add(HostedPlan.fromMap(id, map));
+      } catch (err, st) {
+        debugPrint('[PlanService] skip bad plan row: $err\n$st');
+      }
+    }
+    return out;
   }
 
   Future<PlanJoinRequest?> getMyJoinRequest({
@@ -234,7 +251,7 @@ class PlanService {
 
   Future<int> seedTestPublicPlans() async {
     final templates = [
-      PlanTemplate(
+      const PlanTemplate(
         title: 'Beach day at JBR',
         description:
             'Sun, sand and good vibes. Join us for a day at the beach.',
@@ -242,13 +259,13 @@ class PlanService {
         imageUrl:
             'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
         activities: [
-          const PlanActivity(
+          PlanActivity(
             name: 'Meet at JBR Beach',
             time: '10:00',
             endTime: '10:30',
             location: 'JBR Beach',
           ),
-          const PlanActivity(
+          PlanActivity(
             name: 'Lunch at The Beach House',
             time: '13:00',
             endTime: '14:30',
@@ -256,7 +273,7 @@ class PlanService {
           ),
         ],
       ),
-      PlanTemplate(
+      const PlanTemplate(
         title: 'Downtown food crawl',
         description:
             'Try the best bites in Downtown Dubai. Walking tour included.',
@@ -264,13 +281,13 @@ class PlanService {
         imageUrl:
             'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
         activities: [
-          const PlanActivity(
+          PlanActivity(
             name: 'Start at Dubai Mall',
             time: '18:00',
             endTime: '18:30',
             location: 'Dubai Mall',
           ),
-          const PlanActivity(
+          PlanActivity(
             name: 'Dinner at Zuma',
             time: '20:00',
             endTime: '22:00',
@@ -278,20 +295,20 @@ class PlanService {
           ),
         ],
       ),
-      PlanTemplate(
+      const PlanTemplate(
         title: 'Weekend brunch & pool',
         description: 'Chill brunch followed by pool time. Limited spots.',
         tags: ['Brunch', 'Pool', 'Weekend'],
         imageUrl:
             'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
         activities: [
-          const PlanActivity(
+          PlanActivity(
             name: 'Brunch',
             time: '12:00',
             endTime: '15:00',
             location: 'TBD',
           ),
-          const PlanActivity(
+          PlanActivity(
             name: 'Pool',
             time: '15:30',
             endTime: '18:00',
@@ -325,6 +342,8 @@ class PlanService {
   static final PlanService _myHostedSessionApi = PlanService();
   static bool _myPlansTabSelected = false;
   static bool _myPlansAppPaused = false;
+  /// Ref-count: while > 0, My Plans list poller stays paused (e.g. hosted plan detail on top).
+  static int _myPlansHostedDetailOverlayCount = 0;
 
   /// Stream for [UserPlansScreen]. Requires [bindMyHostedPlansSession] first (from main shell).
   static Stream<List<HostedPlan>> get myHostedPlansSessionStream {
@@ -379,10 +398,26 @@ class PlanService {
     _applyMyHostedPlansPauseState();
   }
 
+  /// Call from [HostedPlanDetailScreen.initState] (balance with [endHostedPlanDetailOverlay] in dispose).
+  static void beginHostedPlanDetailOverlay() {
+    _myPlansHostedDetailOverlayCount += 1;
+    _applyMyHostedPlansPauseState();
+  }
+
+  /// Call from [HostedPlanDetailScreen.dispose].
+  static void endHostedPlanDetailOverlay() {
+    if (_myPlansHostedDetailOverlayCount > 0) {
+      _myPlansHostedDetailOverlayCount -= 1;
+    }
+    _applyMyHostedPlansPauseState();
+  }
+
   static void _applyMyHostedPlansPauseState() {
     final sub = _myHostedSessionSub;
     if (sub == null) return;
-    if (_myPlansAppPaused || !_myPlansTabSelected) {
+    if (_myPlansAppPaused ||
+        !_myPlansTabSelected ||
+        _myPlansHostedDetailOverlayCount > 0) {
       sub.pause();
     } else {
       sub.resume();
@@ -412,5 +447,6 @@ class PlanService {
     _myHostedSessionCache = null;
     _myPlansTabSelected = false;
     _myPlansAppPaused = false;
+    _myPlansHostedDetailOverlayCount = 0;
   }
 }

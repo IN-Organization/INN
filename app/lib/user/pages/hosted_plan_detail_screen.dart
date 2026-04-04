@@ -1,27 +1,95 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'dart:convert';
 import 'package:app/services/friend_service.dart';
-import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 
-class HostedPlanDetailScreen extends StatelessWidget {
+class HostedPlanDetailScreen extends StatefulWidget {
   final AppUser user;
   final String hostedPlanId;
 
   const HostedPlanDetailScreen({
-    Key? key,
+    super.key,
     required this.user,
     required this.hostedPlanId,
-  }) : super(key: key);
+  });
+
+  @override
+  State<HostedPlanDetailScreen> createState() => _HostedPlanDetailScreenState();
+}
+
+class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
+    with RouteAware, RouteVisiblePollMixin<HostedPlanDetailScreen> {
+  final PlanService _planService = PlanService();
+  HostedPlan? _plan;
+  Object? _loadError;
+  bool _loading = true;
+  bool _planLoadInFlight = false;
+  Timer? _pollTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    PlanService.beginHostedPlanDetailOverlay();
+    _loadPlan();
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (routePollVisible && mounted) {
+        _loadPlan(silent: true);
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    subscribeRoutePollOnce();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    PlanService.endHostedPlanDetailOverlay();
+    disposeRoutePollSubscription();
+    super.dispose();
+  }
+
+  Future<void> _loadPlan({bool silent = false}) async {
+    if (_planLoadInFlight) return;
+    _planLoadInFlight = true;
+    if (!silent && mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+    try {
+      final p = await _planService.getHostedPlan(widget.hostedPlanId);
+      if (!mounted) return;
+      setState(() {
+        if (p != null || !silent) {
+          _plan = p;
+          _loadError = p == null ? 'missing' : null;
+        }
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (!silent) _loadError = e;
+        _loading = false;
+      });
+    } finally {
+      _planLoadInFlight = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +97,6 @@ class HostedPlanDetailScreen extends StatelessWidget {
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final planService = PlanService();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -51,44 +118,95 @@ class HostedPlanDetailScreen extends StatelessWidget {
                 tooltip: 'Cancel plan',
                 onPressed: () => _showCancelPlanDialog(
                   context,
-                  hostedPlanId,
-                  planService,
+                  widget.hostedPlanId,
+                  _planService,
                 ),
               ),
             ],
           ),
         ),
       ),
-      body: FutureBuilder<HostedPlan?>(
-        future: planService.getHostedPlan(hostedPlanId),
-        builder: (context, planSnap) {
-          if (planSnap.connectionState == ConnectionState.waiting &&
-              !planSnap.hasData) {
-            return const InnPlanDetailBodySkeleton();
-          }
-          if (planSnap.hasError ||
-              !planSnap.hasData ||
-              planSnap.data == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Couldn\'t load this plan.',
-                  style: TextStyle(color: sub),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-          final plan = planSnap.data!;
-          final template = plan.template;
+      body: RefreshIndicator(
+        onRefresh: () => _loadPlan(silent: true),
+        child: _loading && _plan == null
+            ? const InnPlanDetailBodySkeleton()
+            : _loadError != null || _plan == null
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: MediaQuery.of(context).size.height * 0.35,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              'Couldn\'t load this plan.',
+                              style: TextStyle(color: sub),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : _buildPlanBody(
+                    context,
+                    _plan!,
+                    isDark,
+                    textColor,
+                    sub,
+                  ),
+      ),
+    );
+  }
 
-          return SingleChildScrollView(
+  Widget _buildPlanBody(
+    BuildContext context,
+    HostedPlan plan,
+    bool isDark,
+    Color textColor,
+    Color sub,
+  ) {
+    final template = plan.template;
+    final completed = plan.status.toLowerCase() == 'completed';
+
+    return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
+                if (completed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 12, horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: innGreen.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.check_circle_rounded,
+                              color: innGreen, size: 24),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Plan completed',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: innGreen,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 // Reservation QR Ticket Placeholder
                 Center(
                   child: Container(
@@ -99,7 +217,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -132,7 +250,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        _DashedLine(color: sub.withOpacity(0.5), dashWidth: 6, height: 1.5),
+                        _DashedLine(color: sub.withValues(alpha: 0.5), dashWidth: 6, height: 1.5),
                         const SizedBox(height: 4),
                       ],
                     ),
@@ -148,7 +266,7 @@ class HostedPlanDetailScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: innGreen.withOpacity(0.1),
+                                color: innGreen.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -209,6 +327,18 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                       color: textColor,
                                     ),
                                   ),
+                                  if (timeLabel.isNotEmpty &&
+                                      timeLabel != '—') ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      timeLabel,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: sub,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                   if (activity.description != null &&
                                       activity.description!.trim().isNotEmpty &&
                                       activity.description!.trim().toLowerCase() != activity.name.trim().toLowerCase()) ...[
@@ -227,6 +357,12 @@ class HostedPlanDetailScreen extends StatelessWidget {
                                 const SizedBox(height: 14),
                                 _ChosenVendorRow(
                                   vendorId: activity.vendorId!,
+                                  vendorCheckInComplete: activity.needsReservation &&
+                                      (activity.reservationBookingCheckedInAt !=
+                                              null &&
+                                          activity.reservationBookingCheckedInAt!
+                                              .trim()
+                                              .isNotEmpty),
                                   isDark: isDark,
                                   textColor: textColor,
                                   sub: sub,
@@ -279,16 +415,16 @@ class HostedPlanDetailScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 plan.isPublic
                     ? _PublicParticipantsList(
-                        hostedPlanId: hostedPlanId,
+                        hostedPlanId: widget.hostedPlanId,
                         hostUid: plan.hostUid,
                         isDark: isDark,
                         textColor: textColor,
                         sub: sub,
                       )
                     : _PrivateParticipantsList(
-                        hostedPlanId: hostedPlanId,
+                        hostedPlanId: widget.hostedPlanId,
                         hostUid: plan.hostUid,
-                        currentUser: user,
+                        currentUser: widget.user,
                         isDark: isDark,
                         textColor: textColor,
                         sub: sub,
@@ -297,25 +433,32 @@ class HostedPlanDetailScreen extends StatelessWidget {
               ],
             ),
           );
-        },
-      ),
-    );
   }
 
-  static String _formatActivityTime(String? scheduledStart,
+  String _formatActivityTime(String? scheduledStart,
       String? scheduledEnd, String fallbackTime, String fallbackEndTime) {
     if (scheduledStart != null && scheduledStart.isNotEmpty) {
       final start = DateTime.tryParse(scheduledStart)?.toLocal();
       if (start != null) {
-        final timeStr =
-            '${start.day} ${_month(start.month)} ${start.year}, ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+        final datePart =
+            '${start.day} ${_month(start.month)} ${start.year}';
+        // Prefer wall times from plan template (what host saw in Pick vendor) so QR
+        // matches the slot chips; date still comes from the stored instant.
+        if (fallbackTime.isNotEmpty) {
+          if (fallbackEndTime.isNotEmpty) {
+            return '$datePart, $fallbackTime – $fallbackEndTime';
+          }
+          return '$datePart, $fallbackTime';
+        }
+        final clock =
+            '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
         if (scheduledEnd != null && scheduledEnd.isNotEmpty) {
           final end = DateTime.tryParse(scheduledEnd)?.toLocal();
           if (end != null) {
-            return '$timeStr – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
+            return '$datePart, $clock – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
           }
         }
-        return timeStr;
+        return '$datePart, $clock';
       }
     }
     if (fallbackTime.isNotEmpty) {
@@ -362,7 +505,7 @@ Future<void> _showCancelPlanDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text('Keep plan', style: TextStyle(color: innGreen)),
+          child: const Text('Keep plan', style: TextStyle(color: innGreen)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
@@ -422,13 +565,13 @@ class _NoActivitiesEmptyState extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.event_note_outlined,
                 size: 22,
-                color: innGreen.withOpacity(0.7),
+                color: innGreen.withValues(alpha: 0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -608,8 +751,8 @@ class _JoinRequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<dynamic>(
-      future: friendService.getUserByUid(request.requesterUid),
+    return FutureBuilder<AppUser?>(
+      future: friendService.getUserByUidMemo(request.requesterUid),
       builder: (context, userSnap) {
         final u = userSnap.data;
         final name = u != null && u.name.isNotEmpty ? u.name : (u?.username ?? 'Unknown');
@@ -619,7 +762,7 @@ class _JoinRequestTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: innGreen.withOpacity(0.15),
+                backgroundColor: innGreen.withValues(alpha: 0.15),
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
                   style: const TextStyle(
@@ -822,8 +965,8 @@ class _UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<dynamic>(
-      future: friendService.getUserByUid(uid),
+    return FutureBuilder<AppUser?>(
+      future: friendService.getUserByUidMemo(uid),
       builder: (context, snap) {
         final u = snap.data;
         final name = u != null && u.name.isNotEmpty ? u.name : (u?.username ?? 'Unknown');
@@ -875,7 +1018,7 @@ class _UserTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: labelColor.withOpacity(0.12),
+                  color: labelColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -899,12 +1042,14 @@ class _UserTile extends StatelessWidget {
 
 class _ChosenVendorRow extends StatelessWidget {
   final String vendorId;
+  final bool vendorCheckInComplete;
   final bool isDark;
   final Color textColor;
   final Color sub;
 
   const _ChosenVendorRow({
     required this.vendorId,
+    this.vendorCheckInComplete = false,
     required this.isDark,
     required this.textColor,
     required this.sub,
@@ -912,8 +1057,8 @@ class _ChosenVendorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<dynamic>(
-      future: InnApiService().getVendorById(vendorId),
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: InnApiService().getVendorByIdMemo(vendorId),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return Padding(
@@ -945,7 +1090,20 @@ class _ChosenVendorRow extends StatelessWidget {
           );
         }
 
-        final vendor = snap.data as Map<String, dynamic>;
+        final rawVendor = snap.data;
+        if (rawVendor is! Map) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
+                const SizedBox(width: 6),
+                Text('Venue info unavailable', style: TextStyle(fontSize: 12, color: sub)),
+              ],
+            ),
+          );
+        }
+        final vendor = Map<String, dynamic>.from(rawVendor as Map);
         final name = (vendor['businessName'] ?? vendor['business_name'] ?? vendor['name'] ?? 'Vendor').toString();
         final imageUrl = (vendor['profilePhotoUrl'] ?? vendor['profile_photo_url'] ?? vendor['coverPhotoUrl'] ?? vendor['cover_photo_url'] ?? '').toString();
         final location = (vendor['location'] ?? '').toString();
@@ -974,6 +1132,17 @@ class _ChosenVendorRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (vendorCheckInComplete) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Completed',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: innGreen,
+                        ),
+                      ),
+                    ],
                     if (location.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Row(
@@ -1009,7 +1178,7 @@ class _ChosenVendorRow extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05),
+                    color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Icon(
@@ -1079,7 +1248,6 @@ class _DashedLine extends StatelessWidget {
   final double dashWidth;
 
   const _DashedLine({
-    super.key,
     this.height = 1,
     this.color = Colors.black,
     this.dashWidth = 4.0,

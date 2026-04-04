@@ -5,7 +5,7 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({Key? key}) : super(key: key);
+  const ChangePasswordScreen({super.key});
 
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
@@ -230,7 +230,7 @@ class _PasswordField extends StatelessWidget {
             ),
             filled: true,
             fillColor: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white.withOpacity(0.05)
+                ? Colors.white.withValues(alpha: 0.05)
                 : Colors.grey.shade50,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),

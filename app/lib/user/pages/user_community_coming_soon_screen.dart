@@ -11,8 +11,7 @@ import 'package:app/user/widgets/public_activities_strip.dart';
 class UserCommunityComingSoonScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserCommunityComingSoonScreen({Key? key, required this.user})
-      : super(key: key);
+  const UserCommunityComingSoonScreen({super.key, required this.user});
 
   @override
   State<UserCommunityComingSoonScreen> createState() =>

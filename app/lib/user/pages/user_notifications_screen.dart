@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 
 class UserNotificationsScreen extends StatefulWidget {
-  const UserNotificationsScreen({Key? key}) : super(key: key);
+  const UserNotificationsScreen({super.key});
 
   @override
   State<UserNotificationsScreen> createState() =>
@@ -152,7 +152,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           if (unreadCount > 0)
             TextButton(
               onPressed: _markAllAsRead,
-              child: Text(
+              child: const Text(
                 'Mark all read',
                 style: TextStyle(
                   color: innGreen,
@@ -171,7 +171,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                   Icon(
                     Icons.notifications_none_rounded,
                     size: 80,
-                    color: secondaryTextColor.withOpacity(0.5),
+                    color: secondaryTextColor.withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -243,8 +243,8 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                       color: notification.isRead
                           ? Colors.transparent
                           : (isDark
-                              ? innGreen.withOpacity(0.05)
-                              : innGreen.withOpacity(0.05)),
+                              ? innGreen.withValues(alpha: 0.05)
+                              : innGreen.withValues(alpha: 0.05)),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 16,
@@ -258,7 +258,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                             height: 44,
                             decoration: BoxDecoration(
                               color: _getNotificationColor(notification.type)
-                                  .withOpacity(0.1),
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -314,7 +314,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                   _getTimeAgo(notification.timestamp),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: secondaryTextColor.withOpacity(0.7),
+                                    color: secondaryTextColor.withValues(alpha: 0.7),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),

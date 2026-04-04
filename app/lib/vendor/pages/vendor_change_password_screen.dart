@@ -5,7 +5,7 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 
 class VendorChangePasswordScreen extends StatefulWidget {
-  const VendorChangePasswordScreen({Key? key}) : super(key: key);
+  const VendorChangePasswordScreen({super.key});
 
   @override
   State<VendorChangePasswordScreen> createState() =>

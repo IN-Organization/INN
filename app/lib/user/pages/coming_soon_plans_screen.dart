@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 
 class ComingSoonPlansScreen extends StatelessWidget {
-  const ComingSoonPlansScreen({Key? key}) : super(key: key);
+  const ComingSoonPlansScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +36,10 @@ class ComingSoonPlansScreen extends StatelessWidget {
                   width: 88,
                   height: 88,
                   decoration: BoxDecoration(
-                    color: innGreen.withOpacity(0.12),
+                    color: innGreen.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.auto_awesome_outlined,
                     size: 40,
                     color: innGreen,

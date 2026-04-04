@@ -1,3 +1,68 @@
+// JSON from APIs may use `double` for counts, `int` for bools in some layers, etc.
+// Strict `as` casts throw and terminate the app — coerce instead.
+
+String _planStr(dynamic v, [String fallback = '']) {
+  if (v == null) return fallback;
+  if (v is String) return v;
+  return v.toString();
+}
+
+int? _planInt(dynamic v) {
+  if (v == null) return null;
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  if (v is String) return int.tryParse(v.trim());
+  return null;
+}
+
+bool _planBool(dynamic v, {bool fallback = false}) {
+  if (v == null) return fallback;
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  if (v is String) {
+    final s = v.toLowerCase().trim();
+    if (s == 'true' || s == '1' || s == 'yes') return true;
+    if (s == 'false' || s == '0' || s == 'no') return false;
+  }
+  return fallback;
+}
+
+Map<String, String>? _planStringMap(dynamic v) {
+  if (v == null || v is! Map) return null;
+  final out = <String, String>{};
+  for (final e in v.entries) {
+    out[e.key.toString()] = e.value?.toString() ?? '';
+  }
+  return out;
+}
+
+List<String> _planStringList(dynamic v) {
+  if (v is! List) return [];
+  return v.map((e) => e?.toString() ?? '').toList();
+}
+
+/// Send instants to the API as UTC ISO so Postgres `timestamptz` matches the user's wall clock.
+String? _planScheduledInstantForApi(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  final d = DateTime.tryParse(raw);
+  if (d == null) return raw;
+  return d.toUtc().toIso8601String();
+}
+
+List<PlanActivity> _planActivitiesFromList(dynamic raw) {
+  if (raw is! List) return [];
+  final out = <PlanActivity>[];
+  for (final e in raw) {
+    if (e is! Map) continue;
+    try {
+      out.add(PlanActivity.fromMap(Map<String, dynamic>.from(e)));
+    } catch (_) {
+      continue;
+    }
+  }
+  return out;
+}
+
 /// Snapshot of plan info when hosting (from detail or questionnaire).
 class PlanTemplate {
   final String title;
@@ -24,16 +89,12 @@ class PlanTemplate {
 
   static PlanTemplate fromMap(Map<String, dynamic> map) {
     final rawActs = map['activities'] ?? map['plan_activities'];
-    final acts = (rawActs as List<dynamic>?)
-            ?.map((e) =>
-                PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
-            .toList() ??
-        [];
+    final acts = _planActivitiesFromList(rawActs);
     return PlanTemplate(
-      title: map['title'] as String? ?? '',
-      description: map['description'] as String? ?? '',
-      tags: List<String>.from(map['tags'] as List? ?? []),
-      imageUrl: map['imageUrl'] as String? ?? '',
+      title: _planStr(map['title']),
+      description: _planStr(map['description']),
+      tags: _planStringList(map['tags']),
+      imageUrl: _planStr(map['imageUrl'] ?? map['image_url']),
       activities: acts,
     );
   }
@@ -64,6 +125,9 @@ class PlanActivity {
   /// 'pending' | 'confirmed' | 'cancelled' (when user has a booking for this activity).
   final String? bookingStatus;
 
+  /// When the vendor checked in the guest (host plan detail / QR flow).
+  final String? reservationBookingCheckedInAt;
+
   /// When true, Reserve button can be shown. Backend may set this; else derive from my bookings.
   final bool? isAvailable;
   final String? vendorCategoryId;
@@ -83,67 +147,83 @@ class PlanActivity {
     this.vendorProfilePhotoUrl,
     this.price,
     this.bookingStatus,
+    this.reservationBookingCheckedInAt,
     this.isAvailable,
     this.vendorCategoryId,
   });
 
-  Map<String, dynamic> toMap() => {
-        if (id != null) 'id': id,
-        'name': name,
-        'time': time,
-        'endTime': endTime,
-        'location': location,
-        'description': description,
-        'imageUrl': imageUrl,
-        'needsReservation': needsReservation,
-        if (scheduledStart != null) 'scheduledStart': scheduledStart,
-        if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
-        if (vendorId != null) 'vendorId': vendorId,
-        if (vendorProfilePhotoUrl != null) 'vendorProfilePhotoUrl': vendorProfilePhotoUrl,
-        if (price != null) 'price': price,
-        if (bookingStatus != null) 'bookingStatus': bookingStatus,
-        if (isAvailable != null) 'isAvailable': isAvailable,
-        if (vendorCategoryId != null) 'vendorCategoryId': vendorCategoryId,
-      };
+  Map<String, dynamic> toMap() {
+    final m = <String, dynamic>{
+      if (id != null) 'id': id,
+      'name': name,
+      'time': time,
+      'endTime': endTime,
+      'location': location,
+      'description': description,
+      'imageUrl': imageUrl,
+      'needsReservation': needsReservation,
+      if (vendorId != null) 'vendorId': vendorId,
+      if (vendorProfilePhotoUrl != null)
+        'vendorProfilePhotoUrl': vendorProfilePhotoUrl,
+      if (price != null) 'price': price,
+      if (bookingStatus != null) 'bookingStatus': bookingStatus,
+      if (reservationBookingCheckedInAt != null)
+        'reservationBookingCheckedInAt': reservationBookingCheckedInAt,
+      if (isAvailable != null) 'isAvailable': isAvailable,
+      if (vendorCategoryId != null) 'vendorCategoryId': vendorCategoryId,
+    };
+    final ss = _planScheduledInstantForApi(scheduledStart);
+    if (ss != null) m['scheduledStart'] = ss;
+    final se = _planScheduledInstantForApi(scheduledEnd);
+    if (se != null) m['scheduledEnd'] = se;
+    return m;
+  }
 
   static PlanActivity fromMap(Map<String, dynamic> map) {
     final start = map['scheduledStart'] ?? map['scheduled_start'];
     final end = map['scheduledEnd'] ?? map['scheduled_end'];
-    String timeStr = map['time'] as String? ?? '';
-    String endTimeStr =
-        map['endTime'] as String? ?? map['end_time'] as String? ?? '';
+    String timeStr = _planStr(map['time']);
+    String endTimeStr = _planStr(map['endTime'] ?? map['end_time']);
     if (timeStr.isEmpty && start != null) {
-      final d = start is String ? DateTime.tryParse(start) : null;
-      if (d != null)
+      final s = start.toString();
+      final d = DateTime.tryParse(s);
+      if (d != null) {
         timeStr =
             '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+      }
     }
     if (endTimeStr.isEmpty && end != null) {
-      final d = end is String ? DateTime.tryParse(end as String) : null;
-      if (d != null)
+      final d = DateTime.tryParse(end.toString());
+      if (d != null) {
         endTimeStr =
             '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+      }
     }
+    final desc = map['description'];
+    final imgRaw = map['imageUrl'] ?? map['image_url'];
+    final imgStr = imgRaw == null ? '' : _planStr(imgRaw);
+    final bookSt = map['bookingStatus'] ?? map['booking_status'];
+    final avail = map['isAvailable'] ?? map['is_available'];
     return PlanActivity(
       id: map['id']?.toString(),
-      name: map['name'] as String? ?? '',
+      name: _planStr(map['name']),
       time: timeStr,
       endTime: endTimeStr,
-      location: map['location'] as String? ?? '',
-      description: map['description'] as String?,
-      imageUrl: map['imageUrl'] as String? ?? map['image_url'] as String?,
-      needsReservation: map['needsReservation'] as bool? ??
-          map['needs_reservation'] as bool? ??
-          false,
+      location: _planStr(map['location']),
+      description: desc == null ? null : _planStr(desc),
+      imageUrl: imgStr.isEmpty ? null : imgStr,
+      needsReservation: _planBool(map['needsReservation'] ?? map['needs_reservation']),
       scheduledStart: start?.toString(),
       scheduledEnd: end?.toString(),
       vendorId: map['vendorId']?.toString() ?? map['vendor_id']?.toString(),
       vendorProfilePhotoUrl: map['vendorProfilePhotoUrl']?.toString() ??
           map['vendor_profile_photo_url']?.toString(),
       price: _parseDouble(map['price']),
-      bookingStatus:
-          map['bookingStatus'] as String? ?? map['booking_status'] as String?,
-      isAvailable: map['isAvailable'] as bool? ?? map['is_available'] as bool?,
+      bookingStatus: bookSt == null ? null : _planStr(bookSt),
+      reservationBookingCheckedInAt:
+          map['reservationBookingCheckedInAt']?.toString() ??
+              map['reservation_booking_checked_in_at']?.toString(),
+      isAvailable: avail == null ? null : _planBool(avail),
       vendorCategoryId: map['vendorCategoryId']?.toString() ??
           map['vendor_category_id']?.toString(),
     );
@@ -210,12 +290,8 @@ class HostedPlan {
             map['plan_activities'] ??
             templateMap['activities'] ??
             templateMap['plan_activities'];
-        final list = rawActs as List<dynamic>?;
-        if (list != null && list.isNotEmpty) {
-          final acts = list
-              .map((e) =>
-                  PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
-              .toList();
+        final acts = _planActivitiesFromList(rawActs);
+        if (acts.isNotEmpty) {
           template = PlanTemplate(
             title: template.title,
             description: template.description,
@@ -228,37 +304,30 @@ class HostedPlan {
     } else {
       // Backend returns flat plan: no template key; use top-level title, description, tags, imageUrl, activities.
       final rawActs = map['activities'] ?? map['plan_activities'];
-      final acts = (rawActs as List<dynamic>?)
-              ?.map((e) =>
-                  PlanActivity.fromMap(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
-          [];
+      final acts = _planActivitiesFromList(rawActs);
       template = PlanTemplate(
-        title: map['title'] as String? ?? '',
-        description: map['description'] as String? ?? '',
-        tags: List<String>.from(map['tags'] as List? ?? []),
-        imageUrl:
-            map['imageUrl'] as String? ?? map['image_url'] as String? ?? '',
+        title: _planStr(map['title']),
+        description: _planStr(map['description']),
+        tags: _planStringList(map['tags']),
+        imageUrl: _planStr(map['imageUrl'] ?? map['image_url']),
         activities: acts,
       );
     }
     final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
     return HostedPlan(
       id: id,
-      hostUid:
-          map['hostUid'] as String? ?? map['host_user_id'] as String? ?? '',
+      hostUid: _planStr(map['hostUid'] ?? map['host_user_id']),
       template: template,
-      isPublic: map['isPublic'] as bool? ?? map['is_public'] as bool? ?? false,
-      maxParticipants:
-          (map['maxParticipants'] ?? map['max_participants']) as int?,
-      scheduledDate:
-          map['scheduledDate'] as String? ?? map['scheduled_at'] as String?,
-      activityTimes: map['activityTimes'] != null
-          ? Map<String, String>.from(map['activityTimes'] as Map)
-          : (map['activity_times'] != null
-              ? Map<String, String>.from(map['activity_times'] as Map)
-              : null),
-      status: map['status'] as String? ?? 'draft',
+      isPublic: _planBool(map['isPublic'] ?? map['is_public']),
+      maxParticipants: _planInt(map['maxParticipants'] ?? map['max_participants']),
+      scheduledDate: () {
+        final v = map['scheduledDate'] ?? map['scheduled_at'];
+        if (v == null) return null;
+        final s = v.toString();
+        return s.isEmpty ? null : s;
+      }(),
+      activityTimes: _planStringMap(map['activityTimes'] ?? map['activity_times']),
+      status: _planStr(map['status'], 'draft'),
       createdAt: createdAt,
       hostPaidAmount: PlanActivity._parseDouble(
           map['hostPaidAmount'] ?? map['host_paid_amount']),
@@ -270,8 +339,23 @@ class HostedPlan {
     if (v is DateTime) return v;
     if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
     if (v is Map && (v['seconds'] != null || v['_seconds'] != null)) {
-      final s = (v['seconds'] ?? v['_seconds']) as int? ?? 0;
-      return DateTime.fromMillisecondsSinceEpoch(s * 1000);
+      final raw = v['seconds'] ?? v['_seconds'];
+      int sec = 0;
+      if (raw is int) {
+        sec = raw;
+      } else if (raw is num) {
+        sec = raw.toInt();
+      } else if (raw != null) {
+        sec = int.tryParse(raw.toString()) ?? 0;
+      }
+      final nanosRaw = v['nanoseconds'] ?? v['_nanoseconds'];
+      int millis = sec * 1000;
+      if (nanosRaw is int) {
+        millis += nanosRaw ~/ 1000000;
+      } else if (nanosRaw is num) {
+        millis += nanosRaw.toInt() ~/ 1000000;
+      }
+      return DateTime.fromMillisecondsSinceEpoch(millis);
     }
     return DateTime.now();
   }

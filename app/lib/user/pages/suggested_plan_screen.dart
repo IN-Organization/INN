@@ -12,11 +12,11 @@ class SuggestedPlanScreen extends StatefulWidget {
   final void Function(Map<String, dynamic> plan) onPlanSaved;
 
   const SuggestedPlanScreen({
-    Key? key,
+    super.key,
     this.user,
     required this.answers,
     required this.onPlanSaved,
-  }) : super(key: key);
+  });
 
   @override
   State<SuggestedPlanScreen> createState() => _SuggestedPlanScreenState();
@@ -55,10 +55,15 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
         if (v is List && firstList.isEmpty) {
           firstList = v.map((e) => e.toString()).toList();
         } else if (v is String) {
-          if (locationVal == null) locationVal = v;
-          else if (budgetVal == null) budgetVal = v;
-          else if (dateVal == null) dateVal = v;
-          else if (groupVal == null) groupVal = v;
+          if (locationVal == null) {
+            locationVal = v;
+          } else if (budgetVal == null) {
+            budgetVal = v;
+          } else if (dateVal == null) {
+            dateVal = v;
+          } else {
+            groupVal ??= v;
+          }
         }
       }
       answers['activities'] = firstList;
@@ -197,7 +202,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
   List<_Venue> _getVenues(String type, String location) {
     if (type == 'Padel') {
       return [
-        _Venue(
+        const _Venue(
           name: 'Urban Padel Club',
           address: 'Near Mall of Emirates, Al Barsha',
           rating: 4.7,
@@ -221,14 +226,14 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           imageUrl:
               'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=400',
           slots: [
-            _TimeSlot(time: '8:00 AM', occupancy: 0.1),
-            _TimeSlot(time: '9:00 AM', occupancy: 0.4),
-            _TimeSlot(time: '10:00 AM', occupancy: 0.7),
-            _TimeSlot(time: '11:00 AM', occupancy: 0.55),
-            _TimeSlot(time: '1:00 PM', occupancy: 0.3),
-            _TimeSlot(time: '3:00 PM', occupancy: 0.65),
-            _TimeSlot(time: '5:00 PM', occupancy: 0.95),
-            _TimeSlot(time: '7:00 PM', occupancy: 1.0),
+            const _TimeSlot(time: '8:00 AM', occupancy: 0.1),
+            const _TimeSlot(time: '9:00 AM', occupancy: 0.4),
+            const _TimeSlot(time: '10:00 AM', occupancy: 0.7),
+            const _TimeSlot(time: '11:00 AM', occupancy: 0.55),
+            const _TimeSlot(time: '1:00 PM', occupancy: 0.3),
+            const _TimeSlot(time: '3:00 PM', occupancy: 0.65),
+            const _TimeSlot(time: '5:00 PM', occupancy: 0.95),
+            const _TimeSlot(time: '7:00 PM', occupancy: 1.0),
           ],
         ),
         _Venue(
@@ -238,13 +243,13 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           imageUrl:
               'https://images.unsplash.com/photo-1587280501635-68a0e82cd5ff?w=400',
           slots: [
-            _TimeSlot(time: '9:00 AM', occupancy: 0.15),
-            _TimeSlot(time: '10:00 AM', occupancy: 0.35),
-            _TimeSlot(time: '11:00 AM', occupancy: 0.5),
-            _TimeSlot(time: '12:00 PM', occupancy: 0.7),
-            _TimeSlot(time: '2:00 PM', occupancy: 0.4),
-            _TimeSlot(time: '4:00 PM', occupancy: 0.8),
-            _TimeSlot(time: '6:00 PM', occupancy: 0.95),
+            const _TimeSlot(time: '9:00 AM', occupancy: 0.15),
+            const _TimeSlot(time: '10:00 AM', occupancy: 0.35),
+            const _TimeSlot(time: '11:00 AM', occupancy: 0.5),
+            const _TimeSlot(time: '12:00 PM', occupancy: 0.7),
+            const _TimeSlot(time: '2:00 PM', occupancy: 0.4),
+            const _TimeSlot(time: '4:00 PM', occupancy: 0.8),
+            const _TimeSlot(time: '6:00 PM', occupancy: 0.95),
           ],
         ),
       ];
@@ -258,11 +263,11 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           imageUrl:
               'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400',
           slots: [
-            _TimeSlot(time: '10:00 AM', occupancy: 0.2),
-            _TimeSlot(time: '11:30 AM', occupancy: 0.5),
-            _TimeSlot(time: '1:00 PM', occupancy: 0.7),
-            _TimeSlot(time: '2:30 PM', occupancy: 0.4),
-            _TimeSlot(time: '4:00 PM', occupancy: 0.85),
+            const _TimeSlot(time: '10:00 AM', occupancy: 0.2),
+            const _TimeSlot(time: '11:30 AM', occupancy: 0.5),
+            const _TimeSlot(time: '1:00 PM', occupancy: 0.7),
+            const _TimeSlot(time: '2:30 PM', occupancy: 0.4),
+            const _TimeSlot(time: '4:00 PM', occupancy: 0.85),
           ],
         ),
         _Venue(
@@ -272,11 +277,11 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           imageUrl:
               'https://images.unsplash.com/photo-1540555700478-4be289fbec6e?w=400',
           slots: [
-            _TimeSlot(time: '9:00 AM', occupancy: 0.1),
-            _TimeSlot(time: '11:00 AM', occupancy: 0.45),
-            _TimeSlot(time: '1:00 PM', occupancy: 0.6),
-            _TimeSlot(time: '3:00 PM', occupancy: 0.3),
-            _TimeSlot(time: '5:00 PM', occupancy: 0.75),
+            const _TimeSlot(time: '9:00 AM', occupancy: 0.1),
+            const _TimeSlot(time: '11:00 AM', occupancy: 0.45),
+            const _TimeSlot(time: '1:00 PM', occupancy: 0.6),
+            const _TimeSlot(time: '3:00 PM', occupancy: 0.3),
+            const _TimeSlot(time: '5:00 PM', occupancy: 0.75),
           ],
         ),
       ];
@@ -648,7 +653,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: hasVenueSelected ||
                               activity.type == ActivityType.general
-                          ? innGreen.withOpacity(0.1)
+                          ? innGreen.withValues(alpha: 0.1)
                           : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(color: innGreen, width: 2),
@@ -695,7 +700,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.access_time_rounded,
+                          const Icon(Icons.access_time_rounded,
                               size: 14, color: innGreen),
                           const SizedBox(width: 4),
                           Text(
@@ -758,10 +763,10 @@ class _SuggestedActivityCard extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: innGreen.withOpacity(0.06),
+                              color: innGreen.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: innGreen.withOpacity(0.15),
+                                color: innGreen.withValues(alpha: 0.15),
                               ),
                             ),
                             child: Row(
@@ -807,7 +812,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                                 ),
                                 GestureDetector(
                                   onTap: onSelectVenue,
-                                  child: Text(
+                                  child: const Text(
                                     'Change',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -826,16 +831,16 @@ class _SuggestedActivityCard extends StatelessWidget {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               decoration: BoxDecoration(
-                                color: innGreen.withOpacity(0.08),
+                                color: innGreen.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: innGreen.withOpacity(0.2),
+                                  color: innGreen.withValues(alpha: 0.2),
                                 ),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.place_rounded,
+                                  const Icon(Icons.place_rounded,
                                       size: 16, color: innGreen),
                                   const SizedBox(width: 6),
                                   Text(
@@ -1209,7 +1214,7 @@ class _TimeSlotChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? innGreen.withOpacity(0.1)
+              ? innGreen.withValues(alpha: 0.1)
               : (isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
@@ -1279,8 +1284,8 @@ class _TagChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isSecondary
-            ? (isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade100)
-            : innGreen.withOpacity(0.1),
+            ? (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.grey.shade100)
+            : innGreen.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(

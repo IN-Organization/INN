@@ -11,10 +11,10 @@ class HostPlanChoiceScreen extends StatelessWidget {
   final PlanTemplate template;
 
   const HostPlanChoiceScreen({
-    Key? key,
+    super.key,
     required this.user,
     required this.template,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +145,7 @@ class _OptionCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: innGreen.withOpacity(0.1),
+                  color: innGreen.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: innGreen, size: 24),

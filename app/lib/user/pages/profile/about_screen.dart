@@ -3,7 +3,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class AboutScreen extends StatelessWidget {
-  const AboutScreen({Key? key}) : super(key: key);
+  const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

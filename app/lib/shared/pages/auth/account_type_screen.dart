@@ -7,11 +7,11 @@ class AccountTypeScreen extends StatelessWidget {
   final VoidCallback onNavigateToLogin;
 
   const AccountTypeScreen({
-    Key? key,
+    super.key,
     required this.onUserSelected,
     required this.onVendorSelected,
     required this.onNavigateToLogin,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,7 @@ class AccountTypeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 48),
                     // Create Account
-                    Text(
+                    const Text(
                       'Create Account',
                       style: TextStyle(
                         fontSize: 30,
@@ -152,7 +152,7 @@ class _AccountTypeCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, size: 32, color: innGreen),
@@ -181,7 +181,7 @@ class _AccountTypeCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios, color: innGreen, size: 20),
+            const Icon(Icons.arrow_forward_ios, color: innGreen, size: 20),
           ],
         ),
       ),

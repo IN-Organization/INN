@@ -9,10 +9,10 @@ class VendorSignUpScreen extends StatefulWidget {
   final VoidCallback onNavigateToLogin;
 
   const VendorSignUpScreen({
-    Key? key,
+    super.key,
     required this.onSignUpSuccess,
     required this.onNavigateToLogin,
-  }) : super(key: key);
+  });
 
   @override
   State<VendorSignUpScreen> createState() => _VendorSignUpScreenState();
@@ -182,7 +182,7 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                 ),
                 const SizedBox(height: 48),
                 // Create a partner account
-                Text(
+                const Text(
                   'Create a partner account',
                   style: TextStyle(
                     fontSize: 30,

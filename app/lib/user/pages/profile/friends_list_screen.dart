@@ -9,7 +9,7 @@ import 'package:app/user/pages/user_community_screen.dart';
 class FriendsListScreen extends StatefulWidget {
   final AppUser user;
 
-  const FriendsListScreen({Key? key, required this.user}) : super(key: key);
+  const FriendsListScreen({super.key, required this.user});
 
   @override
   State<FriendsListScreen> createState() => _FriendsListScreenState();

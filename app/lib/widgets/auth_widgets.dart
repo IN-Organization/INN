@@ -17,7 +17,7 @@ class CustomTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   const CustomTextField({
-    Key? key,
+    super.key,
     required this.label,
     required this.hintText,
     required this.controller,
@@ -30,7 +30,7 @@ class CustomTextField extends StatelessWidget {
     this.hasError = false,
     this.errorMessage,
     this.onChanged,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +120,7 @@ class CustomButton extends StatelessWidget {
   final double height;
 
   const CustomButton({
-    Key? key,
+    super.key,
     required this.text,
     required this.onPressed,
     this.isLoading = false,
@@ -128,7 +128,7 @@ class CustomButton extends StatelessWidget {
     this.textColor,
     this.width,
     this.height = 54,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +145,8 @@ class CustomButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),
           ),
-          overlayColor: MaterialStateColor.resolveWith((states) {
-            if (states.contains(MaterialState.pressed)) {
+          overlayColor: WidgetStateColor.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
               return Colors.transparent;
             }
             return Colors.transparent;
@@ -173,7 +173,7 @@ class CustomButton extends StatelessWidget {
 class AuthDivider extends StatelessWidget {
   final String text;
 
-  const AuthDivider({Key? key, required this.text}) : super(key: key);
+  const AuthDivider({super.key, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -202,12 +202,12 @@ class AuthDivider extends StatelessWidget {
 
 /// Centered "Or" separator matching the design
 class AuthOrDivider extends StatelessWidget {
-  const AuthOrDivider({Key? key}) : super(key: key);
+  const AuthOrDivider({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outline.withOpacity(0.35);
-    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
+    final outline = Theme.of(context).colorScheme.outline.withValues(alpha: 0.35);
+    final sub = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Row(
@@ -248,12 +248,12 @@ class SocialSignInButton extends StatelessWidget {
   final bool isLoading;
 
   const SocialSignInButton({
-    Key? key,
+    super.key,
     required this.label,
     required this.icon,
     this.onPressed,
     this.isLoading = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -265,15 +265,15 @@ class SocialSignInButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: cs.surface,
-          side: BorderSide(color: cs.outline.withOpacity(0.35)),
+          side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(29),
           ),
           foregroundColor: cs.onSurface,
-          overlayColor: MaterialStateColor.resolveWith((states) {
-            if (states.contains(MaterialState.pressed)) {
+          overlayColor: WidgetStateColor.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
               return Colors.transparent;
             }
             return Colors.transparent;
@@ -311,11 +311,11 @@ class GoogleSignInButton extends StatelessWidget {
   final String label;
 
   const GoogleSignInButton({
-    Key? key,
+    super.key,
     required this.onPressed,
     this.isLoading = false,
     this.label = 'Continue with Google',
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

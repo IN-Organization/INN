@@ -11,7 +11,7 @@ import 'package:app/widgets/inn_skeleton.dart';
 class MyReservationsScreen extends StatelessWidget {
   final AppUser user;
 
-  const MyReservationsScreen({Key? key, required this.user}) : super(key: key);
+  const MyReservationsScreen({super.key, required this.user});
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +65,7 @@ class MyReservationsScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.calendar_today_rounded,
-                        size: 64, color: sub.withOpacity(0.6)),
+                        size: 64, color: sub.withValues(alpha: 0.6)),
                     const SizedBox(height: 16),
                     Text(
                       'No reservations yet',
@@ -153,12 +153,12 @@ class MyReservationsScreen extends StatelessWidget {
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            Icon(Icons.schedule_rounded,
+                            const Icon(Icons.schedule_rounded,
                                 size: 16, color: innGreen),
                             const SizedBox(width: 6),
                             Text(
                               dateTimeStr,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 13,
                                 color: innGreen,
                                 fontWeight: FontWeight.w500,
@@ -231,7 +231,7 @@ class MyReservationsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Keep', style: TextStyle(color: innGreen)),
+            child: const Text('Keep', style: TextStyle(color: innGreen)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),

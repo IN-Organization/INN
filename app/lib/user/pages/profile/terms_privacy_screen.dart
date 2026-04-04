@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class TermsPrivacyScreen extends StatefulWidget {
-  const TermsPrivacyScreen({Key? key}) : super(key: key);
+  const TermsPrivacyScreen({super.key});
 
   @override
   State<TermsPrivacyScreen> createState() => _TermsPrivacyScreenState();
@@ -150,7 +149,7 @@ class _SegmentedButton extends StatelessWidget {
           boxShadow: isSelected && !isDark
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -194,12 +193,12 @@ class _LegalBody extends StatelessWidget {
   final Color secondaryColor;
 
   const _LegalBody({
-    Key? key,
+    super.key,
     required this.title,
     required this.paragraphs,
     required this.textColor,
     required this.secondaryColor,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

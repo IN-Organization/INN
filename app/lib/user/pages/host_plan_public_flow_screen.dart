@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
@@ -12,10 +11,10 @@ class HostPlanPublicFlowScreen extends StatefulWidget {
   final PlanTemplate template;
 
   const HostPlanPublicFlowScreen({
-    Key? key,
+    super.key,
     required this.user,
     required this.template,
-  }) : super(key: key);
+  });
 
   @override
   State<HostPlanPublicFlowScreen> createState() =>
@@ -270,14 +269,15 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
 
   Widget _buildBottomButton(bool isDark, Color textColor) {
     String label;
-    if (_step == 0 && _hasTimeActivities)
+    if (_step == 0 && _hasTimeActivities) {
       label = 'Next';
-    else if (_step == 0)
+    } else if (_step == 0) {
       label = 'Next';
-    else if (_step == 1)
+    } else if (_step == 1) {
       label = 'Next';
-    else
+    } else {
       label = 'Publish';
+    }
 
     return Container(
       padding: EdgeInsets.only(
@@ -356,8 +356,8 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
           _isPublishing = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Plan published. Others can request to join.'),
+          const SnackBar(
+            content: Text('Plan published. Others can request to join.'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: innGreen,
           ),
@@ -639,8 +639,8 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
                                       horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: r.status == 'approved'
-                                        ? innGreen.withOpacity(0.1)
-                                        : Colors.grey.withOpacity(0.1),
+                                        ? innGreen.withValues(alpha: 0.1)
+                                        : Colors.grey.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -673,8 +673,8 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
             onTap: () {
               Navigator.of(context).popUntil((r) => r.isFirst);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Plan saved. Find it in My Plans.'),
+                const SnackBar(
+                  content: Text('Plan saved. Find it in My Plans.'),
                   behavior: SnackBarBehavior.floating,
                   backgroundColor: innGreen,
                 ),

@@ -8,7 +8,7 @@ import 'package:app/user/pages/profile/profile_scaffold.dart';
 class MyFriendsScreen extends StatefulWidget {
   final AppUser user;
 
-  const MyFriendsScreen({Key? key, required this.user}) : super(key: key);
+  const MyFriendsScreen({super.key, required this.user});
 
   @override
   State<MyFriendsScreen> createState() => _MyFriendsScreenState();
@@ -109,8 +109,8 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         height: 50,
         decoration: BoxDecoration(
           color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.black.withOpacity(0.04),
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(25),
         ),
         child: Row(
@@ -136,7 +136,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -293,7 +293,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
           borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             )
@@ -302,13 +302,13 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         child: TextField(
           controller: _searchController,
           onChanged: _onSearchChanged,
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             hintText: 'Search username...',
-            hintStyle: TextStyle(color: const Color(0xFF5F6064), fontSize: 16),
+            hintStyle: TextStyle(color: Color(0xFF5F6064), fontSize: 16),
             prefixIcon:
-                Icon(Icons.search_rounded, color: const Color(0xFF5F6064)),
+                Icon(Icons.search_rounded, color: Color(0xFF5F6064)),
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
+            contentPadding: EdgeInsets.symmetric(
                 vertical: 4), // Reduce content padding
           ),
         ),
@@ -324,7 +324,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           )
@@ -338,7 +338,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
                     person.profilePhotoUrl!.isNotEmpty
                 ? NetworkImage(person.profilePhotoUrl!)
                 : null,
-            backgroundColor: innGreen.withOpacity(0.1),
+            backgroundColor: innGreen.withValues(alpha: 0.1),
             child: (person.profilePhotoUrl == null ||
                     person.profilePhotoUrl!.isEmpty)
                 ? Text(

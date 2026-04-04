@@ -13,10 +13,10 @@ class VendorProfileEditScreen extends StatefulWidget {
   final void Function(AppUser updatedVendor) onSaved;
 
   const VendorProfileEditScreen({
-    Key? key,
+    super.key,
     required this.vendor,
     required this.onSaved,
-  }) : super(key: key);
+  });
 
   @override
   State<VendorProfileEditScreen> createState() =>
@@ -70,8 +70,9 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
-    for (var i = 0; i < 4 && i < placeUrls.length; i++)
+    for (var i = 0; i < 4 && i < placeUrls.length; i++) {
       _placePhotoUrls[i] = placeUrls[i];
+    }
     _operatingHours = Map.fromEntries(
       kWeekdayKeys.map((k) => MapEntry(
           k, widget.vendor.effectiveOperatingHours[k] ?? const DayHours())),
@@ -149,9 +150,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     try {
       final url = await _storageService.pickAndUploadProfile(widget.vendor.uid);
       if (mounted && url != null) setState(() => _profilePhotoUrl = url);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(vendorText(context, 'Profile photo updated', 'تم تحديث صورة الملف'))));
+      }
     } catch (e) {
       if (mounted) {
         final msg = '$e'.contains('object-not-found') ||
@@ -175,9 +177,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       final url = await _storageService.pickAndUploadPlacePhoto(
           widget.vendor.uid, index);
       if (mounted && url != null) setState(() => _placePhotoUrls[index] = url);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(vendorText(context, 'Photo added', 'تمت إضافة الصورة'))));
+      }
     } catch (e) {
       if (mounted) {
         final msg = '$e'.contains('object-not-found') ||
@@ -371,7 +374,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                           )
                         : Text(
                             vendorText(context, 'Save', 'حفظ'),
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: innGreen,
                               fontWeight: FontWeight.w600,
                             ),
@@ -443,7 +446,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _fieldLabel(vendorText(context, 'Partner categories', 'فئات الشريك')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _selectedPartnerCategory != null &&
+                initialValue: _selectedPartnerCategory != null &&
                         _dynamicCategories.contains(_selectedPartnerCategory)
                     ? _selectedPartnerCategory
                     : null,
@@ -481,14 +484,14 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _fieldLabel(vendorText(context, 'Location (area)', 'الموقع (المنطقة)')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _selectedLocation != null &&
+                initialValue: _selectedLocation != null &&
                         kVenueLocationOptions.contains(_selectedLocation)
                     ? _selectedLocation
                     : null,
                 decoration: _inputDecoration(),
                 isExpanded: true,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                iconEnabledColor: Color(0xFF7A7A7A),
+                iconEnabledColor: const Color(0xFF7A7A7A),
                 dropdownColor: Colors.white,
                 menuMaxHeight: 260,
                 borderRadius: const BorderRadius.all(Radius.circular(12)),
@@ -645,15 +648,15 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                               ),
                               const SizedBox(height: 10),
                               DropdownButtonFormField<int>(
-                                value: _reservationSlotMinutes,
+                                initialValue: _reservationSlotMinutes,
                                 decoration: _inputDecoration(
-                                  contentPadding: EdgeInsets.symmetric(
+                                  contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 12),
                                 ),
                                 isExpanded: true,
                                 icon: const Icon(
                                     Icons.keyboard_arrow_down_rounded),
-                                iconEnabledColor: Color(0xFF7A7A7A),
+                                iconEnabledColor: const Color(0xFF7A7A7A),
                                 dropdownColor: Colors.white,
                                 menuMaxHeight: 260,
                                 borderRadius:
@@ -761,8 +764,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   }
 
   Widget _sectionDivider() {
-    return Column(
-      children: const [
+    return const Column(
+      children: [
         SizedBox(height: 32),
         Divider(
           height: 1,
@@ -912,7 +915,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 ],
               ),
             );
-          }).toList(),
+          }),
       ],
     );
   }
@@ -973,7 +976,7 @@ class _PlaceLogoPicker extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.black.withOpacity(0.22),
+                    color: Colors.black.withValues(alpha: 0.22),
                   ),
                   child: const Center(
                     child: SizedBox(
@@ -997,7 +1000,7 @@ class _PlaceLogoPicker extends StatelessWidget {
                     width: 24,
                     height: 24,
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.65),
+                      color: Colors.black.withValues(alpha: 0.65),
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 1.2),
                     ),
@@ -1055,30 +1058,34 @@ class _PlacePhotosStrip extends StatelessWidget {
 
     final remaining = _maxPhotos - filledIndexes.length;
 
+    final rowChildren = <Widget>[
+      for (final index in filledIndexes) ...[
+        _PlacePhotoTile(
+          imageUrl: imageUrls[index],
+          isLoading: uploading[index],
+          onTap: () => onPick(index),
+          onRemove: () => onRemove(index),
+        ),
+        const SizedBox(width: 10),
+      ],
+    ];
+    final emptyIdx = firstEmptyIndex;
+    if (emptyIdx != null) {
+      rowChildren.add(
+        _AddPlacePhotoTile(
+          remaining: remaining,
+          total: _maxPhotos,
+          isLoading: uploading[emptyIdx],
+          onTap: () => onPick(emptyIdx),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 112,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final index in filledIndexes) ...[
-              _PlacePhotoTile(
-                imageUrl: imageUrls[index],
-                isLoading: uploading[index],
-                onTap: () => onPick(index),
-                onRemove: () => onRemove(index),
-              ),
-              const SizedBox(width: 10),
-            ],
-            if (firstEmptyIndex != null)
-              _AddPlacePhotoTile(
-                remaining: remaining,
-                total: _maxPhotos,
-                isLoading: uploading[firstEmptyIndex!],
-                onTap: () => onPick(firstEmptyIndex!),
-              ),
-          ],
-        ),
+        child: Row(children: rowChildren),
       ),
     );
   }
@@ -1129,7 +1136,7 @@ class _PlacePhotoTile extends StatelessWidget {
                     ),
                     if (isLoading)
                       Container(
-                        color: Colors.black.withOpacity(0.28),
+                        color: Colors.black.withValues(alpha: 0.28),
                         alignment: Alignment.center,
                         child: const SizedBox(
                           width: 22,
@@ -1154,7 +1161,7 @@ class _PlacePhotoTile extends StatelessWidget {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.65),
+                  color: Colors.black.withValues(alpha: 0.65),
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 1.2),
                 ),
@@ -1341,7 +1348,7 @@ class _ModernSwitch extends StatelessWidget {
     return Switch(
       value: value,
       onChanged: onChanged,
-      activeColor: Colors.white,
+      activeThumbColor: Colors.white,
       activeTrackColor: innGreen,
       inactiveThumbColor: Colors.white,
       inactiveTrackColor: const Color(0xFFE5E7EB),

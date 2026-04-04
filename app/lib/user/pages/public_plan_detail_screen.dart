@@ -15,10 +15,10 @@ class PublicPlanDetailScreen extends StatelessWidget {
   final String hostedPlanId;
 
   const PublicPlanDetailScreen({
-    Key? key,
+    super.key,
     required this.user,
     required this.hostedPlanId,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -88,8 +88,9 @@ class PublicPlanDetailScreen extends StatelessWidget {
                       m['id']?.toString() ?? m['booking_id']?.toString();
                   if (paId != null && paId.isNotEmpty) {
                     reservedPlanActivityIds.add(paId);
-                    if (bid != null && bid.isNotEmpty)
+                    if (bid != null && bid.isNotEmpty) {
                       activityIdToBookingId[paId] = bid;
+                    }
                   }
                 }
               }
@@ -194,7 +195,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 10, vertical: 5),
                                           decoration: BoxDecoration(
-                                            color: innGreen.withOpacity(0.1),
+                                            color: innGreen.withValues(alpha: 0.1),
                                             borderRadius:
                                                 BorderRadius.circular(8),
                                           ),
@@ -374,7 +375,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                               sub: sub,
                                               friendService: friendService,
                                             ),
-                                            child: Row(
+                                            child: const Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
@@ -382,8 +383,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                                   size: 16,
                                                   color: innGreen,
                                                 ),
-                                                const SizedBox(width: 6),
-                                                const Text(
+                                                SizedBox(width: 6),
+                                                Text(
                                                   'View place details',
                                                   style: TextStyle(
                                                     fontSize: 13,
@@ -396,11 +397,11 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                           ),
                                           const SizedBox(height: 10),
                                           if (isReservedByMe) ...[
-                                            Row(
+                                            const Row(
                                               children: [
                                                 Icon(Icons.check_circle_rounded,
                                                     size: 18, color: innGreen),
-                                                const SizedBox(width: 8),
+                                                SizedBox(width: 8),
                                                 Text(
                                                   'Reserved',
                                                   style: TextStyle(
@@ -533,15 +534,23 @@ class PublicPlanDetailScreen extends StatelessWidget {
     if (scheduledStart != null && scheduledStart.isNotEmpty) {
       final start = DateTime.tryParse(scheduledStart)?.toLocal();
       if (start != null) {
-        final timeStr =
-            '${start.day} ${_month(start.month)} ${start.year}, ${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+        final datePart =
+            '${start.day} ${_month(start.month)} ${start.year}';
+        if (fallbackTime.isNotEmpty) {
+          if (fallbackEndTime.isNotEmpty) {
+            return '$datePart, $fallbackTime – $fallbackEndTime';
+          }
+          return '$datePart, $fallbackTime';
+        }
+        final clock =
+            '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
         if (scheduledEnd != null && scheduledEnd.isNotEmpty) {
           final end = DateTime.tryParse(scheduledEnd)?.toLocal();
           if (end != null) {
-            return '$timeStr – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
+            return '$datePart, $clock – ${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
           }
         }
-        return timeStr;
+        return '$datePart, $clock';
       }
     }
     if (fallbackTime.isNotEmpty) {
@@ -851,7 +860,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Keep', style: TextStyle(color: innGreen)),
+            child: const Text('Keep', style: TextStyle(color: innGreen)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -921,7 +930,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.star_rounded, color: innGreen, size: 22),
+            const Icon(Icons.star_rounded, color: innGreen, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -948,14 +957,14 @@ class PublicPlanDetailScreen extends StatelessWidget {
           horizontal: MediaQuery.of(context).size.width > 360 ? 16 : 12,
         ),
         decoration: BoxDecoration(
-          color: innGreen.withOpacity(0.1),
+          color: innGreen.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: innGreen.withOpacity(0.3)),
+          border: Border.all(color: innGreen.withValues(alpha: 0.3)),
         ),
-        child: Row(
+        child: const Row(
           children: [
             Icon(Icons.check_circle_rounded, color: innGreen, size: 22),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Text(
                 'You\'re in',
@@ -1024,7 +1033,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
               color: innGreen,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Center(
+            child: const Center(
               child: Text(
                 'Request to join',
                 style: TextStyle(
@@ -1102,13 +1111,13 @@ class _NoActivitiesEmptyState extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
+                color: innGreen.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.event_note_outlined,
                 size: 22,
-                color: innGreen.withOpacity(0.7),
+                color: innGreen.withValues(alpha: 0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -1339,7 +1348,7 @@ class _ParticipantTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: labelColor.withOpacity(0.12),
+                  color: labelColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/storage_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
 import 'package:app/user/pages/profile/friends_list_screen.dart';
@@ -9,7 +11,7 @@ import 'package:app/user/pages/profile/friends_list_screen.dart';
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
 
-  const UserProfileScreen({Key? key, required this.user}) : super(key: key);
+  const UserProfileScreen({super.key, required this.user});
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -17,8 +19,12 @@ class UserProfileScreen extends StatefulWidget {
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final FriendService _friendService = FriendService();
+  final AuthService _authService = AuthService();
+  final StorageService _storageService = StorageService();
 
   int _friendsCount = 0;
+  String? _profilePhotoOverride;
+  bool _profileUploading = false;
   List<String> _friendUids = [];
   bool _loadingFriends = true;
 
@@ -69,6 +75,51 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   String _formatCount(int count) {
     if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
     return count.toString();
+  }
+
+  String? get _profilePhotoToShow {
+    final o = _profilePhotoOverride;
+    if (o != null && o.isNotEmpty) return o;
+    final u = widget.user.profilePhotoUrl;
+    if (u != null && u.isNotEmpty) return u;
+    return null;
+  }
+
+  Future<void> _pickUserProfilePhoto() async {
+    if (_profileUploading) return;
+    setState(() => _profileUploading = true);
+    try {
+      final url =
+          await _storageService.pickAndUploadUserProfile(widget.user.uid);
+      if (!mounted) return;
+      if (url == null) {
+        setState(() => _profileUploading = false);
+        return;
+      }
+      await _authService.updateUserProfile(
+        uid: widget.user.uid,
+        profilePhotoUrl: url,
+      );
+      if (!mounted) return;
+      setState(() {
+        _profilePhotoOverride = url;
+        _profileUploading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile photo updated')),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _profileUploading = false);
+        final msg = '$e'.contains('permission-denied') ||
+                '$e'.contains('object-not-found')
+            ? 'Upload failed. Allow Storage write for users/{yourId}/ in Firebase rules.'
+            : 'Could not update photo: $e';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
+        );
+      }
+    }
   }
 
   @override
@@ -156,7 +207,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           );
                           if (mounted) await _loadFriendsStrip();
                         },
-                        child: Text(
+                        child: const Text(
                           'See all',
                           style: TextStyle(
                               fontSize: 15,
@@ -289,10 +340,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     color: isDark ? Colors.transparent : innGreen,
                   ),
                   child: ClipOval(
-                    child: widget.user.profilePhotoUrl != null &&
-                            widget.user.profilePhotoUrl!.isNotEmpty
+                    child: _profilePhotoToShow != null
                         ? Image.network(
-                            widget.user.profilePhotoUrl!,
+                            _profilePhotoToShow!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Image.asset(
                               'assets/no profile.jpg',
@@ -305,15 +355,34 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           ),
                   ),
                 ),
+                if (_profileUploading)
+                  Positioned.fill(
+                    child: ClipOval(
+                      child: Container(
+                        color: Colors.black26,
+                        alignment: Alignment.center,
+                        child: const SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 // Camera button – bottom-left
                 Positioned(
                   bottom: 0,
                   left: 0,
                   child: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      // TODO: Pick profile image
-                    },
+                    onTap: _profileUploading
+                        ? null
+                        : () {
+                            HapticFeedback.lightImpact();
+                            _pickUserProfilePhoto();
+                          },
                     child: Container(
                       width: 36,
                       height: 36,
