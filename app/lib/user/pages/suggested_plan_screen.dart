@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/host_plan_choice_screen.dart';
+import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 class SuggestedPlanScreen extends StatefulWidget {
@@ -288,9 +290,34 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     }
   }
 
-  void _openHostPlan() {
+  Future<void> _openHostPlan() async {
     if (widget.user == null) return;
     HapticFeedback.lightImpact();
+    final u = widget.user!;
+    try {
+      final status = await PlanService().getHostingStatus(u.uid);
+      if (!mounted) return;
+      if (!status.canHostNew && status.blockingPlanId != null) {
+        await showHostingBlockedDialog(
+          context,
+          user: u,
+          blockingPlanId: status.blockingPlanId!,
+        );
+        return;
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not verify hosting status: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+
     final parts = _activities.map((a) {
       final timeParts = a.time.split(' \u2013 ');
       final start = timeParts.isNotEmpty ? timeParts.first : '';
@@ -316,7 +343,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => HostPlanChoiceScreen(
-          user: widget.user!,
+          user: u,
           template: template,
         ),
       ),

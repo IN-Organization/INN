@@ -5,6 +5,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/coming_soon_plans_screen.dart';
+import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
@@ -18,8 +19,33 @@ class UserPlansScreen extends StatefulWidget {
 }
 
 class _UserPlansScreenState extends State<UserPlansScreen> {
-  void _openCreatePlan() {
+  final PlanService _planService = PlanService();
+
+  Future<void> _openCreatePlan() async {
     HapticFeedback.lightImpact();
+    try {
+      final status = await _planService.getHostingStatus(widget.user.uid);
+      if (!mounted) return;
+      if (!status.canHostNew && status.blockingPlanId != null) {
+        await showHostingBlockedDialog(
+          context,
+          user: widget.user,
+          blockingPlanId: status.blockingPlanId!,
+        );
+        return;
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not verify hosting status: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const ComingSoonPlansScreen(),

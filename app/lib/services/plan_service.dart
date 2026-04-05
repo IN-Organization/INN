@@ -78,6 +78,18 @@ class PlanService {
     await _api.recordHostCashPayment(planId, amount: amount);
   }
 
+  /// Server applies the same rules as POST /api/plans (expiry + single published plan).
+  Future<({bool canHostNew, String? blockingPlanId})> getHostingStatus(
+      String hostUid) async {
+    final raw = await _api.getHostingStatus(hostUid);
+    final can = raw['canHostNew'] == true ||
+        raw['can_host_new'] == true ||
+        raw['canHostNew'] == 1;
+    final bid = raw['blockingPlanId']?.toString() ??
+        raw['blocking_plan_id']?.toString();
+    return (canHostNew: can, blockingPlanId: bid);
+  }
+
   /// Cancel a reservation (PATCH /api/bookings/:id). Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
     return _api.cancelBooking(bookingId);

@@ -6,7 +6,9 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
+import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 class PlanDetailScreen extends StatefulWidget {
@@ -959,7 +961,32 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     );
   }
 
-  void _openHostPlanChoice(BuildContext context) {
+  Future<void> _openHostPlanChoice(BuildContext context) async {
+    final u = widget.user!;
+    try {
+      final status = await PlanService().getHostingStatus(u.uid);
+      if (!context.mounted) return;
+      if (!status.canHostNew && status.blockingPlanId != null) {
+        await showHostingBlockedDialog(
+          context,
+          user: u,
+          blockingPlanId: status.blockingPlanId!,
+        );
+        return;
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not verify hosting status: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
+
     // Build PlanActivity list, preserving vendorCategoryId from the raw API maps
     // so the Pick Vendor screen can look up the correct vendors per activity.
     final actMaps = widget.activityMaps ?? [];
@@ -989,7 +1016,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => HostPlanPrivateFlowScreen(
-          user: widget.user!,
+          user: u,
           template: template,
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
@@ -366,9 +367,12 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isPublishing = false);
+        final msg = e is ApiException && e.statusCode == 409
+            ? e.message
+            : 'Could not publish: $e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Could not publish: $e'),
+            content: Text(msg),
             behavior: SnackBarBehavior.floating,
           ),
         );

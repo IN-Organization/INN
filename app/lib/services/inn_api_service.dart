@@ -234,6 +234,13 @@ class InnApiService {
         .get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
   }
 
+  /// GET /api/plans/hosting-status — whether the host may create another plan (one active published plan).
+  Future<Map<String, dynamic>> getHostingStatus(String hostUserId) async {
+    return _client.get(
+      '/api/plans/hosting-status?hostUserId=${Uri.encodeComponent(hostUserId)}',
+    );
+  }
+
   /// GET /api/plans/curated — list curated IN plans (admin-created templates).
   /// Uses [loadHomeFeed] session cache when fresh (same TTL as home bundle).
   Future<List<dynamic>> getCuratedPlans({bool bypassCache = false}) async {

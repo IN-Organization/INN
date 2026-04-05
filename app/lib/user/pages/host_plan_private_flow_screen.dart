@@ -6,6 +6,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -775,9 +776,11 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isCreating = false);
+        final msg = e is ApiException && e.statusCode == 409
+            ? e.message
+            : 'Error: $e';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
+          SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -1015,9 +1018,11 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isCreating = false);
+        final msg = e is ApiException && e.statusCode == 409
+            ? e.message
+            : 'Error: $e';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Error: $e'), behavior: SnackBarBehavior.floating),
+          SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
         );
       }
     }
