@@ -5,14 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
+import 'package:app/user/pages/curated_plan_detail_host.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 
 /// Image for plan/banner feeds (network, asset path, or data URL).
 class PlanFeedImage extends StatelessWidget {
   final String imageUrl;
+  /// Decode size for [CachedNetworkImage] memory cache (physical pixels); lowers decode cost.
+  final int? memCacheWidth;
+  final int? memCacheHeight;
 
-  const PlanFeedImage({super.key, required this.imageUrl});
+  const PlanFeedImage({
+    super.key,
+    required this.imageUrl,
+    this.memCacheWidth,
+    this.memCacheHeight,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +45,8 @@ class PlanFeedImage extends StatelessWidget {
       return CachedNetworkImage(
         imageUrl: u,
         fit: BoxFit.cover,
+        memCacheWidth: memCacheWidth,
+        memCacheHeight: memCacheHeight,
         placeholder: (_, __) => _placeholder(context),
         errorWidget: (_, __, ___) => _placeholder(context),
       );
@@ -82,6 +93,8 @@ class PlanFeedCard extends StatefulWidget {
   final String? curatedLocation;
   final num? curatedPrice;
   final int? curatedCapacity;
+  /// When set with [isInOfficial], opens [CuratedPlanDetailHost] (GET /api/plans/:id) instead of inlining activities.
+  final String? curatedPlanId;
   final VoidCallback? onReturnFromDetail;
   final bool openOnTap;
 
@@ -106,6 +119,7 @@ class PlanFeedCard extends StatefulWidget {
     this.curatedLocation,
     this.curatedPrice,
     this.curatedCapacity,
+    this.curatedPlanId,
     this.onReturnFromDetail,
     this.openOnTap = true,
   });
@@ -186,6 +200,47 @@ class _PlanFeedCardState extends State<PlanFeedCard>
       );
       return;
     }
+    if (widget.curatedPlanId != null &&
+        widget.user != null &&
+        widget.isInOfficial) {
+      Navigator.of(context)
+          .push(
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 400),
+          reverseTransitionDuration: const Duration(milliseconds: 350),
+          pageBuilder: (context, animation, secondaryAnimation) {
+            return CuratedPlanDetailHost(
+              planId: widget.curatedPlanId!,
+              user: widget.user!,
+              heroTag: widget.heroTag,
+              previewImageUrl: widget.imageUrl,
+              previewTitle: widget.title,
+            );
+          },
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curvedAnimation = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curvedAnimation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.05),
+                  end: Offset.zero,
+                ).animate(curvedAnimation),
+                child: child,
+              ),
+            );
+          },
+        ),
+      )
+          .then((_) {
+        widget.onReturnFromDetail?.call();
+      });
+      return;
+    }
     Navigator.of(context)
         .push(
       PageRouteBuilder(
@@ -234,6 +289,11 @@ class _PlanFeedCardState extends State<PlanFeedCard>
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cardW = MediaQuery.sizeOf(context).width * 0.75;
+    final memW = (cardW * dpr).round().clamp(200, 1600);
+    final memH = (memW * 9 / 16).round().clamp(120, 1200);
+
     return ScaleTransition(
       scale: _scaleAnimation,
       child: GestureDetector(
@@ -259,7 +319,11 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                   children: [
                     AspectRatio(
                       aspectRatio: 16 / 9,
-                      child: PlanFeedImage(imageUrl: widget.imageUrl),
+                      child: PlanFeedImage(
+                        imageUrl: widget.imageUrl,
+                        memCacheWidth: memW,
+                        memCacheHeight: memH,
+                      ),
                     ),
                     Positioned.fill(
                       child: Container(
@@ -329,10 +393,11 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                                         widget.hostImageUrl!.isNotEmpty
                                     ? NetworkImage(widget.hostImageUrl!)
                                     : null,
-                                onBackgroundImageError:
-                                    (widget.hostImageUrl != null)
-                                        ? (exception, stackTrace) {}
-                                        : null,
+                                onBackgroundImageError: widget.hostImageUrl !=
+                                            null &&
+                                        widget.hostImageUrl!.isNotEmpty
+                                    ? (exception, stackTrace) {}
+                                    : null,
                                 child: widget.hostImageUrl == null ||
                                         widget.hostImageUrl!.isEmpty
                                     ? Icon(

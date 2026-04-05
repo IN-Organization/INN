@@ -134,6 +134,31 @@ class PlanService {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  /// Paginated slice for My Plans (pass [limit] so the API returns [hasMore] / [nextOffset]).
+  Future<({List<HostedPlan> items, bool hasMore, int nextOffset})>
+      refreshHostedPlansPageForUser(
+    String uid, {
+    required int limit,
+    required int offset,
+  }) async {
+    final res = await _api.getPlansByHost(
+      uid,
+      limit: limit,
+      offset: offset,
+    );
+    final list = _plansFromResponse(res);
+    final items = list.where((p) => p.status != 'cancelled').toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final hasMore = res['hasMore'] == true;
+    final rawNext = res['nextOffset'];
+    final nextOffset = rawNext is int
+        ? rawNext
+        : rawNext is num
+            ? rawNext.toInt()
+            : offset + items.length;
+    return (items: items, hasMore: hasMore, nextOffset: nextOffset);
+  }
+
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].
   /// Survives transient network errors: keeps last good list and retries on the next tick.
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
@@ -368,14 +393,22 @@ class PlanService {
   // ─── Shared session: "My Plans" tab only (not home banners/curated) ─────
 
   static StreamController<List<HostedPlan>>? _myHostedSessionCtrl;
-  static Timer? _myHostedSessionTimer;
   static String? _myHostedSessionUid;
   static List<HostedPlan>? _myHostedSessionCache;
   static final PlanService _myHostedSessionApi = PlanService();
   static bool _myPlansTabSelected = false;
   static bool _myPlansAppPaused = false;
-  /// Ref-count: while > 0, My Plans list poller stays paused (e.g. hosted plan detail on top).
+  /// Ref-count: while > 0, My Plans initial fetch stays paused (e.g. hosted plan detail on top).
   static int _myPlansHostedDetailOverlayCount = 0;
+  static const int _myHostedSessionPageSize = 50;
+  static bool _myHostedSessionHasMore = false;
+  static int _myHostedSessionNextOffset = 0;
+  static bool _myHostedLoadMoreInFlight = false;
+  /// One automatic list fetch per [bindMyHostedPlansSession] when the tab first becomes eligible (not on every tab revisit).
+  static bool _myHostedSessionDidInitialFetch = false;
+
+  /// Whether more hosted plans exist beyond the current [myHostedPlansSessionCache] (paginated list).
+  static bool get myHostedPlansSessionHasMore => _myHostedSessionHasMore;
 
   /// Stream for [UserPlansScreen]. Requires [bindMyHostedPlansSession] first (from main shell).
   static Stream<List<HostedPlan>> get myHostedPlansSessionStream {
@@ -391,7 +424,8 @@ class PlanService {
   static List<HostedPlan>? get myHostedPlansSessionCache =>
       _myHostedSessionCache;
 
-  /// Start or replace the hosted-plans poller for this host. Call from user shell [initState].
+  /// Start or replace the hosted-plans session for this host. Call from user shell [initState].
+  /// Fetches the first page when the My Plans tab is visible (no periodic polling).
   static void bindMyHostedPlansSession(String hostUid) {
     if (_myHostedSessionUid == hostUid && _myHostedSessionCtrl != null) {
       return;
@@ -399,19 +433,16 @@ class PlanService {
     unbindMyHostedPlansSession();
     _myHostedSessionUid = hostUid;
     _myHostedSessionCtrl = StreamController<List<HostedPlan>>.broadcast();
-    // Timer-based polling only when My Plans tab is visible (see [_applyMyHostedPlansPauseState]).
-    // Avoids [StreamSubscription.pause] on async* + Stream.periodic: the generator still ran
-    // [fetch] on each tick before the yield could block, so GET /plans?hostUserId kept firing.
     _applyMyHostedPlansPauseState();
   }
 
-  /// Pause polling when app is backgrounded; otherwise follow My Plans tab visibility.
+  /// Pause/resume when app is backgrounded; otherwise follow My Plans tab visibility.
   static void setMyHostedPlansAppPaused(bool appPaused) {
     _myPlansAppPaused = appPaused;
     _applyMyHostedPlansPauseState();
   }
 
-  /// Pause/resume polling when the user leaves or returns to the My Plans tab.
+  /// When the user leaves or returns to the My Plans tab (one-shot fetch on first visible).
   static void setMyHostedPlansTabVisible(bool tabSelected) {
     _myPlansTabSelected = tabSelected;
     _applyMyHostedPlansPauseState();
@@ -443,9 +474,15 @@ class PlanService {
     if (uid == null || ctrl == null || ctrl.isClosed) return;
     if (!_myHostedPlansShouldPoll()) return;
     try {
-      final plans = await _myHostedSessionApi.refreshHostedPlansForUser(uid);
-      _myHostedSessionCache = plans;
-      if (!ctrl.isClosed) ctrl.add(plans);
+      final page = await _myHostedSessionApi.refreshHostedPlansPageForUser(
+        uid,
+        limit: _myHostedSessionPageSize,
+        offset: 0,
+      );
+      _myHostedSessionHasMore = page.hasMore;
+      _myHostedSessionNextOffset = page.nextOffset;
+      _myHostedSessionCache = page.items;
+      if (!ctrl.isClosed) ctrl.add(page.items);
     } catch (e, st) {
       if (!ctrl.isClosed) ctrl.addError(e, st);
     }
@@ -455,37 +492,75 @@ class PlanService {
     final ctrl = _myHostedSessionCtrl;
     if (ctrl == null) return;
 
-    _myHostedSessionTimer?.cancel();
-    _myHostedSessionTimer = null;
-
     if (!_myHostedPlansShouldPoll()) {
       return;
     }
 
+    if (_myHostedSessionDidInitialFetch) {
+      return;
+    }
+    _myHostedSessionDidInitialFetch = true;
     unawaited(_pollMyHostedSessionOnce());
-    _myHostedSessionTimer = Timer.periodic(_pollInterval, (_) {
-      unawaited(_pollMyHostedSessionOnce());
-    });
   }
 
-  /// Pull-to-refresh on My Plans: always fetches (user explicitly asked).
+  /// Pull-to-refresh on My Plans: reloads the first page (user explicitly asked).
   static Future<void> refreshMyHostedPlansSession() async {
     final uid = _myHostedSessionUid;
     final ctrl = _myHostedSessionCtrl;
     if (uid == null || ctrl == null || ctrl.isClosed) return;
     try {
-      final plans = await _myHostedSessionApi.refreshHostedPlansForUser(uid);
-      _myHostedSessionCache = plans;
-      ctrl.add(plans);
+      final page = await _myHostedSessionApi.refreshHostedPlansPageForUser(
+        uid,
+        limit: _myHostedSessionPageSize,
+        offset: 0,
+      );
+      _myHostedSessionHasMore = page.hasMore;
+      _myHostedSessionNextOffset = page.nextOffset;
+      _myHostedSessionCache = page.items;
+      ctrl.add(page.items);
     } catch (e, st) {
       ctrl.addError(e, st);
     }
   }
 
+  /// Append next page when the user scrolls near the end of the list.
+  static Future<void> loadMoreMyHostedPlansSession() async {
+    final uid = _myHostedSessionUid;
+    final ctrl = _myHostedSessionCtrl;
+    if (uid == null ||
+        ctrl == null ||
+        ctrl.isClosed ||
+        !_myHostedSessionHasMore ||
+        _myHostedLoadMoreInFlight) {
+      return;
+    }
+    _myHostedLoadMoreInFlight = true;
+    try {
+      final page = await _myHostedSessionApi.refreshHostedPlansPageForUser(
+        uid,
+        limit: _myHostedSessionPageSize,
+        offset: _myHostedSessionNextOffset,
+      );
+      final prev = _myHostedSessionCache ?? [];
+      final seen = <String>{for (final p in prev) p.id};
+      final merged = [...prev];
+      for (final p in page.items) {
+        if (seen.add(p.id)) merged.add(p);
+      }
+      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _myHostedSessionHasMore = page.hasMore;
+      _myHostedSessionNextOffset = page.nextOffset;
+      _myHostedSessionCache = merged;
+      if (!ctrl.isClosed) ctrl.add(merged);
+    } catch (e, st) {
+      if (!ctrl.isClosed) ctrl.addError(e, st);
+    } finally {
+      _myHostedLoadMoreInFlight = false;
+    }
+  }
+
   /// Call when the main user shell is disposed (e.g. logout / leave user home).
   static void unbindMyHostedPlansSession() {
-    _myHostedSessionTimer?.cancel();
-    _myHostedSessionTimer = null;
     _myHostedSessionCtrl?.close();
     _myHostedSessionCtrl = null;
     _myHostedSessionUid = null;
@@ -493,5 +568,9 @@ class PlanService {
     _myPlansTabSelected = false;
     _myPlansAppPaused = false;
     _myPlansHostedDetailOverlayCount = 0;
+    _myHostedSessionHasMore = false;
+    _myHostedSessionNextOffset = 0;
+    _myHostedLoadMoreInFlight = false;
+    _myHostedSessionDidInitialFetch = false;
   }
 }

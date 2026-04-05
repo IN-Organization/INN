@@ -1,3 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:app/services/api_client.dart';
 
 /// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
@@ -28,8 +34,99 @@ class InnApiService {
     _homeFeedFetchedAt = null;
   }
 
+  /// Clears on-disk home feed (call on logout so the next user never sees stale data).
+  static Future<void> clearPersistedHomeFeed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kPersistedHomeFeedJson);
+    } catch (_) {}
+  }
+
+  /// Increment after a background home-feed refresh completes (disk / SWR path).
+  static final ValueNotifier<int> homeFeedRefreshNotifier = ValueNotifier<int>(0);
+
+  static const String _kPersistedHomeFeedJson = 'inn_home_feed_json_v1';
+
+  static Future<void> _persistHomeFeedToDisk(InnHomeFeedData data) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode({
+        'curated': data.curated,
+        'banners': data.banners,
+      });
+      await prefs.setString(_kPersistedHomeFeedJson, payload);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[InnApiService] persist home feed: $e');
+      }
+    }
+  }
+
+  static Future<InnHomeFeedData?> _readPersistedHomeFeed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kPersistedHomeFeedJson);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final curated = _parseCuratedOrBannersList(decoded['curated']);
+      final banners = _parseCuratedOrBannersList(decoded['banners']);
+      return InnHomeFeedData(curated: curated, banners: banners);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[InnApiService] read persisted home feed: $e');
+      }
+      return null;
+    }
+  }
+
+  void _applyHomeFeedToSessionCache(InnHomeFeedData data) {
+    _cachedHomeFeed = InnHomeFeedData(
+      curated: List<dynamic>.from(data.curated),
+      banners: List<dynamic>.from(data.banners),
+    );
+    _homeFeedFetchedAt = DateTime.now();
+  }
+
+  /// Fetches home feed from network (single `/api/home-feed` or legacy fallback).
+  Future<InnHomeFeedData> _fetchHomeFeedFromNetwork(
+      {required bool bypassCache}) async {
+    try {
+      final decoded =
+          await _client.getJson('/api/home-feed', bypassCache: bypassCache);
+      if (decoded is Map<String, dynamic>) {
+        if (kDebugMode) {
+          debugPrint('[InnApiService] loadHomeFeed: OK via GET /api/home-feed');
+        }
+        final curated = _parseCuratedOrBannersList(decoded['curated']);
+        final banners = _parseCuratedOrBannersList(decoded['banners']);
+        return InnHomeFeedData(curated: curated, banners: banners);
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) rethrow;
+      if (kDebugMode) {
+        debugPrint(
+          '[InnApiService] loadHomeFeed: /api/home-feed failed (${e.statusCode}), '
+          'using legacy GET /api/plans/curated + banners (heavier). Deploy home-feed in prod.',
+        );
+      }
+    }
+
+    final pair = await Future.wait([
+      getCuratedPlans(bypassCache: bypassCache),
+      getBanners(bypassCache: bypassCache),
+    ]);
+    if (kDebugMode) {
+      debugPrint(
+        '[InnApiService] loadHomeFeed: loaded via fallback endpoints (2 requests).',
+      );
+    }
+    return InnHomeFeedData(curated: pair[0], banners: pair[1]);
+  }
+
   /// One round-trip when backend exposes `GET /api/home-feed`; falls back to curated + banners.
   /// Respects [_homeFeedTtl] when [bypassCache] is false.
+  /// When offline disk exists, returns persisted data immediately and refreshes in background.
   Future<InnHomeFeedData> loadHomeFeed({bool bypassCache = false}) async {
     if (!bypassCache && _homeFeedCacheValid()) {
       final c = _cachedHomeFeed!;
@@ -39,39 +136,33 @@ class InnApiService {
       );
     }
 
-    try {
-      final decoded =
-          await _client.getJson('/api/home-feed', bypassCache: bypassCache);
-      if (decoded is Map<String, dynamic>) {
-        final curated = _parseCuratedOrBannersList(decoded['curated']);
-        final banners = _parseCuratedOrBannersList(decoded['banners']);
-        final data = InnHomeFeedData(curated: curated, banners: banners);
-        if (!bypassCache) {
-          _cachedHomeFeed = InnHomeFeedData(
-            curated: List<dynamic>.from(curated),
-            banners: List<dynamic>.from(banners),
+    if (!bypassCache) {
+      final stale = await _readPersistedHomeFeed();
+      if (stale != null) {
+        if (kDebugMode) {
+          debugPrint(
+            '[InnApiService] loadHomeFeed: showing persisted feed; refreshing in background.',
           );
-          _homeFeedFetchedAt = DateTime.now();
         }
-        return data;
+        unawaited(
+          _fetchHomeFeedFromNetwork(bypassCache: false).then((fresh) async {
+            _applyHomeFeedToSessionCache(fresh);
+            await _persistHomeFeedToDisk(fresh);
+            homeFeedRefreshNotifier.value++;
+          }).catchError((Object e, StackTrace _) {
+            if (kDebugMode) {
+              debugPrint('[InnApiService] background home feed refresh: $e');
+            }
+          }),
+        );
+        return stale;
       }
-    } on ApiException catch (e) {
-      if (e.statusCode == 401 || e.statusCode == 403) rethrow;
-      // 404 or 5xx: fall back to legacy two-endpoint load (older servers / partial deploy).
     }
 
-    final pair = await Future.wait([
-      getCuratedPlans(bypassCache: bypassCache),
-      getBanners(bypassCache: bypassCache),
-    ]);
-    final data =
-        InnHomeFeedData(curated: pair[0], banners: pair[1]);
+    final data = await _fetchHomeFeedFromNetwork(bypassCache: bypassCache);
     if (!bypassCache) {
-      _cachedHomeFeed = InnHomeFeedData(
-        curated: List<dynamic>.from(pair[0]),
-        banners: List<dynamic>.from(pair[1]),
-      );
-      _homeFeedFetchedAt = DateTime.now();
+      _applyHomeFeedToSessionCache(data);
+      await _persistHomeFeedToDisk(data);
     }
     return data;
   }
@@ -152,7 +243,7 @@ class InnApiService {
     return _client.get('/api/users/me');
   }
 
-  /// GET /api/users/:uid
+  /// GET /api/users/:uid — also used for hosts/vendors on public plans (not only self).
   Future<Map<String, dynamic>> getUser(String uid) async {
     return _client.get('/api/users/$uid');
   }
@@ -229,9 +320,17 @@ class InnApiService {
   }
 
   /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
-  Future<Map<String, dynamic>> getPlansByHost(String hostUserId) async {
-    return _client
-        .get('/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}');
+  /// When [limit] is set, backend returns `{ items, hasMore, nextOffset }`.
+  Future<Map<String, dynamic>> getPlansByHost(
+    String hostUserId, {
+    int? limit,
+    int? offset,
+  }) async {
+    final q =
+        '/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}'
+        '${limit != null ? '&limit=$limit' : ''}'
+        '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}';
+    return _client.get(q);
   }
 
   /// GET /api/plans/hosting-status — whether the host may create another plan (one active published plan).
@@ -241,12 +340,9 @@ class InnApiService {
     );
   }
 
-  /// GET /api/plans/curated — list curated IN plans (admin-created templates).
-  /// Uses [loadHomeFeed] session cache when fresh (same TTL as home bundle).
+  /// GET /api/plans/curated — full curated catalog (not the home tab slice).
+  /// Does not read [_cachedHomeFeed]: home feed caps curated count; this endpoint returns up to 400.
   Future<List<dynamic>> getCuratedPlans({bool bypassCache = false}) async {
-    if (!bypassCache && _homeFeedCacheValid()) {
-      return List<dynamic>.from(_cachedHomeFeed!.curated);
-    }
     final decoded =
         await _client.getJson('/api/plans/curated', bypassCache: bypassCache);
     if (decoded == null) return [];

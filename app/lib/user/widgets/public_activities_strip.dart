@@ -3,7 +3,38 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 
+/// Builds after first frame so home banners / IN plans decode and paint first.
+class DeferredPublicActivitiesMockStrip extends StatefulWidget {
+  final AppUser user;
+
+  const DeferredPublicActivitiesMockStrip({super.key, required this.user});
+
+  @override
+  State<DeferredPublicActivitiesMockStrip> createState() =>
+      _DeferredPublicActivitiesMockStripState();
+}
+
+class _DeferredPublicActivitiesMockStripState
+    extends State<DeferredPublicActivitiesMockStrip> {
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _visible = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    return PublicActivitiesMockStrip(user: widget.user);
+  }
+}
+
 /// Mock "Public activities" horizontal carousel (non-tapping cards).
+/// Uses placeholders only (no external image URLs) to avoid bandwidth and decode contention.
 class PublicActivitiesMockStrip extends StatelessWidget {
   final AppUser user;
 
@@ -15,30 +46,27 @@ class PublicActivitiesMockStrip extends StatelessWidget {
       'description':
           'Sun, sand and good vibes. Join us for a day at the beach.',
       'tags': ['Outdoors', 'Beach', 'Food'],
-      'imageUrl':
-          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+      'imageUrl': '',
       'hostName': 'Ahmed Taha',
-      'hostImage': 'https://randomuser.me/api/portraits/men/1.jpg',
+      'hostImage': '',
     },
     {
       'title': 'Downtown food crawl',
       'description':
           'Try the best bites in Downtown Dubai. Walking tour included.',
       'tags': ['Food', 'Downtown', 'Walking'],
-      'imageUrl':
-          'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
+      'imageUrl': '',
       'hostName': 'Sara Mohamed',
-      'hostImage': 'https://randomuser.me/api/portraits/women/2.jpg',
+      'hostImage': '',
     },
     {
       'title': 'Weekend brunch & pool',
       'description':
           'Chill brunch followed by pool time. Limited spots.',
       'tags': ['Brunch', 'Pool', 'Weekend'],
-      'imageUrl':
-          'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
+      'imageUrl': '',
       'hostName': 'Khaled Ali',
-      'hostImage': 'https://randomuser.me/api/portraits/men/3.jpg',
+      'hostImage': '',
     },
   ];
 
@@ -104,12 +132,6 @@ class PublicActivitiesMockStrip extends StatelessWidget {
             itemCount: _mockPublicPlans.length,
             itemBuilder: (context, index) {
               final plan = _mockPublicPlans[index];
-              final participantCount = 2 + (index * 2);
-              final mockParticipants = List<String?>.generate(
-                participantCount,
-                (i) =>
-                    'https://randomuser.me/api/portraits/${i % 2 == 0 ? 'men' : 'women'}/${i + 10}.jpg',
-              );
 
               return Padding(
                 padding: EdgeInsets.only(
@@ -126,7 +148,6 @@ class PublicActivitiesMockStrip extends StatelessWidget {
                     heroTag: 'activities_public_plan_$index',
                     hostUsername: plan['hostName'] as String,
                     hostImageUrl: plan['hostImage'] as String,
-                    mockParticipantImages: mockParticipants,
                     openOnTap: false,
                   ),
                 ),

@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint, kDebugMode;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
@@ -11,6 +11,23 @@ class AuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
   final InnApiService _api = InnApiService();
   late final GoogleSignIn _googleSignIn;
+
+  /// Coalesces concurrent profile loads (stream + [login]) and short TTL reuse across [AuthService] instances.
+  static AppUser? _profileCacheUser;
+  static String? _profileCacheUid;
+  static DateTime? _profileCacheAt;
+  static Future<AppUser?>? _profileInFlight;
+  static String? _profileInFlightUid;
+  static const Duration _kProfileCacheTtl = Duration(seconds: 15);
+
+  /// Clears coalesced profile state (call on sign-out; optional after self profile PATCH).
+  static void clearProfileLoadCache() {
+    _profileCacheUser = null;
+    _profileCacheUid = null;
+    _profileCacheAt = null;
+    _profileInFlight = null;
+    _profileInFlightUid = null;
+  }
 
   AuthService() {
     if (!kIsWeb) {
@@ -43,8 +60,16 @@ class AuthService {
     return await _getUserDataOrCreateFromFirebase(firebaseUser);
   }
 
-  /// Fetch user from backend (Postgres keyed by Firebase uid).
+  /// Fetch another user by uid (friends) or self when [FirebaseAuth.currentUser] matches [uid].
   Future<AppUser?> _getUserData(String uid) async {
+    final cur = _firebaseAuth.currentUser;
+    if (cur != null && cur.uid == uid) {
+      try {
+        return await _resolveSelfAppUser(cur, createIfMissing: false);
+      } catch (_) {
+        return null;
+      }
+    }
     try {
       final res = await _api.getUser(uid);
       return AppUser.fromMap(res, uid);
@@ -75,24 +100,78 @@ class AuthService {
     );
   }
 
-  /// Fetch user from backend; if 404 (user not in Postgres), create from Firebase and retry.
-  /// Use for login/auth so existing Firebase users get a row in Postgres on first API-backed login.
-  /// Throws on 401/403/5xx or network errors with a clear message.
+  /// Fetch current user via [InnApiService.getCurrentUser] (`GET /api/users/me`).
+  /// If [createIfMissing] and Postgres has no row (404), creates from Firebase then refetches.
+  /// Uses static in-flight coalescing + short TTL so [login] and [authStateChanges] share one request.
   Future<AppUser?> _getUserDataOrCreateFromFirebase(User firebaseUser) async {
-    debugPrint(
-        'IN Auth: fetching user from backend for uid=${firebaseUser.uid}');
+    return _resolveSelfAppUser(firebaseUser, createIfMissing: true);
+  }
+
+  Future<AppUser?> _resolveSelfAppUser(
+    User firebaseUser, {
+    required bool createIfMissing,
+  }) async {
+    final uid = firebaseUser.uid;
+
+    if (_profileCacheUid == uid &&
+        _profileCacheUser != null &&
+        _profileCacheAt != null) {
+      if (DateTime.now().difference(_profileCacheAt!) < _kProfileCacheTtl) {
+        if (kDebugMode) {
+          debugPrint('[IN perf] Auth: profile cache hit uid=$uid');
+        }
+        return _profileCacheUser;
+      }
+    }
+
+    if (_profileInFlightUid == uid && _profileInFlight != null) {
+      if (kDebugMode) {
+        debugPrint('[IN perf] Auth: profile in-flight coalesced uid=$uid');
+      }
+      return _profileInFlight!;
+    }
+
+    debugPrint('IN Auth: fetching user from backend for uid=$uid (GET /api/users/me)');
+    final future = _loadSelfFromBackendImpl(firebaseUser, createIfMissing: createIfMissing)
+        .then((user) {
+      if (user != null) {
+        _profileCacheUser = user;
+        _profileCacheUid = uid;
+        _profileCacheAt = DateTime.now();
+      }
+      return user;
+    }).whenComplete(() {
+      if (_profileInFlightUid == uid) {
+        _profileInFlight = null;
+        _profileInFlightUid = null;
+      }
+    });
+
+    _profileInFlight = future;
+    _profileInFlightUid = uid;
+    return future;
+  }
+
+  Future<AppUser?> _loadSelfFromBackendImpl(
+    User firebaseUser, {
+    required bool createIfMissing,
+  }) async {
+    final uid = firebaseUser.uid;
     try {
-      final res = await _api.getUser(firebaseUser.uid);
+      final res = await _api.getCurrentUser();
       debugPrint('IN Auth: backend returned user data');
-      return AppUser.fromMap(res, firebaseUser.uid);
+      return AppUser.fromMap(res, uid);
     } on ApiException catch (e) {
       debugPrint('IN Auth: backend error ${e.statusCode} ${e.message}');
       if (e.statusCode == 404) {
+        if (!createIfMissing) {
+          return null;
+        }
         try {
           final email = firebaseUser.email ?? '';
           final map = <String, dynamic>{
-            'uid': firebaseUser.uid,
-            'email': email.isNotEmpty ? email : '${firebaseUser.uid}@inn.local',
+            'uid': uid,
+            'email': email.isNotEmpty ? email : '$uid@inn.local',
             'name': (firebaseUser.displayName ?? firebaseUser.email ?? 'User')
                     .toString()
                     .trim()
@@ -102,15 +181,15 @@ class AuthService {
             'username':
                 firebaseUser.email != null && firebaseUser.email!.isNotEmpty
                     ? firebaseUser.email!.split('@').first
-                    : 'user${firebaseUser.uid.substring(0, 8)}',
+                    : 'user${uid.substring(0, 8)}',
             'phoneNumber': firebaseUser.phoneNumber ?? '',
             'userType': 'user',
             'isVerified': firebaseUser.emailVerified,
             'createdAt': DateTime.now().toIso8601String(),
           };
           await _api.createUser(map);
-          final res = await _api.getUser(firebaseUser.uid);
-          return AppUser.fromMap(res, firebaseUser.uid);
+          final res = await _api.getCurrentUser();
+          return AppUser.fromMap(res, uid);
         } on ApiException catch (innerE) {
           _throwApiError(innerE);
         } catch (_) {
@@ -232,8 +311,10 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    clearProfileLoadCache();
     FriendService.invalidateFriendsListCache();
     InnApiService.invalidateHomeFeedCache();
+    await InnApiService.clearPersistedHomeFeed();
     InnApiService.invalidateVendorDirectoryCache();
     InnApiService.invalidateQuestionnaireCache();
     InnApiService.clearVendorByIdMemo();
@@ -321,7 +402,10 @@ class AuthService {
     if (profilePhotoUrl != null) {
       updateData['profilePhotoUrl'] = profilePhotoUrl;
     }
-    if (updateData.isNotEmpty) await _api.updateUser(uid, updateData);
+    if (updateData.isNotEmpty) {
+      await _api.updateUser(uid, updateData);
+      clearProfileLoadCache();
+    }
   }
 
   Future<void> updateVendorProfile({
@@ -373,7 +457,10 @@ class AuthService {
     if (locationLink != null) updateData['locationLink'] = locationLink;
     if (priceRangeMin != null) updateData['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) updateData['priceRangeMax'] = priceRangeMax;
-    if (updateData.isNotEmpty) await _api.updateVendor(uid, updateData);
+    if (updateData.isNotEmpty) {
+      await _api.updateVendor(uid, updateData);
+      clearProfileLoadCache();
+    }
   }
 
   Future<bool> isUsernameAvailable(String username) async {

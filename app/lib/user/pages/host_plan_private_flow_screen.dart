@@ -1376,7 +1376,9 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   @override
   void initState() {
     super.initState();
-    _loadReservedSlots();
+    if (widget.isSelectedVendor) {
+      _loadReservedSlots();
+    }
   }
 
   @override
@@ -1385,10 +1387,26 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     final oldId =
         (oldWidget.vendor['uid'] ?? oldWidget.vendor['id'])?.toString();
     final newId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
+
+    if (oldWidget.isSelectedVendor && !widget.isSelectedVendor) {
+      if (mounted) {
+        setState(() {
+          _loadingReserved = false;
+          _reservedSlotKeys = {};
+          _selectedDayIndex = 0;
+        });
+      }
+      return;
+    }
+
+    if (!widget.isSelectedVendor) {
+      return;
+    }
+
     if (oldId != newId) {
       _loadReservedSlots();
     } else if (!oldWidget.isSelectedVendor && widget.isSelectedVendor) {
-      // User tapped this venue — refresh so slots others just took disappear.
+      // User chose this venue — fetch reserved times (no pre-fetch for others).
       _loadReservedSlots();
     }
   }
@@ -1410,13 +1428,15 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   }
 
   Future<void> _loadReservedSlots() async {
+    if (!widget.isSelectedVendor) return;
+
     final embeddedRaw =
         widget.vendor['reservedSlots'] ?? widget.vendor['reserved_slots'];
     final embedded = _extractReservedSlotKeys(embeddedRaw);
 
     final vendorId = (widget.vendor['uid'] ?? widget.vendor['id'])?.toString();
     if (vendorId == null || vendorId.isEmpty) {
-      if (mounted) {
+      if (mounted && widget.isSelectedVendor) {
         setState(() {
           _reservedSlotKeys = embedded;
           _loadingReserved = false;
@@ -1425,7 +1445,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
       return;
     }
 
-    if (mounted) {
+    if (mounted && widget.isSelectedVendor) {
       setState(() {
         _reservedSlotKeys = embedded;
         _loadingReserved = true;
@@ -1434,15 +1454,15 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     try {
       final vendorDetails =
           await _apiService.getVendorById(vendorId, bypassCache: true);
+      if (!mounted || !widget.isSelectedVendor) return;
       final remoteRaw =
           vendorDetails?['reservedSlots'] ?? vendorDetails?['reserved_slots'];
-      if (!mounted) return;
       setState(() {
         _reservedSlotKeys = _extractReservedSlotKeys(remoteRaw);
         _loadingReserved = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || !widget.isSelectedVendor) return;
       setState(() {
         _loadingReserved = false;
       });
@@ -1513,6 +1533,10 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isSelectedVendor) {
+      return const SizedBox.shrink();
+    }
+
     final ohRaw =
         widget.vendor['operatingHours'] ?? widget.vendor['operating_hours'];
     Map<String, DayHours> hours = defaultOperatingHours;

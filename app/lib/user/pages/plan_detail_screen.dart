@@ -47,8 +47,65 @@ class PlanDetailScreen extends StatefulWidget {
     this.capacity,
   });
 
+  /// Curated IN template from `GET /api/plans/:id` (same shape as [getById]).
+  factory PlanDetailScreen.fromCuratedApiPlan({
+    required Map<String, dynamic> plan,
+    required AppUser? user,
+    required String heroTag,
+  }) {
+    final title = (plan['title'] ?? '').toString();
+    final description = (plan['description'] ?? '').toString();
+    final imageUrl =
+        (plan['imageUrl'] ?? plan['image_url'] ?? '').toString();
+    final tags = _planDetailTagsFromJson(plan['tags']);
+    final rawActs = plan['activities'] as List<dynamic>?;
+    final activityMaps = rawActs != null
+        ? rawActs
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList()
+        : <Map<String, dynamic>>[];
+    final locRaw = plan['adminLocation'] ??
+        plan['admin_location'] ??
+        plan['location'];
+    final location =
+        locRaw != null && locRaw.toString().trim().isNotEmpty
+            ? locRaw.toString()
+            : null;
+    final price = plan['price'] is num ? plan['price'] as num : null;
+    int? capacity;
+    final cap = plan['capacity'];
+    if (cap is int) {
+      capacity = cap;
+    } else if (cap is num) {
+      capacity = cap.toInt();
+    }
+
+    return PlanDetailScreen(
+      user: user,
+      imageUrl: imageUrl,
+      title: title,
+      description: description,
+      tags: tags,
+      isSaved: false,
+      hostUsername: 'IN',
+      hostProfileImage: null,
+      heroTag: heroTag,
+      activityMaps: activityMaps.isNotEmpty ? activityMaps : null,
+      location: location,
+      price: price,
+      capacity: capacity,
+    );
+  }
+
   @override
   State<PlanDetailScreen> createState() => _PlanDetailScreenState();
+}
+
+List<String> _planDetailTagsFromJson(dynamic raw) {
+  if (raw is List) {
+    return raw.map((e) => e.toString()).toList();
+  }
+  return [];
 }
 
 class _PlanDetailScreenState extends State<PlanDetailScreen>

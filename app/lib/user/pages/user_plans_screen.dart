@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
@@ -5,6 +6,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/coming_soon_plans_screen.dart';
+import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
@@ -20,12 +22,67 @@ class UserPlansScreen extends StatefulWidget {
 
 class _UserPlansScreenState extends State<UserPlansScreen> {
   final PlanService _planService = PlanService();
+  final ScrollController _plansScrollController = ScrollController();
+
+  ({bool canHostNew, String? blockingPlanId})? _cachedHostingStatus;
+  DateTime? _cachedHostingStatusAt;
+  static const Duration _hostingStatusTtl = Duration(seconds: 45);
+
+  @override
+  void initState() {
+    super.initState();
+    _plansScrollController.addListener(_onPlansScrollNearEnd);
+  }
+
+  @override
+  void dispose() {
+    _plansScrollController.removeListener(_onPlansScrollNearEnd);
+    _plansScrollController.dispose();
+    super.dispose();
+  }
+
+  void _onPlansScrollNearEnd() {
+    if (!_plansScrollController.hasClients) return;
+    final pos = _plansScrollController.position;
+    if (!pos.hasPixels || !pos.hasViewportDimension) return;
+    if (pos.maxScrollExtent <= 0) return;
+    if (pos.pixels < pos.maxScrollExtent - 400) return;
+    PlanService.loadMoreMyHostedPlansSession();
+  }
 
   Future<void> _openCreatePlan() async {
     HapticFeedback.lightImpact();
+    final now = DateTime.now();
+    final cached = _cachedHostingStatus;
+    final cachedAt = _cachedHostingStatusAt;
+    if (cached != null &&
+        cachedAt != null &&
+        now.difference(cachedAt) < _hostingStatusTtl) {
+      if (!mounted) return;
+      if (!cached.canHostNew && cached.blockingPlanId != null) {
+        await showHostingBlockedDialog(
+          context,
+          user: widget.user,
+          blockingPlanId: cached.blockingPlanId!,
+        );
+        return;
+      }
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const ComingSoonPlansScreen(),
+        ),
+      );
+      return;
+    }
     try {
       final status = await _planService.getHostingStatus(widget.user.uid);
       if (!mounted) return;
+      _cachedHostingStatus = (
+        canHostNew: status.canHostNew,
+        blockingPlanId: status.blockingPlanId,
+      );
+      _cachedHostingStatusAt = DateTime.now();
       if (!status.canHostNew && status.blockingPlanId != null) {
         await showHostingBlockedDialog(
           context,
@@ -136,14 +193,29 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                             height: MediaQuery.of(context).size.height * 0.4,
                             child: Center(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 32),
-                                child: Text(
-                                  'Couldn\'t load plans.',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: secondaryColor,
-                                  ),
-                                  textAlign: TextAlign.center,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 32),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Couldn\'t load plans.',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: secondaryColor,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    TextButton.icon(
+                                      onPressed: () async {
+                                        await PlanService
+                                            .refreshMyHostedPlansSession();
+                                      },
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: const Text('Try again'),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -253,25 +325,35 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
     Color secondaryColor, {
     required List<HostedPlan> hostedPlans,
   }) {
-    return ListView(
+    if (hostedPlans.isNotEmpty && PlanService.myHostedPlansSessionHasMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_plansScrollController.hasClients) return;
+        final maxExt = _plansScrollController.position.maxScrollExtent;
+        if (maxExt < 8) {
+          PlanService.loadMoreMyHostedPlansSession();
+        }
+      });
+    }
+    return ListView.builder(
+      controller: _plansScrollController,
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      children: [
-        ...hostedPlans.map((plan) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _HostedPlanTile(
-              hostedPlan: plan,
-              user: widget.user,
-              isDark: isDark,
-              textColor: textColor,
-              secondaryColor: secondaryColor,
-            ),
-          );
-        }),
-      ],
+      itemCount: hostedPlans.length,
+      itemBuilder: (context, index) {
+        final plan = hostedPlans[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _HostedPlanTile(
+            hostedPlan: plan,
+            user: widget.user,
+            isDark: isDark,
+            textColor: textColor,
+            secondaryColor: secondaryColor,
+          ),
+        );
+      },
     );
   }
 }
@@ -298,6 +380,12 @@ class _HostedPlanTile extends StatelessWidget {
     final hasImage = t.imageUrl.isNotEmpty;
     final statusColor = _statusColor(hostedPlan.status);
     final statusLabel = _statusLabel(hostedPlan.status);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final listWidth =
+        (MediaQuery.sizeOf(context).width - 48).clamp(1.0, double.infinity);
+    final coverMemW = (listWidth * dpr).round();
+    final coverMemH = (140 * dpr).round();
+    final avatarMem = (24 * dpr).round();
 
     return Material(
       color: Theme.of(context).cardColor,
@@ -325,16 +413,10 @@ class _HostedPlanTile extends StatelessWidget {
                   SizedBox(
                     height: 140,
                     width: double.infinity,
-                    child: Image.network(
-                      t.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: isDark
-                            ? const Color(0xFF1E1E1E)
-                            : Colors.grey.shade100,
-                        child: Icon(Icons.image_outlined,
-                            size: 36, color: Colors.grey.shade400),
-                      ),
+                    child: PlanFeedImage(
+                      imageUrl: t.imageUrl,
+                      memCacheWidth: coverMemW,
+                      memCacheHeight: coverMemH,
                     ),
                   ),
                   // Gradient overlay
@@ -429,6 +511,7 @@ class _HostedPlanTile extends StatelessWidget {
                           imageUrls: vendorPhotoUrls,
                           isDark: isDark,
                           borderColor: Theme.of(context).cardColor,
+                          memCacheSize: avatarMem,
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -561,11 +644,13 @@ class _VendorAvatarStack extends StatelessWidget {
   final List<String> imageUrls;
   final bool isDark;
   final Color borderColor;
+  final int memCacheSize;
 
   const _VendorAvatarStack({
     required this.imageUrls,
     required this.isDark,
     required this.borderColor,
+    required this.memCacheSize,
   });
 
   @override
@@ -598,10 +683,17 @@ class _VendorAvatarStack extends StatelessWidget {
                   color: isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200,
                 ),
                 child: ClipOval(
-                  child: Image.network(
-                    show[i],
+                  child: CachedNetworkImage(
+                    imageUrl: show[i],
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Icon(
+                    memCacheWidth: memCacheSize,
+                    memCacheHeight: memCacheSize,
+                    placeholder: (_, __) => ColoredBox(
+                      color: isDark
+                          ? const Color(0xFF2A2A2A)
+                          : Colors.grey.shade200,
+                    ),
+                    errorWidget: (_, __, ___) => Icon(
                       Icons.storefront_rounded,
                       size: 13,
                       color: isDark ? Colors.white54 : Colors.grey.shade600,

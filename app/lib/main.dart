@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -29,12 +30,14 @@ void main() async {
   } catch (_) {
     // .env missing (e.g. fresh clone); app will use --dart-define or default URL
   }
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  debugPrint('IN API URL: $kInnApiBaseUrl');
   final themeProvider = ThemeProvider();
-  await themeProvider.loadFromPrefs();
+  await Future.wait<void>([
+    Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ),
+    themeProvider.loadFromPrefs(),
+  ]);
+  debugPrint('IN API URL: $kInnApiBaseUrl');
   runApp(
     ChangeNotifierProvider(
       create: (_) => themeProvider,
@@ -174,6 +177,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         final AppUser? appUser = snapshot.data;
         if (appUser != null) {
+          if (kDebugMode) {
+            debugPrint(
+              '[IN perf] AuthWrapper: AppUser ready → home shell '
+              '(type=${appUser.userType}) t=${DateTime.now().toIso8601String()}',
+            );
+          }
           return _homeForAppUser(appUser);
         }
 

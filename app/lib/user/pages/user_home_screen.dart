@@ -3,6 +3,7 @@ import 'dart:math' show min;
 
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
@@ -122,10 +123,22 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     _homeBannersFuture = _homeFeedBundle.then((d) => d.banners);
   }
 
+  void _onHomeFeedBackgroundRefreshed() {
+    if (!mounted) return;
+    setState(() => _rebindHomeFeed(bypassCache: false));
+  }
+
   @override
   void initState() {
     super.initState();
+    if (kDebugMode) {
+      debugPrint(
+        '[IN perf] UserHomeScreen.initState uid=${widget.user.uid} t=${DateTime.now().toIso8601String()}',
+      );
+    }
     WidgetsBinding.instance.addObserver(this);
+    InnApiService.homeFeedRefreshNotifier.addListener(
+        _onHomeFeedBackgroundRefreshed);
     _rebindHomeFeed(bypassCache: false);
     PlanService.bindMyHostedPlansSession(widget.user.uid);
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
@@ -133,6 +146,8 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   @override
   void dispose() {
+    InnApiService.homeFeedRefreshNotifier.removeListener(
+        _onHomeFeedBackgroundRefreshed);
     WidgetsBinding.instance.removeObserver(this);
     PlanService.unbindMyHostedPlansSession();
     super.dispose();
@@ -609,6 +624,9 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
                   (b['imageUrl'] ?? b['image_url'] ?? '').toString();
               final linkUrl =
                   (b['linkUrl'] ?? b['link_url'] ?? '').toString();
+              final dpr = MediaQuery.devicePixelRatioOf(context);
+              final memW = (cardW * dpr).round().clamp(200, 1600);
+              final memH = (_height * dpr).round().clamp(120, 1200);
 
               return Center(
                 child: GestureDetector(
@@ -632,7 +650,11 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
                         SizedBox(
                           width: cardW,
                           height: _height,
-                          child: PlanFeedImage(imageUrl: imageUrl),
+                          child: PlanFeedImage(
+                            imageUrl: imageUrl,
+                            memCacheWidth: memW,
+                            memCacheHeight: memH,
+                          ),
                         ),
                         SizedBox(
                           width: cardW,
@@ -878,8 +900,12 @@ class _HomeTab extends StatelessWidget {
                         itemCount: plans.length,
                         itemBuilder: (context, index) {
                           final p = plans[index] as Map<String, dynamic>;
+                          final planId =
+                              (p['id'] ?? p['planId'] ?? p['plan_id'])
+                                  ?.toString();
                           final title = p['title'] as String? ?? '';
-                          final description = p['description'] as String? ?? '';
+                          final description =
+                              p['description'] as String? ?? '';
                           final imageUrl = p['imageUrl'] as String? ??
                               p['image_url'] as String? ??
                               'https://via.placeholder.com/400x200';
@@ -904,6 +930,10 @@ class _HomeTab extends StatelessWidget {
                               : ((p['capacity'] is num)
                                   ? (p['capacity'] as num).toInt()
                                   : null);
+                          final heroKey =
+                              planId != null && planId.isNotEmpty
+                                  ? 'in_plan_$planId'
+                                  : 'in_plan_$index';
                           return Padding(
                             padding: EdgeInsets.only(
                                 right: index < plans.length - 1 ? 16 : 0),
@@ -916,15 +946,31 @@ class _HomeTab extends StatelessWidget {
                                 description: description,
                                 tags: tags,
                                 isSaved: false,
-                                heroTag: 'in_plan_$index',
+                                heroTag: heroKey,
                                 hostUsername: 'IN',
                                 hostImageUrl: 'assets/splash logo.png',
                                 isInOfficial: true,
-                                curatedActivityMaps:
-                                    activities.isNotEmpty ? activities : null,
-                                curatedLocation: location,
-                                curatedPrice: price,
-                                curatedCapacity: capacity,
+                                curatedPlanId: planId != null &&
+                                        planId.isNotEmpty
+                                    ? planId
+                                    : null,
+                                curatedActivityMaps: planId == null ||
+                                        planId.isEmpty
+                                    ? (activities.isNotEmpty
+                                        ? activities
+                                        : null)
+                                    : null,
+                                curatedLocation: planId == null ||
+                                        planId.isEmpty
+                                    ? location
+                                    : null,
+                                curatedPrice: planId == null || planId.isEmpty
+                                    ? price
+                                    : null,
+                                curatedCapacity: planId == null ||
+                                        planId.isEmpty
+                                    ? capacity
+                                    : null,
                               ),
                             ),
                           );
@@ -934,7 +980,7 @@ class _HomeTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                PublicActivitiesMockStrip(user: user),
+                DeferredPublicActivitiesMockStrip(user: user),
               ],
             ),
           ),
