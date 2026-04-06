@@ -366,8 +366,7 @@ class _UserCommunityComingSoonScreenState
                           crossAxisCount: 4,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
-                          // ~ square logo + 2-line name (width / (width + label block))
-                          childAspectRatio: 0.72,
+                          childAspectRatio: 0.64,
                         ),
                         itemCount: visible.length,
                         itemBuilder: (context, index) {
@@ -406,7 +405,7 @@ class _VendorGridSkeleton extends StatelessWidget {
         crossAxisCount: 4,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.64,
       ),
       itemCount: 12,
       itemBuilder: (_, __) {
