@@ -919,7 +919,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: innGreen.withValues(alpha: 0.15),
+                    color: innGreen.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -979,7 +979,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   decoration: BoxDecoration(
                     color:
                         (isDark ? Colors.grey.shade700 : Colors.grey.shade200)
-                            .withValues(alpha: 0.8),
+                            .withOpacity(0.8),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(

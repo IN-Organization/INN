@@ -702,4 +702,21 @@ class InnApiService {
       'offerings': offerings,
     });
   }
+
+  // ─── Feedback ─────────────────────────────────────────────────────────
+
+  /// POST /api/feedback — authenticated user; message 2–8000 chars.
+  Future<void> submitFeedback({
+    required String message,
+    String category = 'general',
+    String? source,
+    String? appPlatform,
+  }) async {
+    await _client.post('/api/feedback', body: {
+      'message': message,
+      'category': category,
+      if (source != null) 'source': source,
+      if (appPlatform != null) 'app_platform': appPlatform,
+    });
+  }
 }

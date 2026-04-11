@@ -446,7 +446,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _fieldLabel(vendorText(context, 'Partner categories', 'فئات الشريك')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                initialValue: _selectedPartnerCategory != null &&
+                value: _selectedPartnerCategory != null &&
                         _dynamicCategories.contains(_selectedPartnerCategory)
                     ? _selectedPartnerCategory
                     : null,
@@ -484,7 +484,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               _fieldLabel(vendorText(context, 'Location (area)', 'الموقع (المنطقة)')),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                initialValue: _selectedLocation != null &&
+                value: _selectedLocation != null &&
                         kVenueLocationOptions.contains(_selectedLocation)
                     ? _selectedLocation
                     : null,
@@ -648,7 +648,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                               ),
                               const SizedBox(height: 10),
                               DropdownButtonFormField<int>(
-                                initialValue: _reservationSlotMinutes,
+                                value: _reservationSlotMinutes,
                                 decoration: _inputDecoration(
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 12),
@@ -976,7 +976,7 @@ class _PlaceLogoPicker extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.black.withValues(alpha: 0.22),
+                    color: Colors.black.withOpacity(0.22),
                   ),
                   child: const Center(
                     child: SizedBox(
@@ -1000,7 +1000,7 @@ class _PlaceLogoPicker extends StatelessWidget {
                     width: 24,
                     height: 24,
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
+                      color: Colors.black.withOpacity(0.65),
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 1.2),
                     ),
@@ -1136,7 +1136,7 @@ class _PlacePhotoTile extends StatelessWidget {
                     ),
                     if (isLoading)
                       Container(
-                        color: Colors.black.withValues(alpha: 0.28),
+                        color: Colors.black.withOpacity(0.28),
                         alignment: Alignment.center,
                         child: const SizedBox(
                           width: 22,
@@ -1161,7 +1161,7 @@ class _PlacePhotoTile extends StatelessWidget {
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.65),
+                  color: Colors.black.withOpacity(0.65),
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 1.2),
                 ),
@@ -1348,7 +1348,7 @@ class _ModernSwitch extends StatelessWidget {
     return Switch(
       value: value,
       onChanged: onChanged,
-      activeThumbColor: Colors.white,
+      activeColor: Colors.white,
       activeTrackColor: innGreen,
       inactiveThumbColor: Colors.white,
       inactiveTrackColor: const Color(0xFFE5E7EB),

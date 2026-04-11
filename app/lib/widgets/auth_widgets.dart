@@ -206,8 +206,8 @@ class AuthOrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outline.withValues(alpha: 0.35);
-    final sub = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
+    final outline = Theme.of(context).colorScheme.outline.withOpacity(0.35);
+    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Row(
@@ -265,7 +265,7 @@ class SocialSignInButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: cs.surface,
-          side: BorderSide(color: cs.outline.withValues(alpha: 0.35)),
+          side: BorderSide(color: cs.outline.withOpacity(0.35)),
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(

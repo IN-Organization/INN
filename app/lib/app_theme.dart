@@ -74,7 +74,7 @@ abstract final class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: scaffoldBackground,
         selectedItemColor: innGreen,
-        unselectedItemColor: colorScheme.onSurface.withValues(alpha: 0.55),
+        unselectedItemColor: colorScheme.onSurface.withOpacity(0.55),
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 12,
@@ -88,7 +88,7 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
-      dialogTheme: DialogThemeData(
+      dialogTheme: DialogTheme(
         backgroundColor: dialogBg,
         surfaceTintColor: Colors.transparent,
       ),

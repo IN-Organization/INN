@@ -145,7 +145,7 @@ class _OptionCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: innGreen.withValues(alpha: 0.1),
+                  color: innGreen.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: innGreen, size: 24),

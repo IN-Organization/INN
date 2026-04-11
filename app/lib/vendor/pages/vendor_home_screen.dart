@@ -210,7 +210,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inactive = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+    final inactive = Theme.of(context).colorScheme.onSurface.withOpacity(0.55);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -252,7 +252,7 @@ class _ScanTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = Theme.of(context).colorScheme.onSurface;
-    final sub = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
+    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -739,7 +739,7 @@ class _ActivityCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: isUpcoming
-                      ? innGreen.withValues(alpha: 0.15)
+                      ? innGreen.withOpacity(0.15)
                       : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -986,12 +986,12 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
   Color _getSlotColor(Map<String, dynamic>? booking) {
     if (booking == null) return Colors.white;
     if (_bookingType(booking) == 'External') {
-      return const Color(0xFFE3137A).withValues(alpha: 0.15);
+      return const Color(0xFFE3137A).withOpacity(0.15);
     }
     if (_bookingCheckedIn(booking)) {
-      return innCheckInSuccessGreen.withValues(alpha: 0.28);
+      return innCheckInSuccessGreen.withOpacity(0.28);
     }
-    return innGreen.withValues(alpha: 0.15);
+    return innGreen.withOpacity(0.15);
   }
 
   Color _getSlotTextColor(Map<String, dynamic>? booking) {
@@ -1287,7 +1287,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600,
-                                color: textColor.withValues(alpha: 0.8),
+                                color: textColor.withOpacity(0.8),
                               ),
                             ),
                           ],
@@ -1302,12 +1302,12 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 _LegendItem(
-                    color: innGreen.withValues(alpha: 0.15),
+                    color: innGreen.withOpacity(0.15),
                     label: vendorText(context, 'IN', 'داخل IN'),
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
-                    color: const Color(0xFFE3137A).withValues(alpha: 0.15),
+                    color: const Color(0xFFE3137A).withOpacity(0.15),
                     label: vendorText(context, 'External', 'خارجي'),
                     borderColor: null),
                 const SizedBox(width: 16),

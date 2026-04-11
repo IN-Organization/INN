@@ -242,7 +242,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white.withValues(alpha: 0.95),
+                            color: Colors.white.withOpacity(0.95),
                           ),
                         ),
                       ],
@@ -262,7 +262,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                       vendorText(context, 'This Month', 'هذا الشهر'),
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: Colors.white.withOpacity(0.9),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -366,7 +366,7 @@ class _TransactionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -400,7 +400,7 @@ class _TransactionCard extends StatelessWidget {
                 Divider(
                   height: 1,
                   thickness: 1,
-                  color: Colors.grey.shade400.withValues(alpha: 0.25),
+                  color: Colors.grey.shade400.withOpacity(0.25),
                 ),
                 const SizedBox(height: 10),
                 Row(

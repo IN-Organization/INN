@@ -7,6 +7,7 @@ import 'package:app/vendor/pages/vendor_change_password_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
 import 'package:app/vendor/pages/vendor_terms_privacy_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
+import 'package:app/widgets/inn_feedback_dialog.dart';
 
 class VendorSettingsScreen extends StatelessWidget {
   final AppUser vendor;
@@ -58,45 +59,21 @@ class VendorSettingsScreen extends StatelessWidget {
   }
 
   void _showFeedbackDialog(BuildContext context) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(vendorText(context, 'Send your feedback', 'ارسل ملاحظاتك')),
-        content: TextField(
-          controller: controller,
-          minLines: 4,
-          maxLines: 6,
-          decoration: InputDecoration(
-            hintText: vendorText(
-              context,
-              'Tell us what you think about the app...',
-              'اكتب رأيك في التطبيق...',
-            ),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(vendorText(context, 'Cancel', 'إلغاء')),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(vendorText(
-                    context,
-                    'Thanks! Feedback noted (front-end only).',
-                    'شكرا! تم استلام ملاحظاتك (واجهة فقط).',
-                  )),
-                ),
-              );
-            },
-            child: Text(vendorText(context, 'Send', 'إرسال')),
-          ),
-        ],
+    showInnFeedbackDialog(
+      context,
+      source: 'vendor_settings',
+      title: vendorText(context, 'Send your feedback', 'ارسل ملاحظاتك'),
+      hintText: vendorText(
+        context,
+        'Tell us what you think about the app...',
+        'اكتب رأيك في التطبيق...',
+      ),
+      cancelLabel: vendorText(context, 'Cancel', 'إلغاء'),
+      sendLabel: vendorText(context, 'Send', 'إرسال'),
+      thanksMessage: vendorText(
+        context,
+        'Thanks! Your feedback was sent.',
+        'شكراً! تم إرسال ملاحظاتك.',
       ),
     );
   }
@@ -118,7 +95,7 @@ class VendorSettingsScreen extends StatelessWidget {
         final textColor = themed.textTheme.bodyLarge?.color ?? Colors.black;
         final iconColor =
             themed.brightness == Brightness.dark ? Colors.white : Colors.black;
-        final chevron = textColor.withValues(alpha: 0.4);
+        final chevron = textColor.withOpacity(0.4);
         const logoutColor = Color(0xFFE53935);
 
         return Directionality(
@@ -229,7 +206,7 @@ class VendorSettingsScreen extends StatelessWidget {
                       label: vendorText(context, 'Logout', 'تسجيل الخروج'),
                       textColor: logoutColor,
                       iconColor: logoutColor,
-                      chevronColor: logoutColor.withValues(alpha: 0.5),
+                      chevronColor: logoutColor.withOpacity(0.5),
                       showChevron: false,
                       onTap: () => _confirmLogout(context),
                     ),
@@ -247,8 +224,8 @@ class VendorSettingsScreen extends StatelessWidget {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: themed.brightness == Brightness.dark
-                                  ? Colors.white.withValues(alpha: 0.65)
-                                  : const Color(0xFF5F6064).withValues(alpha: 0.8),
+                                  ? Colors.white.withOpacity(0.65)
+                                  : const Color(0xFF5F6064).withOpacity(0.8),
                             ),
                           ),
                         ),
@@ -373,7 +350,7 @@ class _LanguageSelector extends StatelessWidget {
                 selectedColor: Colors.white,
                 color: innGreen,
                 fillColor: innGreen,
-                borderColor: innGreen.withValues(alpha: 0.35),
+                borderColor: innGreen.withOpacity(0.35),
                 selectedBorderColor: innGreen,
                 onPressed: (index) => VendorLanguageController.setLanguageCode(
                   index == 1 ? 'ar' : 'en',

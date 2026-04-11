@@ -171,7 +171,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                   Icon(
                     Icons.notifications_none_rounded,
                     size: 80,
-                    color: secondaryTextColor.withValues(alpha: 0.5),
+                    color: secondaryTextColor.withOpacity(0.5),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -243,8 +243,8 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                       color: notification.isRead
                           ? Colors.transparent
                           : (isDark
-                              ? innGreen.withValues(alpha: 0.05)
-                              : innGreen.withValues(alpha: 0.05)),
+                              ? innGreen.withOpacity(0.05)
+                              : innGreen.withOpacity(0.05)),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 16,
@@ -258,7 +258,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                             height: 44,
                             decoration: BoxDecoration(
                               color: _getNotificationColor(notification.type)
-                                  .withValues(alpha: 0.1),
+                                  .withOpacity(0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
@@ -314,7 +314,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                   _getTimeAgo(notification.timestamp),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: secondaryTextColor.withValues(alpha: 0.7),
+                                    color: secondaryTextColor.withOpacity(0.7),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),

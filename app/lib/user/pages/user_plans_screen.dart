@@ -157,7 +157,7 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
                       shadowColor: Colors.transparent,
                       surfaceTintColor: Colors.transparent,
                       elevation: 0,
-                      overlayColor: innGreen.withValues(alpha: 0.12),
+                      overlayColor: innGreen.withOpacity(0.12),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 4,
@@ -263,13 +263,13 @@ class _UserPlansScreenState extends State<UserPlansScreen> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: innGreen.withValues(alpha: 0.08),
+                color: innGreen.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.explore_rounded,
                 size: 36,
-                color: innGreen.withValues(alpha: 0.6),
+                color: innGreen.withOpacity(0.6),
               ),
             ),
             const SizedBox(height: 20),
@@ -428,7 +428,7 @@ class _HostedPlanTile extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.45),
+                            Colors.black.withOpacity(0.45),
                           ],
                         ),
                       ),
@@ -442,7 +442,7 @@ class _HostedPlanTile extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.92),
+                        color: statusColor.withOpacity(0.92),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -461,12 +461,12 @@ class _HostedPlanTile extends StatelessWidget {
               // No image fallback — colored banner
               Container(
                 height: 64,
-                color: innGreen.withValues(alpha: 0.08),
+                color: innGreen.withOpacity(0.08),
                 child: Row(
                   children: [
                     const SizedBox(width: 16),
                     Icon(Icons.event_rounded,
-                        size: 28, color: innGreen.withValues(alpha: 0.7)),
+                        size: 28, color: innGreen.withOpacity(0.7)),
                     const Spacer(),
                     Container(
                       margin: const EdgeInsets.only(right: 12),
@@ -731,3 +731,4 @@ class _VendorAvatarStack extends StatelessWidget {
     );
   }
 }
+

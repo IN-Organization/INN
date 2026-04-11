@@ -55,7 +55,8 @@ dependencies:
   flutter_dotenv: ^5.2.1
   shared_preferences: ^2.2.2
   url_launcher: ^6.3.1
-  google_fonts: ^8.0.2
+  # 8.x needs Dart ^3.9; on Dart 3.4.x pub resolves this to 6.3.0
+  google_fonts: ^6.3.0
   cached_network_image: ^3.4.1
 
 dev_dependencies:

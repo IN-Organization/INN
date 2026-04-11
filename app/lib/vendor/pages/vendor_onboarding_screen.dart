@@ -237,7 +237,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             _sectionTitle('Partner category'),
             const SizedBox(height: 6),
             DropdownButtonFormField<String>(
-              initialValue: _selectedPartnerCategory,
+              value: _selectedPartnerCategory,
               decoration: const InputDecoration(
                 labelText: 'Category',
                 border: OutlineInputBorder(),
@@ -264,7 +264,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _selectedLocation != null &&
+              value: _selectedLocation != null &&
                       kVenueLocationOptions.contains(_selectedLocation)
                   ? _selectedLocation
                   : null,

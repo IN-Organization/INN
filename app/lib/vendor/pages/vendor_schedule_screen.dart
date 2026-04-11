@@ -378,7 +378,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withOpacity(0.04),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -690,7 +690,7 @@ class _ScheduleBookingCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      shadowColor: Colors.black.withValues(alpha: 0.06),
+      shadowColor: Colors.black.withOpacity(0.06),
       elevation: 2,
       child: InkWell(
         onTap: onTap,
@@ -748,12 +748,12 @@ class _ScheduleBookingCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isCheckedIn
                       ? innCheckInSuccessGreen
-                      : innGreen.withValues(alpha: 0.15),
+                      : innGreen.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: isCheckedIn
                       ? [
                           BoxShadow(
-                            color: innCheckInSuccessGreen.withValues(alpha: 0.35),
+                            color: innCheckInSuccessGreen.withOpacity(0.35),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -886,7 +886,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: Colors.black.withOpacity(0.08),
             blurRadius: 24,
             offset: const Offset(0, -4),
           ),
@@ -1157,7 +1157,7 @@ class _ReservationGuestAvatar extends StatelessWidget {
           placeholder: (context, url) => Container(
             width: _size,
             height: _size,
-            color: innGreen.withValues(alpha: 0.18),
+            color: innGreen.withOpacity(0.18),
             alignment: Alignment.center,
             child: const SizedBox(
               width: 22,
@@ -1178,7 +1178,7 @@ class _ReservationGuestAvatar extends StatelessWidget {
   Widget _letterFallback(String letter) {
     return CircleAvatar(
       radius: _size / 2,
-      backgroundColor: innGreen.withValues(alpha: 0.18),
+      backgroundColor: innGreen.withOpacity(0.18),
       child: Text(
         letter,
         style: const TextStyle(

@@ -680,7 +680,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: hasVenueSelected ||
                               activity.type == ActivityType.general
-                          ? innGreen.withValues(alpha: 0.1)
+                          ? innGreen.withOpacity(0.1)
                           : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(color: innGreen, width: 2),
@@ -790,10 +790,10 @@ class _SuggestedActivityCard extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: innGreen.withValues(alpha: 0.06),
+                              color: innGreen.withOpacity(0.06),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: innGreen.withValues(alpha: 0.15),
+                                color: innGreen.withOpacity(0.15),
                               ),
                             ),
                             child: Row(
@@ -858,10 +858,10 @@ class _SuggestedActivityCard extends StatelessWidget {
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               decoration: BoxDecoration(
-                                color: innGreen.withValues(alpha: 0.08),
+                                color: innGreen.withOpacity(0.08),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: innGreen.withValues(alpha: 0.2),
+                                  color: innGreen.withOpacity(0.2),
                                 ),
                               ),
                               child: Row(
@@ -1241,7 +1241,7 @@ class _TimeSlotChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? innGreen.withValues(alpha: 0.1)
+              ? innGreen.withOpacity(0.1)
               : (isDark ? const Color(0xFF1E1E1E) : Colors.grey.shade100),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
@@ -1311,8 +1311,8 @@ class _TagChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isSecondary
-            ? (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.grey.shade100)
-            : innGreen.withValues(alpha: 0.1),
+            ? (isDark ? Colors.white.withOpacity(0.06) : Colors.grey.shade100)
+            : innGreen.withOpacity(0.1),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(

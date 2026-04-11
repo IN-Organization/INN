@@ -36,7 +36,7 @@ class ComingSoonPlansScreen extends StatelessWidget {
                   width: 88,
                   height: 88,
                   decoration: BoxDecoration(
-                    color: innGreen.withValues(alpha: 0.12),
+                    color: innGreen.withOpacity(0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(

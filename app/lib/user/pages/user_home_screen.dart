@@ -87,7 +87,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: color.withValues(alpha: active ? 1 : 0.35),
+              color: color.withOpacity(active ? 1 : 0.35),
               width: active ? 2 : 1,
             ),
           ),
@@ -217,7 +217,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final inactiveNav = cs.onSurface.withValues(alpha: 0.55);
+    final inactiveNav = cs.onSurface.withOpacity(0.55);
     return Scaffold(
       // Offstage stack: tabs are created on first visit and kept alive (see [_tabsEverOpened]).
       // Home feed [Future]s live in this State. My Plans polling follows tab + app lifecycle.
@@ -666,7 +666,7 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
                                 end: Alignment.bottomCenter,
                                 colors: [
                                   Colors.transparent,
-                                  Colors.black.withValues(alpha: 0.2),
+                                  Colors.black.withOpacity(0.2),
                                 ],
                               ),
                             ),

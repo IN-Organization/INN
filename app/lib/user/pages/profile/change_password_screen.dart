@@ -230,7 +230,7 @@ class _PasswordField extends StatelessWidget {
             ),
             filled: true,
             fillColor: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white.withValues(alpha: 0.05)
+                ? Colors.white.withOpacity(0.05)
                 : Colors.grey.shade50,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),

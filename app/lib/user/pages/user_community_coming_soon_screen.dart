@@ -540,7 +540,7 @@ class _VendorDirectoryImage extends StatelessWidget {
         color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
         child: Icon(
           Icons.store_rounded,
-          color: secondaryColor.withValues(alpha: 0.5),
+          color: secondaryColor.withOpacity(0.5),
           size: 28,
         ),
       );
@@ -573,7 +573,7 @@ class _VendorDirectoryImage extends StatelessWidget {
       color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
       child: Icon(
         Icons.store_rounded,
-        color: secondaryColor.withValues(alpha: 0.5),
+        color: secondaryColor.withOpacity(0.5),
         size: 28,
       ),
     );

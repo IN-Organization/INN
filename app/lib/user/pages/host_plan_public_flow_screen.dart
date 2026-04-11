@@ -643,8 +643,8 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
                                       horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: r.status == 'approved'
-                                        ? innGreen.withValues(alpha: 0.1)
-                                        : Colors.grey.withValues(alpha: 0.1),
+                                        ? innGreen.withOpacity(0.1)
+                                        : Colors.grey.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(

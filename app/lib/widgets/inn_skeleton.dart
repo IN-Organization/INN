@@ -228,7 +228,7 @@ class InnUserListSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
+                color: Colors.black.withOpacity(0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -580,8 +580,8 @@ class InnSplashBrandSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: Colors.white.withValues(alpha: 0.2),
-      highlightColor: Colors.white.withValues(alpha: 0.55),
+      baseColor: Colors.white.withOpacity(0.2),
+      highlightColor: Colors.white.withOpacity(0.55),
       period: const Duration(milliseconds: 1200),
       child: Center(
         child: Column(
@@ -591,7 +591,7 @@ class InnSplashBrandSkeleton extends StatelessWidget {
               width: 96,
               height: 96,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
+                color: Colors.white.withOpacity(0.25),
                 borderRadius: BorderRadius.circular(22),
               ),
             ),
@@ -600,7 +600,7 @@ class InnSplashBrandSkeleton extends StatelessWidget {
               width: 140,
               height: 18,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
+                color: Colors.white.withOpacity(0.25),
                 borderRadius: BorderRadius.circular(8),
               ),
             ),

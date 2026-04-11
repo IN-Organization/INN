@@ -369,7 +369,7 @@ class VendorProfileScreen extends StatelessWidget {
                           Divider(
                             height: 20,
                             color:
-                                const Color(0xFFD1D1D1).withValues(alpha: 0.35),
+                                const Color(0xFFD1D1D1).withOpacity(0.35),
                           ),
                       ],
                     ],
@@ -628,7 +628,7 @@ class _VenueMetaRow extends StatelessWidget {
       width: 1,
       height: 22,
       margin: const EdgeInsets.symmetric(horizontal: 10),
-      color: const Color(0xFFD1D1D1).withValues(alpha: 0.45),
+      color: const Color(0xFFD1D1D1).withOpacity(0.45),
     );
   }
 }

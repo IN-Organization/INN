@@ -366,8 +366,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                               Icons.close_rounded,
                               size: 17,
                               color: isDark
-                                  ? Colors.grey.shade500.withValues(alpha: 0.65)
-                                  : Colors.grey.shade700.withValues(alpha: 0.55),
+                                  ? Colors.grey.shade500.withOpacity(0.65)
+                                  : Colors.grey.shade700.withOpacity(0.55),
                             ),
                           ),
                         ],
@@ -450,7 +450,7 @@ class _UserTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF5F6064).withValues(alpha: 0.5),
+                    color: const Color(0xFF5F6064).withOpacity(0.5),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

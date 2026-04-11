@@ -192,7 +192,7 @@ class _ContactRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: innGreen.withValues(alpha: 0.12),
+                  color: innGreen.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, size: 20, color: innGreen),

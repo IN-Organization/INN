@@ -65,7 +65,7 @@ class MyReservationsScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.calendar_today_rounded,
-                        size: 64, color: sub.withValues(alpha: 0.6)),
+                        size: 64, color: sub.withOpacity(0.6)),
                     const SizedBox(height: 16),
                     Text(
                       'No reservations yet',

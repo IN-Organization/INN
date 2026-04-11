@@ -691,8 +691,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               subtitle: 'Coming soon',
               selected: false,
               isDark: isDark,
-              textColor: textColor.withValues(alpha: 0.5),
-              sub: sub.withValues(alpha: 0.5),
+              textColor: textColor.withOpacity(0.5),
+              sub: sub.withOpacity(0.5),
               onTap: () {
                 HapticFeedback.mediumImpact();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1094,8 +1094,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               subtitle: 'Coming soon',
               selected: false,
               isDark: isDark,
-              textColor: textColor.withValues(alpha: 0.5),
-              sub: sub.withValues(alpha: 0.5),
+              textColor: textColor.withOpacity(0.5),
+              sub: sub.withOpacity(0.5),
               onTap: () {
                 HapticFeedback.mediumImpact();
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1241,7 +1241,7 @@ class _VendorSelectionTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        color: isSelected ? innGreen.withValues(alpha: 0.04) : Colors.transparent,
+        color: isSelected ? innGreen.withOpacity(0.04) : Colors.transparent,
         child: Row(
           children: [
             ClipRRect(
@@ -1686,7 +1686,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? innGreen.withValues(alpha: 0.12)
+                          ? innGreen.withOpacity(0.12)
                           : (widget.isDark
                               ? const Color(0xFF1E1E1E)
                               : Colors.grey.shade100),
@@ -1695,7 +1695,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
                         color: isSelected
                             ? innGreen
                             : (isActiveVendor
-                                ? innGreen.withValues(alpha: 0.2)
+                                ? innGreen.withOpacity(0.2)
                                 : Colors.transparent),
                         width: 1,
                       ),
@@ -1769,7 +1769,7 @@ class _OptionTile extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: selected
-                      ? innGreen.withValues(alpha: 0.15)
+                      ? innGreen.withOpacity(0.15)
                       : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2020,7 +2020,7 @@ class _InviteTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
+                  color: statusColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

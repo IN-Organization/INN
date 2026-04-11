@@ -117,7 +117,7 @@ class _CuratedPlanDetailHostState extends State<CuratedPlanDetailHost> {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.85),
+                                Colors.black.withOpacity(0.85),
                               ],
                             ),
                           ),

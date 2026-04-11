@@ -195,7 +195,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 10, vertical: 5),
                                           decoration: BoxDecoration(
-                                            color: innGreen.withValues(alpha: 0.1),
+                                            color: innGreen.withOpacity(0.1),
                                             borderRadius:
                                                 BorderRadius.circular(8),
                                           ),
@@ -957,9 +957,9 @@ class PublicPlanDetailScreen extends StatelessWidget {
           horizontal: MediaQuery.of(context).size.width > 360 ? 16 : 12,
         ),
         decoration: BoxDecoration(
-          color: innGreen.withValues(alpha: 0.1),
+          color: innGreen.withOpacity(0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: innGreen.withValues(alpha: 0.3)),
+          border: Border.all(color: innGreen.withOpacity(0.3)),
         ),
         child: const Row(
           children: [
@@ -1111,13 +1111,13 @@ class _NoActivitiesEmptyState extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withValues(alpha: 0.1),
+                color: innGreen.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.event_note_outlined,
                 size: 22,
-                color: innGreen.withValues(alpha: 0.7),
+                color: innGreen.withOpacity(0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -1348,7 +1348,7 @@ class _ParticipantTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: labelColor.withValues(alpha: 0.12),
+                  color: labelColor.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

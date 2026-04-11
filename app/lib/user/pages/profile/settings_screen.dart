@@ -10,6 +10,7 @@ import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
+import 'package:app/widgets/inn_feedback_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AppUser user;
@@ -147,7 +148,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
+      barrierColor: Colors.black.withOpacity(0.4),
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
         final onSurface = cs.onSurface;
@@ -181,7 +182,7 @@ class SettingsScreen extends StatelessWidget {
                       'Are you sure you want to log out?',
                       style: TextStyle(
                         fontSize: 13,
-                        color: onSurface.withValues(alpha: 0.65),
+                        color: onSurface.withOpacity(0.65),
                         height: 1.4,
                       ),
                       textAlign: TextAlign.center,
@@ -270,41 +271,8 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // Front-end only feedback modal (not sent to backend).
   void _showFeedbackDialog(BuildContext context) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Send your feedback'),
-        content: TextField(
-          controller: controller,
-          minLines: 4,
-          maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'Tell us what you think about the app...',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Thanks! Feedback noted (front-end only).'),
-                ),
-              );
-            },
-            child: const Text('Send'),
-          ),
-        ],
-      ),
-    );
+    showInnFeedbackDialog(context, source: 'user_settings');
   }
 
   @override
@@ -342,7 +310,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
+                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -352,7 +320,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
+                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -362,7 +330,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
+                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -372,7 +340,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
+                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -382,7 +350,7 @@ class SettingsScreen extends StatelessWidget {
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:
-                isDark ? Colors.white.withValues(alpha: 0.45) : textColor.withValues(alpha: 0.4),
+                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -425,8 +393,8 @@ class SettingsScreen extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.65)
-                    : const Color(0xFF5F6064).withValues(alpha: 0.8),
+                    ? Colors.white.withOpacity(0.65)
+                    : const Color(0xFF5F6064).withOpacity(0.8),
               ),
             ),
           ),
@@ -493,7 +461,7 @@ class _SettingsTile extends StatelessWidget {
                     Icons.chevron_right_rounded,
                     size: 22,
                     color: chevronColor ??
-                        textColor.withValues(alpha: 0.4),
+                        textColor.withOpacity(0.4),
                   ),
             ],
           ),

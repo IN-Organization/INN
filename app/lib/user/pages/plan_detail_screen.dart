@@ -336,7 +336,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.9),
+                              Colors.black.withOpacity(0.9),
                             ],
                           ),
                         ),
@@ -890,13 +890,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withValues(alpha: 0.1),
+                color: innGreen.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.store_outlined,
                 size: 22,
-                color: innGreen.withValues(alpha: 0.7),
+                color: innGreen.withOpacity(0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -937,13 +937,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: innGreen.withValues(alpha: 0.1),
+                color: innGreen.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.event_note_outlined,
                 size: 22,
-                color: innGreen.withValues(alpha: 0.7),
+                color: innGreen.withOpacity(0.7),
               ),
             ),
             const SizedBox(height: 12),
@@ -1114,7 +1114,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: innGreen.withValues(alpha: 0.1),
+                color: innGreen.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
