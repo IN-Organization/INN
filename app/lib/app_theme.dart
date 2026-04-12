@@ -11,7 +11,7 @@ const Color _lightCard = Color(0xFFEDF2F5);
 const Color _darkScaffold = Color(0xFF0B1014);
 
 /// Dark elevated surfaces (cards, dialogs, grouped chips).
-const Color _darkCard = Color(0xFF2B3035);
+const Color _darkCard = Color(0xFF1C1E23);
 
 /// Dark bottom nav: unselected labels + default icon tint.
 const Color _darkNavUnselected = Color(0xFF828682);
@@ -120,7 +120,7 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: dialogBg,
         surfaceTintColor: Colors.transparent,
       ),

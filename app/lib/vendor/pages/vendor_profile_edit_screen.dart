@@ -6,6 +6,7 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/services/storage_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 
@@ -927,8 +928,10 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       Expanded(
                         flex: 1,
                         child: TextFormField(
-                          initialValue:
-                              off['price'] == 0 ? '' : off['price'].toString(),
+                          initialValue: off['price'] == null ||
+                                  off['price'] == 0
+                              ? ''
+                              : formatPriceNumber(off['price']),
                           decoration: _inputDecoration(
                               hintText: vendorText(context, 'Price', 'السعر'),
                               prefixText: 'EGP '),

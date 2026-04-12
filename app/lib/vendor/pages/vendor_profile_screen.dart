@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
@@ -298,7 +299,7 @@ class VendorProfileScreen extends StatelessWidget {
                             location: address,
                             capacityText: defaultCapacity,
                             feesText: vendor.priceRangeMin != null
-                                ? 'EGP ${vendor.priceRangeMin}${vendor.priceRangeMax != null ? ' – ${vendor.priceRangeMax}' : ''}'
+                                ? 'EGP ${formatPriceNumber(vendor.priceRangeMin)}${vendor.priceRangeMax != null ? ' – ${formatPriceNumber(vendor.priceRangeMax)}' : ''}'
                                 : null,
                           ),
                         ],

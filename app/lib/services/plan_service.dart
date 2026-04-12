@@ -234,11 +234,19 @@ class PlanService {
     String hostedPlanId, {
     bool Function()? shouldPoll,
     Duration pollInterval = _pollInterval,
+    /// Yields one event loop turn (and optional wall delay) before the first GET so
+    /// callers can paint after a heavy plan fetch (e.g. hosted plan detail).
+    Duration firstPollDelay = Duration.zero,
   }) async* {
     final go = shouldPoll ?? () => true;
+    var pendingFirstDelay = firstPollDelay > Duration.zero;
     while (true) {
       while (!go()) {
         await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      if (pendingFirstDelay) {
+        pendingFirstDelay = false;
+        await Future<void>.delayed(firstPollDelay);
       }
       final items = await _api.getInvitesForPlan(hostedPlanId);
       final out = <PlanInvite>[];
@@ -273,11 +281,17 @@ class PlanService {
     String hostedPlanId, {
     bool Function()? shouldPoll,
     Duration pollInterval = _pollInterval,
+    Duration firstPollDelay = Duration.zero,
   }) async* {
     final go = shouldPoll ?? () => true;
+    var pendingFirstDelay = firstPollDelay > Duration.zero;
     while (true) {
       while (!go()) {
         await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      if (pendingFirstDelay) {
+        pendingFirstDelay = false;
+        await Future<void>.delayed(firstPollDelay);
       }
       final items = await _api.getJoinRequestsForPlan(hostedPlanId);
       final out = <PlanJoinRequest>[];

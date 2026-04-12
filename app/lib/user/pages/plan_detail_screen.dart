@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -1445,17 +1446,19 @@ class _VendorCard extends StatelessWidget {
     if (offerings != null && offerings.isNotEmpty) {
       final first = offerings[0];
       final offName = first['name'] ?? '';
-      final offPrice = first['price']?.toString() ?? '0';
+      final offPrice = formatPriceNumber(first['price'] ?? 0);
       priceStr =
           offName.isNotEmpty ? '$offName - EGP $offPrice' : 'EGP $offPrice';
     } else {
-      final min = vendor['priceRangeMin']?.toString();
-      final max = vendor['priceRangeMax']?.toString();
+      final min = vendor['priceRangeMin'];
+      final max = vendor['priceRangeMax'];
       if (min != null) {
-        if (max != null && max != min) {
-          priceStr = 'EGP $min - $max';
+        if (max != null &&
+            formatPriceNumber(max) != formatPriceNumber(min)) {
+          priceStr =
+              'EGP ${formatPriceNumber(min)} - ${formatPriceNumber(max)}';
         } else {
-          priceStr = 'EGP $min';
+          priceStr = 'EGP ${formatPriceNumber(min)}';
         }
       } else {
         priceStr = '';

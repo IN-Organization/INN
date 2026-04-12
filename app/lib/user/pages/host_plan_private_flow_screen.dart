@@ -6,6 +6,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
@@ -524,6 +525,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                     'Selected')
                                 .toString(),
                             style: const TextStyle(
+                              fontFamily: 'Poppins',
                               fontSize: 12,
                               color: innGreen,
                               fontWeight: FontWeight.w500,
@@ -1133,7 +1135,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     ),
                   ),
                   Text(
-                    'EGP ${_calculateTotal().toStringAsFixed(0)}',
+                    'EGP ${formatPriceNumber(_calculateTotal())}',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -1232,9 +1234,10 @@ class _VendorSelectionTile extends StatelessWidget {
     final maxPrice = vendor['priceRangeMax'] ?? vendor['price_range_max'];
     String priceStr = '';
     if (minPrice != null && maxPrice != null) {
-      priceStr = 'EGP $minPrice – $maxPrice';
+      priceStr =
+          'EGP ${formatPriceNumber(minPrice)} – ${formatPriceNumber(maxPrice)}';
     } else if (minPrice != null) {
-      priceStr = 'From EGP $minPrice';
+      priceStr = 'From EGP ${formatPriceNumber(minPrice)}';
     }
 
     return GestureDetector(
@@ -1260,8 +1263,9 @@ class _VendorSelectionTile extends StatelessWidget {
                   Text(
                     name,
                     style: TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: textColor,
                     ),
                     maxLines: 1,

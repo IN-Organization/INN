@@ -260,13 +260,11 @@ class _UserCommunityComingSoonScreenState
                   final label = _filterLabels[i];
                   final selected = _categoryFilter == label;
                   const filterTextLight = Color(0xFF777D82);
-                  const filterBorderLight = Color(0xFFE8ECEF);
+                  const filterBorderUnselected = Color(0xFF343434);
                   final filterBgUnselected =
                       isDark ? theme.cardColor : Colors.white;
                   final filterTextUnselected =
                       isDark ? Colors.grey.shade300 : filterTextLight;
-                  final filterBorderUnselected =
-                      isDark ? cs.outlineVariant : filterBorderLight;
                   return FilterChip(
                     label: Text(label),
                     selected: selected,

@@ -170,35 +170,25 @@ class InnMyPlansListSkeleton extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 14),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const InnSkeletonBox(
-                      width: double.infinity,
-                      height: 140,
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    Container(
-                      color: InnSkeletonPalette.boneColor(context),
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InnSkeletonBox(
-                            width: double.infinity,
-                            height: 18,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          const SizedBox(height: 8),
-                          InnSkeletonBox(
-                            width: 200,
-                            height: 14,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ],
+                child: Container(
+                  color: InnSkeletonPalette.boneColor(context),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InnSkeletonBox(
+                        width: double.infinity,
+                        height: 18,
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      InnSkeletonBox(
+                        width: 200,
+                        height: 14,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

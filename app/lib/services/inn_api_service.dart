@@ -334,6 +334,7 @@ class InnApiService {
   }) async {
     final q =
         '/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}'
+        '&fields=summary'
         '${limit != null ? '&limit=$limit' : ''}'
         '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}';
     return _client.get(q);

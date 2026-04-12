@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
@@ -630,7 +631,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                       if (offerings != null && offerings.isNotEmpty) {
                         final off = offerings.first;
                         final name = off['name'] ?? '';
-                        final price = off['price']?.toString() ?? '0';
+                        final price = formatPriceNumber(off['price'] ?? 0);
                         budget = name.isNotEmpty
                             ? '$name - EGP $price'
                             : 'EGP $price';
@@ -638,10 +639,13 @@ class PublicPlanDetailScreen extends StatelessWidget {
                         final min = vendor?.priceRangeMin;
                         final max = vendor?.priceRangeMax;
                         if (min != null) {
-                          if (max != null && max != min) {
-                            budget = 'EGP $min - EGP $max';
+                          if (max != null &&
+                              formatPriceNumber(max) !=
+                                  formatPriceNumber(min)) {
+                            budget =
+                                'EGP ${formatPriceNumber(min)} - EGP ${formatPriceNumber(max)}';
                           } else {
-                            budget = 'EGP $min';
+                            budget = 'EGP ${formatPriceNumber(min)}';
                           }
                         } else {
                           budget = 'EGP 120 - EGP 280';

@@ -252,6 +252,22 @@ class HostedPlan {
   /// Recorded host cash payment (from `participant_payments`), when present on API.
   final double? hostPaidAmount;
 
+  /// From host list `fields=summary`: activity count without loading each activity row.
+  final int? activityCount;
+
+  /// Sum of `plan_activities.price` for the plan (summary list only); used when [hostPaidAmount] is absent.
+  final double? activitiesPriceSum;
+
+  /// Latest `COALESCE(scheduled_end, scheduled_start)` among activities (ISO); host summary list + optional on full plan.
+  final String? lastActivityAt;
+
+  /// Host list summary: ordered vendor profile photo URLs for the avatar stack (no full activities payload).
+  final List<String>? _vendorPreviewPhotoUrls;
+
+  /// Never null — avoids hot-reload / stale-state issues with non-nullable [List] fields.
+  List<String> get vendorPreviewPhotoUrls =>
+      _vendorPreviewPhotoUrls ?? const <String>[];
+
   const HostedPlan({
     required this.id,
     required this.hostUid,
@@ -263,7 +279,11 @@ class HostedPlan {
     this.status = 'draft',
     required this.createdAt,
     this.hostPaidAmount,
-  });
+    this.activityCount,
+    this.activitiesPriceSum,
+    this.lastActivityAt,
+    List<String>? vendorPreviewPhotoUrls,
+  }) : _vendorPreviewPhotoUrls = vendorPreviewPhotoUrls;
 
   Map<String, dynamic> toMap() => {
         'hostUid': hostUid,
@@ -275,6 +295,11 @@ class HostedPlan {
         'status': status,
         'createdAt': createdAt.toIso8601String(),
         if (hostPaidAmount != null) 'hostPaidAmount': hostPaidAmount,
+        if (activityCount != null) 'activityCount': activityCount,
+        if (activitiesPriceSum != null) 'activitiesPriceSum': activitiesPriceSum,
+        if ((lastActivityAt ?? '').isNotEmpty) 'lastActivityAt': lastActivityAt,
+        if (vendorPreviewPhotoUrls.isNotEmpty)
+          'vendorPreviewPhotoUrls': vendorPreviewPhotoUrls.toList(),
       };
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
@@ -314,6 +339,24 @@ class HostedPlan {
       );
     }
     final createdAt = _parseDateTime(map['createdAt'] ?? map['created_at']);
+    final previewRaw =
+        map['vendorPreviewPhotoUrls'] ?? map['vendor_preview_photo_urls'];
+    final List<String>? vendorPreviewPhotoUrls = previewRaw == null
+        ? null
+        : previewRaw is List
+            ? previewRaw
+                .map((e) => (e?.toString() ?? '').trim())
+                .where((s) => s.isNotEmpty)
+                .toList()
+            : const <String>[];
+    final lastAct = map['lastActivityAt'] ?? map['last_activity_at'];
+    final lastActivityAtStr = lastAct == null
+        ? null
+        : () {
+            final s = lastAct.toString().trim();
+            return s.isEmpty ? null : s;
+          }();
+
     return HostedPlan(
       id: id,
       hostUid: _planStr(map['hostUid'] ?? map['host_user_id']),
@@ -331,6 +374,14 @@ class HostedPlan {
       createdAt: createdAt,
       hostPaidAmount: PlanActivity._parseDouble(
           map['hostPaidAmount'] ?? map['host_paid_amount']),
+      activityCount: _planInt(map['activityCount'] ?? map['activity_count']),
+      activitiesPriceSum: PlanActivity._parseDouble(
+          map['activitiesPriceSum'] ?? map['activities_price_sum']),
+      lastActivityAt: lastActivityAtStr,
+      vendorPreviewPhotoUrls: (vendorPreviewPhotoUrls == null ||
+              vendorPreviewPhotoUrls.isEmpty)
+          ? null
+          : vendorPreviewPhotoUrls,
     );
   }
 
@@ -371,6 +422,10 @@ class HostedPlan {
     String? status,
     DateTime? createdAt,
     double? hostPaidAmount,
+    int? activityCount,
+    double? activitiesPriceSum,
+    String? lastActivityAt,
+    List<String>? vendorPreviewPhotoUrls,
   }) =>
       HostedPlan(
         id: id ?? this.id,
@@ -383,6 +438,11 @@ class HostedPlan {
         status: status ?? this.status,
         createdAt: createdAt ?? this.createdAt,
         hostPaidAmount: hostPaidAmount ?? this.hostPaidAmount,
+        activityCount: activityCount ?? this.activityCount,
+        activitiesPriceSum: activitiesPriceSum ?? this.activitiesPriceSum,
+        lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+        vendorPreviewPhotoUrls:
+            vendorPreviewPhotoUrls ?? _vendorPreviewPhotoUrls,
       );
 }
 

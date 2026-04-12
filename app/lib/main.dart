@@ -132,6 +132,8 @@ class AuthWrapper extends StatefulWidget {
 class _AuthWrapperState extends State<AuthWrapper> {
   final AuthService _authService = AuthService();
   late Stream<AppUser?> _authStream;
+  /// Avoid spamming debug logs on every [StreamBuilder] rebuild (e.g. hot reload).
+  String? _debugLoggedHomeShellUid;
   String _currentScreen =
       'login'; // 'login', 'account_type', 'user_signup', or 'vendor_signup'
   /// After vendor completes onboarding, hold updated vendor until next rebuild.
@@ -177,7 +179,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         final AppUser? appUser = snapshot.data;
         if (appUser != null) {
-          if (kDebugMode) {
+          if (kDebugMode && _debugLoggedHomeShellUid != appUser.uid) {
+            _debugLoggedHomeShellUid = appUser.uid;
             debugPrint(
               '[IN perf] AuthWrapper: AppUser ready → home shell '
               '(type=${appUser.userType}) t=${DateTime.now().toIso8601String()}',
@@ -185,6 +188,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           }
           return _homeForAppUser(appUser);
         }
+        _debugLoggedHomeShellUid = null;
 
         // Firebase session exists but profile is still loading (asyncMap in flight)
         final firebaseUser = FirebaseAuth.instance.currentUser;

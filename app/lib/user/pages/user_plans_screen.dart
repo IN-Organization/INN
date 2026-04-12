@@ -4,13 +4,111 @@ import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/coming_soon_plans_screen.dart';
-import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/pages/my_reservations_screen.dart';
+
+/// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
+const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
+
+Widget _myPlansHostedStatusBadge(String status) {
+  final s = status.toLowerCase();
+  Color color;
+  String label;
+  switch (s) {
+    case 'published':
+      color = innGreen;
+      label = 'Active';
+      break;
+    case 'cancelled':
+      color = Colors.red.shade600;
+      label = 'Cancelled';
+      break;
+    case 'completed':
+      color = _kHostedPlanCompletedGreen;
+      label = 'Completed';
+      break;
+    default:
+      color = Colors.grey.shade600;
+      label = status.isEmpty ? 'Draft' : status;
+  }
+
+  const double dot = 16;
+  const double iconSz = 11;
+
+  Widget leadingGlyph() {
+    if (s == 'completed') {
+      return Container(
+        width: dot,
+        height: dot,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: _kHostedPlanCompletedGreen,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.check_rounded, size: iconSz, color: Colors.white),
+      );
+    }
+    if (s == 'published') {
+      return Container(
+        width: dot,
+        height: dot,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: innGreen.withOpacity(0.18),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.bolt_rounded, size: iconSz, color: innGreen),
+      );
+    }
+    if (s == 'cancelled') {
+      return Container(
+        width: dot,
+        height: dot,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.red.shade600.withOpacity(0.18),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.close_rounded, size: iconSz, color: Colors.red.shade600),
+      );
+    }
+    return Container(
+      width: dot,
+      height: dot,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.18),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.flag_outlined, size: iconSz, color: color),
+    );
+  }
+
+  final Color labelColor = s == 'completed' ? _kHostedPlanCompletedGreen : color;
+
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      leadingGlyph(),
+      const SizedBox(width: 5),
+      Text(
+        label,
+        style: TextStyle(
+          color: labelColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 11.5,
+          height: 1.1,
+          letterSpacing: -0.15,
+        ),
+      ),
+    ],
+  );
+}
 
 class UserPlansScreen extends StatefulWidget {
   final AppUser user;
@@ -428,16 +526,16 @@ class _HostedPlanTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = hostedPlan.template;
-    final vendorPhotoUrls = _orderedVendorPhotoUrls(t.activities);
-    final hasImage = t.imageUrl.isNotEmpty;
-    final statusColor = _statusColor(hostedPlan.status);
-    final statusLabel = _statusLabel(hostedPlan.status);
+    final activityCount =
+        hostedPlan.activityCount ?? t.activities.length;
+    final vendorPhotoUrls = hostedPlan.vendorPreviewPhotoUrls.isNotEmpty
+        ? hostedPlan.vendorPreviewPhotoUrls
+        : _orderedVendorPhotoUrls(t.activities);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final listWidth =
-        (MediaQuery.sizeOf(context).width - 48).clamp(1.0, double.infinity);
-    final coverMemW = (listWidth * dpr).round();
-    final coverMemH = (140 * dpr).round();
     final avatarMem = (24 * dpr).round();
+    final completionDate = _completionDateLine(hostedPlan);
+    final isCompleted =
+        hostedPlan.status.toLowerCase().trim() == 'completed';
 
     return Material(
       color: Theme.of(context).cardColor,
@@ -455,199 +553,159 @@ class _HostedPlanTile extends StatelessWidget {
             ),
           );
         },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover image
-            if (hasImage)
-              Stack(
-                children: [
-                  SizedBox(
-                    height: 140,
-                    width: double.infinity,
-                    child: PlanFeedImage(
-                      imageUrl: t.imageUrl,
-                      memCacheWidth: coverMemW,
-                      memCacheHeight: coverMemH,
-                    ),
-                  ),
-                  // Gradient overlay
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withOpacity(0.45),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  // Status badge on top-right
-                  Positioned(
-                    top: 10,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.92),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            else
-              // No image fallback — colored banner
-              Container(
-                height: 64,
-                color: innGreen.withOpacity(0.08),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IntrinsicHeight(
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(width: 16),
-                    Icon(Icons.event_rounded,
-                        size: 28, color: innGreen.withOpacity(0.7)),
-                    const Spacer(),
-                    Container(
-                      margin: const EdgeInsets.only(right: 12),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        borderRadius: BorderRadius.circular(20),
+                    SizedBox(
+                      width: 108,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: const ColoredBox(color: innGreen),
                       ),
-                      child: Text(
-                        statusLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  t.title,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ),
+                              if (!isCompleted) ...[
+                                const SizedBox(width: 8),
+                                _myPlansHostedStatusBadge(hostedPlan.status),
+                              ],
+                            ],
+                          ),
+                          if (isCompleted) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              (completionDate != null &&
+                                      completionDate.isNotEmpty)
+                                  ? '$completionDate. Completed'
+                                  : 'Completed',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ] else if (completionDate != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              completionDate,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (vendorPhotoUrls.isNotEmpty) ...[
+                                _VendorAvatarStack(
+                                  imageUrls: vendorPhotoUrls,
+                                  isDark: isDark,
+                                  borderColor: Theme.of(context).cardColor,
+                                  memCacheSize: avatarMem,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  '$activityCount activit${activityCount == 1 ? 'y' : 'ies'}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: secondaryColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            color: isDark
+                                ? Colors.grey.shade700
+                                : const Color(0xFFE6E6E6),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              _myPlansSpentLabel(hostedPlan),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : Colors.black,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            // Content
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (vendorPhotoUrls.isNotEmpty) ...[
-                        _VendorAvatarStack(
-                          imageUrls: vendorPhotoUrls,
-                          isDark: isDark,
-                          borderColor: Theme.of(context).cardColor,
-                          memCacheSize: avatarMem,
-                        ),
-                        const SizedBox(width: 8),
-                      ],
+              if (hostedPlan.maxParticipants != null ||
+                  hostedPlan.scheduledDate != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (hostedPlan.maxParticipants != null) ...[
+                      Icon(Icons.people_outline_rounded,
+                          size: 14, color: secondaryColor),
+                      const SizedBox(width: 4),
                       Text(
-                        '${t.activities.length} activit${t.activities.length == 1 ? 'y' : 'ies'}',
+                        'Up to ${hostedPlan.maxParticipants}',
                         style:
                             TextStyle(fontSize: 12, color: secondaryColor),
                       ),
-                      const Spacer(),
+                    ],
+                    if (hostedPlan.maxParticipants != null &&
+                        hostedPlan.scheduledDate != null)
+                      const SizedBox(width: 14),
+                    if (hostedPlan.scheduledDate != null) ...[
+                      Icon(Icons.calendar_today_rounded,
+                          size: 13, color: secondaryColor),
+                      const SizedBox(width: 4),
                       Text(
-                        _myPlansSpentLabel(hostedPlan),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: innGreen,
-                          letterSpacing: -0.2,
-                        ),
+                        _formatDate(hostedPlan.scheduledDate!),
+                        style:
+                            TextStyle(fontSize: 12, color: secondaryColor),
                       ),
                     ],
-                  ),
-                  if (hostedPlan.maxParticipants != null ||
-                      hostedPlan.scheduledDate != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        if (hostedPlan.maxParticipants != null) ...[
-                          Icon(Icons.people_outline_rounded,
-                              size: 14, color: secondaryColor),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Up to ${hostedPlan.maxParticipants}',
-                            style: TextStyle(
-                                fontSize: 12, color: secondaryColor),
-                          ),
-                        ],
-                        if (hostedPlan.maxParticipants != null &&
-                            hostedPlan.scheduledDate != null)
-                          const SizedBox(width: 14),
-                        if (hostedPlan.scheduledDate != null) ...[
-                          Icon(Icons.calendar_today_rounded,
-                              size: 13, color: secondaryColor),
-                          const SizedBox(width: 4),
-                          Text(
-                            _formatDate(hostedPlan.scheduledDate!),
-                            style: TextStyle(
-                                fontSize: 12, color: secondaryColor),
-                          ),
-                        ],
-                      ],
-                    ),
                   ],
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
-  }
-
-  Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'published':
-        return innGreen;
-      case 'cancelled':
-        return Colors.red.shade600;
-      case 'completed':
-        return Colors.blue.shade600;
-      default:
-        return Colors.grey.shade500;
-    }
-  }
-
-  String _statusLabel(String status) {
-    switch (status.toLowerCase()) {
-      case 'published':
-        return 'Active';
-      case 'cancelled':
-        return 'Cancelled';
-      case 'completed':
-        return 'Completed';
-      default:
-        return status;
-    }
   }
 
   String _formatDate(String raw) {
@@ -659,9 +717,43 @@ class _HostedPlanTile extends StatelessWidget {
     ];
     return '${d.day} ${months[d.month - 1]}';
   }
+
+  /// Latest activity instant (end if set, else start), then plan [scheduledDate].
+  String? _completionDateLine(HostedPlan p) {
+    final la = p.lastActivityAt;
+    if (la != null && la.trim().isNotEmpty) {
+      return _formatDate(la.trim());
+    }
+    final acts = p.template.activities;
+    if (acts.isNotEmpty) {
+      DateTime? best;
+      for (final a in acts) {
+        DateTime? t;
+        final end = a.scheduledEnd;
+        final start = a.scheduledStart;
+        if (end != null && end.trim().isNotEmpty) {
+          t = DateTime.tryParse(end);
+        }
+        t ??= (start != null && start.trim().isNotEmpty)
+            ? DateTime.tryParse(start!)
+            : null;
+        if (t != null && (best == null || t.isAfter(best))) {
+          best = t;
+        }
+      }
+      if (best != null) {
+        return _formatDate(best.toIso8601String());
+      }
+    }
+    final sd = p.scheduledDate;
+    if (sd != null && sd.trim().isNotEmpty) {
+      return _formatDate(sd);
+    }
+    return null;
+  }
 }
 
-/// Unique vendor profile photo URLs in activity order (for avatar stack).
+/// Unique vendor profile photo URLs in activity order (full plan payloads).
 List<String> _orderedVendorPhotoUrls(List<PlanActivity> activities) {
   final seen = <String>{};
   final out = <String>[];
@@ -671,24 +763,6 @@ List<String> _orderedVendorPhotoUrls(List<PlanActivity> activities) {
     if (seen.add(u)) out.add(u);
   }
   return out;
-}
-
-double _myPlansSpentValue(HostedPlan p) {
-  if (p.hostPaidAmount != null && p.hostPaidAmount! > 0) {
-    return p.hostPaidAmount!;
-  }
-  double s = 0;
-  for (final a in p.template.activities) {
-    final pr = a.price;
-    if (pr != null && pr > 0) s += pr;
-  }
-  return s;
-}
-
-String _myPlansSpentLabel(HostedPlan p) {
-  final v = _myPlansSpentValue(p);
-  final whole = v == v.roundToDouble();
-  return 'EGP ${whole ? v.round().toString() : v.toStringAsFixed(2)}';
 }
 
 /// Overlapping vendor avatars (max 4 + "+N").
@@ -784,4 +858,23 @@ class _VendorAvatarStack extends StatelessWidget {
   }
 }
 
+double _myPlansSpentValue(HostedPlan p) {
+  if (p.hostPaidAmount != null && p.hostPaidAmount! > 0) {
+    return p.hostPaidAmount!;
+  }
+  if (p.activitiesPriceSum != null && p.activitiesPriceSum! > 0) {
+    return p.activitiesPriceSum!;
+  }
+  double s = 0;
+  for (final a in p.template.activities) {
+    final pr = a.price;
+    if (pr != null && pr > 0) s += pr;
+  }
+  return s;
+}
+
+String _myPlansSpentLabel(HostedPlan p) {
+  final v = _myPlansSpentValue(p);
+  return formatPriceEgp(v);
+}
 

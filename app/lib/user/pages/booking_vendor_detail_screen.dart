@@ -10,6 +10,7 @@ import 'package:app/models/operating_hours.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 
@@ -174,14 +175,9 @@ String _vendorDisplayTitle(Map<String, dynamic> v, AppUser? u) {
 
 String? _formatOfferingPrice(dynamic price) {
   if (price == null) return null;
-  if (price is int) return 'EGP $price';
-  if (price is double) {
-    if (price == price.roundToDouble()) return 'EGP ${price.toInt()}';
-    return 'EGP ${price.toStringAsFixed(2)}';
-  }
   final s = price.toString().trim();
   if (s.isEmpty) return null;
-  return 'EGP $s';
+  return formatPriceEgp(price);
 }
 
 /// Primary line for the sticky footer (first offering, else plan / vendor name).
@@ -220,7 +216,7 @@ const double _kVendorCoverLogoSheetOverlap =
 const double _kVendorSheetTopPaddingUnderLogo =
     _kVendorCoverLogoSheetOverlap + 20;
 
-/// Borders on this screen in dark mode (footer, calendar, stat cards, logo tile).
+/// Borders on this screen in dark mode (footer, calendar, logo tile).
 const Color _kVendorDetailDarkBorder = Color(0xFF343434);
 
 /// Prefer profile photo for the header logo; fall back to cover / place photos.
@@ -545,7 +541,6 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 _VendorSlotCalendar(
-                                  isDark: isDark,
                                   textColor: textColor,
                                   sub: sub,
                                   operatingHours: hoursMap,
@@ -593,7 +588,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                         top: BorderSide(
                           color: isDark
                               ? _kVendorDetailDarkBorder
-                              : Colors.black.withOpacity(0.12),
+                              : const Color(0xFFE0E0E0),
                           width: 1,
                         ),
                       ),
@@ -854,7 +849,6 @@ class _PlacePhotosViewerState extends State<_PlacePhotosViewer> {
 
 /// Week strip + slot chips: open hours from [operatingHours], reserved windows dimmed.
 class _VendorSlotCalendar extends StatefulWidget {
-  final bool isDark;
   final Color textColor;
   final Color sub;
   final Map<String, DayHours> operatingHours;
@@ -862,7 +856,6 @@ class _VendorSlotCalendar extends StatefulWidget {
   final List<Map<String, dynamic>> reserved;
 
   const _VendorSlotCalendar({
-    required this.isDark,
     required this.textColor,
     required this.sub,
     required this.operatingHours,
@@ -922,7 +915,6 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
     final slotChipFill = Theme.of(context).cardColor;
     final days = _days;
     final idx = _dayIndex.clamp(0, days.length - 1);
@@ -934,10 +926,6 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
       slotMinutes: sm,
     );
     slots.sort((a, b) => _slotLabelSortKey(a).compareTo(_slotLabelSortKey(b)));
-
-    final chipBorder = widget.isDark
-        ? _kVendorDetailDarkBorder
-        : Colors.grey.shade300;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -953,16 +941,13 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Material(
-                  color: sel ? innGreen : surface,
+                  color: sel ? innGreen : slotChipFill,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: sel
-                        ? BorderSide.none
-                        : BorderSide(color: chipBorder, width: 1),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     onTap: () => setState(() => _dayIndex = i),
                     child: SizedBox(
                       width: 52,
@@ -1018,7 +1003,6 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
                   decoration: BoxDecoration(
                     color: slotChipFill,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: chipBorder, width: 1),
                   ),
                   child: Text(
                     label,
@@ -1026,7 +1010,7 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: widget.textColor
-                          .withOpacity(dimmed ? 0.55 : 1.0),
+                          .withValues(alpha: dimmed ? 0.55 : 1.0),
                     ),
                   ),
                 ),
@@ -1062,22 +1046,18 @@ class _SectionTitle extends StatelessWidget {
 class _VendorHeaderStatCard extends StatelessWidget {
   final String label;
   final String value;
-  final bool isDark;
   final Color textColor;
   final Color sub;
 
   const _VendorHeaderStatCard({
     required this.label,
     required this.value,
-    required this.isDark,
     required this.textColor,
     required this.sub,
   });
 
   @override
   Widget build(BuildContext context) {
-    final border =
-        isDark ? _kVendorDetailDarkBorder : Colors.grey.shade300;
     final fill = Theme.of(context).cardColor;
     return Container(
       constraints: const BoxConstraints(minHeight: 72),
@@ -1085,7 +1065,6 @@ class _VendorHeaderStatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1268,7 +1247,6 @@ class _VendorCoverHeader extends StatelessWidget {
                       child: _VendorHeaderStatCard(
                         label: 'Capacity',
                         value: capacityValue,
-                        isDark: isDark,
                         textColor: textColor,
                         sub: sub,
                       ),
@@ -1278,7 +1256,6 @@ class _VendorCoverHeader extends StatelessWidget {
                       child: _VendorHeaderStatCard(
                         label: 'Category',
                         value: _vendorCategoryLine(categories),
-                        isDark: isDark,
                         textColor: textColor,
                         sub: sub,
                       ),
