@@ -784,3 +784,4 @@ class _VendorAvatarStack extends StatelessWidget {
   }
 }
 
+

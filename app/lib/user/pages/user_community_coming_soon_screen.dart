@@ -598,7 +598,7 @@ class _VendorDirectoryImage extends StatelessWidget {
         color: placeholderColor,
         child: Icon(
           Icons.store_rounded,
-          color: secondaryColor.withValues(alpha: 0.5),
+          color: secondaryColor.withOpacity(0.5),
           size: 28,
         ),
       );
@@ -631,7 +631,7 @@ class _VendorDirectoryImage extends StatelessWidget {
       color: placeholderColor,
       child: Icon(
         Icons.store_rounded,
-        color: secondaryColor.withValues(alpha: 0.5),
+        color: secondaryColor.withOpacity(0.5),
         size: 28,
       ),
     );

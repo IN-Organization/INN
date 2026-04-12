@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:app/config/api_config.dart';
-import 'package:app/debug_agent_log.dart';
 
 /// HTTP client that attaches Firebase ID token to requests.
 /// Backend must verify the token and use uid for Postgres users/vendors.
@@ -139,13 +138,10 @@ class ApiClient {
   /// Like [get] but accepts a JSON array or object (e.g. `/api/banners`).
   /// Pass [bypassCache] to send `Cache-Control: no-cache` (e.g. on pull-to-refresh).
   Future<dynamic> getJson(String path, {bool bypassCache = false}) async {
-    final tokenSw = Stopwatch()..start();
     final token = await getIdToken();
-    final tokenMs = tokenSw.elapsedMilliseconds;
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
-    final httpSw = Stopwatch()..start();
-    final out = await _withRetry('GET', uri, () async {
+    return _withRetry('GET', uri, () async {
       final response = await _sharedClient
           .get(uri, headers: _headers(token, bypassCache: bypassCache))
           .timeout(_timeout, onTimeout: () {
@@ -156,22 +152,6 @@ class ApiClient {
       });
       return _handleResponseDynamic(response);
     });
-    final httpRoundTripMs = httpSw.elapsedMilliseconds;
-    if (path.contains('home-feed')) {
-      // #region agent log
-      agentDebugLog(
-        location: 'api_client.dart:getJson',
-        message: 'home_feed_token_vs_http',
-        hypothesisId: 'H6',
-        data: {
-          'tokenMs': tokenMs,
-          'httpRoundTripMs': httpRoundTripMs,
-          'bypassCache': bypassCache,
-        },
-      );
-      // #endregion
-    }
-    return out;
   }
 
   /// Throws on non-2xx or timeout. Returns decoded JSON body.

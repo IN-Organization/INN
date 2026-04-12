@@ -295,7 +295,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
+      barrierColor: Colors.black.withOpacity(0.92),
       useSafeArea: false,
       builder: (dialogContext) {
         return Dialog(
@@ -593,7 +593,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                         top: BorderSide(
                           color: isDark
                               ? _kVendorDetailDarkBorder
-                              : Colors.black.withValues(alpha: 0.12),
+                              : Colors.black.withOpacity(0.12),
                           width: 1,
                         ),
                       ),
@@ -810,7 +810,7 @@ class _PlacePhotosViewerState extends State<_PlacePhotosViewer> {
                       padding: const EdgeInsets.fromLTRB(12, 8, 0, 0),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.45),
+                          color: Colors.black.withOpacity(0.45),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Padding(
@@ -835,7 +835,7 @@ class _PlacePhotosViewerState extends State<_PlacePhotosViewer> {
                     child: IconButton(
                       style: IconButton.styleFrom(
                         backgroundColor:
-                            Colors.black.withValues(alpha: 0.45),
+                            Colors.black.withOpacity(0.45),
                         foregroundColor: Colors.white,
                       ),
                       icon: const Icon(Icons.close),
@@ -1026,7 +1026,7 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: widget.textColor
-                          .withValues(alpha: dimmed ? 0.55 : 1),
+                          .withOpacity(dimmed ? 0.55 : 1.0),
                     ),
                   ),
                 ),
@@ -1185,7 +1185,7 @@ class _VendorCoverHeader extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: [
                     isDark
-                        ? innGreen.withValues(alpha: 0.92)
+                        ? innGreen.withOpacity(0.92)
                         : innGreen,
                     Theme.of(context).colorScheme.surface,
                   ],
@@ -1310,7 +1310,7 @@ class _VendorLogoTile extends StatelessWidget {
     final surface = Theme.of(context).colorScheme.surface;
     final border = isDark
         ? _kVendorDetailDarkBorder
-        : Colors.white.withValues(alpha: 0.85);
+        : Colors.white.withOpacity(0.85);
     return Container(
       width: _kVendorCoverLogoSize,
       height: _kVendorCoverLogoSize,
@@ -1355,7 +1355,7 @@ class _VendorLogoPlaceholder extends StatelessWidget {
           style: TextStyle(
             fontSize: _kVendorCoverLogoSize * 28 / 76,
             fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white70 : innGreen.withValues(alpha: 0.75),
+            color: isDark ? Colors.white70 : innGreen.withOpacity(0.75),
             fontFamily: 'Poppins',
           ),
         ),

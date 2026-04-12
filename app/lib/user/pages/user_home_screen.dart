@@ -6,7 +6,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:app/debug_agent_log.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
@@ -49,10 +48,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     final url = widget.user.profilePhotoUrl;
     final hasPhoto = url != null && url.isNotEmpty;
 
-    final theme = Theme.of(context);
-    final inactiveNav = theme.bottomNavigationBarTheme.unselectedItemColor ??
-        theme.colorScheme.onSurface.withValues(alpha: 0.55);
-    final color = active ? innGreen : inactiveNav;
+    final color = active ? innGreen : Colors.grey;
 
     if (!hasPhoto) {
       return Padding(
@@ -89,7 +85,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: color.withValues(alpha: active ? 1 : 0.35),
+              color: color.withOpacity(active ? 1 : 0.35),
               width: active ? 2 : 1,
             ),
           ),
@@ -139,34 +135,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     WidgetsBinding.instance.addObserver(this);
     InnApiService.homeFeedRefreshNotifier.addListener(
         _onHomeFeedBackgroundRefreshed);
-    // #region agent log
-    final perfSw = Stopwatch()..start();
     _rebindHomeFeed(bypassCache: false);
-    unawaited(_homeFeedBundle.then((data) {
-      final msAtResolve = perfSw.elapsedMilliseconds;
-      agentDebugLog(
-        location: 'user_home_screen.dart:initState',
-        message: 'home_feed_future_resolved',
-        hypothesisId: 'H3',
-        data: {
-          'elapsedMs': msAtResolve,
-          'curatedLen': data.curated.length,
-          'bannersLen': data.banners.length,
-        },
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        agentDebugLog(
-          location: 'user_home_screen.dart:initState',
-          message: 'first_frame_after_home_feed_data',
-          hypothesisId: 'H8',
-          data: {
-            'elapsedMs': perfSw.elapsedMilliseconds,
-            'msDataToFirstFrame': perfSw.elapsedMilliseconds - msAtResolve,
-          },
-        );
-      });
-    }));
-    // #endregion
     PlanService.bindMyHostedPlansSession(widget.user.uid);
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
   }
@@ -242,10 +211,8 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final inactiveNav = theme.bottomNavigationBarTheme.unselectedItemColor ??
-        cs.onSurface.withValues(alpha: 0.55);
+    final cs = Theme.of(context).colorScheme;
+    final inactiveNav = cs.onSurface.withOpacity(0.55);
     return Scaffold(
       // Offstage stack: tabs are created on first visit and kept alive (see [_tabsEverOpened]).
       // Home feed [Future]s live in this State. My Plans polling follows tab + app lifecycle.
@@ -353,7 +320,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                         const ColorFilter.mode(innGreen, BlendMode.srcIn),
                   ),
                 ),
-                label: 'My Bookings',
+                label: 'My Plans',
               ),
               BottomNavigationBarItem(
                 icon: Padding(

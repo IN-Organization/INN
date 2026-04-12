@@ -49,7 +49,7 @@ abstract final class AppTheme {
       card: _lightCard,
       dialogBg: _lightCard,
       bottomNavUnselected:
-          scheme.onSurface.withValues(alpha: 0.55),
+          scheme.onSurface.withOpacity(0.55),
     );
   }
 
@@ -120,7 +120,7 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
-      dialogTheme: DialogThemeData(
+      dialogTheme: DialogTheme(
         backgroundColor: dialogBg,
         surfaceTintColor: Colors.transparent,
       ),

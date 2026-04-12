@@ -130,7 +130,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.calendar_today_rounded,
-                              size: 64, color: sub.withValues(alpha: 0.6)),
+                              size: 64, color: sub.withOpacity(0.6)),
                           const SizedBox(height: 16),
                           Text(
                             'No reservations yet',
@@ -266,7 +266,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                       child: Material(
-                        color: innGreen.withValues(alpha: 0.08),
+                        color: innGreen.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(12),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
@@ -300,7 +300,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                               children: [
                                 Icon(Icons.storefront_outlined,
                                     size: 20,
-                                    color: innGreen.withValues(alpha: 0.9)),
+                                    color: innGreen.withOpacity(0.9)),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -315,7 +315,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                                   ),
                                 ),
                                 Icon(Icons.chevron_right_rounded,
-                                    color: sub.withValues(alpha: 0.8)),
+                                    color: sub.withOpacity(0.8)),
                               ],
                             ),
                           ),
