@@ -236,8 +236,41 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     });
   }
 
+  /// At least one offering with non-empty name and price ≥ 0 (matches API).
+  String? _offeringsValidationMessage() {
+    if (_offerings.isEmpty) {
+      return vendorText(context,
+          'Add at least one offering with a name and price.',
+          'أضف عرضًا واحدًا على الأقل باسم وسعر.');
+    }
+    var valid = false;
+    for (final o in _offerings) {
+      final name = (o['name'] as String? ?? '').trim();
+      final raw = o['price'];
+      final p = raw is num
+          ? raw.toDouble()
+          : double.tryParse(raw?.toString().trim() ?? '') ?? double.nan;
+      if (name.isNotEmpty && !p.isNaN && p >= 0) {
+        valid = true;
+        break;
+      }
+    }
+    if (!valid) {
+      return vendorText(context,
+          'Each offering needs a name and a valid price (0 or greater).',
+          'كل عرض يحتاج اسمًا وسعرًا صالحًا (صفر أو أكبر).');
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _isSaving) return;
+    final offeringErr = _offeringsValidationMessage();
+    if (offeringErr != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(offeringErr)));
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       final capacity = int.tryParse(_defaultCapacityController.text.trim());
@@ -827,17 +860,17 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _sectionTitle(vendorText(context, 'Offerings & Prices', 'العروض والأسعار')),
-            if (_offerings.isEmpty)
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _offerings.add({'name': '', 'price': 0, 'description': ''});
-                  });
-                },
-                child: Text(vendorText(context, '+ Add', '+ إضافة'),
-                    style: const TextStyle(color: innGreen)),
-              ),
+            _sectionTitle(vendorText(
+                context, 'Offerings & Prices *', 'العروض والأسعار *')),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _offerings.add({'name': '', 'price': 0, 'description': ''});
+                });
+              },
+              child: Text(vendorText(context, '+ Add offering', '+ إضافة عرض'),
+                  style: const TextStyle(color: innGreen)),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -879,8 +912,12 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                       IconButton(
                         icon:
                             const Icon(Icons.delete_outline, color: Colors.red),
-                        onPressed: () =>
-                            setState(() => _offerings.removeAt(idx)),
+                        onPressed: _offerings.length <= 1
+                            ? null
+                            : () =>
+                                setState(() => _offerings.removeAt(idx)),
+                        tooltip: vendorText(
+                            context, 'Remove offering', 'إزالة العرض'),
                       ),
                     ],
                   ),
