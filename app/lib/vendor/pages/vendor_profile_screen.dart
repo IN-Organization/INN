@@ -7,6 +7,7 @@ import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/widgets/inn_data_aware_image.dart';
 
 class VendorProfileScreen extends StatelessWidget {
   final AppUser vendor;
@@ -188,13 +189,13 @@ class VendorProfileScreen extends StatelessWidget {
                                 child: ClipOval(
                                   child: vendor.profilePhotoUrl != null &&
                                           vendor.profilePhotoUrl!.isNotEmpty
-                                      ? Image.network(
-                                          vendor.profilePhotoUrl!,
+                                      ? InnDataAwareImage(
+                                          imageUrl: vendor.profilePhotoUrl!,
                                           fit: BoxFit.cover,
-                                          width: 120,
-                                          height: 120,
-                                          errorBuilder: (_, __, ___) =>
-                                              Container(
+                                          placeholder: const ColoredBox(
+                                            color: Colors.white,
+                                          ),
+                                          errorWidget: Container(
                                             color: innGreen,
                                             alignment: Alignment.center,
                                             child: Text(
@@ -400,7 +401,7 @@ class _PhotoGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final urls = vendor.placePhotoUrls ?? [];
-    const maxPhotos = 4;
+    const maxPhotos = 3;
     final items = <Widget>[];
     for (int i = 0; i < maxPhotos; i++) {
       if (i < urls.length && urls[i].isNotEmpty) {
@@ -418,12 +419,11 @@ class _PhotoGrid extends StatelessWidget {
                 : null,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                urls[i],
+              child: InnDataAwareImage(
+                imageUrl: urls[i],
                 fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (_, __, ___) => buildAddPhotoPlaceholder(),
+                placeholder: ColoredBox(color: Colors.grey.shade100),
+                errorWidget: buildAddPhotoPlaceholder(),
               ),
             ),
           ),

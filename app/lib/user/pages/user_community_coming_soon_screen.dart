@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
+import 'package:app/user/pages/booking_vendor_detail_screen.dart';
 
 /// Activities tab: vendor directory from DB in a 4-column grid, with search + category filters.
 class UserCommunityComingSoonScreen extends StatefulWidget {
@@ -107,6 +109,13 @@ class _UserCommunityComingSoonScreenState
             v['name'] ??
             'Vendor')
         .toString();
+  }
+
+  static String _vendorUid(Map<String, dynamic> v) {
+    final id = (v['id'] ?? v['uid'] ?? v['userId'] ?? v['user_id'])
+        .toString()
+        .trim();
+    return id;
   }
 
   static String? _vendorImageUrl(Map<String, dynamic> v) {
@@ -371,7 +380,10 @@ class _UserCommunityComingSoonScreenState
                         itemCount: visible.length,
                         itemBuilder: (context, index) {
                           final v = visible[index];
+                          final vendorUid = _vendorUid(v);
                           return _VendorDirectoryCell(
+                            currentUser: widget.user,
+                            vendorUid: vendorUid,
                             name: _vendorDisplayName(v),
                             imageUrl: _vendorImageUrl(v),
                             isDark: isDark,
@@ -460,6 +472,8 @@ class _VendorGridSkeleton extends StatelessWidget {
 }
 
 class _VendorDirectoryCell extends StatelessWidget {
+  final AppUser currentUser;
+  final String vendorUid;
   final String name;
   final String? imageUrl;
   final bool isDark;
@@ -467,6 +481,8 @@ class _VendorDirectoryCell extends StatelessWidget {
   final Color secondaryColor;
 
   const _VendorDirectoryCell({
+    required this.currentUser,
+    required this.vendorUid,
     required this.name,
     required this.imageUrl,
     required this.isDark,
@@ -474,47 +490,76 @@ class _VendorDirectoryCell extends StatelessWidget {
     required this.secondaryColor,
   });
 
+  void _openVendor(BuildContext context) {
+    if (vendorUid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This vendor has no profile id yet.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    HapticFeedback.lightImpact();
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BookingVendorDetailScreen(
+          currentUser: currentUser,
+          vendorId: vendorUid,
+          bookingContext: null,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = constraints.maxWidth;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: side,
-              height: side,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFFE8ECEF),
-                  width: 1,
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _openVendor(context),
+            borderRadius: BorderRadius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: side,
+                  height: side,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFE8ECEF),
+                      width: 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _VendorDirectoryImage(
+                    imageUrl: imageUrl,
+                    isDark: isDark,
+                    secondaryColor: secondaryColor,
+                  ),
                 ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _VendorDirectoryImage(
-                imageUrl: imageUrl,
-                isDark: isDark,
-                secondaryColor: secondaryColor,
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: textColor,
-                height: 1.2,
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

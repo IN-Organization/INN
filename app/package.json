@@ -1,0 +1,9 @@
+{
+  "name": "inn-app",
+  "private": true,
+  "description": "Flutter mobile app — npm scripts delegate to the Flutter CLI",
+  "scripts": {
+    "dev": "flutter run",
+    "pub:get": "flutter pub get"
+  }
+}

@@ -7,6 +7,7 @@ import 'package:app/services/storage_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
+import 'package:app/widgets/inn_data_aware_image.dart';
 
 class VendorProfileEditScreen extends StatefulWidget {
   final AppUser vendor;
@@ -41,8 +42,8 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   String? _selectedLocation;
   bool _isSaving = false;
   String? _profilePhotoUrl;
-  final List<String?> _placePhotoUrls = [null, null, null, null];
-  final List<bool> _placeUploading = [false, false, false, false];
+  final List<String?> _placePhotoUrls = [null, null, null];
+  final List<bool> _placeUploading = [false, false, false];
   bool _profileUploading = false;
   bool _isReservable = false;
   int _reservationSlotMinutes = 60;
@@ -70,7 +71,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
-    for (var i = 0; i < 4 && i < placeUrls.length; i++) {
+    for (var i = 0; i < _placePhotoUrls.length && i < placeUrls.length; i++) {
       _placePhotoUrls[i] = placeUrls[i];
     }
     _operatingHours = Map.fromEntries(
@@ -396,7 +397,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               ),
               _sectionDivider(),
               _sectionTitle(
-                  vendorText(context, 'Place photos (up to 4)', 'صور المكان (حتى 4)')),
+                  vendorText(context, 'Place photos (up to 3)', 'صور المكان (حتى 3)')),
               const SizedBox(height: 12),
               _PlacePhotosStrip(
                 imageUrls: _placePhotoUrls,
@@ -959,12 +960,13 @@ class _PlaceLogoPicker extends StatelessWidget {
                   ),
                   child: ClipOval(
                     child: hasImage
-                        ? Image.network(
-                            imageUrl!,
+                        ? InnDataAwareImage(
+                            imageUrl: imageUrl!,
                             fit: BoxFit.cover,
-                            width: 120,
-                            height: 120,
-                            errorBuilder: (_, __, ___) => _placeholderCircle(),
+                            placeholder: ColoredBox(
+                              color: Colors.grey.shade100,
+                            ),
+                            errorWidget: _placeholderCircle(),
                           )
                         : _placeholderCircle(),
                   ),
@@ -1037,7 +1039,7 @@ class _PlacePhotosStrip extends StatelessWidget {
     required this.onRemove,
   });
 
-  static const int _maxPhotos = 4;
+  static const int _maxPhotos = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -1124,16 +1126,24 @@ class _PlacePhotoTile extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      imageUrl ?? '',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: Colors.grey.shade100,
-                        alignment: Alignment.center,
-                        child: Icon(Icons.image_outlined,
-                            size: 30, color: Colors.grey.shade400),
-                      ),
-                    ),
+                    (imageUrl != null && imageUrl!.isNotEmpty)
+                        ? InnDataAwareImage(
+                            imageUrl: imageUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: ColoredBox(color: Colors.grey.shade100),
+                            errorWidget: Container(
+                              color: Colors.grey.shade100,
+                              alignment: Alignment.center,
+                              child: Icon(Icons.image_outlined,
+                                  size: 30, color: Colors.grey.shade400),
+                            ),
+                          )
+                        : Container(
+                            color: Colors.grey.shade100,
+                            alignment: Alignment.center,
+                            child: Icon(Icons.image_outlined,
+                                size: 30, color: Colors.grey.shade400),
+                          ),
                     if (isLoading)
                       Container(
                         color: Colors.black.withOpacity(0.28),

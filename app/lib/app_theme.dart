@@ -88,7 +88,7 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: dialogBg,
         surfaceTintColor: Colors.transparent,
       ),

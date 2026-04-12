@@ -325,7 +325,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                         const ColorFilter.mode(innGreen, BlendMode.srcIn),
                   ),
                 ),
-                label: 'My Plans',
+                label: 'My Bookings',
               ),
               BottomNavigationBarItem(
                 icon: Padding(

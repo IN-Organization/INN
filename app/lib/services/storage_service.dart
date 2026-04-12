@@ -145,7 +145,7 @@ class StorageService {
     );
   }
 
-  /// Pick image from gallery, upload as place photo at [index] (0–3), return download URL.
+  /// Pick image from gallery, upload as place photo at [index] (0–2), return download URL.
   Future<String?> pickAndUploadPlacePhoto(String uid, int index) async {
     final xFile = await pickImageFromGallery();
     if (xFile == null) return null;

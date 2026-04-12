@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:app/models/operating_hours.dart';
 
 class AppUser {
@@ -29,7 +31,7 @@ class AppUser {
   /// Profile image URL: from `users.profile_photo_url` and/or vendor logo for vendor accounts.
   final String? profilePhotoUrl;
 
-  /// Vendor-only: up to 4 place photos (URLs)
+  /// Vendor-only: up to 3 place photos (URLs)
   final List<String>? placePhotoUrls;
 
   /// Vendor-only: whether this venue accepts reservations
@@ -148,7 +150,7 @@ class AppUser {
       profilePhotoUrl:
           (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
       placePhotoUrls:
-          _stringListFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
+          _placePhotoUrlsFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
       isReservable:
           map['isReservable'] as bool? ?? map['is_reservable'] as bool?,
       reservationSlotMinutes: _intFrom(
@@ -239,9 +241,30 @@ class AppUser {
     return null;
   }
 
-  static List<String>? _stringListFrom(dynamic v) {
-    if (v == null || v is! List) return null;
-    return v.map((e) => e.toString()).toList();
+  /// Vendor gallery URLs from API; capped at 3 non-empty strings.
+  /// Accepts a JSON array or a JSON-encoded string (some API layers stringify jsonb).
+  static List<String>? _placePhotoUrlsFrom(dynamic v) {
+    if (v == null) return null;
+    final List<dynamic> list;
+    if (v is List) {
+      list = v;
+    } else if (v is String) {
+      try {
+        final decoded = jsonDecode(v);
+        if (decoded is! List) return null;
+        list = decoded;
+      } catch (_) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+    final out = list
+        .map((e) => e.toString().trim())
+        .where((s) => s.isNotEmpty)
+        .take(3)
+        .toList();
+    return out.isEmpty ? null : out;
   }
 
   static String? _parsePartnerCategory(Map<String, dynamic> map) {
