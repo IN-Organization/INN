@@ -1,21 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 
-/// Original light palette: white scaffold + blue-grey cards (not green-tinted surfaces).
+/// App shell / page background in light mode (matches IN-Owner `--background`, not pure white).
+const Color _lightScaffold = Color(0xFFF8FAFC);
+
+/// Elevated surfaces (cards, grouped content) — cool grey, not green-tinted.
 const Color _lightCard = Color(0xFFEDF2F5);
 
+/// Dark shell: page background, bottom nav, and [ColorScheme.surface] baseline.
+const Color _darkScaffold = Color(0xFF0B1014);
+
+/// Dark elevated surfaces (cards, dialogs, grouped chips).
+const Color _darkCard = Color(0xFF2B3035);
+
+/// Dark bottom nav: unselected labels + default icon tint.
+const Color _darkNavUnselected = Color(0xFF828682);
+
 /// Central [ThemeData] for light and dark mode.
+///
+/// **Dark mode** (`AppTheme.dark`): uses [ColorScheme.fromSeed] with [innGreen] and
+/// [Brightness.dark], with [_darkScaffold] for shell/surface. Other roles:
+/// - **Background / scaffold / bottom nav:** [_darkScaffold] (`scheme.surface`)
+/// - **Bottom nav unselected:** [_darkNavUnselected]
+/// - **Cards & dialogs:** [_darkCard] (`ThemeData.cardColor`, container roles)
+/// - **Text / icons on surfaces:** `scheme.onSurface`, `scheme.onSurfaceVariant`
+/// - **Dividers:** `scheme.outlineVariant`
+///
+/// **Light mode:** soft slate canvas ([_lightScaffold]) plus [_lightCard] for cards — avoids
+/// harsh `#FFFFFF` full-screen while keeping enough contrast vs dark surfaces.
 abstract final class AppTheme {
-  /// Light: white backgrounds and [_lightCard] for cards — same as pre–Material3 seed defaults.
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: innGreen,
       brightness: Brightness.light,
     ).copyWith(
-      // Neutral whites / greys — seed only affects primary (buttons, links), not surfaces.
-      surface: Colors.white,
+      surface: _lightScaffold,
       onSurface: const Color(0xFF1C1B1F),
-      surfaceContainerLowest: Colors.white,
+      surfaceContainerLowest: _lightScaffold,
       surfaceContainerLow: _lightCard,
       surfaceContainer: _lightCard,
       surfaceContainerHigh: _lightCard,
@@ -24,9 +45,11 @@ abstract final class AppTheme {
 
     return _build(
       scheme,
-      scaffoldBackground: Colors.white,
+      scaffoldBackground: _lightScaffold,
       card: _lightCard,
-      dialogBg: Colors.white,
+      dialogBg: _lightCard,
+      bottomNavUnselected:
+          scheme.onSurface.withValues(alpha: 0.55),
     );
   }
 
@@ -34,13 +57,21 @@ abstract final class AppTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: innGreen,
       brightness: Brightness.dark,
+    ).copyWith(
+      surface: _darkScaffold,
+      surfaceContainerLowest: _darkScaffold,
+      surfaceContainerLow: _darkCard,
+      surfaceContainer: _darkCard,
+      surfaceContainerHigh: _darkCard,
+      surfaceContainerHighest: _darkCard,
     );
 
     return _build(
       scheme,
-      scaffoldBackground: scheme.surface,
-      card: scheme.surfaceContainerHigh,
-      dialogBg: scheme.surfaceContainerHigh,
+      scaffoldBackground: _darkScaffold,
+      card: _darkCard,
+      dialogBg: _darkCard,
+      bottomNavUnselected: _darkNavUnselected,
     );
   }
 
@@ -49,6 +80,7 @@ abstract final class AppTheme {
     required Color scaffoldBackground,
     required Color card,
     required Color dialogBg,
+    required Color bottomNavUnselected,
   }) {
     return ThemeData(
       colorScheme: colorScheme,
@@ -74,7 +106,7 @@ abstract final class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: scaffoldBackground,
         selectedItemColor: innGreen,
-        unselectedItemColor: colorScheme.onSurface.withOpacity(0.55),
+        unselectedItemColor: bottomNavUnselected,
         selectedLabelStyle: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 12,

@@ -143,17 +143,21 @@ class _UserCommunityComingSoonScreenState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final textColor =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+        theme.textTheme.bodyLarge?.color ?? cs.onSurface;
+    final secondaryColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     // Search field (light): bg #F2F2F7, placeholder / icons #A1A1A6
     const searchFieldBgLight = Color(0xFFF2F2F7);
     const searchPlaceholderLight = Color(0xFFA1A1A6);
     final searchFieldBg =
-        isDark ? const Color(0xFF1E1E1E) : searchFieldBgLight;
-    final searchHintAndIconColor =
-        isDark ? Colors.grey.shade600 : searchPlaceholderLight;
+        isDark ? theme.cardColor : searchFieldBgLight;
+    final searchHintAndIconColor = isDark
+        ? cs.onSurfaceVariant
+        : searchPlaceholderLight;
 
     final visible = _visibleVendors;
 
@@ -258,11 +262,11 @@ class _UserCommunityComingSoonScreenState
                   const filterTextLight = Color(0xFF777D82);
                   const filterBorderLight = Color(0xFFE8ECEF);
                   final filterBgUnselected =
-                      isDark ? const Color(0xFF2A2A2A) : Colors.white;
+                      isDark ? theme.cardColor : Colors.white;
                   final filterTextUnselected =
                       isDark ? Colors.grey.shade300 : filterTextLight;
                   final filterBorderUnselected =
-                      isDark ? const Color(0xFF3D3D3D) : filterBorderLight;
+                      isDark ? cs.outlineVariant : filterBorderLight;
                   return FilterChip(
                     label: Text(label),
                     selected: selected,
@@ -425,7 +429,11 @@ class _VendorGridSkeleton extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final side = constraints.maxWidth;
-              final isDark = Theme.of(context).brightness == Brightness.dark;
+              final theme = Theme.of(context);
+              const tileFill = Colors.white;
+              final tileBorder = theme.brightness == Brightness.dark
+                  ? const Color(0xFF343434)
+                  : const Color(0xFFE5E7EB);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
@@ -434,12 +442,10 @@ class _VendorGridSkeleton extends StatelessWidget {
                     width: side,
                     height: side,
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF2A2A2A)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      color: tileFill,
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: const Color(0xFFE8ECEF),
+                        color: tileBorder,
                         width: 1,
                       ),
                     ),
@@ -447,7 +453,7 @@ class _VendorGridSkeleton extends StatelessWidget {
                     child: InnSkeletonBox(
                       width: side,
                       height: side,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -517,11 +523,15 @@ class _VendorDirectoryCell extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = constraints.maxWidth;
+        const tileFill = Colors.white;
+        final tileBorder = isDark
+            ? const Color(0xFF343434)
+            : const Color(0xFFE5E7EB);
         return Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => _openVendor(context),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -530,10 +540,10 @@ class _VendorDirectoryCell extends StatelessWidget {
                   width: side,
                   height: side,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: tileFill,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFFE8ECEF),
+                      color: tileBorder,
                       width: 1,
                     ),
                   ),
@@ -542,6 +552,7 @@ class _VendorDirectoryCell extends StatelessWidget {
                     imageUrl: imageUrl,
                     isDark: isDark,
                     secondaryColor: secondaryColor,
+                    placeholderColor: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -570,11 +581,13 @@ class _VendorDirectoryImage extends StatelessWidget {
   final String? imageUrl;
   final bool isDark;
   final Color secondaryColor;
+  final Color placeholderColor;
 
   const _VendorDirectoryImage({
     required this.imageUrl,
     required this.isDark,
     required this.secondaryColor,
+    required this.placeholderColor,
   });
 
   @override
@@ -582,10 +595,10 @@ class _VendorDirectoryImage extends StatelessWidget {
     final url = imageUrl;
     if (url == null || url.isEmpty) {
       return ColoredBox(
-        color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+        color: placeholderColor,
         child: Icon(
           Icons.store_rounded,
-          color: secondaryColor.withOpacity(0.5),
+          color: secondaryColor.withValues(alpha: 0.5),
           size: 28,
         ),
       );
@@ -597,7 +610,7 @@ class _VendorDirectoryImage extends StatelessWidget {
         final bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
-          fit: BoxFit.contain,
+          fit: BoxFit.cover,
           alignment: Alignment.center,
           errorBuilder: (_, __, ___) => _fallback(),
         );
@@ -607,7 +620,7 @@ class _VendorDirectoryImage extends StatelessWidget {
     }
     return Image.network(
       url,
-      fit: BoxFit.contain,
+      fit: BoxFit.cover,
       alignment: Alignment.center,
       errorBuilder: (_, __, ___) => _fallback(),
     );
@@ -615,10 +628,10 @@ class _VendorDirectoryImage extends StatelessWidget {
 
   Widget _fallback() {
     return ColoredBox(
-      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+      color: placeholderColor,
       child: Icon(
         Icons.store_rounded,
-        color: secondaryColor.withOpacity(0.5),
+        color: secondaryColor.withValues(alpha: 0.5),
         size: 28,
       ),
     );

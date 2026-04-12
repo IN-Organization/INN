@@ -50,7 +50,10 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     final url = widget.user.profilePhotoUrl;
     final hasPhoto = url != null && url.isNotEmpty;
 
-    final color = active ? innGreen : Colors.grey;
+    final theme = Theme.of(context);
+    final inactiveNav = theme.bottomNavigationBarTheme.unselectedItemColor ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.55);
+    final color = active ? innGreen : inactiveNav;
 
     if (!hasPhoto) {
       return Padding(
@@ -87,7 +90,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: color.withOpacity(active ? 1 : 0.35),
+              color: color.withValues(alpha: active ? 1 : 0.35),
               width: active ? 2 : 1,
             ),
           ),
@@ -216,8 +219,10 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final inactiveNav = cs.onSurface.withOpacity(0.55);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final inactiveNav = theme.bottomNavigationBarTheme.unselectedItemColor ??
+        cs.onSurface.withValues(alpha: 0.55);
     return Scaffold(
       // Offstage stack: tabs are created on first visit and kept alive (see [_tabsEverOpened]).
       // Home feed [Future]s live in this State. My Plans polling follows tab + app lifecycle.
