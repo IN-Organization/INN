@@ -220,6 +220,9 @@ const double _kVendorCoverLogoSheetOverlap =
 const double _kVendorSheetTopPaddingUnderLogo =
     _kVendorCoverLogoSheetOverlap + 20;
 
+/// Borders on this screen in dark mode (footer, calendar, stat cards, logo tile).
+const Color _kVendorDetailDarkBorder = Color(0xFF343434);
+
 /// Prefer profile photo for the header logo; fall back to cover / place photos.
 String? _vendorLogoUrlFromVendor(Map<String, dynamic> v) {
   for (final key in [
@@ -589,7 +592,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                       shape: Border(
                         top: BorderSide(
                           color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
+                              ? _kVendorDetailDarkBorder
                               : Colors.black.withValues(alpha: 0.12),
                           width: 1,
                         ),
@@ -933,7 +936,7 @@ class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
     slots.sort((a, b) => _slotLabelSortKey(a).compareTo(_slotLabelSortKey(b)));
 
     final chipBorder = widget.isDark
-        ? Colors.grey.shade500
+        ? _kVendorDetailDarkBorder
         : Colors.grey.shade300;
 
     return Column(
@@ -1074,7 +1077,7 @@ class _VendorHeaderStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border =
-        isDark ? Colors.grey.shade400 : Colors.grey.shade300;
+        isDark ? _kVendorDetailDarkBorder : Colors.grey.shade300;
     final fill = Theme.of(context).cardColor;
     return Container(
       constraints: const BoxConstraints(minHeight: 72),
@@ -1306,7 +1309,7 @@ class _VendorLogoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
     final border = isDark
-        ? Colors.white.withValues(alpha: 0.12)
+        ? _kVendorDetailDarkBorder
         : Colors.white.withValues(alpha: 0.85);
     return Container(
       width: _kVendorCoverLogoSize,
