@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:app/debug_agent_log.dart';
 import 'package:app/services/api_client.dart';
 
 /// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
@@ -91,6 +92,7 @@ class InnApiService {
   /// Fetches home feed from network (single `/api/home-feed` or legacy fallback).
   Future<InnHomeFeedData> _fetchHomeFeedFromNetwork(
       {required bool bypassCache}) async {
+    final sw = Stopwatch()..start();
     try {
       final decoded =
           await _client.getJson('/api/home-feed', bypassCache: bypassCache);
@@ -100,6 +102,19 @@ class InnApiService {
         }
         final curated = _parseCuratedOrBannersList(decoded['curated']);
         final banners = _parseCuratedOrBannersList(decoded['banners']);
+        // #region agent log
+        agentDebugLog(
+          location: 'inn_api_service.dart:_fetchHomeFeedFromNetwork',
+          message: 'network_home_feed_single_endpoint',
+          hypothesisId: 'H2',
+          data: {
+            'elapsedMs': sw.elapsedMilliseconds,
+            'bypassCache': bypassCache,
+            'curatedLen': curated.length,
+            'bannersLen': banners.length,
+          },
+        );
+        // #endregion
         return InnHomeFeedData(curated: curated, banners: banners);
       }
     } on ApiException catch (e) {
@@ -121,6 +136,19 @@ class InnApiService {
         '[InnApiService] loadHomeFeed: loaded via fallback endpoints (2 requests).',
       );
     }
+    // #region agent log
+    agentDebugLog(
+      location: 'inn_api_service.dart:_fetchHomeFeedFromNetwork',
+      message: 'network_home_feed_fallback_two_requests',
+      hypothesisId: 'H2',
+      data: {
+        'elapsedMs': sw.elapsedMilliseconds,
+        'bypassCache': bypassCache,
+        'curatedLen': pair[0].length,
+        'bannersLen': pair[1].length,
+      },
+    );
+    // #endregion
     return InnHomeFeedData(curated: pair[0], banners: pair[1]);
   }
 
@@ -128,8 +156,33 @@ class InnApiService {
   /// Respects [_homeFeedTtl] when [bypassCache] is false.
   /// When offline disk exists, returns persisted data immediately and refreshes in background.
   Future<InnHomeFeedData> loadHomeFeed({bool bypassCache = false}) async {
+    final sw = Stopwatch()..start();
+    // #region agent log
+    agentDebugLog(
+      location: 'inn_api_service.dart:loadHomeFeed',
+      message: 'loadHomeFeed_enter',
+      hypothesisId: 'H5',
+      data: {
+        'sessionCacheValid': _homeFeedCacheValid(),
+        'bypassCache': bypassCache,
+      },
+    );
+    // #endregion
     if (!bypassCache && _homeFeedCacheValid()) {
       final c = _cachedHomeFeed!;
+      // #region agent log
+      agentDebugLog(
+        location: 'inn_api_service.dart:loadHomeFeed',
+        message: 'loadHomeFeed_path',
+        hypothesisId: 'H5',
+        data: {
+          'path': 'session_cache_hit',
+          'elapsedMs': sw.elapsedMilliseconds,
+          'curatedLen': c.curated.length,
+          'bannersLen': c.banners.length,
+        },
+      );
+      // #endregion
       return InnHomeFeedData(
         curated: List<dynamic>.from(c.curated),
         banners: List<dynamic>.from(c.banners),
@@ -144,6 +197,19 @@ class InnApiService {
             '[InnApiService] loadHomeFeed: showing persisted feed; refreshing in background.',
           );
         }
+        // #region agent log
+        agentDebugLog(
+          location: 'inn_api_service.dart:loadHomeFeed',
+          message: 'loadHomeFeed_path',
+          hypothesisId: 'H5',
+          data: {
+            'path': 'disk_stale_then_background_refresh',
+            'elapsedMs': sw.elapsedMilliseconds,
+            'curatedLen': stale.curated.length,
+            'bannersLen': stale.banners.length,
+          },
+        );
+        // #endregion
         unawaited(
           _fetchHomeFeedFromNetwork(bypassCache: false).then((fresh) async {
             _applyHomeFeedToSessionCache(fresh);
@@ -162,8 +228,43 @@ class InnApiService {
     final data = await _fetchHomeFeedFromNetwork(bypassCache: bypassCache);
     if (!bypassCache) {
       _applyHomeFeedToSessionCache(data);
-      await _persistHomeFeedToDisk(data);
+      // Disk write can take ~0.7–0.8s (SharedPreferences); do not block UI/data future.
+      final persistSw = Stopwatch()..start();
+      unawaited(
+        _persistHomeFeedToDisk(data).then((_) {
+          // #region agent log
+          agentDebugLog(
+            location: 'inn_api_service.dart:loadHomeFeed',
+            message: 'home_feed_persist_disk',
+            hypothesisId: 'H9',
+            data: {
+              'persistMs': persistSw.elapsedMilliseconds,
+              'deferred': true,
+            },
+          );
+          // #endregion
+        }).catchError((Object e, StackTrace _) {
+          if (kDebugMode) {
+            debugPrint('[InnApiService] persist home feed: $e');
+          }
+        }),
+      );
     }
+    // #region agent log
+    agentDebugLog(
+      location: 'inn_api_service.dart:loadHomeFeed',
+      message: 'loadHomeFeed_path',
+      hypothesisId: 'H2',
+      data: {
+        'path': 'network_cold_or_refresh',
+        'elapsedMs': sw.elapsedMilliseconds,
+        'bypassCache': bypassCache,
+        'curatedLen': data.curated.length,
+        'bannersLen': data.banners.length,
+        'persistDeferred': !bypassCache,
+      },
+    );
+    // #endregion
     return data;
   }
 

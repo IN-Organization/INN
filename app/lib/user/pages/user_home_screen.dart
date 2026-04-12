@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/debug_agent_log.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
@@ -39,8 +40,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   /// Single bundle: one HTTP round-trip via [InnApiService.loadHomeFeed] (or cache).
   late Future<InnHomeFeedData> _homeFeedBundle;
-  late Future<List<dynamic>> _homeCuratedPlansFuture;
-  late Future<List<dynamic>> _homeBannersFuture;
 
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
@@ -122,8 +121,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   void _rebindHomeFeed({required bool bypassCache}) {
     final api = InnApiService();
     _homeFeedBundle = api.loadHomeFeed(bypassCache: bypassCache);
-    _homeCuratedPlansFuture = _homeFeedBundle.then((d) => d.curated);
-    _homeBannersFuture = _homeFeedBundle.then((d) => d.banners);
   }
 
   void _onHomeFeedBackgroundRefreshed() {
@@ -142,7 +139,34 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     WidgetsBinding.instance.addObserver(this);
     InnApiService.homeFeedRefreshNotifier.addListener(
         _onHomeFeedBackgroundRefreshed);
+    // #region agent log
+    final perfSw = Stopwatch()..start();
     _rebindHomeFeed(bypassCache: false);
+    unawaited(_homeFeedBundle.then((data) {
+      final msAtResolve = perfSw.elapsedMilliseconds;
+      agentDebugLog(
+        location: 'user_home_screen.dart:initState',
+        message: 'home_feed_future_resolved',
+        hypothesisId: 'H3',
+        data: {
+          'elapsedMs': msAtResolve,
+          'curatedLen': data.curated.length,
+          'bannersLen': data.banners.length,
+        },
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        agentDebugLog(
+          location: 'user_home_screen.dart:initState',
+          message: 'first_frame_after_home_feed_data',
+          hypothesisId: 'H8',
+          data: {
+            'elapsedMs': perfSw.elapsedMilliseconds,
+            'msDataToFirstFrame': perfSw.elapsedMilliseconds - msAtResolve,
+          },
+        );
+      });
+    }));
+    // #endregion
     PlanService.bindMyHostedPlansSession(widget.user.uid);
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
   }
@@ -183,8 +207,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           offstage: _currentIndex != 0,
           child: _HomeTab(
             user: widget.user,
-            curatedPlansFuture: _homeCuratedPlansFuture,
-            bannersFuture: _homeBannersFuture,
+            homeFeedFuture: _homeFeedBundle,
             onRefreshHomeFeed: _refreshHomeFeed,
           ),
         ),
@@ -692,14 +715,13 @@ class _HomeBannerCarouselState extends State<_HomeBannerCarousel> {
 
 class _HomeTab extends StatelessWidget {
   final AppUser user;
-  final Future<List<dynamic>> curatedPlansFuture;
-  final Future<List<dynamic>> bannersFuture;
+  /// Single future for banners + curated so one [FutureBuilder] schedules one loading→data transition.
+  final Future<InnHomeFeedData> homeFeedFuture;
   final Future<void> Function() onRefreshHomeFeed;
 
   const _HomeTab({
     required this.user,
-    required this.curatedPlansFuture,
-    required this.bannersFuture,
+    required this.homeFeedFuture,
     required this.onRefreshHomeFeed,
   });
 
@@ -806,183 +828,211 @@ class _HomeTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // Banners - Dynamic from Backend
-                FutureBuilder<List<dynamic>>(
-                  future: bannersFuture,
+                FutureBuilder<InnHomeFeedData>(
+                  future: homeFeedFuture,
                   builder: (context, snap) {
                     if (snap.connectionState == ConnectionState.waiting &&
                         !snap.hasData) {
-                      return const InnHomeBannersSkeleton();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const InnHomeBannersSkeleton(),
+                          const SizedBox(height: 52),
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'IN Plans',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.color,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const SizedBox(
+                            height: 325,
+                            child: InnCuratedPlansHorizontalSkeleton(),
+                          ),
+                        ],
+                      );
                     }
                     if (snap.hasError) {
-                      debugPrint('BANNER FETCH ERROR: ${snap.error}');
-                      return Center(
+                      debugPrint('HOME FEED ERROR: ${snap.error}');
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
-                          'Error loading banners: ${snap.error}',
-                          style:
-                              const TextStyle(color: Colors.red, fontSize: 10),
+                          'Couldn\'t load home content.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
                         ),
                       );
                     }
-                    final banners = snap.data ?? [];
-                    if (banners.isEmpty) {
-                      debugPrint('BANNER FETCH: Result is empty');
-                      return const SizedBox.shrink();
-                    }
-
-                    return _HomeBannerCarousel(
-                      banners: banners,
-                      screenWidth: screenWidth,
+                    final feed = snap.data!;
+                    final banners = feed.banners;
+                    final plans = feed.curated;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (banners.isEmpty)
+                          const SizedBox.shrink()
+                        else
+                          _HomeBannerCarousel(
+                            banners: banners,
+                            screenWidth: screenWidth,
+                          ),
+                        const SizedBox(height: 52),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'IN Plans',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodyLarge
+                                      ?.color,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 325,
+                          child: plans.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 24),
+                                    child: Text(
+                                      'No IN plans yet.',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24),
+                                  itemCount: plans.length,
+                                  itemBuilder: (context, index) {
+                                    final p =
+                                        plans[index] as Map<String, dynamic>;
+                                    final planId =
+                                        (p['id'] ?? p['planId'] ?? p['plan_id'])
+                                            ?.toString();
+                                    final title = p['title'] as String? ?? '';
+                                    final description =
+                                        p['description'] as String? ?? '';
+                                    final imageUrl = p['imageUrl'] as String? ??
+                                        p['image_url'] as String? ??
+                                        'https://via.placeholder.com/400x200';
+                                    final tags = (p['tags'] as List<dynamic>?)
+                                            ?.map((e) => e.toString())
+                                            .toList() ??
+                                        (p['category'] != null
+                                            ? [p['category'].toString()]
+                                            : <String>[]);
+                                    final rawActs =
+                                        p['activities'] as List<dynamic>?;
+                                    final activities = rawActs != null
+                                        ? rawActs
+                                            .map((e) =>
+                                                Map<String, dynamic>.from(
+                                                    e as Map))
+                                            .toList()
+                                        : <Map<String, dynamic>>[];
+                                    final location = p['location'] as String?;
+                                    final price = (p['price'] is num)
+                                        ? p['price'] as num?
+                                        : null;
+                                    final capacity = (p['capacity'] is int)
+                                        ? p['capacity'] as int?
+                                        : ((p['capacity'] is num)
+                                            ? (p['capacity'] as num).toInt()
+                                            : null);
+                                    final heroKey =
+                                        planId != null && planId.isNotEmpty
+                                            ? 'in_plan_$planId'
+                                            : 'in_plan_$index';
+                                    return Padding(
+                                      padding: EdgeInsets.only(
+                                          right: index < plans.length - 1
+                                              ? 16
+                                              : 0),
+                                      child: SizedBox(
+                                        width: MediaQuery.of(context)
+                                                .size
+                                                .width *
+                                            0.75,
+                                        child: PlanFeedCard(
+                                          user: user,
+                                          imageUrl: imageUrl,
+                                          title: title,
+                                          description: description,
+                                          tags: tags,
+                                          isSaved: false,
+                                          heroTag: heroKey,
+                                          hostUsername: 'IN',
+                                          hostImageUrl: 'assets/splash logo.png',
+                                          isInOfficial: true,
+                                          curatedPlanId: planId != null &&
+                                                  planId.isNotEmpty
+                                              ? planId
+                                              : null,
+                                          curatedActivityMaps: planId ==
+                                                      null ||
+                                                  planId.isEmpty
+                                              ? (activities.isNotEmpty
+                                                  ? activities
+                                                  : null)
+                                              : null,
+                                          curatedLocation: planId == null ||
+                                                  planId.isEmpty
+                                              ? location
+                                              : null,
+                                          curatedPrice: planId == null ||
+                                                  planId.isEmpty
+                                              ? price
+                                              : null,
+                                          curatedCapacity: planId == null ||
+                                                  planId.isEmpty
+                                              ? capacity
+                                              : null,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     );
                   },
-                ),
-                const SizedBox(height: 52),
-                // IN Plans Section
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'IN Plans',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).textTheme.bodyLarge?.color,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // IN Plans Horizontal Scroll (fetched from curated API)
-                SizedBox(
-                  height: 325,
-                  child: FutureBuilder<List<dynamic>>(
-                    future: curatedPlansFuture,
-                    builder: (context, snap) {
-                      if (snap.connectionState == ConnectionState.waiting &&
-                          !snap.hasData) {
-                        return const InnCuratedPlansHorizontalSkeleton();
-                      }
-                      if (snap.hasError) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Text(
-                              'Couldn\'t load IN plans.',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      final plans = snap.data ?? [];
-                      if (plans.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Text(
-                              'No IN plans yet.',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      return ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        itemCount: plans.length,
-                        itemBuilder: (context, index) {
-                          final p = plans[index] as Map<String, dynamic>;
-                          final planId =
-                              (p['id'] ?? p['planId'] ?? p['plan_id'])
-                                  ?.toString();
-                          final title = p['title'] as String? ?? '';
-                          final description =
-                              p['description'] as String? ?? '';
-                          final imageUrl = p['imageUrl'] as String? ??
-                              p['image_url'] as String? ??
-                              'https://via.placeholder.com/400x200';
-                          final tags = (p['tags'] as List<dynamic>?)
-                                  ?.map((e) => e.toString())
-                                  .toList() ??
-                              (p['category'] != null
-                                  ? [p['category'].toString()]
-                                  : <String>[]);
-                          final rawActs = p['activities'] as List<dynamic>?;
-                          final activities = rawActs != null
-                              ? rawActs
-                                  .map((e) =>
-                                      Map<String, dynamic>.from(e as Map))
-                                  .toList()
-                              : <Map<String, dynamic>>[];
-                          final location = p['location'] as String?;
-                          final price =
-                              (p['price'] is num) ? p['price'] as num? : null;
-                          final capacity = (p['capacity'] is int)
-                              ? p['capacity'] as int?
-                              : ((p['capacity'] is num)
-                                  ? (p['capacity'] as num).toInt()
-                                  : null);
-                          final heroKey =
-                              planId != null && planId.isNotEmpty
-                                  ? 'in_plan_$planId'
-                                  : 'in_plan_$index';
-                          return Padding(
-                            padding: EdgeInsets.only(
-                                right: index < plans.length - 1 ? 16 : 0),
-                            child: SizedBox(
-                              width: MediaQuery.of(context).size.width * 0.75,
-                              child: PlanFeedCard(
-                                user: user,
-                                imageUrl: imageUrl,
-                                title: title,
-                                description: description,
-                                tags: tags,
-                                isSaved: false,
-                                heroTag: heroKey,
-                                hostUsername: 'IN',
-                                hostImageUrl: 'assets/splash logo.png',
-                                isInOfficial: true,
-                                curatedPlanId: planId != null &&
-                                        planId.isNotEmpty
-                                    ? planId
-                                    : null,
-                                curatedActivityMaps: planId == null ||
-                                        planId.isEmpty
-                                    ? (activities.isNotEmpty
-                                        ? activities
-                                        : null)
-                                    : null,
-                                curatedLocation: planId == null ||
-                                        planId.isEmpty
-                                    ? location
-                                    : null,
-                                curatedPrice: planId == null || planId.isEmpty
-                                    ? price
-                                    : null,
-                                curatedCapacity: planId == null ||
-                                        planId.isEmpty
-                                    ? capacity
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
                 ),
                 const SizedBox(height: 32),
                 DeferredPublicActivitiesMockStrip(user: user),

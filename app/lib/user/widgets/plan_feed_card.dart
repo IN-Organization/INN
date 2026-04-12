@@ -12,6 +12,7 @@ import 'package:app/user/pages/public_plan_detail_screen.dart';
 /// Image for plan/banner feeds (network, asset path, or data URL).
 class PlanFeedImage extends StatelessWidget {
   final String imageUrl;
+
   /// Decode size for [CachedNetworkImage] memory cache (physical pixels); lowers decode cost.
   final int? memCacheWidth;
   final int? memCacheHeight;
@@ -93,6 +94,7 @@ class PlanFeedCard extends StatefulWidget {
   final String? curatedLocation;
   final num? curatedPrice;
   final int? curatedCapacity;
+
   /// When set with [isInOfficial], opens [CuratedPlanDetailHost] (GET /api/plans/:id) instead of inlining activities.
   final String? curatedPlanId;
   final VoidCallback? onReturnFromDetail;
@@ -393,11 +395,11 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                                         widget.hostImageUrl!.isNotEmpty
                                     ? NetworkImage(widget.hostImageUrl!)
                                     : null,
-                                onBackgroundImageError: widget.hostImageUrl !=
-                                            null &&
-                                        widget.hostImageUrl!.isNotEmpty
-                                    ? (exception, stackTrace) {}
-                                    : null,
+                                onBackgroundImageError:
+                                    widget.hostImageUrl != null &&
+                                            widget.hostImageUrl!.isNotEmpty
+                                        ? (exception, stackTrace) {}
+                                        : null,
                                 child: widget.hostImageUrl == null ||
                                         widget.hostImageUrl!.isEmpty
                                     ? Icon(
