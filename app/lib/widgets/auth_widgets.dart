@@ -34,6 +34,9 @@ class CustomTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final borderColor =
+        hasError ? Colors.red : cs.outline.withOpacity(0.45);
     return Padding(
       padding: const EdgeInsets.only(top: 24.0, bottom: 0),
       child: Column(
@@ -41,10 +44,10 @@ class CustomTextField extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: cs.onSurface,
             ),
           ),
           const SizedBox(height: 10),
@@ -57,29 +60,31 @@ class CustomTextField extends StatelessWidget {
               maxLines: obscureText ? 1 : maxLines,
               validator: validator,
               onChanged: onChanged,
+              style: TextStyle(color: cs.onSurface),
+              cursorColor: cs.primary,
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: const TextStyle(color: Colors.grey),
+                hintStyle: TextStyle(color: cs.onSurfaceVariant),
                 prefixIcon: prefixIcon,
                 suffixIcon: suffixIcon,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(
-                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    color: borderColor,
                     width: 1,
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(
-                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    color: borderColor,
                     width: 1,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(
-                    color: hasError ? Colors.red : const Color(0xFFE0E0E0),
+                    color: hasError ? Colors.red : cs.primary,
                     width: 1,
                   ),
                 ),
@@ -280,10 +285,13 @@ class SocialSignInButton extends StatelessWidget {
           }),
         ),
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 height: 24,
                 width: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: cs.onSurface.withOpacity(0.7),
+                ),
               )
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -292,8 +300,8 @@ class SocialSignInButton extends StatelessWidget {
                   const SizedBox(width: 12),
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: Colors.black,
+                    style: TextStyle(
+                      color: cs.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),

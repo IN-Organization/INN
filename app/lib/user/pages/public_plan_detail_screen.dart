@@ -627,30 +627,9 @@ class PublicPlanDetailScreen extends StatelessWidget {
                           : activity.name;
                       final capacity = vendor?.defaultCapacity;
                       final offerings = vendor?.offerings;
-                      String budget = '';
-                      if (offerings != null && offerings.isNotEmpty) {
-                        final off = offerings.first;
-                        final name = off['name'] ?? '';
-                        final price = formatPriceNumber(off['price'] ?? 0);
-                        budget = name.isNotEmpty
-                            ? '$name - EGP $price'
-                            : 'EGP $price';
-                      } else {
-                        final min = vendor?.priceRangeMin;
-                        final max = vendor?.priceRangeMax;
-                        if (min != null) {
-                          if (max != null &&
-                              formatPriceNumber(max) !=
-                                  formatPriceNumber(min)) {
-                            budget =
-                                'EGP ${formatPriceNumber(min)} - EGP ${formatPriceNumber(max)}';
-                          } else {
-                            budget = 'EGP ${formatPriceNumber(min)}';
-                          }
-                        } else {
-                          budget = 'EGP 120 - EGP 280';
-                        }
-                      }
+                      final budget = vendor == null
+                          ? ''
+                          : formatVendorPriceLabelFromMap(vendor.toMap());
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

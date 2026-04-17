@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/user/pages/host_flow_title_style.dart';
 import 'package:app/user/pages/host_plan_public_flow_screen.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 
@@ -26,6 +27,7 @@ class HostPlanChoiceScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
+        toolbarHeight: 88,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -34,11 +36,7 @@ class HostPlanChoiceScreen extends StatelessWidget {
         ),
         title: Text(
           'Host plan',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
+          style: hostFlowStepTitleStyle(textColor),
         ),
       ),
       body: SafeArea(
@@ -56,7 +54,7 @@ class HostPlanChoiceScreen extends StatelessWidget {
                   color: textColor,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: hostFlowTitleToSubtitleGap),
               Text(
                 'How do you want to host it?',
                 style: TextStyle(fontSize: 14, color: sub),

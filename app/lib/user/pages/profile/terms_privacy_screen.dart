@@ -175,7 +175,7 @@ class _SegmentedButton extends StatelessWidget {
 const List<String> _termsParagraphs = [
   'By using IN you agree to these terms. IN is a platform for discovering and joining social plans (events and activities) and for hosting your own.',
   'You must be at least 18 years old to use IN. You are responsible for your account and for any plans you create. Do not post false or misleading information, harass others, or use the service for illegal purposes.',
-  'Plans you join or host are between you and other participants. IN is not responsible for the conduct of users or what happens at third-party venues. You attend and host at your own risk.',
+  'Plans you join or host are between you and other participants. IN is not responsible for the conduct of users or what happens at third-party vendor businesses. You attend and host at your own risk.',
   'We may change these terms from time to time. Continued use of IN after changes means you accept the updated terms. For questions, contact support@inn.app.',
 ];
 

@@ -65,11 +65,13 @@ class VendorProfileScreen extends StatelessWidget {
     return name.isNotEmpty ? name[0].toUpperCase() : 'V';
   }
 
-  Widget _buildAddPhotoPlaceholder() {
+  Widget _buildAddPhotoPlaceholder(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: cs.outline.withOpacity(0.25)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -78,7 +80,7 @@ class VendorProfileScreen extends StatelessWidget {
           Icon(
             Icons.add_photo_alternate_outlined,
             size: 32,
-            color: Colors.grey.shade400,
+            color: cs.onSurfaceVariant,
           ),
         ],
       ),
@@ -116,9 +118,10 @@ class VendorProfileScreen extends StatelessWidget {
     final defaultCapacity = vendor.defaultCapacity != null
         ? '${vendor.defaultCapacity} guests'
         : '50 guests';
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         top: true,
         child: RefreshIndicator(
@@ -143,10 +146,10 @@ class VendorProfileScreen extends StatelessWidget {
                       children: [
                         Text(
                           vendorText(context, 'Profile', 'الملف الشخصي'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
-                            color: Colors.black87,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                         const Spacer(),
@@ -155,7 +158,7 @@ class VendorProfileScreen extends StatelessWidget {
                           child: Icon(
                             Icons.more_vert,
                             size: 24,
-                            color: Colors.grey.shade700,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -181,9 +184,9 @@ class VendorProfileScreen extends StatelessWidget {
                                 height: 120,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.white,
+                                  color: cs.surfaceContainerLow,
                                   border: Border.all(
-                                    color: Colors.grey.shade200,
+                                    color: cs.outline.withOpacity(0.35),
                                     width: 3,
                                   ),
                                 ),
@@ -193,8 +196,8 @@ class VendorProfileScreen extends StatelessWidget {
                                       ? InnDataAwareImage(
                                           imageUrl: vendor.profilePhotoUrl!,
                                           fit: BoxFit.cover,
-                                          placeholder: const ColoredBox(
-                                            color: Colors.white,
+                                          placeholder: ColoredBox(
+                                            color: cs.surfaceContainerLow,
                                           ),
                                           errorWidget: Container(
                                             color: innGreen,
@@ -252,10 +255,10 @@ class VendorProfileScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 businessName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.black87,
+                                  color: cs.onSurface,
                                 ),
                                 textAlign: isArabic
                                     ? TextAlign.right
@@ -281,7 +284,7 @@ class VendorProfileScreen extends StatelessWidget {
                             description,
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.grey.shade700,
+                              color: cs.onSurfaceVariant,
                               height: 1.5,
                             ),
                             textAlign: isArabic ? TextAlign.right : TextAlign.left,
@@ -294,7 +297,7 @@ class VendorProfileScreen extends StatelessWidget {
                             (vendor.priceRangeMin != null) ||
                             address.isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          _VenueMetaRow(
+                          _VendorMetaRow(
                             category: vendor.partnerCategory,
                             location: address,
                             capacityText: defaultCapacity,
@@ -319,7 +322,8 @@ class VendorProfileScreen extends StatelessWidget {
                   child: _PhotoGrid(
                     vendor: vendor,
                     onVendorUpdated: onVendorUpdated,
-                    buildAddPhotoPlaceholder: _buildAddPhotoPlaceholder,
+                    buildAddPhotoPlaceholder: () =>
+                        _buildAddPhotoPlaceholder(context),
                   ),
                 ),
               ),
@@ -342,7 +346,7 @@ class VendorProfileScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.grey.shade800,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                                 textAlign: VendorLanguageController.isArabic
                                     ? TextAlign.right
@@ -357,8 +361,8 @@ class VendorProfileScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: hoursMap[day]!.isOpen
-                                      ? Colors.grey.shade800
-                                      : Colors.grey.shade600,
+                                      ? Theme.of(context).colorScheme.onSurface
+                                      : Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                                 textAlign: VendorLanguageController.isArabic
                                     ? TextAlign.left
@@ -370,8 +374,10 @@ class VendorProfileScreen extends StatelessWidget {
                         if (day != kWeekdayKeys.last)
                           Divider(
                             height: 20,
-                            color:
-                                const Color(0xFFD1D1D1).withOpacity(0.35),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outline
+                                .withOpacity(0.25),
                           ),
                       ],
                     ],
@@ -423,7 +429,8 @@ class _PhotoGrid extends StatelessWidget {
               child: InnDataAwareImage(
                 imageUrl: urls[i],
                 fit: BoxFit.cover,
-                placeholder: ColoredBox(color: Colors.grey.shade100),
+                placeholder: ColoredBox(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest),
                 errorWidget: buildAddPhotoPlaceholder(),
               ),
             ),
@@ -483,6 +490,7 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -491,7 +499,7 @@ class _ProfileCard extends StatelessWidget {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 14),
@@ -512,6 +520,7 @@ class _DetailInfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isArabic = Directionality.of(context) == TextDirection.rtl ||
         VendorLanguageController.isArabic;
     return Align(
@@ -528,7 +537,7 @@ class _DetailInfoTile extends StatelessWidget {
               width: 18,
               height: 18,
               colorFilter:
-                  ColorFilter.mode(Colors.grey.shade600, BlendMode.srcIn),
+                  ColorFilter.mode(cs.onSurfaceVariant, BlendMode.srcIn),
             ),
             const SizedBox(width: 6),
           ],
@@ -541,7 +550,7 @@ class _DetailInfoTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade800,
+                color: cs.onSurface,
               ),
             ),
           ),
@@ -552,7 +561,7 @@ class _DetailInfoTile extends StatelessWidget {
               width: 18,
               height: 18,
               colorFilter:
-                  ColorFilter.mode(Colors.grey.shade600, BlendMode.srcIn),
+                  ColorFilter.mode(cs.onSurfaceVariant, BlendMode.srcIn),
             ),
           ],
         ],
@@ -561,13 +570,13 @@ class _DetailInfoTile extends StatelessWidget {
   }
 }
 
-class _VenueMetaRow extends StatelessWidget {
+class _VendorMetaRow extends StatelessWidget {
   final String? category;
   final String? location;
   final String? capacityText;
   final String? feesText;
 
-  const _VenueMetaRow({
+  const _VendorMetaRow({
     this.category,
     this.location,
     this.capacityText,
@@ -586,7 +595,7 @@ class _VenueMetaRow extends StatelessWidget {
       ));
     }
     if (location != null && location!.trim().isNotEmpty) {
-      if (firstRow.isNotEmpty) firstRow.add(_metaDivider());
+      if (firstRow.isNotEmpty) firstRow.add(_metaDivider(context));
       firstRow.add(Expanded(
         child: _DetailInfoTile(
           iconAsset: 'assets/location.svg',
@@ -605,7 +614,7 @@ class _VenueMetaRow extends StatelessWidget {
       ));
     }
     if (feesText != null && feesText!.trim().isNotEmpty) {
-      if (secondRow.isNotEmpty) secondRow.add(_metaDivider());
+      if (secondRow.isNotEmpty) secondRow.add(_metaDivider(context));
       secondRow.add(Expanded(
         child: _DetailInfoTile(
           iconAsset: 'assets/money.svg',
@@ -624,12 +633,12 @@ class _VenueMetaRow extends StatelessWidget {
     );
   }
 
-  Widget _metaDivider() {
+  Widget _metaDivider(BuildContext context) {
     return Container(
       width: 1,
       height: 22,
       margin: const EdgeInsets.symmetric(horizontal: 10),
-      color: const Color(0xFFD1D1D1).withOpacity(0.45),
+      color: Theme.of(context).colorScheme.outline.withOpacity(0.35),
     );
   }
 }
@@ -641,6 +650,7 @@ class _ReservableBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isArabic = Directionality.of(context) == TextDirection.rtl ||
         VendorLanguageController.isArabic;
     return Row(
@@ -663,7 +673,7 @@ class _ReservableBadge extends StatelessWidget {
             ' • ${VendorProfileScreen._slotLabel(reservationSlotMinutes!)} ${vendorText(context, 'slots', 'فترات')}',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey.shade700,
+              color: cs.onSurfaceVariant,
             ),
           ),
         if (isArabic) ...[

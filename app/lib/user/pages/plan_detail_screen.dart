@@ -902,7 +902,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              'No venues available',
+              'No vendors available',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -911,7 +911,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'No $category venues have been added yet. Check back soon.',
+              'No $category vendors have been added yet. Check back soon.',
               style: TextStyle(
                 fontSize: 14,
                 color: secondaryColor,
@@ -1414,7 +1414,7 @@ class _Activity {
   }) : _imageUrls = imageUrls;
 }
 
-// ─── Vendor Card (for Tab View, fetching live venue info) ───
+// ─── Vendor Card (for Tab View, fetching live vendor info) ───
 
 class _VendorCard extends StatelessWidget {
   final Map<String, dynamic> vendor;
@@ -1440,30 +1440,7 @@ class _VendorCard extends StatelessWidget {
         vendor['logoUrl'] ??
         vendor['coverPhotoUrl'] ??
         '';
-    final offerings =
-        (vendor['offerings'] is List) ? (vendor['offerings'] as List) : null;
-    String priceStr = '';
-    if (offerings != null && offerings.isNotEmpty) {
-      final first = offerings[0];
-      final offName = first['name'] ?? '';
-      final offPrice = formatPriceNumber(first['price'] ?? 0);
-      priceStr =
-          offName.isNotEmpty ? '$offName - EGP $offPrice' : 'EGP $offPrice';
-    } else {
-      final min = vendor['priceRangeMin'];
-      final max = vendor['priceRangeMax'];
-      if (min != null) {
-        if (max != null &&
-            formatPriceNumber(max) != formatPriceNumber(min)) {
-          priceStr =
-              'EGP ${formatPriceNumber(min)} - ${formatPriceNumber(max)}';
-        } else {
-          priceStr = 'EGP ${formatPriceNumber(min)}';
-        }
-      } else {
-        priceStr = '';
-      }
-    }
+    final priceStr = formatVendorPriceLabelFromMap(vendor);
 
     return GestureDetector(
       onTap: onTap,

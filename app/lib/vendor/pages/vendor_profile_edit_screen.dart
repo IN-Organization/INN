@@ -520,7 +520,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _selectedLocation != null &&
-                        kVenueLocationOptions.contains(_selectedLocation)
+                        kVendorLocationOptions.contains(_selectedLocation)
                     ? _selectedLocation
                     : null,
                 decoration: _inputDecoration(),
@@ -532,7 +532,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 borderRadius: const BorderRadius.all(Radius.circular(12)),
                 elevation: 4,
                 style: const TextStyle(fontSize: 14, color: Colors.black87),
-                items: kVenueLocationOptions
+                items: kVendorLocationOptions
                     .map(
                         (loc) => DropdownMenuItem(value: loc, child: Text(loc)))
                     .toList(),

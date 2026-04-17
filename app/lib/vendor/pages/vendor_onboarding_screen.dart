@@ -21,7 +21,7 @@ const List<String> kActivityCategories = [
 ];
 
 /// Location options for vendor.
-const List<String> kVenueLocationOptions = [
+const List<String> kVendorLocationOptions = [
   'New Cairo',
   'Maadi',
   'Zamalek',
@@ -168,7 +168,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text('Complete your venue'),
+        title: const Text('Complete your vendor profile'),
         backgroundColor: innGreen,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -179,7 +179,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
           children: [
             Text(
-              'Add details so users can find and filter your venue.',
+              'Add details so users can find and filter your vendor.',
               style: TextStyle(
                   fontSize: 15, color: Colors.grey.shade700, height: 1.4),
             ),
@@ -187,7 +187,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             _sectionTitle('Description'),
             const SizedBox(height: 6),
             Text(
-              'Describe your venue for users.',
+              'Describe your vendor for users.',
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 12),
@@ -211,7 +211,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             _sectionTitle('Capacity'),
             const SizedBox(height: 6),
             Text(
-              'Default number of guests your venue can accommodate.',
+              'Default number of guests your vendor can accommodate.',
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 12),
@@ -259,13 +259,13 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
             _sectionTitle('Location'),
             const SizedBox(height: 6),
             Text(
-              'Where is your venue?',
+              'Where is your vendor located?',
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _selectedLocation != null &&
-                      kVenueLocationOptions.contains(_selectedLocation)
+                      kVendorLocationOptions.contains(_selectedLocation)
                   ? _selectedLocation
                   : null,
               decoration: const InputDecoration(
@@ -274,7 +274,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 filled: true,
                 fillColor: Colors.white,
               ),
-              items: kVenueLocationOptions
+              items: kVendorLocationOptions
                   .map((loc) => DropdownMenuItem(value: loc, child: Text(loc)))
                   .toList(),
               onChanged: (v) => setState(() => _selectedLocation = v),

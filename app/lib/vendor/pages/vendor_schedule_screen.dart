@@ -113,8 +113,9 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
       return widget.calendarTab!;
     }
 
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,7 +128,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
-                  color: Colors.grey.shade800,
+                  color: cs.onSurface,
                 ),
               ),
             ),
@@ -167,7 +168,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                                     Text(
                                       'Could not load bookings.',
                                       style: TextStyle(
-                                        color: Colors.grey.shade700,
+                                        color: cs.onSurfaceVariant,
                                       ),
                                       textAlign: TextAlign.center,
                                     ),
@@ -204,7 +205,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                                     Text(
                                       'Could not load bookings.',
                                       style: TextStyle(
-                                        color: Colors.grey.shade700,
+                                        color: cs.onSurfaceVariant,
                                       ),
                                       textAlign: TextAlign.center,
                                     ),
@@ -286,13 +287,14 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildBookingsTab() {
+    final cs = Theme.of(context).colorScheme;
     if (_bookings.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
             'No bookings yet.',
-            style: TextStyle(color: Colors.grey.shade600),
+            style: TextStyle(color: cs.onSurfaceVariant),
           ),
         ),
       );
@@ -305,7 +307,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 16),
@@ -318,6 +320,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildMonthNavigation() {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -332,7 +335,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
             });
           },
           icon: Icon(Icons.chevron_left_rounded,
-              color: Colors.grey.shade700, size: 28),
+              color: cs.onSurfaceVariant, size: 28),
         ),
         const SizedBox(width: 16),
         Text(
@@ -340,7 +343,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(width: 16),
@@ -355,7 +358,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
             });
           },
           icon: Icon(Icons.chevron_right_rounded,
-              color: Colors.grey.shade700, size: 28),
+              color: cs.onSurfaceVariant, size: 28),
         ),
       ],
     );
@@ -370,19 +373,25 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     final leadingEmpty = startWeekday;
     final totalCells = leadingEmpty + daysInMonth;
     final rows = (totalCells / 7).ceil();
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: cs.outline.withOpacity(0.18)),
+        boxShadow: isLight
+            ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         children: [
@@ -397,7 +406,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade600,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ))
@@ -453,6 +462,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
   }
 
   Widget _buildBookingsForDateSection() {
+    final cs = Theme.of(context).colorScheme;
     final forDate = _bookingsForDate(_selectedDate);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,7 +472,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: cs.onSurface,
           ),
         ),
         const SizedBox(height: 16),
@@ -473,7 +483,7 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
               'No bookings on this day.',
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey.shade600,
+                color: cs.onSurfaceVariant,
               ),
             ),
           )
@@ -536,8 +546,9 @@ class _ScheduleTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Material(
-      color: isSelected ? innGreen : Colors.grey.shade200,
+      color: isSelected ? innGreen : cs.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -549,7 +560,7 @@ class _ScheduleTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : Colors.grey.shade700,
+              color: isSelected ? Colors.white : cs.onSurface,
             ),
           ),
         ),
@@ -584,6 +595,7 @@ class _CalendarDayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
@@ -608,7 +620,7 @@ class _CalendarDayCell extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : Colors.grey.shade800,
+                    color: isSelected ? Colors.white : cs.onSurface,
                   ),
                 ),
               ),
@@ -659,7 +671,7 @@ class _LegendItem extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey.shade700,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -687,11 +699,18 @@ class _ScheduleBookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     return Material(
-      color: Colors.white,
+      color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
-      shadowColor: Colors.black.withOpacity(0.06),
-      elevation: 2,
+      shadowColor: Colors.black.withOpacity(isLight ? 0.06 : 0),
+      elevation: isLight ? 2 : 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cs.outline.withOpacity(0.2)),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -705,35 +724,35 @@ class _ScheduleBookingCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Colors.black87,
+                        color: cs.onSurface,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Icon(Icons.access_time_rounded,
-                            size: 16, color: Colors.grey.shade600),
+                            size: 16, color: cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(
                           time,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade600,
+                            color: cs.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(width: 16),
                         Icon(Icons.people_rounded,
-                            size: 16, color: Colors.grey.shade600),
+                            size: 16, color: cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(
                           '$guests',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade600,
+                            color: cs.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -771,7 +790,7 @@ class _ScheduleBookingCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(Icons.chevron_right_rounded,
-                  color: Colors.grey.shade500, size: 24),
+                  color: cs.onSurfaceVariant, size: 24),
             ],
           ),
         ),
@@ -872,6 +891,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final name = _displayName(context);
     final initial = name.isNotEmpty
         ? name.characters.first.toUpperCase()
@@ -882,11 +902,11 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withOpacity(0.12),
             blurRadius: 24,
             offset: const Offset(0, -4),
           ),
@@ -901,7 +921,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: cs.onSurfaceVariant.withOpacity(0.35),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -929,12 +949,12 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: Colors.grey.shade900,
+                            color: cs.onSurface,
                           ),
                         ),
                       ),
                       Material(
-                        color: Colors.grey.shade100,
+                        color: cs.surfaceContainerHighest,
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -944,7 +964,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                             child: Icon(
                               Icons.close_rounded,
                               size: 22,
-                              color: Colors.grey.shade700,
+                              color: cs.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -968,7 +988,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                             height: 1.2,
-                            color: Colors.grey.shade900,
+                            color: cs.onSurface,
                           ),
                         ),
                       ),
@@ -978,9 +998,9 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: cs.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200),
+                      border: Border.all(color: cs.outline.withOpacity(0.22)),
                     ),
                     child: Column(
                       children: [
@@ -993,7 +1013,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                           ),
                           value: _dateTimeLabel(context),
                         ),
-                        Divider(height: 1, color: Colors.grey.shade200),
+                        Divider(height: 1, color: cs.outline.withOpacity(0.2)),
                         _ReservationInfoDetailRow(
                           icon: Icons.people_outline_rounded,
                           label: vendorText(context, 'Guests', 'الضيوف'),
@@ -1204,12 +1224,13 @@ class _ReservationInfoDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: Colors.grey.shade500),
+          Icon(icon, size: 22, color: cs.onSurfaceVariant),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -1220,7 +1241,7 @@ class _ReservationInfoDetailRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade500,
+                    color: cs.onSurfaceVariant,
                     letterSpacing: 0.2,
                   ),
                 ),
@@ -1231,7 +1252,7 @@ class _ReservationInfoDetailRow extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     height: 1.35,
-                    color: Colors.grey.shade900,
+                    color: cs.onSurface,
                   ),
                 ),
               ],

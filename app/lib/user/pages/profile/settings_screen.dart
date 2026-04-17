@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 import 'package:app/app_colors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
-import 'package:app/theme_provider.dart';
+import 'package:app/widgets/app_appearance_bottom_sheet.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
@@ -21,126 +20,6 @@ class SettingsScreen extends StatelessWidget {
   void _push(BuildContext context, Widget screen) {
     HapticFeedback.lightImpact();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-  }
-
-  // ─── Appearance Bottom Sheet ───
-  void _showAppearanceSheet(BuildContext context) {
-    final cardBg = Theme.of(context).cardColor;
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-            24, 24, 24, MediaQuery.of(ctx).padding.bottom + 24),
-        child: Consumer<ThemeProvider>(
-          builder: (context, tp, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Choose Theme',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    // Light
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          if (tp.isDarkMode) {
-                            HapticFeedback.lightImpact();
-                            tp.toggleTheme();
-                          }
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeInOut,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          decoration: BoxDecoration(
-                            color: !tp.isDarkMode
-                                ? Colors.white
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.light_mode_rounded,
-                                  size: 20,
-                                  color: !tp.isDarkMode
-                                      ? Colors.amber.shade600
-                                      : Colors.grey.shade500),
-                              const SizedBox(width: 8),
-                              Text('Light',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: !tp.isDarkMode
-                                          ? Colors.black
-                                          : Colors.grey.shade500)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Dark
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          if (!tp.isDarkMode) {
-                            HapticFeedback.lightImpact();
-                            tp.toggleTheme();
-                          }
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeInOut,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          decoration: BoxDecoration(
-                            color: tp.isDarkMode
-                                ? const Color(0xFF2A2A2A)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.dark_mode_rounded,
-                                  size: 20,
-                                  color: tp.isDarkMode
-                                      ? Colors.deepPurple.shade200
-                                      : Colors.grey.shade400),
-                              const SizedBox(width: 8),
-                              Text('Dark',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: tp.isDarkMode
-                                          ? Colors.white
-                                          : Colors.grey.shade400)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   // ─── Logout Confirmation Dialog (iOS-style) ───
@@ -326,7 +205,7 @@ class SettingsScreen extends StatelessWidget {
           _SettingsTile(
             iconAsset: 'assets/appearance.svg',
             label: 'App Appearance',
-            onTap: () => _showAppearanceSheet(context),
+            onTap: () => showAppAppearanceBottomSheet(context),
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor:

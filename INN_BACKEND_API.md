@@ -119,7 +119,7 @@ Backend: verify the token and ensure `body.uid` matches the token’s `uid`. Ins
 
 **Reservation fields (vendor app):**
 
-- `isReservable` (boolean): whether the venue accepts reservations.
+- `isReservable` (boolean): whether the vendor accepts reservations.
 - `reservationSlotMinutes` (integer, optional): duration of each reservation slot in minutes (e.g. 30, 45, 60, 90, 120). Sent only when `isReservable` is true; backend can store `null` when reservable is false.
 
 The app uploads images to **Firebase Storage** (paths like `vendors/{uid}/cover.jpg`, `profile.jpg`, `place_0.jpg`), then sends the returned URLs in this PATCH so you store them in Postgres (e.g. `vendors.logo_url`, `cover_photo_url`, `place_photo_urls`).

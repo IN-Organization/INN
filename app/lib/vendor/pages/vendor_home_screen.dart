@@ -7,6 +7,7 @@ import 'package:app/services/auth_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_schedule_screen.dart';
+import 'package:app/vendor/pages/vendor_check_in_scan_screen.dart';
 import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
@@ -50,7 +51,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
             calendarTab: _VendorHomeTab(vendor: widget.vendor),
           ),
           VendorRevenueScreen(vendor: widget.vendor, showAppBar: false),
-          _ScanTab(vendor: widget.vendor),
+          VendorCheckInScanScreen(vendor: widget.vendor),
           _StatsTab(vendor: widget.vendor),
           VendorProfileScreen(
             vendor: _vendor,
@@ -95,7 +96,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     final border = cs.outlineVariant;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).scaffoldBackgroundColor,
         border: Border(
           top: BorderSide(
             color: border,
@@ -244,52 +245,6 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _ScanTab extends StatelessWidget {
-  final AppUser vendor;
-
-  const _ScanTab({required this.vendor});
-
-  @override
-  Widget build(BuildContext context) {
-    final textColor = Theme.of(context).colorScheme.onSurface;
-    final sub = Theme.of(context).colorScheme.onSurface.withOpacity(0.65);
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.qr_code_scanner_rounded,
-                size: 120,
-                color: innGreen,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                vendorText(context, 'QR Code Scanner', 'ماسح رمز QR'),
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                vendorText(context, 'Coming Soon', 'قريبا'),
-                style: TextStyle(
-                  fontSize: 16,
-                  color: sub,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _StatsTab extends StatelessWidget {
   final AppUser vendor;
 
@@ -313,8 +268,7 @@ class _StatsTab extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
-                    color: Theme.of(context).textTheme.bodyLarge?.color ??
-                        Colors.black,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -344,7 +298,7 @@ class _StatsTab extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 16),
@@ -462,8 +416,10 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                             'assets/notification.svg',
                             width: 28,
                             height: 28,
-                            colorFilter: const ColorFilter.mode(
-                              Color(0xFF8B8B8B),
+                            colorFilter: ColorFilter.mode(
+                              Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                               BlendMode.srcIn,
                             ),
                           ),
@@ -551,7 +507,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                             'افتح تبويب الإحصائيات لبطاقات الحجوزات.'),
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.grey.shade600,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -580,12 +536,13 @@ class _ScheduleTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? innGreen : Colors.white,
+          color: isSelected ? innGreen : cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
@@ -593,7 +550,7 @@ class _ScheduleTab extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : Colors.grey.shade700,
+            color: isSelected ? Colors.white : cs.onSurface,
           ),
         ),
       ),
@@ -614,11 +571,13 @@ class _KPICard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outline.withOpacity(0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +594,7 @@ class _KPICard extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.grey.shade600,
+                    color: cs.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
@@ -647,10 +606,10 @@ class _KPICard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w800,
-              color: Colors.black87,
+              color: cs.onSurface,
             ),
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
@@ -680,9 +639,10 @@ class _ActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isUpcoming = status == ActivityStatus.upcoming;
     return Material(
-      color: Colors.white,
+      color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -697,35 +657,35 @@ class _ActivityCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Colors.black87,
+                        color: cs.onSurface,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Icon(Icons.access_time_rounded,
-                            size: 16, color: Colors.grey.shade600),
+                            size: 16, color: cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(
                           time,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade600,
+                            color: cs.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(width: 16),
                         Icon(Icons.people_rounded,
-                            size: 16, color: Colors.grey.shade600),
+                            size: 16, color: cs.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(
                           '$participants',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade600,
+                            color: cs.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -740,7 +700,7 @@ class _ActivityCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isUpcoming
                       ? innGreen.withOpacity(0.15)
-                      : Colors.grey.shade300,
+                      : cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -750,13 +710,13 @@ class _ActivityCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: isUpcoming ? innGreen : Colors.grey.shade700,
+                    color: isUpcoming ? innGreen : cs.onSurfaceVariant,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Icon(Icons.chevron_right_rounded,
-                  color: Colors.grey.shade500, size: 24),
+                  color: cs.onSurfaceVariant, size: 24),
             ],
           ),
         ),
@@ -983,8 +943,10 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return '$startLabel - ${_slotLabelFromDate(end)}';
   }
 
-  Color _getSlotColor(Map<String, dynamic>? booking) {
-    if (booking == null) return Colors.white;
+  Color _getSlotColor(Map<String, dynamic>? booking, ColorScheme cs) {
+    if (booking == null) {
+      return cs.surfaceContainerHighest.withOpacity(0.45);
+    }
     if (_bookingType(booking) == 'External') {
       return const Color(0xFFE3137A).withOpacity(0.15);
     }
@@ -994,8 +956,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return innGreen.withOpacity(0.15);
   }
 
-  Color _getSlotTextColor(Map<String, dynamic>? booking) {
-    if (booking == null) return Colors.grey.shade700;
+  Color _getSlotTextColor(Map<String, dynamic>? booking, ColorScheme cs) {
+    if (booking == null) return cs.onSurfaceVariant;
     if (_bookingType(booking) == 'External') return const Color(0xFFE3137A);
     if (_bookingCheckedIn(booking)) return innCheckInSuccessGreen;
     return innGreen;
@@ -1003,6 +965,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final weekDays = _getWeekDays();
     final selectedDate = weekDays[_selectedDayIndex];
     final bookingsBySlot = _bookingsBySlotForDay(selectedDate);
@@ -1012,8 +975,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outline.withOpacity(0.18)),
       ),
       child: Column(
         children: [
@@ -1033,7 +997,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     width: 50,
                     margin: const EdgeInsets.only(right: 8),
                     decoration: BoxDecoration(
-                      color: isSelected ? innGreen : Colors.grey.shade100,
+                      color: isSelected
+                          ? innGreen
+                          : cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -1046,7 +1012,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                             fontWeight: FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
-                                : Colors.grey.shade600,
+                                : cs.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1057,7 +1023,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                             fontWeight: FontWeight.w800,
                             color: isSelected
                                 ? Colors.white
-                                : Colors.grey.shade800,
+                                : cs.onSurface,
                           ),
                         ),
                       ],
@@ -1080,14 +1046,14 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Colors.grey.shade800,
+                    color: cs.onSurface,
                   ),
                 ),
                 if (!_loadingBookings)
                   IconButton(
                     onPressed: _loadBookings,
                     icon: Icon(Icons.refresh_rounded,
-                        color: Colors.grey.shade700, size: 20),
+                        color: cs.onSurfaceVariant, size: 20),
                     splashRadius: 20,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -1096,7 +1062,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                   _isSlotsExpanded
                       ? Icons.keyboard_arrow_up
                       : Icons.keyboard_arrow_down,
-                  color: Colors.grey.shade700,
+                  color: cs.onSurfaceVariant,
                   size: 24,
                 ),
               ],
@@ -1116,7 +1082,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                       Text(
                         _bookingsError!,
                         style: TextStyle(
-                            color: Colors.grey.shade700,
+                            color: cs.onSurfaceVariant,
                             fontSize: 13,
                             fontWeight: FontWeight.w600),
                       ),
@@ -1136,7 +1102,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                   child: Text(
                     vendorText(
                         context, 'No slots for this day.', 'لا توجد فترات لهذا اليوم.'),
-                    style: TextStyle(color: Colors.grey.shade600),
+                    style: TextStyle(color: cs.onSurfaceVariant),
                   ),
                 ),
               )
@@ -1156,8 +1122,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     final booking = bookingsBySlot[timeSlot];
                     final bookingType =
                         booking == null ? null : _bookingType(booking);
-                    final slotColor = _getSlotColor(booking);
-                    final textColor = _getSlotTextColor(booking);
+                    final slotColor = _getSlotColor(booking, cs);
+                    final textColor = _getSlotTextColor(booking, cs);
 
                     final timeParts = timeSlot.split(' ');
                     final time = timeParts[0];
@@ -1268,7 +1234,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           borderRadius: BorderRadius.circular(8),
                           border: bookingType == null
                               ? Border.all(
-                                  color: Colors.grey.shade100, width: 1.5)
+                                  color: cs.outline.withOpacity(0.35),
+                                  width: 1.5)
                               : null,
                         ),
                         child: Column(
@@ -1312,9 +1279,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
-                    color: Colors.white,
+                    color: cs.surfaceContainerHighest,
                     label: vendorText(context, 'Available', 'متاح'),
-                    borderColor: Colors.grey.shade100),
+                    borderColor: cs.outline.withOpacity(0.4)),
               ],
             ),
           ],
@@ -1334,6 +1301,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
         Container(
@@ -1353,7 +1321,7 @@ class _LegendItem extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: Colors.grey.shade700,
+            color: cs.onSurfaceVariant,
           ),
         ),
       ],

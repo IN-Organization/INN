@@ -137,6 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -169,12 +170,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 48),
                       // Welcome Back
-                      const Text(
+                      Text(
                         'Welcome Back',
                         style: TextStyle(
                           fontSize: 30,
                           fontWeight: FontWeight.w700,
-                          color: Colors.black,
+                          color: cs.onSurface,
                           height: 1.2,
                         ),
                       ),
@@ -183,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Login to your account',
                         style: TextStyle(
                           fontSize: 15,
-                          color: Colors.grey.shade600,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 32),
@@ -299,8 +300,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       SocialSignInButton(
                         label: 'Login with Apple',
-                        icon: const Icon(Icons.apple,
-                            size: 24, color: Colors.black),
+                        icon: Icon(
+                          Icons.apple,
+                          size: 24,
+                          color: cs.onSurface,
+                        ),
                         onPressed: _onAppleLogin,
                       ),
                       const SizedBox(height: 24),
@@ -312,7 +316,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             Text(
                               "Don't have an account? ",
                               style: TextStyle(
-                                color: Colors.grey.shade600,
+                                color: cs.onSurfaceVariant,
                                 fontSize: 14,
                               ),
                             ),

@@ -8,6 +8,7 @@ import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
 import 'package:app/vendor/pages/vendor_terms_privacy_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_feedback_dialog.dart';
+import 'package:app/widgets/app_appearance_bottom_sheet.dart';
 
 class VendorSettingsScreen extends StatelessWidget {
   final AppUser vendor;
@@ -131,10 +132,10 @@ class VendorSettingsScreen extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 vendorText(context, 'Settings', 'الإعدادات'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.black87,
+                                  color: textColor,
                                 ),
                               ),
                             ),
@@ -174,6 +175,22 @@ class VendorSettingsScreen extends StatelessWidget {
                       iconColor: iconColor,
                       chevronColor: chevron,
                       onTap: () => _push(context, const VendorChangePasswordScreen()),
+                    ),
+                    const SizedBox(height: 28),
+                    _SettingsTile(
+                      iconAsset: 'assets/appearance.svg',
+                      label: vendorText(
+                        context,
+                        'App Appearance',
+                        'مظهر التطبيق',
+                      ),
+                      textColor: textColor,
+                      iconColor: iconColor,
+                      chevronColor: chevron,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        showAppAppearanceBottomSheet(context);
+                      },
                     ),
                     const SizedBox(height: 28),
                     _SettingsTile(

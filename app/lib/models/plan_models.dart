@@ -264,6 +264,9 @@ class HostedPlan {
   /// Host list summary: ordered vendor profile photo URLs for the avatar stack (no full activities payload).
   final List<String>? _vendorPreviewPhotoUrls;
 
+  /// Vendor check-in / ticket code (`plans.check_in_code`), unique per plan.
+  final String? checkInCode;
+
   /// Never null — avoids hot-reload / stale-state issues with non-nullable [List] fields.
   List<String> get vendorPreviewPhotoUrls =>
       _vendorPreviewPhotoUrls ?? const <String>[];
@@ -282,6 +285,7 @@ class HostedPlan {
     this.activityCount,
     this.activitiesPriceSum,
     this.lastActivityAt,
+    this.checkInCode,
     List<String>? vendorPreviewPhotoUrls,
   }) : _vendorPreviewPhotoUrls = vendorPreviewPhotoUrls;
 
@@ -300,6 +304,7 @@ class HostedPlan {
         if ((lastActivityAt ?? '').isNotEmpty) 'lastActivityAt': lastActivityAt,
         if (vendorPreviewPhotoUrls.isNotEmpty)
           'vendorPreviewPhotoUrls': vendorPreviewPhotoUrls.toList(),
+        if ((checkInCode ?? '').isNotEmpty) 'checkInCode': checkInCode,
       };
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
@@ -356,6 +361,13 @@ class HostedPlan {
             final s = lastAct.toString().trim();
             return s.isEmpty ? null : s;
           }();
+    final checkInRaw = map['checkInCode'] ?? map['check_in_code'];
+    final String? checkInCodeStr = checkInRaw == null
+        ? null
+        : () {
+            final s = checkInRaw.toString().trim();
+            return s.isEmpty ? null : s;
+          }();
 
     return HostedPlan(
       id: id,
@@ -378,6 +390,7 @@ class HostedPlan {
       activitiesPriceSum: PlanActivity._parseDouble(
           map['activitiesPriceSum'] ?? map['activities_price_sum']),
       lastActivityAt: lastActivityAtStr,
+      checkInCode: checkInCodeStr,
       vendorPreviewPhotoUrls: (vendorPreviewPhotoUrls == null ||
               vendorPreviewPhotoUrls.isEmpty)
           ? null
@@ -425,6 +438,7 @@ class HostedPlan {
     int? activityCount,
     double? activitiesPriceSum,
     String? lastActivityAt,
+    String? checkInCode,
     List<String>? vendorPreviewPhotoUrls,
   }) =>
       HostedPlan(
@@ -441,6 +455,7 @@ class HostedPlan {
         activityCount: activityCount ?? this.activityCount,
         activitiesPriceSum: activitiesPriceSum ?? this.activitiesPriceSum,
         lastActivityAt: lastActivityAt ?? this.lastActivityAt,
+        checkInCode: checkInCode ?? this.checkInCode,
         vendorPreviewPhotoUrls:
             vendorPreviewPhotoUrls ?? _vendorPreviewPhotoUrls,
       );

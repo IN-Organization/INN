@@ -116,7 +116,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
         time: '10:00 AM – 11:30 AM',
         type: ActivityType.bookable,
         sportType: 'Padel',
-        venues: _getVenues('Padel', location),
+        vendors: _getVendors('Padel', location),
       ));
     }
 
@@ -165,7 +165,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
         time: '2:00 PM – 4:00 PM',
         type: ActivityType.bookable,
         sportType: 'Spa',
-        venues: _getVenues('Spa', location),
+        vendors: _getVendors('Spa', location),
       ));
     }
 
@@ -201,10 +201,10 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     }
   }
 
-  List<_Venue> _getVenues(String type, String location) {
+  List<_SuggestVendor> _getVendors(String type, String location) {
     if (type == 'Padel') {
       return [
-        const _Venue(
+        const _SuggestVendor(
           name: 'Urban Padel Club',
           address: 'Near Mall of Emirates, Al Barsha',
           rating: 4.7,
@@ -221,7 +221,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
             _TimeSlot(time: '6:00 PM', occupancy: 1.0),
           ],
         ),
-        _Venue(
+        _SuggestVendor(
           name: 'Padel Pro Academy',
           address: 'Business Bay, $location',
           rating: 4.5,
@@ -238,7 +238,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
             const _TimeSlot(time: '7:00 PM', occupancy: 1.0),
           ],
         ),
-        _Venue(
+        _SuggestVendor(
           name: 'PlayHub Sports',
           address: 'JLT Cluster D, $location',
           rating: 4.3,
@@ -258,7 +258,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     } else {
       // Spa
       return [
-        _Venue(
+        _SuggestVendor(
           name: 'Serenity Spa',
           address: 'Jumeirah Beach Road, $location',
           rating: 4.8,
@@ -272,7 +272,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
             const _TimeSlot(time: '4:00 PM', occupancy: 0.85),
           ],
         ),
-        _Venue(
+        _SuggestVendor(
           name: 'The Retreat',
           address: 'DIFC Gate Village, $location',
           rating: 4.6,
@@ -362,7 +362,7 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
           .map((a) => {
                 'name': a.name,
                 'time': a.time,
-                'location': a.selectedVenue?.name ?? a.location ?? '',
+                'location': a.selectedVendor?.name ?? a.location ?? '',
                 'slot': a.selectedSlot?.time ?? '',
               })
           .toList(),
@@ -371,16 +371,16 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
     Navigator.of(context).pop();
   }
 
-  void _openVenueSelection(_SuggestedActivity activity) {
+  void _openVendorSelection(_SuggestedActivity activity) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _VenueSelectionSheet(
+      builder: (ctx) => _VendorSelectionSheet(
         activity: activity,
-        onVenueSelected: (venue, slot) {
+        onVendorSelected: (vendorPick, slot) {
           setState(() {
-            activity.selectedVenue = venue;
+            activity.selectedVendor = vendorPick;
             activity.selectedSlot = slot;
           });
           Navigator.of(ctx).pop();
@@ -487,8 +487,8 @@ class _SuggestedPlanScreenState extends State<SuggestedPlanScreen> {
                         isDark: isDark,
                         textColor: textColor,
                         secondaryColor: secondaryColor,
-                        onSelectVenue: a.type == ActivityType.bookable
-                            ? () => _openVenueSelection(a)
+                        onSelectVendor: a.type == ActivityType.bookable
+                            ? () => _openVendorSelection(a)
                             : null,
                       );
                     }),
@@ -591,8 +591,8 @@ class _SuggestedActivity {
   final String? location;
   final String? imageUrl;
   final String? sportType;
-  final List<_Venue>? venues;
-  _Venue? selectedVenue;
+  final List<_SuggestVendor>? vendors;
+  _SuggestVendor? selectedVendor;
   _TimeSlot? selectedSlot;
 
   _SuggestedActivity({
@@ -602,18 +602,18 @@ class _SuggestedActivity {
     this.location,
     this.imageUrl,
     this.sportType,
-    this.venues,
+    this.vendors,
   });
 }
 
-class _Venue {
+class _SuggestVendor {
   final String name;
   final String address;
   final double rating;
   final String imageUrl;
   final List<_TimeSlot> slots;
 
-  const _Venue({
+  const _SuggestVendor({
     required this.name,
     required this.address,
     required this.rating,
@@ -646,7 +646,7 @@ class _SuggestedActivityCard extends StatelessWidget {
   final bool isDark;
   final Color textColor;
   final Color secondaryColor;
-  final VoidCallback? onSelectVenue;
+  final VoidCallback? onSelectVendor;
 
   const _SuggestedActivityCard({
     required this.activity,
@@ -655,13 +655,13 @@ class _SuggestedActivityCard extends StatelessWidget {
     required this.isDark,
     required this.textColor,
     required this.secondaryColor,
-    this.onSelectVenue,
+    this.onSelectVendor,
   });
 
   @override
   Widget build(BuildContext context) {
     final cardBg = Theme.of(context).cardColor;
-    final hasVenueSelected = activity.selectedVenue != null;
+    final hasVendorSelected = activity.selectedVendor != null;
 
     return Padding(
       padding: EdgeInsets.only(bottom: isLast ? 0 : 2),
@@ -678,14 +678,14 @@ class _SuggestedActivityCard extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: hasVenueSelected ||
+                      color: hasVendorSelected ||
                               activity.type == ActivityType.general
                           ? innGreen.withOpacity(0.1)
                           : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(color: innGreen, width: 2),
                     ),
-                    child: hasVenueSelected ||
+                    child: hasVendorSelected ||
                             activity.type == ActivityType.general
                         ? const Icon(Icons.check, size: 14, color: innGreen)
                         : null,
@@ -782,11 +782,11 @@ class _SuggestedActivityCard extends StatelessWidget {
                         ],
                       ],
 
-                      // Bookable: venue selection button or selected venue info
+                      // Bookable: vendor selection button or selected vendor info
                       if (activity.type == ActivityType.bookable) ...[
                         const SizedBox(height: 10),
-                        if (hasVenueSelected) ...[
-                          // Show selected venue
+                        if (hasVendorSelected) ...[
+                          // Show selected vendor
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
@@ -804,7 +804,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                                     width: 44,
                                     height: 44,
                                     child: Image.network(
-                                      activity.selectedVenue!.imageUrl,
+                                      activity.selectedVendor!.imageUrl,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => Container(
                                         color: Colors.grey.shade200,
@@ -819,7 +819,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        activity.selectedVenue!.name,
+                                        activity.selectedVendor!.name,
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
@@ -838,7 +838,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                                   ),
                                 ),
                                 GestureDetector(
-                                  onTap: onSelectVenue,
+                                  onTap: onSelectVendor,
                                   child: const Text(
                                     'Change',
                                     style: TextStyle(
@@ -853,7 +853,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                           ),
                         ] else ...[
                           GestureDetector(
-                            onTap: onSelectVenue,
+                            onTap: onSelectVendor,
                             child: Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -871,7 +871,7 @@ class _SuggestedActivityCard extends StatelessWidget {
                                       size: 16, color: innGreen),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Select ${activity.sportType ?? "Venue"} Venue & Time',
+                                    'Select ${(activity.sportType?.isNotEmpty ?? false) ? '${activity.sportType!} ' : ''}vendor & time',
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
@@ -896,23 +896,23 @@ class _SuggestedActivityCard extends StatelessWidget {
   }
 }
 
-// ─── Venue selection bottom sheet ───
+// ─── Vendor selection bottom sheet ───
 
-class _VenueSelectionSheet extends StatefulWidget {
+class _VendorSelectionSheet extends StatefulWidget {
   final _SuggestedActivity activity;
-  final void Function(_Venue venue, _TimeSlot slot) onVenueSelected;
+  final void Function(_SuggestVendor vendorPick, _TimeSlot slot) onVendorSelected;
 
-  const _VenueSelectionSheet({
+  const _VendorSelectionSheet({
     required this.activity,
-    required this.onVenueSelected,
+    required this.onVendorSelected,
   });
 
   @override
-  State<_VenueSelectionSheet> createState() => _VenueSelectionSheetState();
+  State<_VendorSelectionSheet> createState() => _VendorSelectionSheetState();
 }
 
-class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
-  int? _selectedVenueIndex;
+class _VendorSelectionSheetState extends State<_VendorSelectionSheet> {
+  int? _selectedVendorIndex;
   int? _selectedSlotIndex;
 
   @override
@@ -921,7 +921,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final venues = widget.activity.venues ?? [];
+    final vendors = widget.activity.vendors ?? [];
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Container(
@@ -955,7 +955,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Select ${widget.activity.sportType ?? ""} Venue',
+                        'Select ${widget.activity.sportType ?? ""} vendor',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -964,7 +964,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${venues.length} venues available near you',
+                        '${vendors.length} vendors available near you',
                         style: TextStyle(
                           fontSize: 13,
                           color: secondaryColor,
@@ -982,24 +982,24 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          // Venue list
+          // Vendor list
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-              itemCount: venues.length,
+              itemCount: vendors.length,
               itemBuilder: (context, vIndex) {
-                final venue = venues[vIndex];
-                final isVenueSelected = _selectedVenueIndex == vIndex;
+                final pick = vendors[vIndex];
+                final isVendorSelected = _selectedVendorIndex == vIndex;
 
                 return Padding(
                   padding: EdgeInsets.only(
-                      bottom: vIndex < venues.length - 1 ? 14 : 0),
+                      bottom: vIndex < vendors.length - 1 ? 14 : 0),
                   child: GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() {
-                        _selectedVenueIndex = vIndex;
+                        _selectedVendorIndex = vIndex;
                         _selectedSlotIndex = null;
                       });
                     },
@@ -1010,14 +1010,14 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color:
-                              isVenueSelected ? innGreen : Colors.transparent,
+                              isVendorSelected ? innGreen : Colors.transparent,
                           width: 1.5,
                         ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Venue header
+                          // Vendor header
                           Padding(
                             padding: const EdgeInsets.all(12),
                             child: Row(
@@ -1028,7 +1028,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                     width: 56,
                                     height: 56,
                                     child: Image.network(
-                                      venue.imageUrl,
+                                      pick.imageUrl,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => Container(
                                         color: isDark
@@ -1048,7 +1048,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        venue.name,
+                                        pick.name,
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
@@ -1057,7 +1057,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        venue.address,
+                                        pick.address,
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: secondaryColor,
@@ -1073,7 +1073,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                               color: Colors.amber.shade600),
                                           const SizedBox(width: 3),
                                           Text(
-                                            venue.rating.toString(),
+                                            pick.rating.toString(),
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
@@ -1085,15 +1085,16 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                                     ],
                                   ),
                                 ),
-                                if (isVenueSelected)
+                                if (isVendorSelected)
                                   const Icon(Icons.check_circle_rounded,
                                       size: 22, color: innGreen),
                               ],
                             ),
                           ),
 
-                          // Time slots (shown when venue is selected)
-                          if (isVenueSelected) ...[
+                          // Time slots (shown when vendor is selected)
+                          if (isVendorSelected) ...[
+                            const SizedBox(height: 16),
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 12),
@@ -1105,7 +1106,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                              padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
                               child: Text(
                                 'Available Times',
                                 style: TextStyle(
@@ -1116,14 +1117,14 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                              padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: List.generate(
-                                  venue.slots.length,
+                                  pick.slots.length,
                                   (sIndex) {
-                                    final slot = venue.slots[sIndex];
+                                    final slot = pick.slots[sIndex];
                                     final isSlotSelected =
                                         _selectedSlotIndex == sIndex;
                                     return _TimeSlotChip(
@@ -1162,11 +1163,11 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
               bottom: MediaQuery.of(context).padding.bottom + 16,
             ),
             child: GestureDetector(
-              onTap: (_selectedVenueIndex != null && _selectedSlotIndex != null)
+              onTap: (_selectedVendorIndex != null && _selectedSlotIndex != null)
                   ? () {
-                      final venue = venues[_selectedVenueIndex!];
-                      final slot = venue.slots[_selectedSlotIndex!];
-                      widget.onVenueSelected(venue, slot);
+                      final pick = vendors[_selectedVendorIndex!];
+                      final slot = pick.slots[_selectedSlotIndex!];
+                      widget.onVendorSelected(pick, slot);
                     }
                   : null,
               child: AnimatedContainer(
@@ -1174,7 +1175,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                 width: double.infinity,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: (_selectedVenueIndex != null &&
+                  color: (_selectedVendorIndex != null &&
                           _selectedSlotIndex != null)
                       ? innGreen
                       : (isDark
@@ -1188,7 +1189,7 @@ class _VenueSelectionSheetState extends State<_VenueSelectionSheet> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: (_selectedVenueIndex != null &&
+                      color: (_selectedVendorIndex != null &&
                               _selectedSlotIndex != null)
                           ? Colors.white
                           : (isDark

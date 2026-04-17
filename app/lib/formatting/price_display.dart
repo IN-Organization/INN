@@ -18,3 +18,48 @@ String formatPriceNumber(dynamic value) {
 }
 
 String formatPriceEgp(dynamic value) => 'EGP ${formatPriceNumber(value)}';
+
+num? _parsePriceField(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value;
+  final s = value.toString().trim().replaceAll(',', '');
+  if (s.isEmpty) return null;
+  return num.tryParse(s);
+}
+
+/// Vendor tiles (host flow, plan detail): `250 EGP` or `100 – 300 EGP`.
+/// Empty when there is no usable price.
+String formatVendorPriceEgpLabel(dynamic minPrice, dynamic maxPrice) {
+  final minN = _parsePriceField(minPrice);
+  final maxN = _parsePriceField(maxPrice);
+  if (minN == null && maxN == null) return '';
+  if (minN != null && maxN != null) {
+    final a = formatPriceNumber(minN);
+    final b = formatPriceNumber(maxN);
+    if (a == b) return '$a EGP';
+    return '$a – $b EGP';
+  }
+  final v = minN ?? maxN!;
+  return '${formatPriceNumber(v)} EGP';
+}
+
+/// Uses [vendor] `offerings` prices when present (min–max across all), else
+/// `priceRangeMin` / `priceRangeMax` (camel or snake_case keys).
+String formatVendorPriceLabelFromMap(Map<String, dynamic> vendor) {
+  final offerings = vendor['offerings'];
+  if (offerings is List && offerings.isNotEmpty) {
+    final prices = <num>[];
+    for (final o in offerings) {
+      if (o is! Map) continue;
+      final n = _parsePriceField(o['price']);
+      if (n != null) prices.add(n);
+    }
+    if (prices.isNotEmpty) {
+      prices.sort();
+      return formatVendorPriceEgpLabel(prices.first, prices.last);
+    }
+  }
+  final min = vendor['priceRangeMin'] ?? vendor['price_range_min'];
+  final max = vendor['priceRangeMax'] ?? vendor['price_range_max'];
+  return formatVendorPriceEgpLabel(min, max);
+}

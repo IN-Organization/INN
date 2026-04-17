@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 /// Activities with vendor check-in complete are shown last; order otherwise preserved.
 List<PlanActivity> _hostedDetailActivitiesDisplayOrder(
@@ -428,7 +429,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
             child: ClipPath(
               clipper: _TicketNotchClipper(
                 borderRadius: 22,
-                notchRadius: 11,
+                notchRadius: 14,
                 notchCenterYFromTop: _ticketNotchCenterY ??
                     (_kHostedTicketContentPaddingTop + 300),
               ),
@@ -502,7 +503,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '#INN-8472-X',
+                                _hostedTicketCodeLabel(plan),
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontSize: 11,
@@ -517,13 +518,9 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                       ),
                       const SizedBox(height: 18),
                       Center(
-                        child: Icon(
-                          Icons.qr_code_2_rounded,
-                          size: _kHostedTicketQrSize,
-                          color: isDark ? tcMain : Colors.black87,
-                        ),
+                        child: _hostedTicketQrWidget(plan, isDark),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 24),
                       SizedBox(
                         key: _ticketDividerKey,
                         child: _DashedLine(
@@ -602,7 +599,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Date/time moves into [_ChosenVendorRow] when a venue is chosen.
+                                    // Date/time moves into [_ChosenVendorRow] when a vendor is chosen.
                                     if (activity.vendorId == null ||
                                         activity.vendorId!.isEmpty) ...[
                                       if (timeLabel.isNotEmpty &&
@@ -678,7 +675,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                                 size: 14, color: tcSub),
                                             const SizedBox(width: 6),
                                             Text(
-                                              'No venue selected',
+                                              'No vendor selected',
                                               style: TextStyle(
                                                   fontSize: 12, color: tcSub),
                                             ),
@@ -741,6 +738,44 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  String _hostedTicketCodeLabel(HostedPlan plan) {
+    final c = plan.checkInCode?.trim();
+    if (c == null || c.isEmpty) return '···';
+    return '#$c';
+  }
+
+  String? _hostedTicketQrPayload(HostedPlan plan) {
+    final c = plan.checkInCode?.trim();
+    if (c == null || c.isEmpty) return null;
+    return 'inn:checkin:$c';
+  }
+
+  Widget _hostedTicketQrWidget(HostedPlan plan, bool isDark) {
+    final payload = _hostedTicketQrPayload(plan);
+    if (payload == null) {
+      return Icon(
+        Icons.qr_code_2_rounded,
+        size: _kHostedTicketQrSize,
+        color: isDark ? Colors.white : Colors.black87,
+      );
+    }
+    final fg = isDark ? Colors.white : const Color(0xFF111111);
+    return QrImageView(
+      data: payload,
+      version: QrVersions.auto,
+      size: _kHostedTicketQrSize,
+      backgroundColor: Colors.transparent,
+      eyeStyle: QrEyeStyle(
+        eyeShape: QrEyeShape.square,
+        color: fg,
+      ),
+      dataModuleStyle: QrDataModuleStyle(
+        dataModuleShape: QrDataModuleShape.square,
+        color: fg,
       ),
     );
   }
@@ -1431,7 +1466,7 @@ class _ChosenVendorRow extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2, color: innGreen),
                 ),
                 const SizedBox(width: 8),
-                Text('Loading venue...', style: TextStyle(fontSize: 12, color: sub)),
+                Text('Loading vendor...', style: TextStyle(fontSize: 12, color: sub)),
               ],
             ),
           );
@@ -1444,7 +1479,7 @@ class _ChosenVendorRow extends StatelessWidget {
               children: [
                 Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
                 const SizedBox(width: 6),
-                Text('Venue info unavailable', style: TextStyle(fontSize: 12, color: sub)),
+                Text('Vendor info unavailable', style: TextStyle(fontSize: 12, color: sub)),
               ],
             ),
           );
@@ -1458,7 +1493,7 @@ class _ChosenVendorRow extends StatelessWidget {
               children: [
                 Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
                 const SizedBox(width: 6),
-                Text('Venue info unavailable', style: TextStyle(fontSize: 12, color: sub)),
+                Text('Vendor info unavailable', style: TextStyle(fontSize: 12, color: sub)),
               ],
             ),
           );

@@ -6,6 +6,7 @@ import 'package:app/services/api_client.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
+import 'package:app/user/pages/host_flow_title_style.dart';
 
 class HostPlanPublicFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -78,13 +79,9 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
                       : _step == 1
                           ? 'Group size'
                           : 'Publish',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
+                  style: hostFlowStepTitleStyle(textColor),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: hostFlowTitleToSubtitleGap),
                 Text(
                   _step == 0
                       ? 'Set the time for each activity in your plan.'
@@ -494,13 +491,9 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
               children: [
                 Text(
                   'Join requests',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
+                  style: hostFlowStepTitleStyle(textColor),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: hostFlowTitleToSubtitleGap),
                 Text(
                   'Review and manage people who want to join.',
                   style: TextStyle(fontSize: 13, color: sub),

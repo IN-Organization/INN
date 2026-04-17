@@ -289,7 +289,7 @@ class _LegalBody extends StatelessWidget {
 const List<String> _termsParagraphsEn = [
   'By using IN Vendor you agree to these terms. IN Vendor helps partners manage offerings, schedules, and reservations.',
   'You are responsible for the accuracy of your profile, prices, and reservation settings. Do not post misleading information.',
-  'You are responsible for operating your venue safely and honoring valid bookings. IN is not responsible for third-party incidents.',
+  'You are responsible for operating your vendor business safely and honoring valid bookings. IN is not responsible for third-party incidents.',
   'We may update these terms from time to time. Continued use means you accept the latest version.',
 ];
 

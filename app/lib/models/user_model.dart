@@ -34,7 +34,7 @@ class AppUser {
   /// Vendor-only: up to 3 place photos (URLs)
   final List<String>? placePhotoUrls;
 
-  /// Vendor-only: whether this venue accepts reservations
+  /// Vendor-only: whether this vendor accepts reservations
   final bool? isReservable;
 
   /// Vendor-only: duration of each reservation slot in minutes (e.g. 30, 60)

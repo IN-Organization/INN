@@ -553,6 +553,15 @@ class InnApiService {
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
+  /// GET /api/vendors/me/hosted-plan-check-in?code= — resolve host ticket QR / code for this vendor.
+  Future<Map<String, dynamic>> getVendorHostedPlanByCheckInCode(
+    String code,
+  ) async {
+    return _client.get(
+      '/api/vendors/me/hosted-plan-check-in?code=${Uri.encodeComponent(code)}',
+    );
+  }
+
   /// GET /api/vendors/me/bookings — current vendor's reservations.
   /// Backend must return all bookings where plan_activity.vendor_id = current user uid (the vendor).
   Future<List<dynamic>> getVendorBookings() async {

@@ -162,7 +162,7 @@ class _UserCommunityComingSoonScreenState
     final visible = _visibleVendors;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,7 +260,10 @@ class _UserCommunityComingSoonScreenState
                   final label = _filterLabels[i];
                   final selected = _categoryFilter == label;
                   const filterTextLight = Color(0xFF777D82);
-                  const filterBorderUnselected = Color(0xFF343434);
+                  const filterBorderUnselectedLight = Color(0xFFE5E7EB);
+                  const filterBorderUnselectedDark = Color(0xFF343434);
+                  final filterBorderUnselected =
+                      isDark ? filterBorderUnselectedDark : filterBorderUnselectedLight;
                   final filterBgUnselected =
                       isDark ? theme.cardColor : Colors.white;
                   final filterTextUnselected =
