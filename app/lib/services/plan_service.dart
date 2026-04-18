@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
 
@@ -8,6 +8,13 @@ class PlanService {
   final InnApiService _api = InnApiService();
   /// Host poll while My Plans tab is visible (reduces DB load vs 8s).
   static const Duration _pollInterval = Duration(seconds: 30);
+
+  /// Bumped after a direct activity booking so screens listing activity bookings reload.
+  static final ValueNotifier<int> activityBookingsRevision = ValueNotifier<int>(0);
+
+  static void notifyActivityBookingsChanged() {
+    activityBookingsRevision.value++;
+  }
 
   Future<String> createHostedPlan({
     required String hostUid,
@@ -73,6 +80,25 @@ class PlanService {
     return _api.createBooking(planActivityId);
   }
 
+  /// Single-vendor activity reservation (no plan). Throws on 409 if slot taken.
+  Future<Map<String, dynamic>> createDirectVendorBooking({
+    required String vendorId,
+    required String vendorOfferingId,
+    required String scheduledStartIso,
+    String? scheduledEndIso,
+  }) async {
+    return _api.createDirectVendorBooking(
+      vendorId: vendorId,
+      vendorOfferingId: vendorOfferingId,
+      scheduledStartIso: scheduledStartIso,
+      scheduledEndIso: scheduledEndIso,
+    );
+  }
+
+  Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
+    return _api.markDirectBookingPaymentPaid(bookingId);
+  }
+
   /// Call after hosting checkout (cash) so the plan appears under My Plans.
   Future<void> recordHostCashPayment(String planId, double amount) async {
     await _api.recordHostCashPayment(planId, amount: amount);
@@ -88,11 +114,6 @@ class PlanService {
     final bid = raw['blockingPlanId']?.toString() ??
         raw['blocking_plan_id']?.toString();
     return (canHostNew: can, blockingPlanId: bid);
-  }
-
-  /// Cancel a reservation (PATCH /api/bookings/:id). Only the user who booked can cancel.
-  Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _api.cancelBooking(bookingId);
   }
 
   /// Vendor marks a booking checked in (POST /api/bookings/:id/check-in).

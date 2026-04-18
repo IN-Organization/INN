@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class UserFavoritePlansScreen extends StatefulWidget {
   final AppUser user;
@@ -349,17 +350,9 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
+                          const InnProfilePhoto(
+                            profilePhotoUrl: null,
                             radius: 12,
-                            backgroundColor: innGreen,
-                            child: Text(
-                              plan.hostName[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
                           ),
                           const SizedBox(width: 6),
                           Text(

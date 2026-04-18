@@ -1,10 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/intl.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class VendorScheduleScreen extends StatefulWidget {
   final AppUser vendor;
@@ -893,9 +893,6 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final name = _displayName(context);
-    final initial = name.isNotEmpty
-        ? name.characters.first.toUpperCase()
-        : '?';
     final photoUrl = widget.guestPhotoUrl?.trim();
     final showPhoto = _usablePhotoUrl(photoUrl);
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -978,7 +975,6 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                       _ReservationGuestAvatar(
                         showPhoto: showPhoto,
                         photoUrl: photoUrl ?? '',
-                        initial: initial,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -1155,58 +1151,19 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
 class _ReservationGuestAvatar extends StatelessWidget {
   final bool showPhoto;
   final String photoUrl;
-  final String initial;
 
   const _ReservationGuestAvatar({
     required this.showPhoto,
     required this.photoUrl,
-    required this.initial,
   });
 
   static const double _size = 56;
 
   @override
   Widget build(BuildContext context) {
-    if (showPhoto) {
-      return ClipOval(
-        child: CachedNetworkImage(
-          imageUrl: photoUrl,
-          width: _size,
-          height: _size,
-          fit: BoxFit.cover,
-          placeholder: (context, url) => Container(
-            width: _size,
-            height: _size,
-            color: innGreen.withOpacity(0.18),
-            alignment: Alignment.center,
-            child: const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: innGreen,
-              ),
-            ),
-          ),
-          errorWidget: (context, url, error) => _letterFallback(initial),
-        ),
-      );
-    }
-    return _letterFallback(initial);
-  }
-
-  Widget _letterFallback(String letter) {
-    return CircleAvatar(
+    return InnProfilePhoto(
+      profilePhotoUrl: showPhoto ? photoUrl : null,
       radius: _size / 2,
-      backgroundColor: innGreen.withOpacity(0.18),
-      child: Text(
-        letter,
-        style: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: innGreen,
-        ),
-      ),
     );
   }
 }

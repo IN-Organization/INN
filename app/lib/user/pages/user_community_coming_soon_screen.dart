@@ -1,15 +1,18 @@
 import 'dart:convert';
+import 'dart:math' show min;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/widgets/inn_skeleton.dart';
-import 'package:app/user/widgets/public_activities_strip.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
+import 'package:app/user/pages/public_activity_detail_screen.dart';
 
-/// Activities tab: vendor directory from DB in a 4-column grid, with search + category filters.
+/// Activities tab: vendor directory (no plans / public-plan feed).
 class UserCommunityComingSoonScreen extends StatefulWidget {
   final AppUser user;
 
@@ -28,6 +31,7 @@ class _UserCommunityComingSoonScreenState
   static const String _allFilterLabel = 'All';
 
   List<Map<String, dynamic>> _vendors = [];
+  List<Map<String, dynamic>> _publicActivities = [];
   List<String> _filterLabels = [_allFilterLabel];
   bool _loading = true;
   String? _error;
@@ -62,16 +66,27 @@ class _UserCommunityComingSoonScreenState
       ]);
       final vendorRows = results[0];
       final catMaps = results[1];
+      // Only show categories that have at least one vendor (matches directory filter logic).
       final names = catMaps
           .map((m) => (m['name'] ?? '').toString().trim())
           .where((n) => n.isNotEmpty)
-          .toSet()
+          .where(
+            (n) => vendorRows.any((v) => _vendorMatchesCategory(v, n)),
+          )
           .toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      List<Map<String, dynamic>> publicRows = [];
+      try {
+        publicRows = await _api.listPublicActivities();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _vendors = vendorRows;
+        _publicActivities = publicRows;
         _filterLabels = [_allFilterLabel, ...names];
+        if (!_filterLabels.contains(_categoryFilter)) {
+          _categoryFilter = _allFilterLabel;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -99,6 +114,23 @@ class _UserCommunityComingSoonScreenState
     }
     if (_categoryFilter != _allFilterLabel) {
       list = list.where((v) => _vendorMatchesCategory(v, _categoryFilter)).toList();
+    }
+    return list;
+  }
+
+  List<Map<String, dynamic>> get _visiblePublicActivities {
+    var list = List<Map<String, dynamic>>.from(_publicActivities);
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list = list.where((p) {
+        final title = (p['title'] ?? '').toString().toLowerCase();
+        final vendor = (p['vendorBusinessName'] ?? p['vendor_business_name'] ?? '')
+            .toString()
+            .toLowerCase();
+        final off =
+            (p['offeringName'] ?? p['offering_name'] ?? '').toString().toLowerCase();
+        return title.contains(q) || vendor.contains(q) || off.contains(q);
+      }).toList();
     }
     return list;
   }
@@ -160,8 +192,13 @@ class _UserCommunityComingSoonScreenState
         : searchPlaceholderLight;
 
     final visible = _visibleVendors;
+    final visiblePublic = _visiblePublicActivities;
 
+    // [primary: false]: this tab lives under [UserHomeScreen]'s Scaffold next to
+    // [_HomeTab]'s scroll view (both stay mounted via Offstage). Only one vertical
+    // primary scroll view may use [PrimaryScrollController] per route.
     return Scaffold(
+      primary: false,
       backgroundColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
       body: SafeArea(
         child: Column(
@@ -170,37 +207,13 @@ class _UserCommunityComingSoonScreenState
             const SizedBox(height: 35),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'Activities',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: innGreen,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Soon',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Text(
+                'Activities',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -305,6 +318,7 @@ class _UserCommunityComingSoonScreenState
               child: RefreshIndicator(
                 onRefresh: _refreshFromNetwork,
                 child: ListView(
+                  primary: false,
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
                   ),
@@ -351,7 +365,7 @@ class _UserCommunityComingSoonScreenState
                           ),
                         ),
                       )
-                    else if (visible.isEmpty)
+                    else if (visible.isEmpty && visiblePublic.isEmpty)
                       SizedBox(
                         height: MediaQuery.of(context).size.height * 0.3,
                         child: Center(
@@ -369,8 +383,8 @@ class _UserCommunityComingSoonScreenState
                             ),
                           ),
                         ),
-                      )
-                    else
+                      ),
+                    if (visible.isNotEmpty)
                       GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -397,8 +411,29 @@ class _UserCommunityComingSoonScreenState
                           );
                         },
                       ),
-                    const SizedBox(height: 32),
-                    PublicActivitiesMockStrip(user: widget.user),
+                    if (visiblePublic.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                        child: Text(
+                          'Public activities',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                      for (final p in visiblePublic)
+                        _PublicActivityRow(
+                          listing: p,
+                          currentUser: widget.user,
+                          textColor: textColor,
+                          secondaryColor: secondaryColor,
+                          isDark: isDark,
+                        ),
+                    ],
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -406,6 +441,371 @@ class _UserCommunityComingSoonScreenState
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PublicActivityRow extends StatelessWidget {
+  final Map<String, dynamic> listing;
+  final AppUser currentUser;
+  final Color textColor;
+  final Color secondaryColor;
+  final bool isDark;
+
+  const _PublicActivityRow({
+    required this.listing,
+    required this.currentUser,
+    required this.textColor,
+    required this.secondaryColor,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (listing['title'] ?? '').toString().trim();
+    final vendor = (listing['vendorBusinessName'] ?? listing['vendor_business_name'] ?? '')
+        .toString()
+        .trim();
+    final vendorPhoto =
+        (listing['vendorProfilePhotoUrl'] ?? listing['vendor_profile_photo_url'] ?? '')
+            .toString()
+            .trim();
+    final hostDisplayName = _publicActivityHostDisplayName(listing);
+    final hostPhoto =
+        (listing['hostProfilePhotoUrl'] ?? listing['host_profile_photo_url'] ?? '')
+            .toString()
+            .trim();
+    final startRaw = listing['scheduledStart'] ?? listing['scheduled_start'];
+    DateTime? start;
+    if (startRaw is String) start = DateTime.tryParse(startRaw);
+    final timeStr = start != null
+        ? DateFormat('EEE, MMM d · h:mm a').format(start.toLocal())
+        : '';
+    final cardBg = Theme.of(context).cardColor;
+    final joinedCount = _publicActivityJoinedCount(listing);
+    final avatarUrls = _publicActivityParticipantAvatarUrlSlots(listing);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PublicActivityDetailScreen(
+                  user: currentUser,
+                  listing: Map<String, dynamic>.from(listing),
+                ),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              color: cardBg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hostDisplayName.isNotEmpty || hostPhoto.isNotEmpty) ...[
+                  _PublicActivityAuthorRow(
+                    displayName: hostDisplayName,
+                    imageUrl: hostPhoto.isNotEmpty ? hostPhoto : null,
+                    textColor: textColor,
+                    secondaryColor: secondaryColor,
+                    isDark: isDark,
+                    cardBg: cardBg,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: _VendorDirectoryImage(
+                          imageUrl: vendorPhoto.isNotEmpty ? vendorPhoto : null,
+                          isDark: isDark,
+                          secondaryColor: secondaryColor,
+                          placeholderColor: cardBg,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title.isNotEmpty ? title : 'Activity',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                          if (vendor.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              vendor,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ],
+                          if (timeStr.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              timeStr,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          _PublicActivityJoinAvatarsRow(
+                            joinedCount: joinedCount,
+                            avatarUrls: avatarUrls,
+                            ringColor: cardBg,
+                            secondaryColor: secondaryColor,
+                            isDark: isDark,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Host display name from API (`host_display_name` / camelCase); never a static "Host" label.
+String _publicActivityHostDisplayName(Map<String, dynamic> listing) {
+  for (final k in ['hostDisplayName', 'host_display_name']) {
+    final v = listing[k];
+    if (v == null) continue;
+    final s = v.toString().trim();
+    if (s.isNotEmpty) return s;
+  }
+  return '';
+}
+
+int _publicActivityJoinedCount(Map<String, dynamic> listing) {
+  final v = listing['joinedCount'] ?? listing['joined_count'];
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse(v?.toString() ?? '') ?? 0;
+}
+
+/// Ordered slots: host first, then accepted users (matches API). Null = show placeholder.
+List<String?> _publicActivityParticipantAvatarUrlSlots(Map<String, dynamic> listing) {
+  final v =
+      listing['participantAvatarUrls'] ?? listing['participant_avatar_urls'];
+  if (v is! List) return [];
+  return v.map<String?>((e) {
+    if (e == null) return null;
+    final s = e.toString().trim();
+    return s.isEmpty ? null : s;
+  }).toList();
+}
+
+String _publicActivityJoinLabel(int count) {
+  if (count <= 9) return '$count joined';
+  return '+9 joined';
+}
+
+/// Activity owner (registrant) — compact row so the main card title/image hierarchy stays primary.
+class _PublicActivityAuthorRow extends StatelessWidget {
+  final String displayName;
+  final String? imageUrl;
+  final Color textColor;
+  final Color secondaryColor;
+  final bool isDark;
+  final Color cardBg;
+
+  const _PublicActivityAuthorRow({
+    required this.displayName,
+    required this.imageUrl,
+    required this.textColor,
+    required this.secondaryColor,
+    required this.isDark,
+    required this.cardBg,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA);
+    final url = imageUrl;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: cardBg, width: 2),
+            color: bg,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: url != null && url.isNotEmpty
+              ? CachedNetworkImage(
+                  imageUrl: url,
+                  fit: BoxFit.cover,
+                  memCacheWidth: 64,
+                  memCacheHeight: 64,
+                  errorWidget: (_, __, ___) => _hostPlaceholder(secondaryColor),
+                )
+              : _hostPlaceholder(secondaryColor),
+        ),
+        if (displayName.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _hostPlaceholder(Color secondaryColor) {
+    return Icon(
+      Icons.person_rounded,
+      size: 22,
+      color: secondaryColor.withOpacity(0.75),
+    );
+  }
+}
+
+class _PublicActivityJoinAvatarsRow extends StatelessWidget {
+  final int joinedCount;
+  final List<String?> avatarUrls;
+  final Color ringColor;
+  final Color secondaryColor;
+  final bool isDark;
+
+  const _PublicActivityJoinAvatarsRow({
+    required this.joinedCount,
+    required this.avatarUrls,
+    required this.ringColor,
+    required this.secondaryColor,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _publicActivityJoinLabel(joinedCount);
+    final slots = joinedCount <= 0 ? 0 : min(4, joinedCount);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (slots > 0)
+          SizedBox(
+            width: 24 + (slots - 1) * 14,
+            height: 24,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < slots; i++)
+                  Positioned(
+                    left: i * 14.0,
+                    child: _PublicActivityParticipantAvatar(
+                      imageUrl: i < avatarUrls.length ? avatarUrls[i] : null,
+                      ringColor: ringColor,
+                      secondaryColor: secondaryColor,
+                      isDark: isDark,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (slots > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: secondaryColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PublicActivityParticipantAvatar extends StatelessWidget {
+  final String? imageUrl;
+  final Color ringColor;
+  final Color secondaryColor;
+  final bool isDark;
+
+  const _PublicActivityParticipantAvatar({
+    required this.imageUrl,
+    required this.ringColor,
+    required this.secondaryColor,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA);
+    final url = imageUrl;
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: ringColor, width: 2),
+        color: bg,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: url != null && url.isNotEmpty
+          ? CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              memCacheWidth: 48,
+              memCacheHeight: 48,
+              errorWidget: (_, __, ___) => _placeholder(),
+            )
+          : _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Icon(
+      Icons.person_rounded,
+      size: 14,
+      color: secondaryColor.withOpacity(0.75),
     );
   }
 }

@@ -234,6 +234,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Scaffold(
+      primary: false,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
@@ -330,6 +331,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                         if (snap.hasError) {
                           debugPrint('[MyPlans] stream error: ${snap.error}');
                           return ListView(
+                            primary: false,
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
                               SizedBox(
@@ -372,6 +374,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                         final hasAny = hosted.isNotEmpty;
                         if (!hasAny) {
                           return SingleChildScrollView(
+                            primary: false,
                             physics: const AlwaysScrollableScrollPhysics(),
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -392,7 +395,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                       },
                     ),
                   ),
-                  MyBookingsListView(user: widget.user),
+                  MyBookingsListView(
+                    user: widget.user,
+                    onlyDirectVendorBookings: true,
+                  ),
                 ],
               ),
             ),

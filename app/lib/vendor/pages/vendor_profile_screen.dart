@@ -9,6 +9,7 @@ import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class VendorProfileScreen extends StatelessWidget {
   final AppUser vendor;
@@ -53,16 +54,6 @@ class VendorProfileScreen extends StatelessWidget {
     final hour12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
     final period = h < 12 ? 'AM' : 'PM';
     return '$hour12:${m.toString().padLeft(2, '0')} $period';
-  }
-
-  String _initials() {
-    final name = vendor.vendorDisplayName;
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    if (name.length >= 2) return name.substring(0, 2).toUpperCase();
-    return name.isNotEmpty ? name[0].toUpperCase() : 'V';
   }
 
   Widget _buildAddPhotoPlaceholder(BuildContext context) {
@@ -190,40 +181,9 @@ class VendorProfileScreen extends StatelessWidget {
                                     width: 3,
                                   ),
                                 ),
-                                child: ClipOval(
-                                  child: vendor.profilePhotoUrl != null &&
-                                          vendor.profilePhotoUrl!.isNotEmpty
-                                      ? InnDataAwareImage(
-                                          imageUrl: vendor.profilePhotoUrl!,
-                                          fit: BoxFit.cover,
-                                          placeholder: ColoredBox(
-                                            color: cs.surfaceContainerLow,
-                                          ),
-                                          errorWidget: Container(
-                                            color: innGreen,
-                                            alignment: Alignment.center,
-                                            child: Text(
-                                              _initials(),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 40,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      : Container(
-                                          color: innGreen,
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            _initials(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 40,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
+                                child: InnProfilePhoto(
+                                  profilePhotoUrl: vendor.profilePhotoUrl,
+                                  radius: 60,
                                 ),
                               ),
                               ],

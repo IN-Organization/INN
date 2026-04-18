@@ -15,6 +15,7 @@ import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/host_flow_title_style.dart';
 import 'package:app/user/pages/host_flow_primary_button.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -1070,17 +1071,9 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             final f = _friends[i];
                             final selected = _selectedFriendIds.contains(f.uid);
                             return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: innGreen,
-                                child: Text(
-                                  f.name.isNotEmpty
-                                      ? f.name[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                              leading: InnProfilePhoto(
+                                profilePhotoUrl: f.profilePhotoUrl,
+                                radius: 20,
                               ),
                               title: Text(
                                 f.name,
@@ -2403,7 +2396,7 @@ class _InviteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<dynamic>(
+    return FutureBuilder<AppUser?>(
       future: friendService.getUserByUid(invite.inviteeUid),
       builder: (context, snap) {
         final u = snap.data;
@@ -2432,15 +2425,9 @@ class _InviteTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CircleAvatar(
-                backgroundColor: innGreen,
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              InnProfilePhoto(
+                profilePhotoUrl: u?.profilePhotoUrl,
+                radius: 22,
               ),
               const SizedBox(width: 12),
               Expanded(

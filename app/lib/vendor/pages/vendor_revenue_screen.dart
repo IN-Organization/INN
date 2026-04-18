@@ -4,6 +4,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/intl.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class VendorRevenueScreen extends StatefulWidget {
   final AppUser vendor;
@@ -405,14 +406,10 @@ class _TransactionCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    CircleAvatar(
+                    InnProfilePhoto(
+                      profilePhotoUrl:
+                          hostImageUrl.isNotEmpty ? hostImageUrl : null,
                       radius: 10,
-                      backgroundColor: Colors.grey.shade200,
-                      backgroundImage:
-                          hostImageUrl.isNotEmpty ? NetworkImage(hostImageUrl) : null,
-                      child: hostImageUrl.isEmpty
-                          ? const Icon(Icons.person, size: 12)
-                          : null,
                     ),
                     const SizedBox(width: 8),
                     Text(

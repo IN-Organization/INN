@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
@@ -332,21 +333,9 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
+          InnProfilePhoto(
+            profilePhotoUrl: person.profilePhotoUrl,
             radius: 24,
-            backgroundImage: person.profilePhotoUrl != null &&
-                    person.profilePhotoUrl!.isNotEmpty
-                ? NetworkImage(person.profilePhotoUrl!)
-                : null,
-            backgroundColor: innGreen.withOpacity(0.1),
-            child: (person.profilePhotoUrl == null ||
-                    person.profilePhotoUrl!.isEmpty)
-                ? Text(
-                    person.name.isNotEmpty ? person.name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                        color: innGreen, fontWeight: FontWeight.bold),
-                  )
-                : null,
           ),
           const SizedBox(width: 12),
           Expanded(

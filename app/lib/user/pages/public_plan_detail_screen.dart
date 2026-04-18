@@ -7,6 +7,7 @@ import 'package:app/formatting/price_display.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 
@@ -77,7 +78,6 @@ class PublicPlanDetailScreen extends StatelessWidget {
             builder: (context, bookingsSnap) {
               final myBookings = bookingsSnap.data ?? [];
               final reservedPlanActivityIds = <String>{};
-              final activityIdToBookingId = <String, String>{};
               for (final b in myBookings) {
                 final m = Map<String, dynamic>.from(b as Map);
                 final planId =
@@ -85,13 +85,8 @@ class PublicPlanDetailScreen extends StatelessWidget {
                 if (planId == hostedPlanId) {
                   final paId = m['planActivityId']?.toString() ??
                       m['plan_activity_id']?.toString();
-                  final bid =
-                      m['id']?.toString() ?? m['booking_id']?.toString();
                   if (paId != null && paId.isNotEmpty) {
                     reservedPlanActivityIds.add(paId);
-                    if (bid != null && bid.isNotEmpty) {
-                      activityIdToBookingId[paId] = bid;
-                    }
                   }
                 }
               }
@@ -128,41 +123,11 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                 children: [
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(14),
-                                    child: hostUser.profilePhotoUrl != null &&
-                                            hostUser.profilePhotoUrl!.isNotEmpty
-                                        ? Image.network(
-                                            hostUser.profilePhotoUrl!,
-                                            width: 28,
-                                            height: 28,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
-                                              width: 28,
-                                              height: 28,
-                                              decoration: BoxDecoration(
-                                                color: isDark
-                                                    ? const Color(0xFF2A2A2A)
-                                                    : Colors.grey.shade200,
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                              ),
-                                              child: Icon(Icons.person,
-                                                  size: 16, color: sub),
-                                            ),
-                                          )
-                                        : Container(
-                                            width: 28,
-                                            height: 28,
-                                            decoration: BoxDecoration(
-                                              color: isDark
-                                                  ? const Color(0xFF2A2A2A)
-                                                  : Colors.grey.shade200,
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                            child: Icon(Icons.person,
-                                                size: 16, color: sub),
-                                          ),
+                                    child: InnProfilePhoto(
+                                      profilePhotoUrl: hostUser.profilePhotoUrl,
+                                      width: 28,
+                                      height: 28,
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -413,33 +378,6 @@ class PublicPlanDetailScreen extends StatelessWidget {
                                                 ),
                                               ],
                                             ),
-                                            if (activity.id != null &&
-                                                activityIdToBookingId[
-                                                        activity.id] !=
-                                                    null) ...[
-                                              const SizedBox(height: 8),
-                                              TextButton(
-                                                onPressed: () =>
-                                                    _cancelReservation(
-                                                  context,
-                                                  bookingId:
-                                                      activityIdToBookingId[
-                                                          activity.id]!,
-                                                  user: user,
-                                                  hostedPlanId: hostedPlanId,
-                                                ),
-                                                style: TextButton.styleFrom(
-                                                  foregroundColor:
-                                                      Colors.red.shade700,
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 4),
-                                                ),
-                                                child: const Text(
-                                                    'Cancel reservation'),
-                                              ),
-                                            ],
                                           ] else if (isBookedBySomeoneElse)
                                             Row(
                                               children: [
@@ -626,7 +564,6 @@ class PublicPlanDetailScreen extends StatelessWidget {
                           ? vendor.businessName!
                           : activity.name;
                       final capacity = vendor?.defaultCapacity;
-                      final offerings = vendor?.offerings;
                       final budget = vendor == null
                           ? ''
                           : formatVendorPriceLabelFromMap(vendor.toMap());
@@ -819,67 +756,6 @@ class PublicPlanDetailScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Could not reserve: $e'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _cancelReservation(
-    BuildContext context, {
-    required String bookingId,
-    required AppUser user,
-    required String hostedPlanId,
-  }) async {
-    HapticFeedback.lightImpact();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel reservation?'),
-        content: const Text(
-          'This slot will become available for others. You can\'t undo this.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep', style: TextStyle(color: innGreen)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'Cancel reservation',
-              style: TextStyle(color: Colors.red.shade700),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    try {
-      await PlanService().cancelBooking(bookingId);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reservation cancelled'),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: innGreen,
-          ),
-        );
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => PublicPlanDetailScreen(
-              user: user,
-              hostedPlanId: hostedPlanId,
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not cancel: $e'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1279,7 +1155,7 @@ class _ParticipantTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<dynamic>(
+    return FutureBuilder<AppUser?>(
       future: friendService.getUserByUid(uid),
       builder: (context, snap) {
         final u = snap.data;
@@ -1295,17 +1171,9 @@ class _ParticipantTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              CircleAvatar(
-                backgroundColor: innGreen,
+              InnProfilePhoto(
+                profilePhotoUrl: u?.profilePhotoUrl,
                 radius: 22,
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
               ),
               const SizedBox(width: 12),
               Expanded(

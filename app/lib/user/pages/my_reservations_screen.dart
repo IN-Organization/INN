@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
@@ -5,6 +6,8 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
+import 'package:app/user/pages/direct_activity_reservation_screen.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
@@ -42,11 +45,20 @@ class MyReservationsScreen extends StatelessWidget {
   }
 }
 
-/// Activity reservations from the API — used on [MyReservationsScreen] and the My Bookings → Activities tab.
+/// Activity reservations from the API — used on [MyReservationsScreen], My Bookings (Activities tab), etc.
 class MyBookingsListView extends StatefulWidget {
   final AppUser user;
+  /// When true, list is shrink-wrapped inside a parent scroll view (no pull-to-refresh).
+  final bool embedded;
+  /// When true, only rows without a plan (direct vendor / activity bookings), not plan slots.
+  final bool onlyDirectVendorBookings;
 
-  const MyBookingsListView({super.key, required this.user});
+  const MyBookingsListView({
+    super.key,
+    required this.user,
+    this.embedded = false,
+    this.onlyDirectVendorBookings = false,
+  });
 
   @override
   State<MyBookingsListView> createState() => _MyBookingsListViewState();
@@ -55,10 +67,21 @@ class MyBookingsListView extends StatefulWidget {
 class _MyBookingsListViewState extends State<MyBookingsListView> {
   late Future<List<dynamic>> _future;
 
+  void _onActivityBookingsRevision() {
+    if (mounted) _reload();
+  }
+
   @override
   void initState() {
     super.initState();
     _future = PlanService().getMyBookings();
+    PlanService.activityBookingsRevision.addListener(_onActivityBookingsRevision);
+  }
+
+  @override
+  void dispose() {
+    PlanService.activityBookingsRevision.removeListener(_onActivityBookingsRevision);
+    super.dispose();
   }
 
   void _reload() {
@@ -67,30 +90,313 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     });
   }
 
+  /// Activities tab: show the same pass as after checkout instead of vendor profile.
+  Future<void> _openDirectActivityTicket(
+    BuildContext context, {
+    required String vendorId,
+    required String bookingId,
+    required String? confirmationCode,
+    required String dateTimeStr,
+    required String activityName,
+    required String? vendorNameFallback,
+    required String? vendorPhotoFallback,
+  }) async {
+    Map<String, dynamic> vmap;
+    try {
+      final raw = await InnApiService().getVendorById(vendorId, bypassCache: true);
+      vmap = raw != null && raw.isNotEmpty
+          ? Map<String, dynamic>.from(raw)
+          : <String, dynamic>{};
+    } catch (_) {
+      vmap = <String, dynamic>{};
+    }
+    if (vmap.isEmpty) {
+      final n = (vendorNameFallback ?? '').trim();
+      vmap = {
+        if (n.isNotEmpty) ...{
+          'businessName': n,
+          'business_name': n,
+        },
+        if ((vendorPhotoFallback ?? '').trim().isNotEmpty)
+          'profile_photo_url': vendorPhotoFallback!.trim(),
+      };
+    }
+    if (vmap.isEmpty) {
+      vmap = {
+        'businessName': activityName,
+        'business_name': activityName,
+      };
+    }
+    final code = (confirmationCode ?? '').trim();
+    final bid = bookingId.trim();
+    final qr = code.isNotEmpty
+        ? 'INN_DIRECT:$code'
+        : (bid.isNotEmpty ? 'INN_DIRECT_BOOKING:$bid' : '');
+    if (!context.mounted) return;
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DirectActivityReservationScreen(
+          ticketOnly: true,
+          user: widget.user,
+          vendorId: vendorId,
+          vendor: vmap,
+          initialBookingId: bid.isNotEmpty ? bid : null,
+          initialConfirmationCode: code.isNotEmpty ? code : null,
+          initialTicketQrPayload: qr,
+          ticketVisitSummary: dateTimeStr,
+          ticketActivityName: activityName,
+        ),
+      ),
+    );
+  }
+
+  /// Same layout as hosted plan cards on [UserPlansScreen]; title shows vendor name when available.
+  Widget _bookingTileHostedPlanStyle({
+    required BuildContext context,
+    required bool isDark,
+    required Color textColor,
+    required Color sub,
+    required String planId,
+    required String planTitle,
+    required String activityName,
+    required bool isStandaloneActivity,
+    required String dateTimeStr,
+    required String vendorId,
+    required String? vendorName,
+    required String? vendorProfilePhotoUrl,
+    required BookingVendorSheetContext bookingCtx,
+    required String bookingRowId,
+    required String? bookingConfirmationCode,
+  }) {
+    final vendorTitle = (vendorName ?? '').trim();
+    final hasVendorTitle = vendorTitle.isNotEmpty;
+    final photoUrl = (vendorProfilePhotoUrl ?? '').trim();
+
+    void onOpen() {
+      HapticFeedback.lightImpact();
+      if (planId.isNotEmpty) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PublicPlanDetailScreen(
+              user: widget.user,
+              hostedPlanId: planId,
+            ),
+          ),
+        );
+        return;
+      }
+      if (vendorId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No vendor is linked to this booking yet.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      if (widget.onlyDirectVendorBookings) {
+        _openDirectActivityTicket(
+          context,
+          vendorId: vendorId,
+          bookingId: bookingRowId,
+          confirmationCode: bookingConfirmationCode,
+          dateTimeStr: dateTimeStr,
+          activityName: activityName,
+          vendorNameFallback: vendorName,
+          vendorPhotoFallback: vendorProfilePhotoUrl,
+        );
+        return;
+      }
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BookingVendorDetailScreen(
+            currentUser: widget.user,
+            vendorId: vendorId,
+            bookingContext: bookingCtx,
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 108,
+                    height: 108,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: photoUrl.isEmpty
+                          ? const ColoredBox(color: innGreen)
+                          : CachedNetworkImage(
+                              imageUrl: photoUrl,
+                              fit: BoxFit.cover,
+                              fadeInDuration: const Duration(milliseconds: 150),
+                              placeholder: (_, __) =>
+                                  const ColoredBox(color: innGreen),
+                              errorWidget: (_, __, ___) =>
+                                  const ColoredBox(color: innGreen),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                          Text(
+                            hasVendorTitle
+                                ? vendorTitle
+                                : (isStandaloneActivity
+                                    ? activityName
+                                    : planTitle),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 10),
+                          if (hasVendorTitle) ...[
+                            Text(
+                              activityName,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: sub,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Icon(Icons.schedule_rounded,
+                                    size: 14, color: sub),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    dateTimeStr,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: sub,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ] else if (isStandaloneActivity) ...[
+                            Text(
+                              dateTimeStr,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: sub,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ] else ...[
+                            Text(
+                              activityName,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: sub,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Icon(Icons.schedule_rounded,
+                                    size: 14, color: sub),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    dateTimeStr,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: sub,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Direct vendor bookings have no `planId`; plan activity reservations always do.
+  static bool _isDirectVendorBooking(dynamic raw) {
+    if (raw is! Map) return false;
+    final m = Map<String, dynamic>.from(raw);
+    final pid = (m['planId'] ?? m['plan_id'] ?? '').toString().trim();
+    return pid.isEmpty;
+  }
+
+  static String? _firstNonEmptyStr(
+      Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final o = m[k];
+      if (o == null) continue;
+      final s = o.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final embedded = widget.embedded;
+    final directOnly = widget.onlyDirectVendorBookings;
 
-    return RefreshIndicator(
-      color: innGreen,
-      onRefresh: () async {
-        setState(() {
-          _future = PlanService().getMyBookings();
-        });
-        await _future;
-      },
-      child: FutureBuilder<List<dynamic>>(
+    final listBody = FutureBuilder<List<dynamic>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
             return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              shrinkWrap: embedded,
+              physics: embedded
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
               children: [
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.35,
+                  height: embedded ? 140 : MediaQuery.sizeOf(context).height * 0.35,
                   child: const InnMyReservationsListSkeleton(),
                 ),
               ],
@@ -98,10 +404,13 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
           }
           if (snap.hasError) {
             return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              shrinkWrap: embedded,
+              physics: embedded
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
               children: [
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.35,
+                  height: embedded ? 120 : MediaQuery.sizeOf(context).height * 0.35,
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -116,13 +425,23 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               ],
             );
           }
-          final items = snap.data ?? [];
+          final raw = snap.data;
+          final rawItems =
+              raw is List ? List<dynamic>.from(raw) : <dynamic>[];
+          final items = directOnly
+              ? rawItems.where(_isDirectVendorBooking).toList()
+              : rawItems;
           if (items.isEmpty) {
+            final hadPlanRows =
+                directOnly && rawItems.isNotEmpty && rawItems.any((e) => !_isDirectVendorBooking(e));
             return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              shrinkWrap: embedded,
+              physics: embedded
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
               children: [
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.45,
+                  height: embedded ? 160 : MediaQuery.sizeOf(context).height * 0.45,
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -133,7 +452,11 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                               size: 64, color: sub.withOpacity(0.6)),
                           const SizedBox(height: 16),
                           Text(
-                            'No reservations yet',
+                            directOnly
+                                ? (hadPlanRows
+                                    ? 'No activity bookings here'
+                                    : 'No activity bookings yet')
+                                : 'No reservations yet',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
@@ -143,7 +466,11 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Reserve a slot from a public plan to see it here.',
+                            directOnly
+                                ? (hadPlanRows
+                                    ? 'Plan reservations stay under the Plans tab.'
+                                    : 'Open Activities from the home flow, pick a vendor, and tap Reserve to book a time.')
+                                : 'Reserve from a public plan or book an activity from the Activities tab.',
                             style: TextStyle(fontSize: 14, color: sub),
                             textAlign: TextAlign.center,
                           ),
@@ -155,25 +482,30 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               ],
             );
           }
-          return ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          return ListView.builder(
+            shrinkWrap: embedded,
+            physics: embedded
+                ? const NeverScrollableScrollPhysics()
+                : const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+            padding: EdgeInsets.symmetric(horizontal: embedded ? 0 : 24),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final map = Map<String, dynamic>.from(items[index] as Map);
-              final bookingId =
-                  map['id']?.toString() ?? map['booking_id']?.toString() ?? '';
               final planId =
                   map['planId']?.toString() ?? map['plan_id']?.toString() ?? '';
-              final planTitle = map['planTitle']?.toString() ??
-                  map['plan_title']?.toString() ??
-                  'Plan';
+              var planTitle = (map['planTitle'] ?? map['plan_title'])
+                      ?.toString()
+                      .trim() ??
+                  '';
+              if (planTitle.isEmpty && planId.isNotEmpty) {
+                planTitle = 'Plan';
+              }
               final activityName = map['activityName']?.toString() ??
                   map['activity_name']?.toString() ??
                   'Activity';
+              final isStandaloneActivity = planId.isEmpty;
               final start = map['scheduledStart'] ?? map['scheduled_start'];
               final end = map['scheduledEnd'] ?? map['scheduled_end'];
               final dateTimeStr = _formatBookingDateTime(start, end);
@@ -187,168 +519,66 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                   );
               final activityLocation = map['activityLocation']?.toString() ??
                   map['activity_location']?.toString();
+              final vendorNameStr = _firstNonEmptyStr(map, [
+                'vendorName',
+                'vendor_name',
+                'businessName',
+                'business_name',
+              ]);
+              final vendorPhotoStr = _firstNonEmptyStr(map, [
+                'vendorProfilePhotoUrl',
+                'vendor_profile_photo_url',
+              ]);
+              final bookingRowId =
+                  map['id']?.toString() ?? map['booking_id']?.toString() ?? '';
+              final bookingConfirmationCode = _firstNonEmptyStr(map, [
+                'confirmationCode',
+                'confirmation_code',
+              ]);
               final bookingCtx = BookingVendorSheetContext(
                 planId: planId.isNotEmpty ? planId : null,
-                planTitle: planTitle,
+                planTitle: isStandaloneActivity ? '' : planTitle,
                 activityName: activityName,
                 activityLocation: activityLocation,
                 reservationTimeLabel: dateTimeStr,
               );
-              return Material(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        if (planId.isNotEmpty) {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PublicPlanDetailScreen(
-                                user: widget.user,
-                                hostedPlanId: planId,
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              planTitle,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              activityName,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: sub,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                const Icon(Icons.schedule_rounded,
-                                    size: 16, color: innGreen),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    dateTimeStr,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: innGreen,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      child: Material(
-                        color: innGreen.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            if (vendorId.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'No vendor is linked to this booking yet.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                              return;
-                            }
-                            Navigator.of(context, rootNavigator: true).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => BookingVendorDetailScreen(
-                                  currentUser: widget.user,
-                                  vendorId: vendorId,
-                                  bookingContext: bookingCtx,
-                                ),
-                              ),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            child: Row(
-                              children: [
-                                Icon(Icons.storefront_outlined,
-                                    size: 20,
-                                    color: innGreen.withOpacity(0.9)),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    vendorId.isEmpty
-                                        ? 'Vendor unavailable'
-                                        : 'Vendor profile',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
-                                    ),
-                                  ),
-                                ),
-                                Icon(Icons.chevron_right_rounded,
-                                    color: sub.withOpacity(0.8)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (bookingId.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () => _confirmCancelBooking(
-                              context,
-                              bookingId: bookingId,
-                              onSuccess: _reload,
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.red.shade700,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 4),
-                            ),
-                            child: const Text('Cancel reservation'),
-                          ),
-                        ),
-                      ),
-                  ],
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: _bookingTileHostedPlanStyle(
+                  context: context,
+                  isDark: isDark,
+                  textColor: textColor,
+                  sub: sub,
+                  planId: planId,
+                  planTitle: planTitle,
+                  activityName: activityName,
+                  isStandaloneActivity: isStandaloneActivity,
+                  dateTimeStr: dateTimeStr,
+                  vendorId: vendorId,
+                  vendorName: vendorNameStr,
+                  vendorProfilePhotoUrl: vendorPhotoStr,
+                  bookingCtx: bookingCtx,
+                  bookingRowId: bookingRowId,
+                  bookingConfirmationCode: bookingConfirmationCode,
                 ),
               );
             },
           );
         },
-      ),
+    );
+
+    if (embedded) {
+      return listBody;
+    }
+    return RefreshIndicator(
+      color: innGreen,
+      onRefresh: () async {
+        setState(() {
+          _future = PlanService().getMyBookings();
+        });
+        await _future;
+      },
+      child: listBody,
     );
   }
 
@@ -367,59 +597,5 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       }
     }
     return '$dateStr, $timeStr';
-  }
-}
-
-/// Confirm and cancel a reservation (PATCH /api/bookings/:id), then refresh the list.
-Future<void> _confirmCancelBooking(
-  BuildContext context, {
-  required String bookingId,
-  required VoidCallback onSuccess,
-}) async {
-  HapticFeedback.lightImpact();
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Cancel reservation?'),
-      content: const Text(
-        'This slot will become available for others. You can\'t undo this.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Keep', style: TextStyle(color: innGreen)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            'Cancel reservation',
-            style: TextStyle(color: Colors.red.shade700),
-          ),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return;
-  try {
-    await PlanService().cancelBooking(bookingId);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Reservation cancelled'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: innGreen,
-        ),
-      );
-      onSuccess();
-    }
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not cancel: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
   }
 }

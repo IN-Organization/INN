@@ -707,10 +707,12 @@ class _HomeTab extends StatelessWidget {
         12; // TODO: Replace with actual notification count
 
     return Scaffold(
+      primary: false,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: onRefreshHomeFeed,
           child: SingleChildScrollView(
+            primary: false,
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

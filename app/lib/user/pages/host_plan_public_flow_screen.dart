@@ -7,6 +7,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 import 'package:app/user/pages/host_flow_title_style.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class HostPlanPublicFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -557,7 +558,7 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final r = list[i];
-                    return FutureBuilder(
+                    return FutureBuilder<AppUser?>(
                       future: _friendService.getUserByUid(r.requesterUid),
                       builder: (context, userSnap) {
                         final u = userSnap.data;
@@ -572,15 +573,9 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
                           ),
                           child: Row(
                             children: [
-                              CircleAvatar(
-                                backgroundColor: innGreen,
-                                child: Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                              InnProfilePhoto(
+                                profilePhotoUrl: u?.profilePhotoUrl,
+                                radius: 22,
                               ),
                               const SizedBox(width: 12),
                               Expanded(

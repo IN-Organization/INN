@@ -419,6 +419,18 @@ class InnApiService {
     }
   }
 
+  /// GET /api/vendors/:id/offerings — active offerings with ids (fallback if profile cache omits ids).
+  Future<List<Map<String, dynamic>>> getVendorOfferingsList(String vendorId) async {
+    final res = await _client.get(
+      '/api/vendors/${Uri.encodeComponent(vendorId)}/offerings',
+      bypassCache: true,
+    );
+    final raw = res['items'] as List<dynamic>? ?? [];
+    return raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+  }
+
   /// Stable [Future] per vendor id for [FutureBuilder] (same instance across rebuilds).
   /// When [bypassCache] is true, always hits the network (not memoized).
   Future<Map<String, dynamic>?> getVendorByIdMemo(String id,
@@ -528,6 +540,39 @@ class InnApiService {
         body: {'status': 'rejected'});
   }
 
+  // ─── Public vendor activity listings (request to join) ───────────────────
+
+  /// GET /api/public-activities — open future listings (all vendors).
+  Future<List<Map<String, dynamic>>> listPublicActivities(
+      {bool bypassCache = false}) async {
+    final res = await _client.get('/api/public-activities',
+        bypassCache: bypassCache);
+    final raw = res['items'] as List<dynamic>? ?? [];
+    return raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+  }
+
+  /// POST /api/public-activities/:id/join-requests — request to join.
+  Future<Map<String, dynamic>> createPublicActivityJoinRequest(
+      String listingId) async {
+    return _client.post(
+      '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
+      body: <String, dynamic>{},
+    );
+  }
+
+  /// PATCH /api/public-activities/join-requests/:requestId — accept or reject.
+  Future<Map<String, dynamic>> patchPublicActivityJoinRequest(
+    String requestId,
+    String status,
+  ) async {
+    return _client.patch(
+      '/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}',
+      body: {'status': status},
+    );
+  }
+
   // ─── Bookings (reservation slots) ─────────────────────────────────────────
 
   /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
@@ -536,10 +581,46 @@ class InnApiService {
         .post('/api/bookings', body: {'planActivityId': planActivityId});
   }
 
-  /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
-  Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _client
-        .patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
+  /// POST /api/bookings — direct vendor activity (no plan): vendor + offering + slot (ISO timestamps).
+  Future<Map<String, dynamic>> createDirectVendorBooking({
+    required String vendorId,
+    required String vendorOfferingId,
+    required String scheduledStartIso,
+    String? scheduledEndIso,
+  }) async {
+    return _client.post('/api/bookings', body: {
+      'vendorId': vendorId,
+      'vendorOfferingId': vendorOfferingId,
+      'scheduledStart': scheduledStartIso,
+      if (scheduledEndIso != null) 'scheduledEnd': scheduledEndIso,
+    });
+  }
+
+  /// PATCH /api/bookings/:id — user marks cash / in-person payment done for direct bookings only.
+  Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
+    return _client.patch('/api/bookings/$bookingId', body: {
+      'markDirectPaymentPaid': true,
+    });
+  }
+
+  /// GET /api/bookings/:id/public-activity — host: join requests for this direct booking.
+  Future<Map<String, dynamic>> getBookingPublicActivity(String bookingId) async {
+    return _client.get(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}/public-activity',
+    );
+  }
+
+  /// PATCH /api/bookings/:id — public vs private activity listing (direct bookings; booking owner only).
+  Future<Map<String, dynamic>> patchBookingPublicActivityVisibility({
+    required String bookingId,
+    required bool isPublic,
+  }) async {
+    return _client.patch(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}',
+      body: {
+        'publicActivityVisibility': isPublic ? 'public' : 'private',
+      },
+    );
   }
 
   /// POST /api/bookings/:id/check-in — vendor marks guest checked in (sets checked_in_at).

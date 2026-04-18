@@ -143,11 +143,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Scaffold(
+      primary: false,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshAll,
           child: SingleChildScrollView(
+            primary: false,
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),

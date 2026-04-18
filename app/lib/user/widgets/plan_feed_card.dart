@@ -8,6 +8,7 @@ import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/curated_plan_detail_host.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 /// Image for plan/banner feeds (network, asset path, or data URL).
 class PlanFeedImage extends StatelessWidget {
@@ -388,26 +389,9 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                                 ),
                               )
                             else
-                              CircleAvatar(
+                              InnProfilePhoto(
+                                profilePhotoUrl: widget.hostImageUrl,
                                 radius: 16,
-                                backgroundColor: Colors.grey.shade300,
-                                backgroundImage: widget.hostImageUrl != null &&
-                                        widget.hostImageUrl!.isNotEmpty
-                                    ? NetworkImage(widget.hostImageUrl!)
-                                    : null,
-                                onBackgroundImageError:
-                                    widget.hostImageUrl != null &&
-                                            widget.hostImageUrl!.isNotEmpty
-                                        ? (exception, stackTrace) {}
-                                        : null,
-                                child: widget.hostImageUrl == null ||
-                                        widget.hostImageUrl!.isEmpty
-                                    ? Icon(
-                                        Icons.person,
-                                        size: 16,
-                                        color: Colors.grey.shade600,
-                                      )
-                                    : null,
                               ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -516,23 +500,9 @@ class PlanFeedAvatarStack extends StatelessWidget {
                       width: 2,
                     ),
                   ),
-                  child: CircleAvatar(
+                  child: InnProfilePhoto(
+                    profilePhotoUrl: imageUrl,
                     radius: 14,
-                    backgroundColor: Colors.grey.shade300,
-                    backgroundImage: imageUrl != null && imageUrl.isNotEmpty
-                        ? NetworkImage(imageUrl)
-                        : null,
-                    onBackgroundImageError:
-                        (imageUrl != null && imageUrl.isNotEmpty)
-                            ? (exception, stackTrace) {}
-                            : null,
-                    child: imageUrl == null || imageUrl.isEmpty
-                        ? Icon(
-                            Icons.person,
-                            size: 14,
-                            color: Colors.grey.shade600,
-                          )
-                        : null,
                   ),
                 ),
               );

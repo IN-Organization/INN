@@ -5,12 +5,11 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
-import 'dart:convert';
 import 'package:app/services/friend_service.dart';
-import 'package:app/services/inn_api_service.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -177,14 +176,6 @@ const double _kHostedTicketQrSize = 176;
 const double _kHostedTicketBrandingLogoHeight = 34;
 /// Black IN logo (filename uses `=` per asset on disk).
 const String _kHostedTicketBrandingLogoAsset = 'assets/logo=black.svg';
-
-/// Grayscale matrix (luminance) for completed vendor row image.
-const List<double> _kVendorCompletedGreyscaleMatrix = <double>[
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0, 0, 0, 1, 0,
-];
 
 class HostedPlanDetailScreen extends StatefulWidget {
   final AppUser user;
@@ -599,7 +590,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Date/time moves into [_ChosenVendorRow] when a vendor is chosen.
+                                    // Date/time moves into [PlanVendorRow] when a vendor is chosen.
                                     if (activity.vendorId == null ||
                                         activity.vendorId!.isEmpty) ...[
                                       if (timeLabel.isNotEmpty &&
@@ -644,7 +635,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                       ),
                                     if (activity.vendorId != null &&
                                         activity.vendorId!.isNotEmpty) ...[
-                                      _ChosenVendorRow(
+                                      PlanVendorRow(
                                         vendorId: activity.vendorId!,
                                         vendorCheckInComplete: activity
                                                     .needsReservation &&
@@ -1070,7 +1061,7 @@ class _JoinRequestTile extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              _hostedPlanParticipantAvatar(
+              InnProfilePhoto(
                 profilePhotoUrl: u?.profilePhotoUrl,
                 radius: 18,
               ),
@@ -1276,57 +1267,6 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
   }
 }
 
-/// Profile photo when available; otherwise `assets/no profile.jpg`.
-Widget _hostedPlanParticipantAvatar({
-  required String? profilePhotoUrl,
-  double radius = 22,
-}) {
-  final dim = radius * 2;
-  final url = profilePhotoUrl?.trim() ?? '';
-
-  Widget placeholder() {
-    return Image.asset(
-      'assets/no profile.jpg',
-      fit: BoxFit.cover,
-    );
-  }
-
-  Widget clipped(Widget child) {
-    return ClipOval(
-      child: SizedBox(width: dim, height: dim, child: child),
-    );
-  }
-
-  if (url.isEmpty) {
-    return clipped(placeholder());
-  }
-  if (url.startsWith('data:image')) {
-    try {
-      final base64Data = url.contains(',') ? url.split(',').last : url;
-      final bytes = base64Decode(base64Data);
-      return clipped(
-        Image.memory(
-          bytes,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => placeholder(),
-        ),
-      );
-    } catch (_) {
-      return clipped(placeholder());
-    }
-  }
-  if (url.startsWith('http')) {
-    return clipped(
-      Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder(),
-      ),
-    );
-  }
-  return clipped(placeholder());
-}
-
 class _UserTile extends StatelessWidget {
   final String uid;
   final FriendService friendService;
@@ -1363,7 +1303,7 @@ class _UserTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              _hostedPlanParticipantAvatar(
+              InnProfilePhoto(
                 profilePhotoUrl: u?.profilePhotoUrl,
                 radius: 22,
               ),
@@ -1427,288 +1367,6 @@ class _UserTile extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-// ── Chosen Vendor Row ───────────────────────────────────────────────────
-
-class _ChosenVendorRow extends StatelessWidget {
-  final String vendorId;
-  final bool vendorCheckInComplete;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
-  /// When set (non-empty, not "—"), shown under location next to the logo.
-  final String? activityScheduleLine;
-
-  const _ChosenVendorRow({
-    required this.vendorId,
-    this.vendorCheckInComplete = false,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-    this.activityScheduleLine,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: InnApiService().getVendorByIdMemo(vendorId),
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Row(
-              children: [
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: innGreen),
-                ),
-                const SizedBox(width: 8),
-                Text('Loading vendor...', style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            ),
-          );
-        }
-
-        if (snap.hasError || !snap.hasData || snap.data == null) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Row(
-              children: [
-                Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
-                const SizedBox(width: 6),
-                Text('Vendor info unavailable', style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            ),
-          );
-        }
-
-        final rawVendor = snap.data;
-        if (rawVendor is! Map) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Row(
-              children: [
-                Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
-                const SizedBox(width: 6),
-                Text('Vendor info unavailable', style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            ),
-          );
-        }
-        final vendor = Map<String, dynamic>.from(rawVendor as Map);
-        final name = (vendor['businessName'] ?? vendor['business_name'] ?? vendor['name'] ?? 'Vendor').toString();
-        final imageUrl = (vendor['profilePhotoUrl'] ?? vendor['profile_photo_url'] ?? vendor['coverPhotoUrl'] ?? vendor['cover_photo_url'] ?? '').toString();
-        final location = (vendor['location'] ?? '').toString();
-        final locationLink = (vendor['locationLink'] ?? vendor['location_link'] ?? '').toString().trim();
-        final schedule = activityScheduleLine?.trim() ?? '';
-        final showSchedule = schedule.isNotEmpty && schedule != '—';
-
-        return Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: _vendorImage(
-                  imageUrl,
-                  isDark,
-                  desaturated: vendorCheckInComplete,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color:
-                          vendorCheckInComplete ? sub : textColor,
-                      decoration: vendorCheckInComplete
-                          ? TextDecoration.lineThrough
-                          : null,
-                      decorationColor: sub,
-                      decorationThickness: 1.5,
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (location.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            Icons.place_rounded,
-                            size: 12,
-                            color: vendorCheckInComplete
-                                ? sub.withOpacity(0.65)
-                                : sub,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            location,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: vendorCheckInComplete
-                                  ? sub.withOpacity(0.65)
-                                  : sub,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (showSchedule) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            Icons.schedule_rounded,
-                            size: 12,
-                            color: vendorCheckInComplete
-                                ? sub.withOpacity(0.65)
-                                : sub,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            schedule,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: vendorCheckInComplete
-                                  ? sub.withOpacity(0.65)
-                                  : sub,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            Opacity(
-              opacity: vendorCheckInComplete ? 0.45 : 1,
-              child: GestureDetector(
-                onTap: () async {
-                  await _ChosenVendorRow.openDirections(
-                    locationLabel: location,
-                    locationLink: locationLink,
-                  );
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.1)
-                        : Colors.black.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Icon(
-                    Icons.directions_rounded,
-                    color: isDark ? Colors.white : Colors.black87,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Prefer admin/vendor-configured [locationLink] (Maps URL); else search by area label.
-  static Future<void> openDirections({
-    required String locationLabel,
-    required String locationLink,
-  }) async {
-    if (locationLink.isNotEmpty) {
-      var uri = Uri.tryParse(locationLink);
-      if (uri != null && !uri.hasScheme && locationLink.contains('.')) {
-        uri = Uri.parse(
-          locationLink.startsWith('//')
-              ? 'https:$locationLink'
-              : 'https://$locationLink',
-        );
-      }
-      if (uri != null && await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return;
-      }
-    }
-    if (locationLabel.isNotEmpty) {
-      final url = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(locationLabel)}',
-      );
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      }
-    }
-  }
-
-  static Widget _vendorImage(
-    String url,
-    bool isDark, {
-    bool desaturated = false,
-  }) {
-    final placeholder = Container(
-      color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
-      child: Icon(Icons.store_outlined, size: 16, color: Colors.grey.shade400),
-    );
-    Widget child;
-    if (url.isEmpty) {
-      child = placeholder;
-    } else if (url.startsWith('data:image')) {
-      try {
-        final b64 = url.contains(',') ? url.split(',').last : url;
-        child = Image.memory(
-          base64Decode(b64),
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => placeholder,
-        );
-      } catch (_) {
-        child = placeholder;
-      }
-    } else {
-      child = Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
-      );
-    }
-    if (desaturated) {
-      child = ColorFiltered(
-        colorFilter: const ColorFilter.matrix(_kVendorCompletedGreyscaleMatrix),
-        child: Opacity(opacity: 0.55, child: child),
-      );
-    }
-    return child;
   }
 }
 

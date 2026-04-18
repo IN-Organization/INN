@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/models/user_model.dart';
@@ -12,6 +11,8 @@ import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/user/pages/direct_activity_reservation_screen.dart';
+import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 
 /// Context from a booking row (API fields) shown alongside vendor profile.
@@ -58,6 +59,18 @@ int? _vInt(Map<String, dynamic> m, List<String> keys) {
     if (o is num) return o.toInt();
     final p = int.tryParse(o.toString());
     if (p != null) return p;
+  }
+  return null;
+}
+
+bool? _vBool(Map<String, dynamic> m, List<String> keys) {
+  for (final k in keys) {
+    final o = m[k];
+    if (o == null) continue;
+    if (o is bool) return o;
+    final s = o.toString().toLowerCase();
+    if (s == 'true' || s == '1') return true;
+    if (s == 'false' || s == '0') return false;
   }
   return null;
 }
@@ -134,34 +147,8 @@ Map<String, DayHours>? _vOperatingHours(Map<String, dynamic> m) {
   return out.isEmpty ? null : out;
 }
 
-DateTime? _parseIsoLocal(dynamic value) {
-  if (value is! String) return null;
-  return DateTime.tryParse(value)?.toLocal();
-}
-
-DateTime? _slotStartFromLabel(DateTime day, String label) {
-  final parts = label.split(' ');
-  if (parts.length != 2) return null;
-  final hm = parts[0].split(':');
-  if (hm.length != 2) return null;
-  final h = int.tryParse(hm[0]);
-  final m = int.tryParse(hm[1]);
-  if (h == null || m == null) return null;
-  final period = parts[1].toUpperCase();
-  final hour24 = period == 'PM' ? (h % 12) + 12 : (h % 12);
-  return DateTime(day.year, day.month, day.day, hour24, m);
-}
-
-int _slotLabelSortKey(String label) {
-  final parts = label.split(' ');
-  if (parts.length != 2) return 0;
-  final hm = parts[0].split(':');
-  if (hm.length != 2) return 0;
-  final h = int.tryParse(hm[0]) ?? 0;
-  final m = int.tryParse(hm[1]) ?? 0;
-  final period = parts[1].toUpperCase();
-  final h24 = period == 'PM' ? (h % 12) + 12 : (h % 12);
-  return h24 * 60 + m;
+String _offeringIdFromMap(Map<String, dynamic> o) {
+  return (o['id'] ?? o['offeringId'] ?? o['offering_id'] ?? '').toString().trim();
 }
 
 String _vendorDisplayTitle(Map<String, dynamic> v, AppUser? u) {
@@ -193,7 +180,12 @@ String _footerOfferingTitle(
     if (n.isNotEmpty) return n;
     return 'Offering';
   }
-  if (ctx != null && ctx.planTitle.trim().isNotEmpty) return ctx.planTitle;
+  if (ctx != null) {
+    final pt = ctx.planTitle.trim();
+    if (pt.isNotEmpty) return pt;
+    final an = ctx.activityName.trim();
+    if (an.isNotEmpty) return an;
+  }
   return displayName;
 }
 
@@ -276,11 +268,26 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
   }
 
   Future<_VendorProfileLoad?> _loadVendorProfile() async {
-    final raw = await _api.getVendorById(widget.vendorId);
+    // Bypass HTTP cache so offerings include `id` and reserved_slots are current.
+    final raw = await _api.getVendorById(widget.vendorId, bypassCache: true);
     if (raw == null) return null;
+    var vendor = Map<String, dynamic>.from(raw);
+    final offList = _vOfferings(vendor);
+    final missingOfferingId = offList.isEmpty ||
+        offList.every((o) => _offeringIdFromMap(o).isEmpty);
+    if (missingOfferingId) {
+      try {
+        final fromEndpoint = await _api.getVendorOfferingsList(widget.vendorId);
+        if (fromEndpoint.isNotEmpty) {
+          vendor['offerings'] = fromEndpoint;
+        }
+      } catch (_) {
+        /* keep embedded offerings if any */
+      }
+    }
     final user = await _friendService.getUserByUid(widget.vendorId);
     return _VendorProfileLoad(
-      vendor: Map<String, dynamic>.from(raw),
+      vendor: vendor,
       user: user,
     );
   }
@@ -368,9 +375,20 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               final slotMin = _vInt(v, ['reservationSlotMinutes', 'reservation_slot_minutes']);
               final categories = _vActivityCategories(v);
               final offerings = _vOfferings(v);
-              final footerPriceLine = _footerOfferingPriceLine(offerings);
-              final footerTitleLine =
-                  _footerOfferingTitle(offerings, ctx, displayName);
+              // Match API: only explicit false blocks; null defaults to reservable for UX.
+              final isReservable =
+                  _vBool(v, ['isReservable', 'is_reservable']) != false;
+              final String footerTitleLine;
+              final String? footerPriceLine;
+              if (ctx != null) {
+                footerTitleLine =
+                    _footerOfferingTitle(offerings, ctx, displayName);
+                footerPriceLine = _footerOfferingPriceLine(offerings);
+              } else {
+                footerTitleLine =
+                    _footerOfferingTitle(offerings, null, displayName);
+                footerPriceLine = _footerOfferingPriceLine(offerings);
+              }
               final reserved = _vReservedSlots(v);
               final hoursMap =
                   _vOperatingHours(v) ?? defaultOperatingHours;
@@ -536,11 +554,17 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Next 8 days · dimmed = reserved or already ended.',
+                                  ctx != null
+                                      ? 'Next 8 days · dimmed = reserved or already ended.'
+                                      : (!isReservable
+                                          ? 'This vendor is not open for direct reservations.'
+                                          : offerings.isEmpty
+                                              ? 'No bookable activities listed yet.'
+                                              : 'For reference only — tap Reserve to pick your time, pay, and get your ticket.'),
                                   style: TextStyle(fontSize: 12, color: sub),
                                 ),
                                 const SizedBox(height: 16),
-                                _VendorSlotCalendar(
+                                VendorSlotCalendar(
                                   textColor: textColor,
                                   sub: sub,
                                   operatingHours: hoursMap,
@@ -645,35 +669,76 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                               ),
                               const SizedBox(width: 16),
                               FilledButton(
-                                onPressed: (ctx?.planId != null &&
-                                        ctx!.planId!.isNotEmpty)
-                                    ? () {
-                                        HapticFeedback.lightImpact();
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                PublicPlanDetailScreen(
-                                              user: widget.currentUser,
-                                              hostedPlanId: ctx.planId!,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    : () {
-                                        HapticFeedback.lightImpact();
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              offerings.isEmpty
-                                                  ? 'This vendor has no offerings listed yet.'
-                                                  : 'Open a plan that includes this vendor to reserve.',
-                                            ),
-                                            behavior:
-                                                SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      },
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  if (ctx != null &&
+                                      ctx.planId != null &&
+                                      ctx.planId!.isNotEmpty) {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => PublicPlanDetailScreen(
+                                          user: widget.currentUser,
+                                          hostedPlanId: ctx.planId!,
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (ctx != null) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Manage this booking from My reservations.',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (!isReservable) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'This vendor does not take direct reservations here.',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (offerings.isEmpty) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'This vendor has no offerings listed yet.',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  Navigator.of(context)
+                                      .push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          DirectActivityReservationScreen(
+                                        user: widget.currentUser,
+                                        vendorId: widget.vendorId,
+                                        vendor: Map<String, dynamic>.from(v),
+                                      ),
+                                    ),
+                                  )
+                                      .then((_) {
+                                    if (mounted) {
+                                      setState(() {
+                                        _profileFuture = _loadVendorProfile();
+                                      });
+                                    }
+                                  });
+                                },
                                 style: FilledButton.styleFrom(
                                   backgroundColor: innGreen,
                                   foregroundColor: Colors.white,
@@ -843,181 +908,6 @@ class _PlacePhotosViewerState extends State<_PlacePhotosViewer> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Week strip + slot chips: open hours from [operatingHours], reserved windows dimmed.
-class _VendorSlotCalendar extends StatefulWidget {
-  final Color textColor;
-  final Color sub;
-  final Map<String, DayHours> operatingHours;
-  final int slotMinutes;
-  final List<Map<String, dynamic>> reserved;
-
-  const _VendorSlotCalendar({
-    required this.textColor,
-    required this.sub,
-    required this.operatingHours,
-    required this.slotMinutes,
-    required this.reserved,
-  });
-
-  @override
-  State<_VendorSlotCalendar> createState() => _VendorSlotCalendarState();
-}
-
-class _VendorSlotCalendarState extends State<_VendorSlotCalendar> {
-  int _dayIndex = 0;
-
-  List<DateTime> get _days {
-    final n = DateTime.now();
-    final today = DateTime(n.year, n.month, n.day);
-    return List.generate(8, (i) => today.add(Duration(days: i)));
-  }
-
-  bool _labelInPast(DateTime day, String label) {
-    final slotStart = _slotStartFromLabel(day, label);
-    if (slotStart == null) return false;
-    final sm = widget.slotMinutes <= 0 ? 60 : widget.slotMinutes;
-    final slotEnd = slotStart.add(Duration(minutes: sm));
-    final now = DateTime.now();
-    return !slotEnd.isAfter(now);
-  }
-
-  bool _labelBooked(DateTime day, String label) {
-    final slotStart = _slotStartFromLabel(day, label);
-    if (slotStart == null) return false;
-    final sm = widget.slotMinutes <= 0 ? 60 : widget.slotMinutes;
-    final slotEnd = slotStart.add(Duration(minutes: sm));
-    for (final r in widget.reserved) {
-      final rs = _parseIsoLocal(r['scheduledStart'] ?? r['scheduled_start']);
-      if (rs == null) continue;
-      if (rs.year != day.year || rs.month != day.month || rs.day != day.day) {
-        continue;
-      }
-      DateTime? re = _parseIsoLocal(r['scheduledEnd'] ?? r['scheduled_end']);
-      re ??= rs.add(Duration(minutes: sm));
-      if (!re.isAfter(rs)) {
-        re = rs.add(Duration(minutes: sm));
-      }
-      if (slotStart.isBefore(re) && slotEnd.isAfter(rs)) return true;
-    }
-    return false;
-  }
-
-  String _dayHeader(DateTime d) {
-    final n = DateTime.now();
-    final t = DateTime(n.year, n.month, n.day);
-    if (DateTime(d.year, d.month, d.day) == t) return 'Today';
-    return DateFormat('EEE').format(d);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final slotChipFill = Theme.of(context).cardColor;
-    final days = _days;
-    final idx = _dayIndex.clamp(0, days.length - 1);
-    final selected = days[idx];
-    final sm = widget.slotMinutes <= 0 ? 60 : widget.slotMinutes;
-    final slots = timeSlotsForDate(
-      widget.operatingHours,
-      selected,
-      slotMinutes: sm,
-    );
-    slots.sort((a, b) => _slotLabelSortKey(a).compareTo(_slotLabelSortKey(b)));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 72,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: days.length,
-            itemBuilder: (context, i) {
-              final d = days[i];
-              final sel = i == idx;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Material(
-                  color: sel ? innGreen : slotChipFill,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => setState(() => _dayIndex = i),
-                    child: SizedBox(
-                      width: 52,
-                      height: 72,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _dayHeader(d),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: sel ? Colors.white : widget.sub,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${d.day}',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: sel ? Colors.white : widget.textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (slots.isEmpty)
-          Text(
-            'Closed on this day.',
-            style: TextStyle(fontSize: 13, color: widget.sub),
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: slots.map((label) {
-              final booked = _labelBooked(selected, label);
-              final past = _labelInPast(selected, label);
-              final dimmed = booked || past;
-              return Opacity(
-                opacity: dimmed ? 0.4 : 1,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: slotChipFill,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: widget.textColor
-                          .withValues(alpha: dimmed ? 0.55 : 1.0),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-      ],
     );
   }
 }
