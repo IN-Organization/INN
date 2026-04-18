@@ -9,6 +9,7 @@ import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
+import 'package:app/user/pages/profile/join_requests_screen.dart';
 import 'package:app/widgets/inn_feedback_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -165,11 +166,11 @@ class SettingsScreen extends StatelessWidget {
     return ProfileScaffold(
       title: 'Settings',
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      disableScroll: true,
+      disableScroll: false,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Settings Options ──
           const SizedBox(height: 18),
           _SettingsTile(
             iconAsset: 'assets/edit profile.svg',
@@ -188,8 +189,9 @@ class SettingsScreen extends StatelessWidget {
             },
             textColor: textColor,
             iconColor: defaultIconColor,
-            chevronColor:
-                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -198,8 +200,9 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => _push(context, const ChangePasswordScreen()),
             textColor: textColor,
             iconColor: defaultIconColor,
-            chevronColor:
-                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -208,8 +211,9 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => showAppAppearanceBottomSheet(context),
             textColor: textColor,
             iconColor: defaultIconColor,
-            chevronColor:
-                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
@@ -218,23 +222,14 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => _push(context, const TermsPrivacyScreen()),
             textColor: textColor,
             iconColor: defaultIconColor,
-            chevronColor:
-                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(
-            iconAsset: 'assets/feedback.svg',
-            label: 'Send your feedback',
-            onTap: () => _showFeedbackDialog(context),
-            textColor: textColor,
-            iconColor: defaultIconColor,
-            chevronColor:
-                isDark ? Colors.white.withOpacity(0.45) : textColor.withOpacity(0.4),
-          ),
-          const SizedBox(height: 28),
-          _SettingsTile(
-            iconAsset: 'assets/flame.svg',
-            label: 'Public Activities',
+            iconAsset: 'assets/stats.svg',
+            label: 'IN Pro',
             textColor: textColor,
             iconColor: defaultIconColor,
             isEnabled: false,
@@ -256,6 +251,28 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _SettingsTile(
+            iconAsset: 'assets/notification.svg',
+            label: 'Sent join requests',
+            onTap: () => _push(context, const JoinRequestsScreen()),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            iconAsset: 'assets/feedback.svg',
+            label: 'Send your feedback',
+            onTap: () => _showFeedbackDialog(context),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
             iconAsset: 'assets/logout.svg',
             label: 'Log Out',
             onTap: () => _showLogoutDialog(context),
@@ -263,8 +280,7 @@ class SettingsScreen extends StatelessWidget {
             iconColor: logoutColor,
             trailing: const SizedBox.shrink(),
           ),
-
-          const Spacer(),
+          const SizedBox(height: 40),
           Center(
             child: Text(
               _appVersionLabel,

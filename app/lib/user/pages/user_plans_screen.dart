@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/formatting/price_display.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/coming_soon_plans_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
@@ -14,6 +13,9 @@ import 'package:app/user/pages/my_reservations_screen.dart';
 
 /// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
 const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
+
+/// My Bookings → Plans tab: same 108×108 tile image as Activities cards ([MyBookingsListView]).
+const String _kHostedPlanTileImageAsset = 'assets/hosted plan.png';
 
 Widget _myPlansHostedStatusBadge(String status) {
   final s = status.toLowerCase();
@@ -287,29 +289,57 @@ class _UserPlansScreenState extends State<UserPlansScreen>
               ),
             ),
             const SizedBox(height: 24),
-            TabBar(
-              controller: tabs,
-              labelColor: innGreen,
-              unselectedLabelColor: secondaryColor,
-              indicatorColor: innGreen,
-              indicatorSize: TabBarIndicatorSize.label,
-              dividerColor: Colors.transparent,
-              labelStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Poppins',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF2C2C2E)
+                      : const Color(0xFFF2F2F7),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: TabBar(
+                  controller: tabs,
+                  indicator: BoxDecoration(
+                    color: isDark
+                        ? Theme.of(context).colorScheme.surface
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.06),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorWeight: 0,
+                  dividerColor: Colors.transparent,
+                  splashFactory: NoSplash.splashFactory,
+                  overlayColor: WidgetStateProperty.all(Colors.transparent),
+                  labelColor: innGreen,
+                  unselectedLabelColor: secondaryColor,
+                  labelStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  labelPadding: EdgeInsets.zero,
+                  tabs: const [
+                    Tab(text: 'Plans'),
+                    Tab(text: 'Activities'),
+                  ],
+                ),
               ),
-              unselectedLabelStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'Poppins',
-              ),
-              tabs: const [
-                Tab(text: 'Plans'),
-                Tab(text: 'Activities'),
-              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
             // Tab content
             Expanded(
               child: TabBarView(
@@ -565,116 +595,103 @@ class _HostedPlanTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: 108,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: const ColoredBox(color: innGreen),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 108,
+                    height: 108,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        _kHostedPlanTileImageAsset,
+                        width: 108,
+                        height: 108,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (context, _, __) => const ColoredBox(
+                          color: innGreen,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  t.title,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: textColor,
-                                  ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.title,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
                                 ),
                               ),
-                              if (!isCompleted) ...[
-                                const SizedBox(width: 8),
-                                _myPlansHostedStatusBadge(hostedPlan.status),
-                              ],
+                            ),
+                            if (!isCompleted) ...[
+                              const SizedBox(width: 8),
+                              _myPlansHostedStatusBadge(hostedPlan.status),
                             ],
-                          ),
-                          if (isCompleted) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              (completionDate != null &&
-                                      completionDate.isNotEmpty)
-                                  ? '$completionDate. Completed'
-                                  : 'Completed',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: secondaryColor,
-                              ),
-                            ),
-                          ] else if (completionDate != null) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              completionDate,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: secondaryColor,
-                              ),
-                            ),
                           ],
+                        ),
+                        if (isCompleted) ...[
                           const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (vendorPhotoUrls.isNotEmpty) ...[
-                                _VendorAvatarStack(
-                                  imageUrls: vendorPhotoUrls,
-                                  isDark: isDark,
-                                  borderColor: Theme.of(context).cardColor,
-                                  memCacheSize: avatarMem,
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  '$activityCount activit${activityCount == 1 ? 'y' : 'ies'}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: secondaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            (completionDate != null &&
+                                    completionDate.isNotEmpty)
+                                ? '$completionDate. Completed'
+                                : 'Completed',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: secondaryColor,
+                            ),
                           ),
+                        ] else if (completionDate != null) ...[
                           const SizedBox(height: 10),
-                          Divider(
-                            height: 1,
-                            thickness: 0.5,
-                            color: isDark
-                                ? Colors.grey.shade700
-                                : const Color(0xFFE6E6E6),
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              _myPlansSpentLabel(hostedPlan),
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : Colors.black,
-                                letterSpacing: -0.2,
-                              ),
+                          Text(
+                            completionDate,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: secondaryColor,
                             ),
                           ),
                         ],
-                      ),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (vendorPhotoUrls.isNotEmpty) ...[
+                              _VendorAvatarStack(
+                                imageUrls: vendorPhotoUrls,
+                                isDark: isDark,
+                                borderColor: Theme.of(context).cardColor,
+                                memCacheSize: avatarMem,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Text(
+                                '$activityCount activit${activityCount == 1 ? 'y' : 'ies'}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: secondaryColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               if (hostedPlan.maxParticipants != null ||
                   hostedPlan.scheduledDate != null) ...[
@@ -741,7 +758,7 @@ class _HostedPlanTile extends StatelessWidget {
           t = DateTime.tryParse(end);
         }
         t ??= (start != null && start.trim().isNotEmpty)
-            ? DateTime.tryParse(start!)
+            ? DateTime.tryParse(start)
             : null;
         if (t != null && (best == null || t.isAfter(best))) {
           best = t;
@@ -862,25 +879,5 @@ class _VendorAvatarStack extends StatelessWidget {
       ),
     );
   }
-}
-
-double _myPlansSpentValue(HostedPlan p) {
-  if (p.hostPaidAmount != null && p.hostPaidAmount! > 0) {
-    return p.hostPaidAmount!;
-  }
-  if (p.activitiesPriceSum != null && p.activitiesPriceSum! > 0) {
-    return p.activitiesPriceSum!;
-  }
-  double s = 0;
-  for (final a in p.template.activities) {
-    final pr = a.price;
-    if (pr != null && pr > 0) s += pr;
-  }
-  return s;
-}
-
-String _myPlansSpentLabel(HostedPlan p) {
-  final v = _myPlansSpentValue(p);
-  return formatPriceEgp(v);
 }
 

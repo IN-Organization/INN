@@ -91,6 +91,8 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/
+    # Explicit entry so the filename with a space is always bundled (Plans tab tile).
+    - "assets/hosted plan.png"
     - lib/icons8-google.svg
     - .env
 

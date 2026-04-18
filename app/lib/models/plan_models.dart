@@ -258,6 +258,9 @@ class HostedPlan {
   /// Sum of `plan_activities.price` for the plan (summary list only); used when [hostPaidAmount] is absent.
   final double? activitiesPriceSum;
 
+  /// Top-level `plans.price` from API (catalog / fallback when activity lines lack prices).
+  final double? planPrice;
+
   /// Latest `COALESCE(scheduled_end, scheduled_start)` among activities (ISO); host summary list + optional on full plan.
   final String? lastActivityAt;
 
@@ -284,6 +287,7 @@ class HostedPlan {
     this.hostPaidAmount,
     this.activityCount,
     this.activitiesPriceSum,
+    this.planPrice,
     this.lastActivityAt,
     this.checkInCode,
     List<String>? vendorPreviewPhotoUrls,
@@ -301,6 +305,7 @@ class HostedPlan {
         if (hostPaidAmount != null) 'hostPaidAmount': hostPaidAmount,
         if (activityCount != null) 'activityCount': activityCount,
         if (activitiesPriceSum != null) 'activitiesPriceSum': activitiesPriceSum,
+        if (planPrice != null) 'planPrice': planPrice,
         if ((lastActivityAt ?? '').isNotEmpty) 'lastActivityAt': lastActivityAt,
         if (vendorPreviewPhotoUrls.isNotEmpty)
           'vendorPreviewPhotoUrls': vendorPreviewPhotoUrls.toList(),
@@ -389,6 +394,7 @@ class HostedPlan {
       activityCount: _planInt(map['activityCount'] ?? map['activity_count']),
       activitiesPriceSum: PlanActivity._parseDouble(
           map['activitiesPriceSum'] ?? map['activities_price_sum']),
+      planPrice: PlanActivity._parseDouble(map['price'] ?? map['planPrice']),
       lastActivityAt: lastActivityAtStr,
       checkInCode: checkInCodeStr,
       vendorPreviewPhotoUrls: (vendorPreviewPhotoUrls == null ||
@@ -437,6 +443,7 @@ class HostedPlan {
     double? hostPaidAmount,
     int? activityCount,
     double? activitiesPriceSum,
+    double? planPrice,
     String? lastActivityAt,
     String? checkInCode,
     List<String>? vendorPreviewPhotoUrls,
@@ -454,6 +461,7 @@ class HostedPlan {
         hostPaidAmount: hostPaidAmount ?? this.hostPaidAmount,
         activityCount: activityCount ?? this.activityCount,
         activitiesPriceSum: activitiesPriceSum ?? this.activitiesPriceSum,
+        planPrice: planPrice ?? this.planPrice,
         lastActivityAt: lastActivityAt ?? this.lastActivityAt,
         checkInCode: checkInCode ?? this.checkInCode,
         vendorPreviewPhotoUrls:

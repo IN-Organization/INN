@@ -100,6 +100,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required String activityName,
     required String? vendorNameFallback,
     required String? vendorPhotoFallback,
+    double? linePriceEgp,
+    bool paymentRecorded = false,
   }) async {
     Map<String, dynamic> vmap;
     try {
@@ -145,6 +147,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
           initialTicketQrPayload: qr,
           ticketVisitSummary: dateTimeStr,
           ticketActivityName: activityName,
+          ticketLinePriceEgp: linePriceEgp,
+          ticketPaymentRecorded: paymentRecorded,
         ),
       ),
     );
@@ -167,6 +171,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required BookingVendorSheetContext bookingCtx,
     required String bookingRowId,
     required String? bookingConfirmationCode,
+    double? linePriceEgp,
+    bool paymentRecorded = false,
   }) {
     final vendorTitle = (vendorName ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
@@ -204,6 +210,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
           activityName: activityName,
           vendorNameFallback: vendorName,
           vendorPhotoFallback: vendorProfilePhotoUrl,
+          linePriceEgp: linePriceEgp,
+          paymentRecorded: paymentRecorded,
         );
         return;
       }
@@ -535,6 +543,15 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                 'confirmationCode',
                 'confirmation_code',
               ]);
+              final lineRaw = map['linePrice'] ?? map['line_price'];
+              double? linePriceEgp;
+              if (lineRaw is num) {
+                linePriceEgp = lineRaw.toDouble();
+              } else if (lineRaw != null) {
+                linePriceEgp = double.tryParse(lineRaw.toString());
+              }
+              final paidAt = map['directPaymentPaidAt'] ?? map['direct_payment_paid_at'];
+              final paymentRecorded = paidAt != null;
               final bookingCtx = BookingVendorSheetContext(
                 planId: planId.isNotEmpty ? planId : null,
                 planTitle: isStandaloneActivity ? '' : planTitle,
@@ -560,6 +577,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                   bookingCtx: bookingCtx,
                   bookingRowId: bookingRowId,
                   bookingConfirmationCode: bookingConfirmationCode,
+                  linePriceEgp: linePriceEgp,
+                  paymentRecorded: paymentRecorded,
                 ),
               );
             },

@@ -11,6 +11,7 @@ import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 /// Activities with vendor check-in complete are shown last; order otherwise preserved.
@@ -685,6 +686,37 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                             ],
                           );
                         }),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                plan.hostPaidAmount != null &&
+                                        plan.hostPaidAmount! > 0
+                                    ? 'Total paid'
+                                    : 'Ticket total',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: tcSub,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              hostedPlanTotalPriceLabel(plan),
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: tcMain,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       if (template.activities.isEmpty) ...[
                         Divider(

@@ -1,3 +1,5 @@
+import 'package:app/models/plan_models.dart';
+
 /// Human-friendly EGP amounts: `250` not `250.00`; keeps real decimals (`199.5`).
 String formatPriceNumber(dynamic value) {
   if (value == null) return '0';
@@ -63,3 +65,28 @@ String formatVendorPriceLabelFromMap(Map<String, dynamic> vendor) {
   final max = vendor['priceRangeMax'] ?? vendor['price_range_max'];
   return formatVendorPriceEgpLabel(min, max);
 }
+
+/// Real ticket total in EGP: cash paid at checkout when set, else sum of
+/// activity line prices, else API [activitiesPriceSum].
+double hostedPlanTotalEgp(HostedPlan p) {
+  if (p.hostPaidAmount != null && p.hostPaidAmount! > 0) {
+    return p.hostPaidAmount!;
+  }
+  double sumActivities = 0;
+  for (final a in p.template.activities) {
+    final pr = a.price;
+    if (pr != null && pr > 0) sumActivities += pr;
+  }
+  if (sumActivities > 0) return sumActivities;
+  if (p.activitiesPriceSum != null && p.activitiesPriceSum! > 0) {
+    return p.activitiesPriceSum!;
+  }
+  if (p.planPrice != null && p.planPrice! > 0) {
+    return p.planPrice!;
+  }
+  return 0;
+}
+
+/// e.g. `EGP 250` — same basis as [hostedPlanTotalEgp].
+String hostedPlanTotalPriceLabel(HostedPlan p) =>
+    formatPriceEgp(hostedPlanTotalEgp(p));

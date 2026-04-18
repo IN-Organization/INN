@@ -12,6 +12,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/widgets/inn_settings_switch.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
+import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/host_flow_title_style.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
@@ -52,6 +53,12 @@ class DirectActivityReservationScreen extends StatefulWidget {
   /// Activity/offering label on the pass when [ticketOnly] (no selected offering).
   final String? ticketActivityName;
 
+  /// Line price from booking (`line_price` / activity or offering) when [ticketOnly]; shown as total on pass.
+  final double? ticketLinePriceEgp;
+
+  /// When true, pass label is "Total paid" (e.g. `direct_payment_paid_at` set); else "Ticket total" if only price known.
+  final bool ticketPaymentRecorded;
+
   const DirectActivityReservationScreen({
     super.key,
     required this.user,
@@ -63,6 +70,8 @@ class DirectActivityReservationScreen extends StatefulWidget {
     this.initialTicketQrPayload,
     this.ticketVisitSummary,
     this.ticketActivityName,
+    this.ticketLinePriceEgp,
+    this.ticketPaymentRecorded = false,
   });
 
   @override
@@ -397,6 +406,7 @@ class _DirectActivityReservationScreenState
 
     setState(() => _submitting = true);
     try {
+      // Server creates paid+confirmed booking and confirmation code in one step — slot not taken until then.
       final res = await PlanService().createDirectVendorBooking(
         vendorId: widget.vendorId,
         vendorOfferingId: oid,
@@ -411,7 +421,6 @@ class _DirectActivityReservationScreenState
           .toString()
           .trim();
       if (id.isEmpty) throw Exception('No booking id returned');
-      await PlanService().markDirectBookingPaymentPaid(id);
       if (!mounted) return;
       final qr =
           code.isNotEmpty ? 'INN_DIRECT:$code' : 'INN_DIRECT_BOOKING:$id';
@@ -1067,10 +1076,37 @@ class _DirectActivityReservationScreenState
     );
   }
 
+  /// Same role as plan ticket `#[checkInCode]` (`INN-` + 10 hex from backend).
+  /// When `confirmation_code` is missing, derive a display-only `INN-` line from the
+  /// booking id so the pass matches the plan ticket shape (QR still uses booking id).
   String _directTicketCodeLabel() {
     final c = (_confirmationCode ?? '').trim();
-    if (c.isEmpty) return '···';
-    return '#$c';
+    if (c.isNotEmpty) return '#$c';
+    final bid = _effectiveBookingId;
+    if (bid.isEmpty) return '···';
+    final hex = bid.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+    if (hex.isEmpty) return '···';
+    final body = hex.length >= 10
+        ? hex.substring(0, 10)
+        : hex.padRight(10, '0');
+    return '#INN-${body.toUpperCase()}';
+  }
+
+  double? _ticketLinePriceEgp(Map<String, dynamic>? selectedOffering) {
+    final w = widget.ticketLinePriceEgp;
+    if (w != null && w > 0) return w;
+    if (selectedOffering != null) {
+      final p = selectedOffering['price'];
+      if (p is num) return p.toDouble();
+      if (p is String) return double.tryParse(p);
+    }
+    return null;
+  }
+
+  bool _ticketUseTotalPaidLabel(Map<String, dynamic>? selectedOffering) {
+    if (widget.ticketPaymentRecorded) return true;
+    if (!widget.ticketOnly) return true;
+    return false;
   }
 
   Widget _directTicketQrWidget(bool isDark, String payload) {
@@ -1109,6 +1145,7 @@ class _DirectActivityReservationScreenState
     final qrData = _ticketQrPayload ?? '';
     final bid = _effectiveBookingId;
     final showHostPanel = bid.isNotEmpty;
+    final lineEgp = _ticketLinePriceEgp(selectedOffering);
 
     final ticketCard = Center(
       child: ConstrainedBox(
@@ -1226,6 +1263,38 @@ class _DirectActivityReservationScreenState
                                   ? null
                                   : _visitLineForTicket(),
                             ),
+                            if (lineEgp != null && lineEgp > 0) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 24),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _ticketUseTotalPaidLabel(selectedOffering)
+                                            ? 'Total paid'
+                                            : 'Ticket total',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: tcSub,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      formatPriceEgp(lineEgp),
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: tcMain,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                 ),
               ),
@@ -1335,10 +1404,12 @@ class _DirectActivityReservationScreenState
                 ),
                 if (_hostJoinRequests.isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  const Divider(
+                  Divider(
                     height: 1,
                     thickness: 1,
-                    color: Color(0xFFE5E7EB),
+                    color: isDark
+                        ? const Color(0xFF343434)
+                        : const Color(0xFFE5E7EB),
                   ),
                   const SizedBox(height: 12),
                   Text(
