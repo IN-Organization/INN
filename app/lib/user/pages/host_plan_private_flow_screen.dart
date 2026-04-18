@@ -6,16 +6,13 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/formatting/price_display.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
-import 'package:app/user/pages/host_flow_title_style.dart';
-import 'package:app/user/pages/host_flow_primary_button.dart';
+import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
-import 'package:app/widgets/inn_profile_photo.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -45,6 +42,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   bool _loadingFriends = true;
   String? _hostedPlanId;
   bool _isCreating = false;
+  /// When false, checkout uses cash (recorded immediately). When true, Paymob card flow runs first.
+  bool _payWithCard = false;
+  /// True after [_presentPaymobCheckout] showed a SnackBar for an API/config error (avoid duplicate messages).
+  bool _paymobErrorSnackShown = false;
 
   // Vendor selection state
   List<Map<String, dynamic>> _vendorCategories = [];
@@ -184,42 +185,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 
-  /// e.g. `8:00 AM` for dialogs (matches slot chip style).
-  String _formatUserSlotTime(DateTime start) {
-    final h24 = start.hour;
-    final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
-    final period = h24 < 12 ? 'AM' : 'PM';
-    return '$hour12:${start.minute.toString().padLeft(2, '0')} $period';
-  }
-
-  String _vendorDisplayName(Map<String, dynamic>? vendor) {
-    if (vendor == null) return 'Vendor';
-    return (vendor['businessName'] ??
-            vendor['business_name'] ??
-            vendor['name'] ??
-            'Vendor')
-        .toString();
-  }
-
-  Future<void> _showTimeConflictDialog({required String message}) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Time conflict'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Vendors chosen and required reservation slots picked (ignores time overlap).
-  bool _allActivitiesHaveVendorAndSlot() {
+  bool _isVendorSelectionComplete() {
     if (_loadingVendors) return false;
     final activities = widget.template.activities;
     for (int i = 0; i < activities.length; i++) {
@@ -235,91 +201,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     return true;
   }
 
-  /// Half-open ranges [start, end): overlap iff they share any instant; touching
-  /// endpoints (endA == startB) do not count as a conflict.
-  static bool _timeRangesOverlap(
-    DateTime aStart,
-    DateTime aEnd,
-    DateTime bStart,
-    DateTime bEnd,
-  ) {
-    return aStart.isBefore(bEnd) && bStart.isBefore(aEnd);
-  }
-
-  /// Human-readable line naming the first other plan step that overlaps the
-  /// proposed range, or `null` if none.
-  String? _proposedSlotConflictMessage(
-    int forActivityIndex,
-    DateTime start,
-    DateTime end,
-  ) {
-    if (!end.isAfter(start)) return null;
-    for (var j = 0; j < widget.template.activities.length; j++) {
-      if (j == forActivityIndex) continue;
-      final sj = _selectedSlotStartByActivity[j];
-      final ej = _selectedSlotEndByActivity[j];
-      if (sj == null || ej == null || !ej.isAfter(sj)) continue;
-      if (!_timeRangesOverlap(start, end, sj, ej)) continue;
-      final act = widget.template.activities[j];
-      final v = _selectedVendors[j];
-      final vname = _vendorDisplayName(v);
-      final slot = _formatUserSlotTime(sj);
-      return 'Conflicts with "${act.name}" — $vname — $slot slot.';
-    }
-    return null;
-  }
-
-  /// First overlapping pair among selected slots (for Next).
-  String? _describeFirstScheduleConflict() {
-    final activities = widget.template.activities;
-    final withSlots = <int>[];
-    for (var i = 0; i < activities.length; i++) {
-      final s = _selectedSlotStartByActivity[i];
-      final e = _selectedSlotEndByActivity[i];
-      if (s != null && e != null && e.isAfter(s)) withSlots.add(i);
-    }
-    for (var a = 0; a < withSlots.length; a++) {
-      for (var b = a + 1; b < withSlots.length; b++) {
-        final i = withSlots[a];
-        final j = withSlots[b];
-        final si = _selectedSlotStartByActivity[i]!;
-        final ei = _selectedSlotEndByActivity[i]!;
-        final sj = _selectedSlotStartByActivity[j]!;
-        final ej = _selectedSlotEndByActivity[j]!;
-        if (!_timeRangesOverlap(si, ei, sj, ej)) continue;
-        final ai = activities[i].name;
-        final aj = activities[j].name;
-        final vi = _vendorDisplayName(_selectedVendors[i]);
-        final vj = _vendorDisplayName(_selectedVendors[j]);
-        final ti = _formatUserSlotTime(si);
-        final tj = _formatUserSlotTime(sj);
-        return '"$ai" — $vi ($ti slot) overlaps "$aj" — $vj ($tj slot).';
-      }
-    }
-    return null;
-  }
-
-  bool _hasSlotConflictsAmongActivities() {
-    final withSlots = <int>[];
-    for (var i = 0; i < widget.template.activities.length; i++) {
-      final s = _selectedSlotStartByActivity[i];
-      final e = _selectedSlotEndByActivity[i];
-      if (s != null && e != null && e.isAfter(s)) withSlots.add(i);
-    }
-    for (var a = 0; a < withSlots.length; a++) {
-      for (var b = a + 1; b < withSlots.length; b++) {
-        final i = withSlots[a];
-        final j = withSlots[b];
-        final si = _selectedSlotStartByActivity[i]!;
-        final ei = _selectedSlotEndByActivity[i]!;
-        final sj = _selectedSlotStartByActivity[j]!;
-        final ej = _selectedSlotEndByActivity[j]!;
-        if (_timeRangesOverlap(si, ei, sj, ej)) return true;
-      }
-    }
-    return false;
-  }
-
   // ── Build a template with the user's chosen vendor IDs ──────────────────
 
   PlanTemplate _templateWithSelectedVendors() {
@@ -333,6 +214,25 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
             vendor['isReservable'] == true || vendor['is_reservable'] == true;
         final selectedStart = _selectedSlotStartByActivity[index];
         final selectedEnd = _selectedSlotEndByActivity[index];
+
+        double? linePrice;
+        String? offeringId;
+        final offerings = vendor['offerings'];
+        if (offerings is List && offerings.isNotEmpty) {
+          final first = offerings[0];
+          if (first is Map) {
+            final oid = (first['id'] ?? first['offeringId'] ?? first['offering_id'])
+                ?.toString()
+                .trim();
+            if (oid != null && oid.isNotEmpty) offeringId = oid;
+            final p = first['price'];
+            if (p is num) {
+              linePrice = p.toDouble();
+            } else if (p is String) {
+              linePrice = double.tryParse(p);
+            }
+          }
+        }
 
         return PlanActivity(
           id: activity.id,
@@ -354,6 +254,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           scheduledStart: selectedStart?.toUtc().toIso8601String(),
           scheduledEnd: selectedEnd?.toUtc().toIso8601String(),
           vendorId: (vendor['uid'] ?? vendor['id'])?.toString(),
+          vendorOfferingId: offeringId,
+          price: linePrice,
           bookingStatus: activity.bookingStatus,
           isAvailable: activity.isAvailable,
         );
@@ -482,26 +384,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       ),
       body: _loadingVendors
           ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pick Vendors',
-                        style: hostFlowStepTitleStyle(textColor),
-                      ),
-                      const SizedBox(height: hostFlowTitleToSubtitleGap),
-                      Text(
-                        'Choose a vendor for each activity in your plan.',
-                        style: TextStyle(fontSize: 13, color: sub),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
                 _privateFlowDashStepper(isDark),
                 const Expanded(
                   child: Center(
@@ -513,6 +397,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _privateFlowDashStepper(isDark),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                   child: Column(
@@ -520,19 +405,20 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     children: [
                       Text(
                         'Pick Vendors',
-                        style: hostFlowStepTitleStyle(textColor),
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: textColor),
                       ),
-                      const SizedBox(height: hostFlowTitleToSubtitleGap),
+                      const SizedBox(height: 10),
                       Text(
-                        'Choose a vendor for each activity in your plan.',
+                        'Choose a venue for each activity in your plan.',
                         style: TextStyle(fontSize: 13, color: sub),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                _privateFlowDashStepper(isDark),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Expanded(
                   child: activities.isEmpty
                       ? Center(
@@ -578,27 +464,27 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                         ),
                 ),
                 SafeArea(
-                  top: false,
                   child: Padding(
-                    padding: kHostFlowPrimaryButtonPadding,
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _allActivitiesHaveVendorAndSlot()
+                        onPressed: _isVendorSelectionComplete()
                             ? () {
-                                if (_hasSlotConflictsAmongActivities()) {
-                                  HapticFeedback.mediumImpact();
-                                  final msg = _describeFirstScheduleConflict() ??
-                                      'Two or more selections overlap in time. Change a slot so none conflict.';
-                                  _showTimeConflictDialog(message: msg);
-                                  return;
-                                }
                                 HapticFeedback.lightImpact();
                                 setState(() => _step = 1);
                               }
                             : null,
-                        style: hostFlowPrimaryElevatedStyle(),
-                        child: hostFlowPrimaryButtonLabel('Next'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: innGreen,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(29),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text('Next'),
                       ),
                     ),
                   ),
@@ -664,7 +550,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                     'Selected')
                                 .toString(),
                             style: const TextStyle(
-                              fontFamily: 'Poppins',
                               fontSize: 12,
                               color: innGreen,
                               fontWeight: FontWeight.w500,
@@ -673,8 +558,8 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                         else
                           Text(
                             hasVendors
-                                ? '${vendors.length} vendor${vendors.length == 1 ? '' : 's'} available'
-                                : 'No matching vendors',
+                                ? '${vendors.length} venue${vendors.length == 1 ? '' : 's'} available'
+                                : 'No matching venues',
                             style: TextStyle(fontSize: 12, color: sub),
                           ),
                       ],
@@ -759,13 +644,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                 ? _selectedSlotStartByActivity[activityIndex]
                                 : null,
                             onSlotSelected: (start, end) {
-                              final conflictMsg = _proposedSlotConflictMessage(
-                                  activityIndex, start, end);
-                              if (conflictMsg != null) {
-                                HapticFeedback.mediumImpact();
-                                _showTimeConflictDialog(message: conflictMsg);
-                                return;
-                              }
                               setState(() {
                                 _selectedVendors[activityIndex] = vendor;
                                 _selectedSlotStartByActivity[activityIndex] =
@@ -802,79 +680,57 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           ),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Who\'s in?',
-                    style: hostFlowStepTitleStyle(textColor),
-                  ),
-                  const SizedBox(height: hostFlowTitleToSubtitleGap),
-                  Text(
-                    'Host this plan just for you or invite friends.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.45,
-                      color: sub,
-                      fontFamily: 'Poppins',
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  _privateFlowDashStepper(
-                    isDark,
-                    padding: const EdgeInsets.only(bottom: 20),
-                  ),
-                  _HostAudienceOptionTile(
-                    icon: Icons.person_rounded,
-                    title: 'Just me',
-                    subtitle: 'Only you on this plan — fastest checkout.',
-                    selected: !_withFriends,
-                    enabled: true,
-                    isDark: isDark,
-                    textColor: textColor,
-                    sub: sub,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _withFriends = false);
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  _HostAudienceOptionTile(
-                    icon: Icons.group_add_rounded,
-                    title: 'With friends',
-                    subtitle: 'Invite people after you finish hosting setup.',
-                    selected: false,
-                    enabled: false,
-                    isDark: isDark,
-                    textColor: textColor,
-                    sub: sub,
-                    badgeLabel: 'Soon',
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Invite friends is coming soon — use “Just me” for now.',
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _privateFlowDashStepper(
+              isDark,
+              padding: const EdgeInsets.only(bottom: 16),
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: kHostFlowPrimaryButtonPadding,
+            Text(
+              'Who\'s in?',
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Host this plan just for you or invite friends.',
+              style: TextStyle(fontSize: 13, color: sub),
+            ),
+            const SizedBox(height: 16),
+            _OptionTile(
+              icon: Icons.person_outline_rounded,
+              title: 'Just me',
+              subtitle: 'You\'re going alone.',
+              selected: !_withFriends,
+              isDark: isDark,
+              textColor: textColor,
+              sub: sub,
+              onTap: () => setState(() => _withFriends = false),
+            ),
+            const SizedBox(height: 12),
+            _OptionTile(
+              icon: Icons.people_outline_rounded,
+              title: 'With friends',
+              subtitle: 'Coming soon',
+              selected: false,
+              isDark: isDark,
+              textColor: textColor.withOpacity(0.5),
+              sub: sub.withOpacity(0.5),
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Invite friends feature is coming soon!'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+            ),
+            const Spacer(),
+            SafeArea(
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -888,7 +744,18 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             setState(() => _step = 3);
                           }
                         },
-                  style: hostFlowPrimaryElevatedStyle(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: innGreen,
+                    disabledBackgroundColor:
+                        Color.lerp(innGreen, Colors.black, 0.12),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(29),
+                    ),
+                    elevation: 0,
+                  ),
                   child: _isCreating && !_withFriends
                       ? const SizedBox(
                           width: 22,
@@ -898,12 +765,13 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : hostFlowPrimaryButtonLabel('Next'),
+                      : const Text('Next'),
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -917,19 +785,39 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         isPublic: false,
       );
       await _reserveHostSlots(id);
+      if (!mounted) return;
+
+      if (_payWithCard) {
+        setState(() => _isCreating = false);
+        final paid = await _presentPaymobCheckout(planId: id);
+        if (!mounted) return;
+        if (paid != true) {
+          if (!_paymobErrorSnackShown && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Card payment was not completed. Open the plan from My Plans to try again or pay cash from plan details.',
+                ),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          _goToHostedPlanDetail(id);
+          return;
+        }
+        await _planService.recordHostCashPayment(id, _calculateTotal(),
+            method: 'card');
+        if (mounted) {
+          setState(() => _isCreating = false);
+          _goToHostedPlanDetail(id);
+        }
+        return;
+      }
+
       await _planService.recordHostCashPayment(id, _calculateTotal());
       if (mounted) {
         setState(() => _isCreating = false);
-        // Navigate directly to the newly created plan detail screen
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => HostedPlanDetailScreen(
-              user: widget.user,
-              hostedPlanId: id,
-            ),
-          ),
-          (route) => route.isFirst,
-        );
+        _goToHostedPlanDetail(id);
       }
     } catch (e) {
       if (mounted) {
@@ -976,38 +864,29 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   // ── Step 2: Select Friends ──────────────────────────────────────────────
 
   Widget _buildSelectFriendsStep(bool isDark, Color textColor, Color sub) {
-    Widget headerBlock() {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Select friends',
-              style: hostFlowStepTitleStyle(textColor),
-            ),
-            const SizedBox(height: hostFlowTitleToSubtitleGap),
-            Text(
-              'Tap to select who to invite. They can accept or decline.',
-              style: TextStyle(fontSize: 13, color: sub),
-            ),
-          ],
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        toolbarHeight: 100,
-        leading: Padding(
-          padding: const EdgeInsets.only(top: 44, left: 8),
-          child: IconButton(
-            icon: Icon(Icons.chevron_left_rounded,
-                color: textColor, size: 32),
-            onPressed: () => setState(() => _step = 1),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                icon: Icon(Icons.chevron_left_rounded,
+                    color: textColor, size: 32),
+                onPressed: () => setState(() => _step = 1),
+              ),
+              title: Text(
+                'Select friends',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: textColor),
+              ),
+            ),
           ),
         ),
       ),
@@ -1015,8 +894,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                headerBlock(),
-                const SizedBox(height: 20),
                 _privateFlowDashStepper(isDark),
                 const Expanded(
                   child: Center(
@@ -1027,9 +904,14 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
             )
           : Column(
               children: [
-                headerBlock(),
-                const SizedBox(height: 20),
                 _privateFlowDashStepper(isDark),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                  child: Text(
+                    'Tap to select who to invite. They can accept or decline.',
+                    style: TextStyle(fontSize: 13, color: sub),
+                  ),
+                ),
                 Expanded(
                   child: _friends.isEmpty
                       ? Center(
@@ -1071,9 +953,17 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             final f = _friends[i];
                             final selected = _selectedFriendIds.contains(f.uid);
                             return ListTile(
-                              leading: InnProfilePhoto(
-                                profilePhotoUrl: f.profilePhotoUrl,
-                                radius: 20,
+                              leading: CircleAvatar(
+                                backgroundColor: innGreen,
+                                child: Text(
+                                  f.name.isNotEmpty
+                                      ? f.name[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                               title: Text(
                                 f.name,
@@ -1110,16 +1000,26 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                         ),
                 ),
                 SafeArea(
-                  top: false,
                   child: Padding(
-                    padding: kHostFlowPrimaryButtonPadding,
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: _selectedFriendIds.isEmpty || _isCreating
                             ? null
                             : () => setState(() => _step = 3),
-                        style: hostFlowPrimaryElevatedStyle(),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: innGreen,
+                          disabledBackgroundColor:
+                              Color.lerp(innGreen, Colors.black, 0.12),
+                          foregroundColor: Colors.white,
+                          disabledForegroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(29),
+                          ),
+                          elevation: 0,
+                        ),
                         child: _isCreating
                             ? const SizedBox(
                                 width: 22,
@@ -1129,7 +1029,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : hostFlowPrimaryButtonLabel('Next'),
+                            : const Text('Next'),
                       ),
                     ),
                   ),
@@ -1149,6 +1049,42 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         status: 'published',
       );
       await _reserveHostSlots(id);
+      if (!mounted) return;
+
+      if (_payWithCard) {
+        setState(() => _isCreating = false);
+        final paid = await _presentPaymobCheckout(planId: id);
+        if (!mounted) return;
+        if (paid != true) {
+          if (!_paymobErrorSnackShown && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Card payment was not completed. Invites were not sent. Open the plan from My Plans to retry.',
+                ),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          _goToHostedPlanDetail(id);
+          return;
+        }
+        await _planService.recordHostCashPayment(id, _calculateTotal(),
+            method: 'card');
+        await _planService.createInvites(
+          hostedPlanId: id,
+          inviterUid: widget.user.uid,
+          inviteeUids: _selectedFriendIds.toList(),
+        );
+        if (mounted) {
+          setState(() {
+            _hostedPlanId = id;
+            _isCreating = false;
+          });
+        }
+        return;
+      }
+
       await _planService.recordHostCashPayment(id, _calculateTotal());
       await _planService.createInvites(
         hostedPlanId: id,
@@ -1174,35 +1110,106 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     }
   }
 
-  /// Amount used for totals and cash recording: first offering price when present.
-  double _chargedPriceFromVendor(Map<String, dynamic> vendor) {
-    final offerings = vendor['offerings'];
-    if (offerings is List && offerings.isNotEmpty) {
-      final first = offerings[0];
-      if (first is! Map) return 0;
-      final val = first['price'];
-      if (val is num) return val.toDouble();
-      if (val is String) return double.tryParse(val) ?? 0;
-    }
-    return 0;
-  }
-
   double _calculateTotal() {
-    var total = 0.0;
-    final activities = widget.template.activities;
-    for (var i = 0; i < activities.length; i++) {
-      final vendor = _selectedVendors[i];
-      if (vendor == null) continue;
-      total += _chargedPriceFromVendor(vendor);
-    }
+    double total = 0;
+    _selectedVendors.forEach((activityIndex, vendor) {
+      final offerings = vendor['offerings'];
+      if (offerings is List && offerings.isNotEmpty) {
+        final first = offerings[0];
+        final val = first['price'];
+        if (val is num) {
+          total += val.toDouble();
+        } else if (val is String) {
+          total += double.tryParse(val) ?? 0;
+        }
+      }
+    });
     return total;
   }
 
-  Widget _buildCheckoutStep(bool isDark, Color textColor, Color sub) {
-    final cardBg = Theme.of(context).cardColor;
-    final mutedText = textColor.withValues(alpha: 0.5);
-    final mutedSub = sub.withValues(alpha: 0.55);
+  ({String first, String last}) _billingNameParts() {
+    final n = widget.user.name.trim();
+    if (n.isEmpty) return (first: 'Host', last: 'User');
+    final parts = n.split(RegExp(r'\s+'));
+    if (parts.length == 1) return (first: parts[0], last: 'User');
+    return (first: parts.first, last: parts.sublist(1).join(' '));
+  }
 
+  Map<String, dynamic> _paymobBillingBody() {
+    final names = _billingNameParts();
+    return {
+      'email': widget.user.email.trim().isNotEmpty
+          ? widget.user.email.trim()
+          : 'customer@example.com',
+      'phone_number': widget.user.phoneNumber.trim().isNotEmpty
+          ? widget.user.phoneNumber.trim()
+          : '+201000000000',
+      'first_name': names.first,
+      'last_name': names.last,
+    };
+  }
+
+  /// Opens Paymob checkout. Returns `true` if the user completed payment in the webview.
+  Future<bool> _presentPaymobCheckout({required String planId}) async {
+    _paymobErrorSnackShown = false;
+    final total = _calculateTotal();
+    if (total <= 0) {
+      if (mounted) {
+        _paymobErrorSnackShown = true;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Total amount is too small to charge.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return false;
+    }
+    try {
+      final session = await _apiService.createPaymobPaymentSession(
+        purpose: 'host_plan',
+        planId: planId,
+        billingData: _paymobBillingBody(),
+      );
+      final iframeUrl = session['iframeUrl'] as String?;
+      if (iframeUrl == null || iframeUrl.isEmpty) {
+        throw Exception('Missing iframeUrl from payment session');
+      }
+      if (!mounted) return false;
+      final paid = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          fullscreenDialog: true,
+          builder: (_) => PaymobHostCheckoutScreen(iframeUrl: iframeUrl),
+        ),
+      );
+      return paid == true;
+    } catch (e) {
+      if (mounted) {
+        _paymobErrorSnackShown = true;
+        final msg = e is ApiException
+            ? e.message
+            : 'Could not start card payment: $e';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+        );
+      }
+      return false;
+    }
+  }
+
+  void _goToHostedPlanDetail(String planId) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => HostedPlanDetailScreen(
+          user: widget.user,
+          hostedPlanId: planId,
+        ),
+      ),
+      (route) => route.isFirst,
+    );
+  }
+
+  Widget _buildCheckoutStep(bool isDark, Color textColor, Color sub) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -1225,97 +1232,80 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           ),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _privateFlowDashStepper(
+              isDark,
+              padding: const EdgeInsets.only(bottom: 16),
+            ),
+            Text(
+              'Payment',
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'How would you like to pay?',
+              style: TextStyle(fontSize: 13, color: sub),
+            ),
+            const SizedBox(height: 16),
+            _OptionTile(
+              icon: Icons.credit_card_rounded,
+              title: 'Pay with Card',
+              subtitle: 'Pay online with Paymob (card).',
+              selected: _payWithCard,
+              isDark: isDark,
+              textColor: _payWithCard ? textColor : textColor.withOpacity(0.85),
+              sub: _payWithCard ? sub : sub.withOpacity(0.85),
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                setState(() => _payWithCard = true);
+              },
+            ),
+            const SizedBox(height: 12),
+            _OptionTile(
+              icon: Icons.payments_outlined,
+              title: 'Pay Cash',
+              subtitle: 'Reserve the plan and pay at the venue.',
+              selected: !_payWithCard,
+              isDark: isDark,
+              textColor: !_payWithCard ? textColor : textColor.withOpacity(0.85),
+              sub: !_payWithCard ? sub : sub.withOpacity(0.85),
+              onTap: () {
+                HapticFeedback.mediumImpact();
+                setState(() => _payWithCard = false);
+              },
+            ),
+            const Spacer(),
+            // Total Price Section
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Payment',
-                    style: hostFlowStepTitleStyle(textColor),
-                  ),
-                  const SizedBox(height: hostFlowTitleToSubtitleGap),
-                  Text(
-                    'Review your order, then choose how you pay.',
-                    style: TextStyle(fontSize: 13, color: sub, height: 1.35),
-                  ),
-                  const SizedBox(height: 20),
-                  _privateFlowDashStepper(
-                    isDark,
-                    padding: const EdgeInsets.only(bottom: 20),
-                  ),
-                  Text(
-                    'Order summary',
+                    'Total Price',
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       color: textColor,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  _PaymentOrderSummaryCard(
-                    activities: widget.template.activities,
-                    selectedVendors: _selectedVendors,
-                    vendorDisplayName: _vendorDisplayName,
-                    chargedPriceFromVendor: _chargedPriceFromVendor,
-                    total: _calculateTotal(),
-                    isDark: isDark,
-                    textColor: textColor,
-                    sub: sub,
-                    cardBg: cardBg,
-                  ),
-                  const SizedBox(height: 24),
                   Text(
-                    'Payment method',
-                    style: TextStyle(
-                      fontSize: 15,
+                    'EGP ${_calculateTotal().toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: textColor,
+                      color: innGreen,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  _OptionTile(
-                    icon: Icons.credit_card_rounded,
-                    title: 'Pay with Card',
-                    subtitle: 'Coming soon',
-                    selected: false,
-                    isDark: isDark,
-                    textColor: mutedText,
-                    sub: mutedSub,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Credit card payment is coming soon!'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _OptionTile(
-                    icon: Icons.payments_outlined,
-                    title: 'Pay Cash',
-                    subtitle: 'Reserve the plan and pay at each vendor.',
-                    selected: true,
-                    isDark: isDark,
-                    textColor: textColor,
-                    sub: sub,
-                    onTap: () {},
-                  ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: kHostFlowPrimaryButtonPadding,
+            SafeArea(
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -1329,7 +1319,18 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             _createAlone();
                           }
                         },
-                  style: hostFlowPrimaryElevatedStyle(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: innGreen,
+                    disabledBackgroundColor:
+                        Color.lerp(innGreen, Colors.black, 0.12),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(29),
+                    ),
+                    elevation: 0,
+                  ),
                   child: _isCreating
                       ? const SizedBox(
                           width: 22,
@@ -1339,12 +1340,13 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : hostFlowPrimaryButtonLabel('Reserve and Continue'),
+                      : const Text('Reserve and Continue'),
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -1388,7 +1390,14 @@ class _VendorSelectionTile extends StatelessWidget {
             vendor['cover_photo_url'] ??
             '')
         .toString();
-    final priceStr = formatVendorPriceLabelFromMap(vendor);
+    final minPrice = vendor['priceRangeMin'] ?? vendor['price_range_min'];
+    final maxPrice = vendor['priceRangeMax'] ?? vendor['price_range_max'];
+    String priceStr = '';
+    if (minPrice != null && maxPrice != null) {
+      priceStr = 'EGP $minPrice – $maxPrice';
+    } else if (minPrice != null) {
+      priceStr = 'From EGP $minPrice';
+    }
 
     return GestureDetector(
       onTap: onTap,
@@ -1413,9 +1422,8 @@ class _VendorSelectionTile extends StatelessWidget {
                   Text(
                     name,
                     style: TextStyle(
-                      fontFamily: 'Poppins',
                       fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       color: textColor,
                     ),
                     maxLines: 1,
@@ -1522,10 +1530,6 @@ class _SelectableTimeSlotsView extends StatefulWidget {
 }
 
 class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
-  /// How many calendar days (starting today) we generate slots for — keep small
-  /// to limit UI/API work and avoid overwhelming the user.
-  static const int _slotHorizonDays = 5;
-
   final InnApiService _apiService = InnApiService();
   bool _loadingReserved = false;
   Set<String> _reservedSlotKeys = <String>{};
@@ -1564,7 +1568,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     if (oldId != newId) {
       _loadReservedSlots();
     } else if (!oldWidget.isSelectedVendor && widget.isSelectedVendor) {
-      // User chose this vendor — fetch reserved times (no pre-fetch for others).
+      // User chose this venue — fetch reserved times (no pre-fetch for others).
       _loadReservedSlots();
     }
   }
@@ -1646,7 +1650,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
     final now = DateTime.now();
     final slots = <_TimeSlot>[];
 
-    for (var dayOffset = 0; dayOffset < _slotHorizonDays; dayOffset++) {
+    for (var dayOffset = 0; dayOffset < 7; dayOffset++) {
       final day = DateTime(now.year, now.month, now.day + dayOffset);
       final dayKey = weekdayToKey(day.weekday);
       final dayHours = hours[dayKey] ?? const DayHours();
@@ -1718,7 +1722,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
         vendorIdForSlots.isNotEmpty &&
         _loadingReserved) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         child: Text(
           'Loading available times...',
           style: TextStyle(fontSize: 12, color: widget.sub),
@@ -1730,11 +1734,11 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
 
     if (slots.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         child: Text(
           _loadingReserved
               ? 'Loading available times...'
-              : 'No available times in the next $_slotHorizonDays days.',
+              : 'No available times in the next 7 days.',
           style: TextStyle(fontSize: 12, color: widget.sub),
         ),
       );
@@ -1760,7 +1764,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
         selectedDay != null ? slotsByDay[selectedDay] ?? [] : <_TimeSlot>[];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1778,7 +1782,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           // Horizontal Date Scroller
           if (availableDays.isNotEmpty)
             SizedBox(
@@ -1824,7 +1828,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
                 },
               ),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           // Time slots for selected day only
           if (selectedDaySlots.isNotEmpty)
             Wrap(
@@ -1887,300 +1891,7 @@ class _SelectableTimeSlotsViewState extends State<_SelectableTimeSlotsView> {
   }
 }
 
-// ── Who's in? audience option (modern card; not used on Payment step) ─────
-
-class _HostAudienceOptionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final bool enabled;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
-  final String? badgeLabel;
-  final VoidCallback onTap;
-
-  const _HostAudienceOptionTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.enabled,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-    this.badgeLabel,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = !enabled
-        ? (isDark ? const Color(0xFF333333) : Colors.grey.shade300)
-        : selected
-            ? innGreen
-            : (isDark ? const Color(0xFF3A3A3A) : Colors.grey.shade300);
-    final borderWidth = selected && enabled ? 2.0 : 1.0;
-    final fillColor = !enabled
-        ? (isDark ? const Color(0xFF1A1A1A) : Colors.grey.shade50)
-        : selected
-            ? innGreen.withOpacity(isDark ? 0.12 : 0.08)
-            : Theme.of(context).cardColor;
-    final titleColor = enabled ? textColor : textColor.withOpacity(0.45);
-    final subColor = enabled ? sub : sub.withOpacity(0.45);
-    final iconBg = !enabled
-        ? (isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200)
-        : selected
-            ? innGreen.withOpacity(0.18)
-            : (isDark ? const Color(0xFF2E2E2E) : Colors.grey.shade100);
-    final iconFg = !enabled
-        ? sub.withOpacity(0.5)
-        : selected
-            ? innGreen
-            : sub;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-          decoration: BoxDecoration(
-            color: fillColor,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor, width: borderWidth),
-            boxShadow: !enabled
-                ? null
-                : selected
-                    ? [
-                        BoxShadow(
-                          color: innGreen.withOpacity(isDark ? 0.2 : 0.14),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ]
-                    : (isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: iconFg, size: 26),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: titleColor,
-                              height: 1.2,
-                            ),
-                          ),
-                        ),
-                        if (badgeLabel != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: innGreen.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              badgeLabel!,
-                              style: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: innGreen,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        height: 1.4,
-                        color: subColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (enabled)
-                Icon(
-                  selected
-                      ? Icons.check_circle_rounded
-                      : Icons.circle_outlined,
-                  color: selected
-                      ? innGreen
-                      : (isDark ? Colors.grey.shade600 : Colors.grey.shade400),
-                  size: 28,
-                )
-              else
-                Icon(
-                  Icons.lock_outline_rounded,
-                  color: sub.withOpacity(0.45),
-                  size: 24,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Payment order summary (per-activity breakdown) ────────────────────────
-
-class _PaymentOrderSummaryCard extends StatelessWidget {
-  final List<PlanActivity> activities;
-  final Map<int, Map<String, dynamic>> selectedVendors;
-  final String Function(Map<String, dynamic>?) vendorDisplayName;
-  final double Function(Map<String, dynamic>) chargedPriceFromVendor;
-  final double total;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
-  final Color cardBg;
-
-  const _PaymentOrderSummaryCard({
-    required this.activities,
-    required this.selectedVendors,
-    required this.vendorDisplayName,
-    required this.chargedPriceFromVendor,
-    required this.total,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-    required this.cardBg,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < activities.length; i++) ...[
-              if (i > 0) Divider(height: 22, thickness: 1, color: borderColor),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activities[i].name,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: textColor,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          vendorDisplayName(selectedVendors[i]),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: sub,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    formatPriceEgp(
-                      selectedVendors[i] != null
-                          ? chargedPriceFromVendor(selectedVendors[i]!)
-                          : 0,
-                    ),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 16),
-            Divider(height: 1, thickness: 1, color: borderColor),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Total',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-                Text(
-                  formatPriceEgp(total),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: innGreen,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Option tile (Payment step) ────────────────────────────────────────────
+// ── Option tile (for "alone or friends") ──────────────────────────────────
 
 class _OptionTile extends StatelessWidget {
   final IconData icon;
@@ -2313,7 +2024,6 @@ class _ChecklistViewState extends State<_ChecklistView>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        toolbarHeight: 88,
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -2322,7 +2032,8 @@ class _ChecklistViewState extends State<_ChecklistView>
         ),
         title: Text(
           'Who\'s in?',
-          style: hostFlowStepTitleStyle(textColor),
+          style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: textColor),
         ),
       ),
       body: StreamBuilder<List<PlanInvite>>(
@@ -2363,13 +2074,20 @@ class _ChecklistViewState extends State<_ChecklistView>
         },
       ),
       bottomNavigationBar: SafeArea(
-        top: false,
         child: Padding(
-          padding: kHostFlowPrimaryButtonPadding,
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
           child: ElevatedButton(
             onPressed: widget.onDone,
-            style: hostFlowPrimaryElevatedStyle(),
-            child: hostFlowPrimaryButtonLabel('View my plan'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: innGreen,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(29),
+              ),
+              elevation: 0,
+            ),
+            child: const Text('View my plan'),
           ),
         ),
       ),
@@ -2396,7 +2114,7 @@ class _InviteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<AppUser?>(
+    return FutureBuilder<dynamic>(
       future: friendService.getUserByUid(invite.inviteeUid),
       builder: (context, snap) {
         final u = snap.data;
@@ -2425,9 +2143,15 @@ class _InviteTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              InnProfilePhoto(
-                profilePhotoUrl: u?.profilePhotoUrl,
-                radius: 22,
+              CircleAvatar(
+                backgroundColor: innGreen,
+                child: Text(
+                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

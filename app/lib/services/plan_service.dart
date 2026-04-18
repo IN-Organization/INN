@@ -86,12 +86,14 @@ class PlanService {
     required String vendorOfferingId,
     required String scheduledStartIso,
     String? scheduledEndIso,
+    String paymentMethod = 'cash',
   }) async {
     return _api.createDirectVendorBooking(
       vendorId: vendorId,
       vendorOfferingId: vendorOfferingId,
       scheduledStartIso: scheduledStartIso,
       scheduledEndIso: scheduledEndIso,
+      paymentMethod: paymentMethod,
     );
   }
 
@@ -100,8 +102,9 @@ class PlanService {
   }
 
   /// Call after hosting checkout (cash) so the plan appears under My Plans.
-  Future<void> recordHostCashPayment(String planId, double amount) async {
-    await _api.recordHostCashPayment(planId, amount: amount);
+  Future<void> recordHostCashPayment(String planId, double amount,
+      {String method = 'cash'}) async {
+    await _api.recordHostCashPayment(planId, amount: amount, method: method);
   }
 
   /// Server applies the same rules as POST /api/plans (expiry + single published plan).

@@ -162,13 +162,7 @@ class InnApiService {
     final data = await _fetchHomeFeedFromNetwork(bypassCache: bypassCache);
     if (!bypassCache) {
       _applyHomeFeedToSessionCache(data);
-      unawaited(
-        _persistHomeFeedToDisk(data).catchError((Object e, StackTrace _) {
-          if (kDebugMode) {
-            debugPrint('[InnApiService] persist home feed: $e');
-          }
-        }),
-      );
+      await _persistHomeFeedToDisk(data);
     }
     return data;
   }
@@ -318,11 +312,27 @@ class InnApiService {
   Future<Map<String, dynamic>> recordHostCashPayment(
     String planId, {
     required double amount,
+    String method = 'cash',
   }) async {
     return _client.post(
       '/api/plans/${Uri.encodeComponent(planId)}/host-payment',
-      body: {'amount': amount, 'method': 'cash'},
+      body: {'amount': amount, 'method': method},
     );
+  }
+
+  /// POST /api/payments/paymob/session — server computes amount. Returns `iframeUrl`, `merchantOrderId`, etc.
+  Future<Map<String, dynamic>> createPaymobPaymentSession({
+    required String purpose,
+    String? planId,
+    String? bookingId,
+    Map<String, dynamic>? billingData,
+  }) async {
+    return _client.post('/api/payments/paymob/session', body: {
+      'purpose': purpose,
+      if (planId != null) 'planId': planId,
+      if (bookingId != null) 'bookingId': bookingId,
+      if (billingData != null) 'billingData': billingData,
+    });
   }
 
   /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
@@ -334,7 +344,6 @@ class InnApiService {
   }) async {
     final q =
         '/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}'
-        '&fields=summary'
         '${limit != null ? '&limit=$limit' : ''}'
         '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}';
     return _client.get(q);
@@ -417,18 +426,6 @@ class InnApiService {
       if (e.statusCode == 404) return null;
       rethrow;
     }
-  }
-
-  /// GET /api/vendors/:id/offerings — active offerings with ids (fallback if profile cache omits ids).
-  Future<List<Map<String, dynamic>>> getVendorOfferingsList(String vendorId) async {
-    final res = await _client.get(
-      '/api/vendors/${Uri.encodeComponent(vendorId)}/offerings',
-      bypassCache: true,
-    );
-    final raw = res['items'] as List<dynamic>? ?? [];
-    return raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList(growable: false);
   }
 
   /// Stable [Future] per vendor id for [FutureBuilder] (same instance across rebuilds).
@@ -540,39 +537,6 @@ class InnApiService {
         body: {'status': 'rejected'});
   }
 
-  // ─── Public vendor activity listings (request to join) ───────────────────
-
-  /// GET /api/public-activities — open future listings (all vendors).
-  Future<List<Map<String, dynamic>>> listPublicActivities(
-      {bool bypassCache = false}) async {
-    final res = await _client.get('/api/public-activities',
-        bypassCache: bypassCache);
-    final raw = res['items'] as List<dynamic>? ?? [];
-    return raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList(growable: false);
-  }
-
-  /// POST /api/public-activities/:id/join-requests — request to join.
-  Future<Map<String, dynamic>> createPublicActivityJoinRequest(
-      String listingId) async {
-    return _client.post(
-      '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
-      body: <String, dynamic>{},
-    );
-  }
-
-  /// PATCH /api/public-activities/join-requests/:requestId — accept or reject.
-  Future<Map<String, dynamic>> patchPublicActivityJoinRequest(
-    String requestId,
-    String status,
-  ) async {
-    return _client.patch(
-      '/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}',
-      body: {'status': status},
-    );
-  }
-
   // ─── Bookings (reservation slots) ─────────────────────────────────────────
 
   /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
@@ -581,18 +545,25 @@ class InnApiService {
         .post('/api/bookings', body: {'planActivityId': planActivityId});
   }
 
-  /// POST /api/bookings — direct vendor activity (no plan): vendor + offering + slot (ISO timestamps).
+  /// GET /api/bookings/:id — booking owner only (poll Paymob / payment status).
+  Future<Map<String, dynamic>> getBooking(String bookingId) async {
+    return _client.get('/api/bookings/${Uri.encodeComponent(bookingId)}');
+  }
+
+  /// POST /api/bookings — direct vendor reservation (no plan). [paymentMethod] `cash` (default) or `card` (Paymob).
   Future<Map<String, dynamic>> createDirectVendorBooking({
     required String vendorId,
     required String vendorOfferingId,
     required String scheduledStartIso,
     String? scheduledEndIso,
+    String paymentMethod = 'cash',
   }) async {
     return _client.post('/api/bookings', body: {
       'vendorId': vendorId,
       'vendorOfferingId': vendorOfferingId,
       'scheduledStart': scheduledStartIso,
       if (scheduledEndIso != null) 'scheduledEnd': scheduledEndIso,
+      'paymentMethod': paymentMethod,
     });
   }
 
@@ -623,6 +594,23 @@ class InnApiService {
     );
   }
 
+  /// PATCH /api/public-activities/join-requests/:requestId — host accepts/rejects join request.
+  Future<Map<String, dynamic>> patchPublicActivityJoinRequest(
+    String requestId,
+    String status,
+  ) async {
+    return _client.patch(
+      '/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}',
+      body: {'status': status},
+    );
+  }
+
+  /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
+  Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
+    return _client
+        .patch('/api/bookings/$bookingId', body: {'status': 'cancelled'});
+  }
+
   /// POST /api/bookings/:id/check-in — vendor marks guest checked in (sets checked_in_at).
   Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
     return _client.post('/api/bookings/$bookingId/check-in', body: {});
@@ -632,15 +620,6 @@ class InnApiService {
   Future<List<dynamic>> getMyBookings() async {
     final res = await _client.get('/api/users/me/bookings');
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
-  }
-
-  /// GET /api/vendors/me/hosted-plan-check-in?code= — resolve host ticket QR / code for this vendor.
-  Future<Map<String, dynamic>> getVendorHostedPlanByCheckInCode(
-    String code,
-  ) async {
-    return _client.get(
-      '/api/vendors/me/hosted-plan-check-in?code=${Uri.encodeComponent(code)}',
-    );
   }
 
   /// GET /api/vendors/me/bookings — current vendor's reservations.
@@ -791,6 +770,43 @@ class InnApiService {
     final res = await _client.get('/api/vendors/$vendorId/offerings',
         bypassCache: bypassCache);
     return (res['items'] as List<dynamic>?) ?? [];
+  }
+
+  /// Same as [getVendorOfferings] with stable `Map` typing (booking / vendor detail screens).
+  Future<List<Map<String, dynamic>>> getVendorOfferingsList(String vendorId,
+      {bool bypassCache = false}) async {
+    final raw =
+        await getVendorOfferings(vendorId, bypassCache: bypassCache);
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// GET /api/public-activities — open future public activity listings.
+  Future<List<Map<String, dynamic>>> listPublicActivities() async {
+    final res = await _client.get('/api/public-activities');
+    final raw = (res['items'] as List<dynamic>?) ?? [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// POST /api/public-activities/:listingId/join-requests — request to join a listing.
+  Future<void> createPublicActivityJoinRequest(String listingId) async {
+    await _client.post(
+      '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
+      body: {},
+    );
+  }
+
+  /// GET /api/vendors/me/hosted-plan-check-in?code=... — vendor resolves host plan QR / code.
+  Future<Map<String, dynamic>> getVendorHostedPlanByCheckInCode(
+      String code) async {
+    return _client.get(
+      '/api/vendors/me/hosted-plan-check-in?code=${Uri.encodeComponent(code)}',
+    );
   }
 
   /// POST /api/vendors/me/offerings — sync current vendor's offerings.

@@ -21,10 +21,12 @@ import 'package:app/app_theme.dart';
 import 'package:app/config/api_config.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/inn_route_observer.dart';
+import 'package:app/inn_webview_platform.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ensureWebViewPlatformRegistered();
   try {
     await dotenv.load(fileName: '.env');
   } catch (_) {

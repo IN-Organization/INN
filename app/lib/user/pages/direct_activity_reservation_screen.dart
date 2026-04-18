@@ -14,6 +14,7 @@ import 'package:app/widgets/inn_settings_switch.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/host_flow_title_style.dart';
+import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 
@@ -86,6 +87,7 @@ class _DirectActivityReservationScreenState
   DateTime? _slotDay;
   String? _slotLabel;
   bool _submitting = false;
+  bool _payWithCard = false;
 
   String? _bookingId;
   String? _confirmationCode;
@@ -391,6 +393,156 @@ class _DirectActivityReservationScreenState
       return (widget.ticketVisitSummary ?? '').trim();
     }
     return _slotSummary();
+  }
+
+  double? _offeringPriceEgp(Map<String, dynamic>? offering) {
+    if (offering == null) return null;
+    final p = offering['price'];
+    if (p is num) return p.toDouble();
+    if (p is String) return double.tryParse(p);
+    return null;
+  }
+
+  bool _canPayWithCardForOffering(Map<String, dynamic>? offering) {
+    final p = _offeringPriceEgp(offering);
+    return p != null && p > 0;
+  }
+
+  ({String first, String last}) _billingNameParts() {
+    final n = widget.user.name.trim();
+    if (n.isEmpty) return (first: 'Guest', last: 'User');
+    final parts = n.split(RegExp(r'\s+'));
+    if (parts.length == 1) return (first: parts[0], last: 'User');
+    return (first: parts.first, last: parts.sublist(1).join(' '));
+  }
+
+  Map<String, dynamic> _paymobBillingBody() {
+    final names = _billingNameParts();
+    return {
+      'email': widget.user.email.trim().isNotEmpty
+          ? widget.user.email.trim()
+          : 'customer@example.com',
+      'phone_number': widget.user.phoneNumber.trim().isNotEmpty
+          ? widget.user.phoneNumber.trim()
+          : '+201000000000',
+      'first_name': names.first,
+      'last_name': names.last,
+    };
+  }
+
+  Future<void> _pollUntilBookingPaid(String bookingId) async {
+    for (var i = 0; i < 45; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final b = await _api.getBooking(bookingId);
+      final paid = b['directPaymentPaidAt'] ?? b['direct_payment_paid_at'];
+      if (paid != null) return;
+    }
+    throw Exception(
+      'Payment is still processing. Check My Bookings in a moment.',
+    );
+  }
+
+  Future<void> _onCardPay() async {
+    final oi = _effectiveOfferingIndex();
+    if (oi < 0) return;
+    final offering = _offerings[oi];
+    if (!_canPayWithCardForOffering(offering)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Card payment needs a priced activity.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    final oid = _offeringId(offering);
+    final start = slotStartFromLabel(_slotDay!, _slotLabel!);
+    if (start == null || oid.isEmpty) return;
+
+    final sm = _slotMinutes <= 0 ? 60 : _slotMinutes;
+    final end = start.add(Duration(minutes: sm));
+
+    setState(() => _submitting = true);
+    try {
+      final res = await PlanService().createDirectVendorBooking(
+        vendorId: widget.vendorId,
+        vendorOfferingId: oid,
+        scheduledStartIso: start.toUtc().toIso8601String(),
+        scheduledEndIso: end.toUtc().toIso8601String(),
+        paymentMethod: 'card',
+      );
+      final id =
+          (res['id'] ?? res['bookingId'] ?? res['booking_id'])?.toString() ?? '';
+      final code = (res['confirmationCode'] ??
+              res['confirmation_code'] ??
+              '')
+          .toString()
+          .trim();
+      if (id.isEmpty) throw Exception('No booking id returned');
+      if (!mounted) return;
+
+      setState(() => _submitting = false);
+
+      final session = await _api.createPaymobPaymentSession(
+        purpose: 'direct_booking',
+        bookingId: id,
+        billingData: _paymobBillingBody(),
+      );
+      final iframeUrl = session['iframeUrl'] as String?;
+      if (iframeUrl == null || iframeUrl.isEmpty) {
+        throw Exception('Missing iframeUrl from payment session');
+      }
+      if (!mounted) return;
+
+      final paid = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          fullscreenDialog: true,
+          builder: (_) => PaymobHostCheckoutScreen(iframeUrl: iframeUrl),
+        ),
+      );
+      if (paid != true) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Card payment was not completed. The time slot is held until you finish payment or cancel the booking from My Bookings.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      setState(() => _submitting = true);
+      try {
+        await _pollUntilBookingPaid(id);
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+
+      if (!mounted) return;
+      final qr =
+          code.isNotEmpty ? 'INN_DIRECT:$code' : 'INN_DIRECT_BOOKING:$id';
+      setState(() {
+        _bookingId = id;
+        _confirmationCode = code.isNotEmpty ? code : null;
+        _ticketQrPayload = qr;
+        _directTicketNotchCenterY = null;
+        _step = 2;
+      });
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _loadHostPublicActivity());
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      final msg = e is ApiException ? e.message : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    }
   }
 
   Future<void> _onCashPay() async {
@@ -886,6 +1038,20 @@ class _DirectActivityReservationScreenState
         offering != null ? _offeringName(offering) : 'this activity';
     final when = _slotSummary().isEmpty ? 'your chosen time' : _slotSummary();
     final vendor = _vendorTitle();
+    final card = _payWithCard;
+    if (card && !_canPayWithCardForOffering(offering)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose cash or pick a priced activity for card payment.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final payLine = card
+        ? 'You’ll pay securely with your card (Paymob) before your visit.'
+        : 'You’ll pay cash at the venue. Confirm to complete your booking.';
 
     final accepted = await showDialog<bool>(
       context: context,
@@ -895,8 +1061,7 @@ class _DirectActivityReservationScreenState
         return AlertDialog(
           title: const Text('Confirm reservation'),
           content: Text(
-            'Reserve $activityLabel at $vendor for $when?\n\n'
-            'You’ll pay cash at the venue. Confirm to complete your booking.',
+            'Reserve $activityLabel at $vendor for $when?\n\n$payLine',
             style: TextStyle(
               height: 1.45,
               color: dlgColor.withValues(alpha: 0.88),
@@ -925,7 +1090,11 @@ class _DirectActivityReservationScreenState
     );
 
     if (accepted != true || !mounted) return;
-    await _onCashPay();
+    if (card) {
+      await _onCardPay();
+    } else {
+      await _onCashPay();
+    }
   }
 
   Widget _buildPaymentStep(
@@ -935,6 +1104,7 @@ class _DirectActivityReservationScreenState
     Map<String, dynamic>? selectedOffering,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardOk = _canPayWithCardForOffering(selectedOffering);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -989,7 +1159,7 @@ class _DirectActivityReservationScreenState
                   textColor: textColor,
                   sub: sub,
                   isDark: isDark,
-                  selected: true,
+                  selected: !_payWithCard,
                   enabled: !_submitting,
                   icon: Icons.payments_rounded,
                   title: 'Cash at venue',
@@ -997,6 +1167,7 @@ class _DirectActivityReservationScreenState
                   onTap: () {
                     if (_submitting) return;
                     HapticFeedback.lightImpact();
+                    setState(() => _payWithCard = false);
                   },
                 ),
                 const SizedBox(height: 12),
@@ -1005,14 +1176,21 @@ class _DirectActivityReservationScreenState
                   textColor: textColor,
                   sub: sub,
                   isDark: isDark,
-                  selected: false,
-                  enabled: false,
-                  dimmed: true,
+                  selected: _payWithCard,
+                  enabled: !_submitting && cardOk,
+                  dimmed: !cardOk,
                   icon: Icons.credit_card_rounded,
                   title: 'Debit or credit card',
-                  subtitle: 'Pay in the app before your visit.',
-                  badge: 'Soon',
-                  onTap: null,
+                  subtitle: cardOk
+                      ? 'Pay in the app with Paymob before your visit.'
+                      : 'Not available — this activity has no listed price.',
+                  onTap: !cardOk
+                      ? null
+                      : () {
+                          if (_submitting) return;
+                          HapticFeedback.lightImpact();
+                          setState(() => _payWithCard = true);
+                        },
                 ),
               ],
             ),

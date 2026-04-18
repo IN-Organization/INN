@@ -132,6 +132,9 @@ class PlanActivity {
   final bool? isAvailable;
   final String? vendorCategoryId;
 
+  /// First bookable offering on the selected vendor (for `plan_activities.vendor_offering_id`).
+  final String? vendorOfferingId;
+
   const PlanActivity({
     this.id,
     required this.name,
@@ -150,6 +153,7 @@ class PlanActivity {
     this.reservationBookingCheckedInAt,
     this.isAvailable,
     this.vendorCategoryId,
+    this.vendorOfferingId,
   });
 
   Map<String, dynamic> toMap() {
@@ -165,6 +169,7 @@ class PlanActivity {
       if (vendorId != null) 'vendorId': vendorId,
       if (vendorProfilePhotoUrl != null)
         'vendorProfilePhotoUrl': vendorProfilePhotoUrl,
+      if (vendorOfferingId != null) 'vendorOfferingId': vendorOfferingId,
       if (price != null) 'price': price,
       if (bookingStatus != null) 'bookingStatus': bookingStatus,
       if (reservationBookingCheckedInAt != null)
@@ -226,6 +231,8 @@ class PlanActivity {
       isAvailable: avail == null ? null : _planBool(avail),
       vendorCategoryId: map['vendorCategoryId']?.toString() ??
           map['vendor_category_id']?.toString(),
+      vendorOfferingId: map['vendorOfferingId']?.toString() ??
+          map['vendor_offering_id']?.toString(),
     );
   }
 
