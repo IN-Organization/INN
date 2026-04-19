@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
@@ -14,6 +15,7 @@ import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
+import 'package:app/user/user_notification_provider.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
@@ -157,6 +159,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       PlanService.setMyHostedPlansAppPaused(true);
     } else if (state == AppLifecycleState.resumed) {
       PlanService.setMyHostedPlansAppPaused(false);
+      if (mounted) {
+        context.read<UserNotificationProvider>().refreshUnreadCount();
+      }
     }
   }
 
@@ -166,6 +171,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       _rebindHomeFeed(bypassCache: true);
     });
     await _homeFeedBundle;
+    if (mounted) {
+      context.read<UserNotificationProvider>().refreshUnreadCount();
+    }
   }
 
   Widget _lazyTabShellBody() {
@@ -251,6 +259,13 @@ class _UserHomeScreenState extends State<UserHomeScreen>
               });
               if (prev != index) {
                 PlanService.setMyHostedPlansTabVisible(index == 1);
+                if (index == 0 && mounted) {
+                  unawaited(
+                    context
+                        .read<UserNotificationProvider>()
+                        .refreshUnreadCount(),
+                  );
+                }
               }
             },
             type: BottomNavigationBarType.fixed,
@@ -703,8 +718,6 @@ class _HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const int notificationCount =
-        12; // TODO: Replace with actual notification count
 
     return Scaffold(
       primary: false,
@@ -734,64 +747,77 @@ class _HomeTab extends StatelessWidget {
                       ),
                       const Spacer(),
                       // Notification Icon with Badge
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          IconButton(
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            icon: SvgPicture.asset(
-                              'assets/notification.svg',
-                              width: 24,
-                              height: 24,
-                              colorFilter: ColorFilter.mode(
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const UserNotificationsScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                          // Notification Badge
-                          if (notificationCount > 0)
-                            Positioned(
-                              top: 2,
-                              right: 2,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFA0226),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 18,
-                                  minHeight: 18,
-                                ),
-                                child: Text(
-                                  _HomeTab._notificationCountText(
-                                      notificationCount),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                      Consumer<UserNotificationProvider>(
+                        builder: (context, notif, _) {
+                          final notificationCount = notif.unreadCount;
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: SvgPicture.asset(
+                                  'assets/notification.svg',
+                                  width: 24,
+                                  height: 24,
+                                  colorFilter: ColorFilter.mode(
+                                    Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black,
+                                    BlendMode.srcIn,
                                   ),
-                                  textAlign: TextAlign.center,
                                 ),
+                                onPressed: () async {
+                                  await Navigator.push<void>(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (pushContext) =>
+                                          ChangeNotifierProvider<
+                                              UserNotificationProvider>.value(
+                                        value: notif,
+                                        child: const UserNotificationsScreen(),
+                                      ),
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    await notif.refreshUnreadCount();
+                                  }
+                                },
                               ),
-                            ),
-                        ],
+                              if (notificationCount > 0)
+                                Positioned(
+                                  top: 2,
+                                  right: 2,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFA0226),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 18,
+                                      minHeight: 18,
+                                    ),
+                                    child: Text(
+                                      _HomeTab._notificationCountText(
+                                        notificationCount,
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),

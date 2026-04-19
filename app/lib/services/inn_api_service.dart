@@ -832,4 +832,107 @@ class InnApiService {
       if (appPlatform != null) 'app_platform': appPlatform,
     });
   }
+
+  // ─── Notifications ───────────────────────────────────────────────────────
+
+  /// GET /api/notifications — cursor page (default limit 20); first page materializes reminders server-side.
+  Future<InnNotificationsPage> getNotificationsPage({
+    int limit = 20,
+    String? cursorCreatedAt,
+    String? cursorId,
+  }) async {
+    final qp = <String, String>{'limit': '$limit'};
+    if (cursorCreatedAt != null &&
+        cursorId != null &&
+        cursorCreatedAt.isNotEmpty &&
+        cursorId.isNotEmpty) {
+      qp['cursorCreatedAt'] = cursorCreatedAt;
+      qp['cursorId'] = cursorId;
+    }
+    final q = qp.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    final res = await _client.get('/api/notifications?$q');
+    return InnNotificationsPage.fromJson(res);
+  }
+
+  /// GET /api/notifications/sync — rows newer than (afterCreatedAt, afterId), ascending merge order.
+  Future<List<Map<String, dynamic>>> syncNotifications({
+    required String afterCreatedAt,
+    required String afterId,
+  }) async {
+    final res = await _client.get(
+      '/api/notifications/sync?afterCreatedAt=${Uri.encodeQueryComponent(afterCreatedAt)}&afterId=${Uri.encodeQueryComponent(afterId)}',
+    );
+    final raw = res['items'];
+    if (raw is! List) return [];
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<int> getNotificationsUnreadCount() async {
+    final res = await _client.get('/api/notifications/unread-count');
+    final u = res['unreadCount'];
+    if (u is int) return u;
+    if (u is num) return u.toInt();
+    return 0;
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _client.patch('/api/notifications/${Uri.encodeComponent(id)}/read');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _client.patch('/api/notifications/read-all');
+  }
+
+  Future<void> clearNotification(String id) async {
+    await _client.patch('/api/notifications/${Uri.encodeComponent(id)}/clear');
+  }
+}
+
+/// Parsed GET /api/notifications response.
+class InnNotificationsPage {
+  InnNotificationsPage({
+    required this.items,
+    required this.unreadCount,
+    this.nextCursor,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final int unreadCount;
+  final InnNotificationCursor? nextCursor;
+
+  factory InnNotificationsPage.fromJson(Map<String, dynamic> m) {
+    final raw = m['items'];
+    final list = raw is List
+        ? raw
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList()
+        : <Map<String, dynamic>>[];
+    final u = m['unreadCount'];
+    final unread = u is int ? u : (u is num ? u.toInt() : 0);
+    InnNotificationCursor? next;
+    final nc = m['nextCursor'];
+    if (nc is Map) {
+      final mm = Map<String, dynamic>.from(nc);
+      final ca = mm['createdAt'] as String? ?? mm['created_at'] as String?;
+      final id = mm['id'] as String?;
+      if (ca != null && id != null) {
+        next = InnNotificationCursor(createdAt: ca, id: id);
+      }
+    }
+    return InnNotificationsPage(
+      items: list,
+      unreadCount: unread,
+      nextCursor: next,
+    );
+  }
+}
+
+class InnNotificationCursor {
+  InnNotificationCursor({required this.createdAt, required this.id});
+
+  final String createdAt;
+  final String id;
 }

@@ -1,82 +1,183 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import 'package:app/app_colors.dart';
+import 'package:app/services/api_client.dart';
+import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/notifications_local_store.dart';
+import 'package:app/user/user_notification_provider.dart';
 
 class UserNotificationsScreen extends StatefulWidget {
   const UserNotificationsScreen({super.key});
 
   @override
-  State<UserNotificationsScreen> createState() =>
-      _UserNotificationsScreenState();
+  State<UserNotificationsScreen> createState() => _UserNotificationsScreenState();
 }
 
 class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
-  // TODO: Replace with actual notification data from backend
-  final List<NotificationItem> _notifications = [
-    NotificationItem(
-      id: '1',
-      type: NotificationType.planInvite,
-      title: 'New Plan Invitation',
-      message: 'Sarah invited you to join "Movie Night at Cinema"',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
-      isRead: false,
-    ),
-    NotificationItem(
-      id: '2',
-      type: NotificationType.planUpdate,
-      title: 'Plan Updated',
-      message: 'The location for "Coffee Meetup" has been changed',
-      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
-      isRead: false,
-    ),
-    NotificationItem(
-      id: '3',
-      type: NotificationType.planReminder,
-      title: 'Upcoming Plan',
-      message: 'Your plan "Dinner at Downtown" starts in 2 hours',
-      timestamp: DateTime.now().subtract(const Duration(hours: 4)),
-      isRead: true,
-    ),
-    NotificationItem(
-      id: '4',
-      type: NotificationType.friendRequest,
-      title: 'New Friend Request',
-      message: 'John Doe sent you a friend request',
-      timestamp: DateTime.now().subtract(const Duration(days: 1)),
-      isRead: false,
-    ),
-    NotificationItem(
-      id: '5',
-      type: NotificationType.planCancelled,
-      title: 'Plan Cancelled',
-      message: 'The plan "Beach Day" has been cancelled by the host',
-      timestamp: DateTime.now().subtract(const Duration(days: 2)),
-      isRead: true,
-    ),
-  ];
+  final InnApiService _api = InnApiService();
+  final ScrollController _scrollController = ScrollController();
 
-  void _markAllAsRead() {
+  List<Map<String, dynamic>> _rows = [];
+  InnNotificationCursor? _nextCursor;
+  bool _loading = true;
+  bool _loadingMore = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _loadingMore || _nextCursor == null) {
+      return;
+    }
+    final pos = _scrollController.position;
+    if (pos.pixels > pos.maxScrollExtent - 320) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _bootstrap() async {
+    final cached = await NotificationsLocalStore.loadItems();
+    if (cached.isNotEmpty && mounted) {
+      setState(() {
+        _rows = cached;
+        _loading = false;
+      });
+    } else if (mounted) {
+      setState(() {
+        _loading = true;
+      });
+    }
+    await _refreshFromNetwork();
+  }
+
+  Future<void> _refreshFromNetwork() async {
+    if (!mounted) return;
     setState(() {
-      for (var notification in _notifications) {
-        notification.isRead = true;
+      _error = null;
+      if (_rows.isEmpty) _loading = true;
+    });
+    try {
+      final anchor = await NotificationsLocalStore.loadAnchor();
+      if (anchor.created != null &&
+          anchor.id != null &&
+          anchor.created!.isNotEmpty &&
+          anchor.id!.isNotEmpty) {
+        final syncItems = await _api.syncNotifications(
+          afterCreatedAt: anchor.created!,
+          afterId: anchor.id!,
+        );
+        _rows = NotificationsLocalStore.mergeById(_rows, syncItems);
       }
-    });
-    // TODO: Update read status on backend
+
+      final page = await _api.getNotificationsPage(limit: 20);
+      _rows = NotificationsLocalStore.mergeById(_rows, page.items);
+      _nextCursor = page.nextCursor;
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      if (!mounted) return;
+      context.read<UserNotificationProvider>().setUnreadCount(page.unreadCount);
+      setState(() {
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
   }
 
-  void _markAsRead(String notificationId) {
-    setState(() {
-      final notification =
-          _notifications.firstWhere((n) => n.id == notificationId);
-      notification.isRead = true;
-    });
-    // TODO: Update read status on backend
+  Future<void> _loadMore() async {
+    if (_loadingMore || _nextCursor == null) return;
+    setState(() => _loadingMore = true);
+    try {
+      final c = _nextCursor!;
+      final page = await _api.getNotificationsPage(
+        limit: 20,
+        cursorCreatedAt: c.createdAt,
+        cursorId: c.id,
+      );
+      _rows = NotificationsLocalStore.mergeById(_rows, page.items);
+      _nextCursor = page.nextCursor;
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+    }
   }
 
-  void _deleteNotification(String notificationId) {
-    setState(() {
-      _notifications.removeWhere((n) => n.id == notificationId);
-    });
-    // TODO: Delete notification on backend
+  int _localUnreadCount() {
+    var n = 0;
+    for (final m in _rows) {
+      final readAt = m['readAt'] ?? m['read_at'];
+      if (readAt == null) n++;
+    }
+    return n;
+  }
+
+  Future<void> _markAllAsRead() async {
+    try {
+      await _api.markAllNotificationsRead();
+      if (!mounted) return;
+      setState(() {
+        for (final m in _rows) {
+          m['readAt'] = DateTime.now().toUtc().toIso8601String();
+        }
+      });
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      if (!mounted) return;
+      context.read<UserNotificationProvider>().setUnreadCount(0);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
+  Future<void> _markAsRead(String notificationId) async {
+    try {
+      await _api.markNotificationRead(notificationId);
+      if (!mounted) return;
+      setState(() {
+        for (final m in _rows) {
+          if (m['id'] == notificationId) {
+            m['readAt'] = DateTime.now().toUtc().toIso8601String();
+          }
+        }
+      });
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      if (!mounted) return;
+      context.read<UserNotificationProvider>().setUnreadCount(_localUnreadCount());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
   }
 
   String _getTimeAgo(DateTime timestamp) {
@@ -129,7 +230,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryTextColor =
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final unreadCount = _localUnreadCount();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -149,7 +250,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           ),
         ),
         actions: [
-          if (unreadCount > 0)
+          if (!_loading && unreadCount > 0)
             TextButton(
               onPressed: _markAllAsRead,
               child: const Text(
@@ -163,176 +264,246 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
             ),
         ],
       ),
-      body: _notifications.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.notifications_none_rounded,
-                    size: 80,
-                    color: secondaryTextColor.withOpacity(0.5),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No notifications yet',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "We'll notify you when something arrives",
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: secondaryTextColor,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _notifications.length,
-              separatorBuilder: (context, index) => Divider(
-                height: 1,
-                color: isDark ? const Color(0xFF2B2B2B) : Colors.grey.shade200,
-              ),
-              itemBuilder: (context, index) {
-                final notification = _notifications[index];
-                return Dismissible(
-                  key: Key(notification.id),
-                  direction: DismissDirection.endToStart,
-                  onDismissed: (direction) {
-                    _deleteNotification(notification.id);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Notification deleted'),
-                        duration: const Duration(seconds: 2),
-                        action: SnackBarAction(
-                          label: 'UNDO',
-                          onPressed: () {
-                            setState(() {
-                              _notifications.insert(index, notification);
-                            });
-                          },
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: secondaryTextColor),
                         ),
-                      ),
-                    );
-                  },
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    color: Colors.red,
-                    child: const Icon(
-                      Icons.delete_rounded,
-                      color: Colors.white,
-                      size: 28,
+                        const SizedBox(height: 16),
+                        TextButton(
+                          onPressed: _bootstrap,
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
                   ),
-                  child: InkWell(
-                    onTap: () {
-                      if (!notification.isRead) {
-                        _markAsRead(notification.id);
-                      }
-                      // TODO: Navigate to relevant screen based on notification type
-                    },
-                    child: Container(
-                      color: notification.isRead
-                          ? Colors.transparent
-                          : (isDark
-                              ? innGreen.withOpacity(0.05)
-                              : innGreen.withOpacity(0.05)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                )
+              : _rows.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          // Icon
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: _getNotificationColor(notification.type)
-                                  .withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              _getNotificationIcon(notification.type),
-                              color: _getNotificationColor(notification.type),
-                              size: 22,
+                          Icon(
+                            Icons.notifications_none_rounded,
+                            size: 80,
+                            color: secondaryTextColor.withOpacity(0.5),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No notifications yet',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          // Content
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        notification.title,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: notification.isRead
-                                              ? FontWeight.w600
-                                              : FontWeight.w700,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                    ),
-                                    if (!notification.isRead)
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: const BoxDecoration(
-                                          color: innGreen,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  notification.message,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: secondaryTextColor,
-                                    height: 1.4,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  _getTimeAgo(notification.timestamp),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: secondaryTextColor.withOpacity(0.7),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(height: 8),
+                          Text(
+                            "We'll notify you when something arrives",
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: secondaryTextColor,
                             ),
                           ),
                         ],
                       ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _refreshFromNetwork,
+                      child: ListView.separated(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: _rows.length + (_loadingMore ? 1 : 0),
+                        separatorBuilder: (context, index) {
+                          final lastSep = index >= _rows.length - 1;
+                          if (lastSep) return const SizedBox.shrink();
+                          return Divider(
+                            height: 1,
+                            color: isDark
+                                ? const Color(0xFF2B2B2B)
+                                : Colors.grey.shade200,
+                          );
+                        },
+                        itemBuilder: (context, index) {
+                          if (index >= _rows.length) {
+                            return const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            );
+                          }
+                          final row = _rows[index];
+                          final notification = NotificationItem.fromApi(row);
+                          return Dismissible(
+                            key: Key(notification.id),
+                            direction: DismissDirection.endToStart,
+                            confirmDismiss: (_) async {
+                              try {
+                                await _api.clearNotification(notification.id);
+                                return true;
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Clear failed: $e')),
+                                  );
+                                }
+                                return false;
+                              }
+                            },
+                            onDismissed: (_) {
+                              final wasUnread = !notification.isRead;
+                              setState(() {
+                                _rows.removeWhere((m) => m['id'] == notification.id);
+                              });
+                              NotificationsLocalStore.saveItemsAndAnchor(_rows);
+                              if (wasUnread && context.mounted) {
+                                context
+                                    .read<UserNotificationProvider>()
+                                    .setUnreadCount(_localUnreadCount());
+                              }
+                            },
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              color: Colors.red,
+                              child: const Icon(
+                                Icons.clear_all_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                            child: InkWell(
+                              onTap: () {
+                                if (!notification.isRead) {
+                                  _markAsRead(notification.id);
+                                }
+                              },
+                              child: Container(
+                                color: notification.isRead
+                                    ? Colors.transparent
+                                    : innGreen.withOpacity(0.05),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 16,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: _getNotificationColor(
+                                                notification.type)
+                                            .withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(
+                                        _getNotificationIcon(notification.type),
+                                        color: _getNotificationColor(
+                                            notification.type),
+                                        size: 22,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  notification.title,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: notification.isRead
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w700,
+                                                    color: textColor,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (!notification.isRead)
+                                                Container(
+                                                  width: 8,
+                                                  height: 8,
+                                                  decoration: const BoxDecoration(
+                                                    color: innGreen,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            notification.message,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              color: secondaryTextColor,
+                                              height: 1.4,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            _getTimeAgo(notification.timestamp),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: secondaryTextColor
+                                                  .withOpacity(0.7),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
     );
   }
 }
 
-// Models
+NotificationType _notificationTypeFromApi(String? raw) {
+  switch (raw) {
+    case 'friend_request':
+      return NotificationType.friendRequest;
+    case 'plan_invite':
+      return NotificationType.planInvite;
+    case 'plan_reminder':
+      return NotificationType.planReminder;
+    case 'plan_update':
+      return NotificationType.planUpdate;
+    case 'plan_cancelled':
+      return NotificationType.planCancelled;
+    default:
+      return NotificationType.planUpdate;
+  }
+}
+
 class NotificationItem {
   final String id;
   final NotificationType type;
@@ -349,6 +520,26 @@ class NotificationItem {
     required this.timestamp,
     required this.isRead,
   });
+
+  factory NotificationItem.fromApi(Map<String, dynamic> m) {
+    final created =
+        m['createdAt'] as String? ?? m['created_at'] as String? ?? '';
+    final readAt = m['readAt'] ?? m['read_at'];
+    DateTime ts;
+    try {
+      ts = DateTime.parse(created).toLocal();
+    } catch (_) {
+      ts = DateTime.now();
+    }
+    return NotificationItem(
+      id: m['id'] as String,
+      type: _notificationTypeFromApi(m['type'] as String?),
+      title: (m['title'] as String?) ?? '',
+      message: (m['message'] as String?) ?? '',
+      timestamp: ts,
+      isRead: readAt != null,
+    );
+  }
 }
 
 enum NotificationType {

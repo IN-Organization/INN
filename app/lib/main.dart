@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,7 +14,9 @@ import 'package:app/shared/pages/auth/account_type_screen.dart';
 import 'package:app/user/pages/user_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_home_screen.dart';
+import 'package:app/user/user_notification_provider.dart';
 import 'package:app/vendor/pages/vendor_home_screen.dart';
 import 'package:app/admin/pages/admin_home_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -166,7 +170,14 @@ class _AuthWrapperState extends State<AuthWrapper> {
       }
       return VendorHomeScreen(vendor: vendor);
     }
-    return UserHomeScreen(user: user);
+    return ChangeNotifierProvider<UserNotificationProvider>(
+      create: (_) {
+        final p = UserNotificationProvider(InnApiService());
+        unawaited(p.refreshUnreadCount());
+        return p;
+      },
+      child: UserHomeScreen(user: user),
+    );
   }
 
   @override
