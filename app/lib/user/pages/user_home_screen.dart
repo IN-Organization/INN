@@ -17,6 +17,7 @@ import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
 
@@ -42,62 +43,32 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   /// Single bundle: one HTTP round-trip via [InnApiService.loadHomeFeed] (or cache).
   late Future<InnHomeFeedData> _homeFeedBundle;
 
+  /// Latest profile photo URL after PATCH; [ValueNotifier] + [ValueListenableBuilder]
+  /// so the bottom nav updates on Flutter web (parent [setState] alone is unreliable there).
+  late final ValueNotifier<String?> _bottomNavProfilePhotoOverride;
+
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
   static const double _profileNavAvatarSize = 30;
 
   Widget _profileNavIcon({required bool active}) {
-    final url = widget.user.profilePhotoUrl;
-    final hasPhoto = url != null && url.isNotEmpty;
-
     final color = active ? innGreen : Colors.grey;
+    return ValueListenableBuilder<String?>(
+      valueListenable: _bottomNavProfilePhotoOverride,
+      builder: (context, override, _) {
+        final o = override?.trim();
+        final w = widget.user.profilePhotoUrl?.trim();
+        final url = (o != null && o.isNotEmpty) ? o : w;
+        final hasPhoto = url != null && url.isNotEmpty;
 
-    if (!hasPhoto) {
-      return Padding(
-        padding: const EdgeInsets.only(
-          top: _navIconPaddingTop,
-          bottom: _navIconPaddingBottom,
-        ),
-        child: ClipOval(
-          child: Image.asset(
-            'assets/no profile.jpg',
-            width: _profileNavAvatarSize,
-            height: _profileNavAvatarSize,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => SvgPicture.asset(
-              'assets/fi-rr-user.svg',
-              width: _profileNavAvatarSize,
-              height: _profileNavAvatarSize,
-              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        if (!hasPhoto) {
+          return Padding(
+            padding: const EdgeInsets.only(
+              top: _navIconPaddingTop,
+              bottom: _navIconPaddingBottom,
             ),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: _navIconPaddingTop,
-        bottom: _navIconPaddingBottom,
-      ),
-      child: SizedBox(
-        width: _profileNavAvatarSize,
-        height: _profileNavAvatarSize,
-        child: Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: color.withOpacity(active ? 1 : 0.35),
-              width: active ? 2 : 1,
-            ),
-          ),
-          child: ClipOval(
-            child: Image.network(
-              url,
-              width: _profileNavAvatarSize,
-              height: _profileNavAvatarSize,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Image.asset(
+            child: ClipOval(
+              child: Image.asset(
                 'assets/no profile.jpg',
                 width: _profileNavAvatarSize,
                 height: _profileNavAvatarSize,
@@ -110,9 +81,39 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                 ),
               ),
             ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(
+            top: _navIconPaddingTop,
+            bottom: _navIconPaddingBottom,
           ),
-        ),
-      ),
+          child: SizedBox(
+            width: _profileNavAvatarSize,
+            height: _profileNavAvatarSize,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: color.withOpacity(active ? 1 : 0.35),
+                  width: active ? 2 : 1,
+                ),
+              ),
+              child: ClipOval(
+                key: ValueKey<String>(url),
+                child: InnProfilePhoto(
+                  key: ValueKey<String>('nav_profile_$url'),
+                  profilePhotoUrl: url,
+                  width: _profileNavAvatarSize,
+                  height: _profileNavAvatarSize,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -135,6 +136,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       );
     }
     WidgetsBinding.instance.addObserver(this);
+    _bottomNavProfilePhotoOverride = ValueNotifier<String?>(null);
     InnApiService.homeFeedRefreshNotifier.addListener(
         _onHomeFeedBackgroundRefreshed);
     _rebindHomeFeed(bypassCache: false);
@@ -143,11 +145,26 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   }
 
   @override
+  void didUpdateWidget(covariant UserHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.user.uid != oldWidget.user.uid) {
+      _bottomNavProfilePhotoOverride.value = null;
+      return;
+    }
+    final newP = widget.user.profilePhotoUrl?.trim();
+    final oldP = oldWidget.user.profilePhotoUrl?.trim();
+    if (newP != oldP && newP != null && newP.isNotEmpty) {
+      _bottomNavProfilePhotoOverride.value = null;
+    }
+  }
+
+  @override
   void dispose() {
     InnApiService.homeFeedRefreshNotifier.removeListener(
         _onHomeFeedBackgroundRefreshed);
     WidgetsBinding.instance.removeObserver(this);
     PlanService.unbindMyHostedPlansSession();
+    _bottomNavProfilePhotoOverride.dispose();
     super.dispose();
   }
 
@@ -159,9 +176,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       PlanService.setMyHostedPlansAppPaused(true);
     } else if (state == AppLifecycleState.resumed) {
       PlanService.setMyHostedPlansAppPaused(false);
-      if (mounted) {
-        context.read<UserNotificationProvider>().refreshUnreadCount();
-      }
     }
   }
 
@@ -171,9 +185,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       _rebindHomeFeed(bypassCache: true);
     });
     await _homeFeedBundle;
-    if (mounted) {
-      context.read<UserNotificationProvider>().refreshUnreadCount();
-    }
   }
 
   Widget _lazyTabShellBody() {
@@ -254,18 +265,16 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                   _activitiesTab ??=
                       UserCommunityComingSoonScreen(user: widget.user);
                 } else if (index == 3) {
-                  _profileTab ??= UserProfileScreen(user: widget.user);
+                  _profileTab ??= UserProfileScreen(
+                    user: widget.user,
+                    onProfilePhotoUrlChanged: (url) {
+                      _bottomNavProfilePhotoOverride.value = url;
+                    },
+                  );
                 }
               });
               if (prev != index) {
                 PlanService.setMyHostedPlansTabVisible(index == 1);
-                if (index == 0 && mounted) {
-                  unawaited(
-                    context
-                        .read<UserNotificationProvider>()
-                        .refreshUnreadCount(),
-                  );
-                }
               }
             },
             type: BottomNavigationBarType.fixed,
@@ -780,9 +789,6 @@ class _HomeTab extends StatelessWidget {
                                       ),
                                     ),
                                   );
-                                  if (context.mounted) {
-                                    await notif.refreshUnreadCount();
-                                  }
                                 },
                               ),
                               if (notificationCount > 0)

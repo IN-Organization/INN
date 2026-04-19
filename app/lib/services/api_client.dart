@@ -241,9 +241,13 @@ class ApiClient {
     String message = response.body;
     try {
       final json = jsonDecode(response.body) as Map<String, dynamic>?;
-      message = json?['message'] as String? ??
-          json?['error'] as String? ??
-          response.body;
+      final err = json?['message'] as String? ?? json?['error'] as String?;
+      final detail = json?['detail'] as String?;
+      if (err != null && err.isNotEmpty) {
+        message = (detail != null && detail.isNotEmpty) ? '$err: $detail' : err;
+      } else {
+        message = err ?? response.body;
+      }
     } catch (_) {}
     throw ApiException(response.statusCode, message);
   }

@@ -173,6 +173,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return ChangeNotifierProvider<UserNotificationProvider>(
       create: (_) {
         final p = UserNotificationProvider(InnApiService());
+        // Badge only: unread-count API (no notification list) when home shell first mounts.
         unawaited(p.refreshUnreadCount());
         return p;
       },
