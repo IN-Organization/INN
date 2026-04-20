@@ -1397,7 +1397,7 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
               uid: widget.hostUid,
               friendService: _friendService,
               currentUserUid: widget.currentUser.uid,
-              label: '',
+              label: 'Host',
               labelColor: innGreen,
               isDark: isDark,
               textColor: textColor,
