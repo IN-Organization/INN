@@ -198,6 +198,8 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
   HostedPlan? _plan;
   PlanInvite? _pendingInviteForMe;
   bool _inviteRespondBusy = false;
+  /// After respond API succeeds, show In/Out immediately (invite stream polls slowly).
+  String? _localInviteeStatusOverride;
   Object? _loadError;
   bool _loading = true;
   bool _planLoadInFlight = false;
@@ -340,6 +342,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
       setState(() {
         _pendingInviteForMe = null;
         _inviteRespondBusy = false;
+        _localInviteeStatusOverride = status;
       });
       await _loadPlan(silent: true);
       await PlanService.refreshMyHostedPlansSession();
@@ -822,7 +825,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                           ? null
                                           : () =>
                                               _respondToInvite('declined'),
-                                      child: const Text('Can\'t make it'),
+                                      child: const Text('I am out'),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -845,7 +848,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                                 color: Colors.white,
                                               ),
                                             )
-                                          : const Text('I\'m in'),
+                                          : const Text('I am in'),
                                     ),
                                   ),
                                 ],
@@ -877,6 +880,8 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                               hostedPlanId: widget.hostedPlanId,
                               hostUid: plan.hostUid,
                               currentUser: widget.user,
+                              localInviteeStatusOverride:
+                                  _localInviteeStatusOverride,
                               isDark: isDark,
                               textColor: tcMain,
                               sub: tcSub,
@@ -1303,6 +1308,8 @@ class _PrivateParticipantsList extends StatefulWidget {
   final String hostedPlanId;
   final String hostUid;
   final AppUser currentUser;
+  /// `accepted` / `declined` right after this user responds (before poll catches up).
+  final String? localInviteeStatusOverride;
   final bool isDark;
   final Color textColor;
   final Color sub;
@@ -1311,6 +1318,7 @@ class _PrivateParticipantsList extends StatefulWidget {
     required this.hostedPlanId,
     required this.hostUid,
     required this.currentUser,
+    this.localInviteeStatusOverride,
     required this.isDark,
     required this.textColor,
     required this.sub,
@@ -1396,12 +1404,17 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
               sub: sub,
             ),
             ...invites.map((inv) {
+              final raw = inv.inviteeUid == widget.currentUser.uid &&
+                      widget.localInviteeStatusOverride != null
+                  ? widget.localInviteeStatusOverride!
+                  : inv.status;
+              final st = raw.toLowerCase().trim();
               String label;
               Color labelColor;
-              if (inv.status == 'accepted') {
+              if (st == 'accepted') {
                 label = 'In';
                 labelColor = innGreen;
-              } else if (inv.status == 'declined') {
+              } else if (st == 'declined') {
                 label = 'Out';
                 labelColor =
                     isDark ? Colors.grey.shade500 : Colors.grey.shade600;
