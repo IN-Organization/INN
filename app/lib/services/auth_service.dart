@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint, kDebugMode;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
@@ -30,12 +31,18 @@ class AuthService {
   }
 
   AuthService() {
-    if (!kIsWeb) {
-      _googleSignIn = GoogleSignIn();
+    final webClientId = dotenv.env['INN_GOOGLE_WEB_CLIENT_ID'] ??
+        const String.fromEnvironment('INN_GOOGLE_WEB_CLIENT_ID');
+    final normalizedWebClientId = webClientId.trim();
+    if (kIsWeb && normalizedWebClientId.isNotEmpty) {
+      _googleSignIn = GoogleSignIn(clientId: normalizedWebClientId);
     } else {
-      _googleSignIn = GoogleSignIn(
-        clientId: 'YOUR_WEB_CLIENT_ID.apps.googleusercontent.com',
-      );
+      _googleSignIn = GoogleSignIn();
+      if (kIsWeb && normalizedWebClientId.isEmpty) {
+        debugPrint(
+          'IN Auth: INN_GOOGLE_WEB_CLIENT_ID not set; using default GoogleSignIn web config.',
+        );
+      }
     }
   }
 
@@ -334,6 +341,7 @@ class AuthService {
     await _firebaseAuth.signInWithCredential(credential);
     final firebaseUser = _firebaseAuth.currentUser;
     if (firebaseUser == null) throw Exception('Failed to sign in with Google');
+    final firebaseIdToken = await firebaseUser.getIdToken();
 
     AppUser? existingUser = await _getUserData(firebaseUser.uid);
     if (existingUser != null) return existingUser;
@@ -349,7 +357,13 @@ class AuthService {
       createdAt: DateTime.now(),
       isVerified: firebaseUser.emailVerified,
     );
-    await _api.createUser(_userToApiMap(appUser));
+    final body = _userToApiMap(appUser);
+    body['authProvider'] = 'google';
+    body['firebaseSignInProvider'] = 'google.com';
+    if (firebaseIdToken != null && firebaseIdToken.isNotEmpty) {
+      body['firebaseIdToken'] = firebaseIdToken;
+    }
+    await _api.createUser(body);
     return appUser;
   }
 
