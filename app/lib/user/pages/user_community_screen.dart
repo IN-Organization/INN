@@ -89,7 +89,13 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
             ?.toString();
         if (uid != null && uid.isNotEmpty) uids.add(uid);
       }
-      if (mounted) setState(() => _sentToUids.addAll(uids));
+      if (mounted) {
+        setState(() {
+          _sentToUids
+            ..clear()
+            ..addAll(uids);
+        });
+      }
     } catch (_) {}
   }
 
@@ -110,10 +116,16 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     HapticFeedback.lightImpact();
     setState(() => _sentToUids.add(person.uid));
     try {
-      await _friendService.sendFriendRequest(
+      final becameFriends = await _friendService.sendFriendRequest(
           fromUid: widget.user.uid, toUid: person.uid);
+      FriendService.invalidateFriendsListCache();
+      await _loadAll();
       if (mounted) {
-        _showSnack('Friend request sent to @${person.username}');
+        if (becameFriends) {
+          _showSnack('You and @${person.username} are now friends');
+        } else {
+          _showSnack('Friend request sent to @${person.username}');
+        }
       }
     } catch (e) {
       if (mounted) {

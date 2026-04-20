@@ -196,6 +196,8 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
     with RouteAware, RouteVisiblePollMixin<HostedPlanDetailScreen>, WidgetsBindingObserver {
   final PlanService _planService = PlanService();
   HostedPlan? _plan;
+  PlanInvite? _pendingInviteForMe;
+  bool _inviteRespondBusy = false;
   Object? _loadError;
   bool _loading = true;
   bool _planLoadInFlight = false;
@@ -293,6 +295,9 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
         _loading = false;
       });
       _lastPlanFetchedAt = DateTime.now();
+      if (p != null) {
+        _loadPendingInviteIfNeeded();
+      }
       if (shouldRemeasureTicket && mounted) {
         WidgetsBinding.instance
             .addPostFrameCallback((_) => _measureTicketNotch());
@@ -305,6 +310,57 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
       });
     } finally {
       _planLoadInFlight = false;
+    }
+  }
+
+  Future<void> _loadPendingInviteIfNeeded() async {
+    final plan = _plan;
+    if (plan == null || plan.isPublic || plan.hostUid == widget.user.uid) {
+      if (mounted) setState(() => _pendingInviteForMe = null);
+      return;
+    }
+    try {
+      final inv = await _planService.getPendingInviteForCurrentUser(
+        widget.hostedPlanId,
+        widget.user.uid,
+      );
+      if (mounted) setState(() => _pendingInviteForMe = inv);
+    } catch (_) {
+      if (mounted) setState(() => _pendingInviteForMe = null);
+    }
+  }
+
+  Future<void> _respondToInvite(String status) async {
+    final inv = _pendingInviteForMe;
+    if (inv == null) return;
+    setState(() => _inviteRespondBusy = true);
+    try {
+      await _planService.respondToInvite(inv.id, status);
+      if (!mounted) return;
+      setState(() {
+        _pendingInviteForMe = null;
+        _inviteRespondBusy = false;
+      });
+      await _loadPlan(silent: true);
+      await PlanService.refreshMyHostedPlansSession();
+      if (mounted && status == 'accepted') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You\'re in! The plan is in your Plans list.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _inviteRespondBusy = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not update invite: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -723,6 +779,79 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                           height: 1,
                           thickness: 0.5,
                           color: ticketDivider,
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      if (!plan.isPublic &&
+                          plan.hostUid != widget.user.uid &&
+                          _pendingInviteForMe != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: innGreen.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: innGreen.withOpacity(0.35)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'You\'re invited',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: tcMain,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Let the host know if you\'re in.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: tcSub,
+                                  height: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _inviteRespondBusy
+                                          ? null
+                                          : () =>
+                                              _respondToInvite('declined'),
+                                      child: const Text('Can\'t make it'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: _inviteRespondBusy
+                                          ? null
+                                          : () =>
+                                              _respondToInvite('accepted'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: innGreen,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: _inviteRespondBusy
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text('I\'m in'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 20),
                       ],

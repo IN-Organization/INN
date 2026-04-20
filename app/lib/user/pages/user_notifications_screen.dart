@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:app/app_colors.dart';
+import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/notifications_local_store.dart';
 import 'package:app/user/user_notification_provider.dart';
 
 class UserNotificationsScreen extends StatefulWidget {
-  const UserNotificationsScreen({super.key});
+  final AppUser user;
+
+  const UserNotificationsScreen({super.key, required this.user});
 
   @override
   State<UserNotificationsScreen> createState() => _UserNotificationsScreenState();
@@ -388,9 +392,29 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                               ),
                             ),
                             child: InkWell(
-                              onTap: () {
+                              onTap: () async {
                                 if (!notification.isRead) {
-                                  _markAsRead(notification.id);
+                                  await _markAsRead(notification.id);
+                                }
+                                if (!context.mounted) return;
+                                final meta = notification.metadata;
+                                if (notification.type ==
+                                        NotificationType.planInvite &&
+                                    meta != null) {
+                                  final planId =
+                                      meta['planId']?.toString() ??
+                                          meta['plan_id']?.toString();
+                                  if (planId != null && planId.isNotEmpty) {
+                                    await Navigator.of(context).push<void>(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            HostedPlanDetailScreen(
+                                          user: widget.user,
+                                          hostedPlanId: planId,
+                                        ),
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                               child: Container(
@@ -510,6 +534,7 @@ class NotificationItem {
   final String title;
   final String message;
   final DateTime timestamp;
+  final Map<String, dynamic>? metadata;
   bool isRead;
 
   NotificationItem({
@@ -519,6 +544,7 @@ class NotificationItem {
     required this.message,
     required this.timestamp,
     required this.isRead,
+    this.metadata,
   });
 
   factory NotificationItem.fromApi(Map<String, dynamic> m) {
@@ -531,6 +557,11 @@ class NotificationItem {
     } catch (_) {
       ts = DateTime.now();
     }
+    Map<String, dynamic>? meta;
+    final rawMeta = m['metadata'];
+    if (rawMeta is Map) {
+      meta = Map<String, dynamic>.from(rawMeta);
+    }
     return NotificationItem(
       id: m['id'] as String,
       type: _notificationTypeFromApi(m['type'] as String?),
@@ -538,6 +569,7 @@ class NotificationItem {
       message: (m['message'] as String?) ?? '',
       timestamp: ts,
       isRead: readAt != null,
+      metadata: meta,
     );
   }
 }

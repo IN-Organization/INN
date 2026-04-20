@@ -785,7 +785,9 @@ class _HomeTab extends StatelessWidget {
                                           ChangeNotifierProvider<
                                               UserNotificationProvider>.value(
                                         value: notif,
-                                        child: const UserNotificationsScreen(),
+                                        child: UserNotificationsScreen(
+                                          user: user,
+                                        ),
                                       ),
                                     ),
                                   );

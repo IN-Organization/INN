@@ -428,14 +428,19 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
 
   Future<void> _sendRequest(AppUser person) async {
     try {
-      await _friendService.sendFriendRequest(
+      final becameFriends = await _friendService.sendFriendRequest(
         fromUid: widget.user.uid,
         toUid: person.uid,
       );
+      FriendService.invalidateFriendsListCache();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Friend request sent to ${person.username}!'),
+            content: Text(
+              becameFriends
+                  ? 'You and ${person.username} are now friends!'
+                  : 'Friend request sent to ${person.username}!',
+            ),
             backgroundColor: innGreen,
             behavior: SnackBarBehavior.floating,
           ),

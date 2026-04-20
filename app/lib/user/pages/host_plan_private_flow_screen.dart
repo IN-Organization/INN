@@ -34,7 +34,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   final FriendService _friendService = FriendService();
   final InnApiService _apiService = InnApiService();
 
-  // Flow: 0 = pick vendors, 1 = alone or friends, 2 = select friends, 3 = checkout
+  // Flow: 0 = pick vendors, 1 = alone or friends, 3 = checkout (friend picker is a modal, not a step)
   int _step = 0;
   bool _withFriends = false;
   final Set<String> _selectedFriendIds = {};
@@ -274,26 +274,20 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
 
   // ── Dash stepper (private flow) ───────────────────────────────────────────
 
-  /// Without friends: 3 segments (vendors → who's in → payment), skipping step 2.
-  /// With friends: 4 segments including friend selection.
-  int get _privateFlowDashCount => _withFriends ? 4 : 3;
+  /// Three segments: vendors → who's in → payment (friend selection is a sheet, not a fourth screen).
+  int get _privateFlowDashCount => 3;
 
   int get _privateFlowActiveDashIndex {
-    if (!_withFriends) {
-      switch (_step) {
-        case 0:
-          return 0;
-        case 1:
-          return 1;
-        case 3:
-          return 2;
-        default:
-          return 0;
-      }
+    switch (_step) {
+      case 0:
+        return 0;
+      case 1:
+        return 1;
+      case 3:
+        return 2;
+      default:
+        return 0;
     }
-    if (_step < 0) return 0;
-    if (_step > 3) return 3;
-    return _step;
   }
 
   Widget _privateFlowDashStepper(
@@ -356,9 +350,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
 
     if (_step == 0) return _buildVendorSelectionStep(isDark, textColor, sub);
     if (_step == 1) return _buildAloneOrFriendsStep(isDark, textColor, sub);
-    if (_step == 2 && _withFriends) {
-      return _buildSelectFriendsStep(isDark, textColor, sub);
-    }
     if (_step == 3) return _buildCheckoutStep(isDark, textColor, sub);
     return _buildConfirmStep(isDark, textColor, sub);
   }
@@ -708,25 +699,23 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
               isDark: isDark,
               textColor: textColor,
               sub: sub,
-              onTap: () => setState(() => _withFriends = false),
+              onTap: () => setState(() {
+                _withFriends = false;
+                _selectedFriendIds.clear();
+              }),
             ),
             const SizedBox(height: 12),
             _OptionTile(
               icon: Icons.people_outline_rounded,
               title: 'With friends',
-              subtitle: 'Coming soon',
-              selected: false,
+              subtitle: 'Tap Next to choose who to invite.',
+              selected: _withFriends,
               isDark: isDark,
-              textColor: textColor.withOpacity(0.5),
-              sub: sub.withOpacity(0.5),
+              textColor: textColor,
+              sub: sub,
               onTap: () {
                 HapticFeedback.mediumImpact();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Invite friends feature is coming soon!'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                setState(() => _withFriends = true);
               },
             ),
             const Spacer(),
@@ -736,10 +725,11 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                 child: ElevatedButton(
                   onPressed: _isCreating
                       ? null
-                      : () {
+                      : () async {
                           HapticFeedback.lightImpact();
                           if (_withFriends) {
-                            setState(() => _step = 2);
+                            await _showInviteFriendsSheet(
+                                isDark, textColor, sub);
                           } else {
                             setState(() => _step = 3);
                           }
@@ -861,181 +851,219 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     }
   }
 
-  // ── Step 2: Select Friends ──────────────────────────────────────────────
-
-  Widget _buildSelectFriendsStep(bool isDark, Color textColor, Color sub) {
-    return Scaffold(
+  /// Modal sheet to pick friends; on Done, advances to checkout (step 3).
+  Future<void> _showInviteFriendsSheet(
+    bool isDark,
+    Color textColor,
+    Color sub,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 20),
-            child: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: Icon(Icons.chevron_left_rounded,
-                    color: textColor, size: 32),
-                onPressed: () => setState(() => _step = 1),
-              ),
-              title: Text(
-                'Select friends',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: textColor),
-              ),
-            ),
-          ),
-        ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      body: _loadingFriends
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _privateFlowDashStepper(isDark),
-                const Expanded(
-                  child: Center(
-                    child: CircularProgressIndicator(color: innGreen),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                _privateFlowDashStepper(isDark),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                  child: Text(
-                    'Tap to select who to invite. They can accept or decline.',
-                    style: TextStyle(fontSize: 13, color: sub),
-                  ),
-                ),
-                Expanded(
-                  child: _friends.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(32),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.person_add_rounded,
-                                    size: 56, color: Colors.grey.shade300),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'No friends yet',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: textColor,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Add friends so you can invite them to your plans. Go to Community to find and add friends.',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: sub,
-                                    height: 1.4,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          itemCount: _friends.length,
-                          itemBuilder: (context, i) {
-                            final f = _friends[i];
-                            final selected = _selectedFriendIds.contains(f.uid);
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: innGreen,
-                                child: Text(
-                                  f.name.isNotEmpty
-                                      ? f.name[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                f.name,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: textColor,
-                                ),
-                              ),
-                              subtitle: Text('@${f.username}',
-                                  style: TextStyle(fontSize: 13, color: sub)),
-                              trailing: Icon(
-                                selected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                color: selected
-                                    ? innGreen
-                                    : (isDark
-                                        ? Colors.grey.shade600
-                                        : Colors.grey.shade400),
-                                size: 24,
-                              ),
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedFriendIds.remove(f.uid);
-                                  } else {
-                                    _selectedFriendIds.add(f.uid);
-                                  }
-                                });
-                              },
-                            );
-                          },
+      builder: (ctx) {
+        final maxH = MediaQuery.of(ctx).size.height * 0.72;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: StatefulBuilder(
+            builder: (context, setModalState) {
+              return SizedBox(
+                height: maxH,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.grey.shade600
+                              : Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                ),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _selectedFriendIds.isEmpty || _isCreating
-                            ? null
-                            : () => setState(() => _step = 3),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: innGreen,
-                          disabledBackgroundColor:
-                              Color.lerp(innGreen, Colors.black, 0.12),
-                          foregroundColor: Colors.white,
-                          disabledForegroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(29),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: _isCreating
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Next'),
                       ),
                     ),
-                  ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Invite friends',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: textColor,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                color: sub,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                        'Tap to select who to invite. They can accept or decline.',
+                        style: TextStyle(fontSize: 13, color: sub),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: _loadingFriends
+                          ? const Center(
+                              child: CircularProgressIndicator(color: innGreen),
+                            )
+                          : _friends.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(32),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.person_add_rounded,
+                                          size: 56,
+                                          color: Colors.grey.shade300,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'No friends yet',
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                            color: textColor,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Add friends from Community, then try again.',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: sub,
+                                            height: 1.4,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 4,
+                                  ),
+                                  itemCount: _friends.length,
+                                  itemBuilder: (context, i) {
+                                    final f = _friends[i];
+                                    final selected =
+                                        _selectedFriendIds.contains(f.uid);
+                                    return ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: innGreen,
+                                        child: Text(
+                                          f.name.isNotEmpty
+                                              ? f.name[0].toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        f.name,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '@${f.username}',
+                                        style: TextStyle(
+                                            fontSize: 13, color: sub),
+                                      ),
+                                      trailing: Icon(
+                                        selected
+                                            ? Icons.check_circle_rounded
+                                            : Icons
+                                                .radio_button_unchecked_rounded,
+                                        color: selected
+                                            ? innGreen
+                                            : (isDark
+                                                ? Colors.grey.shade600
+                                                : Colors.grey.shade400),
+                                        size: 24,
+                                      ),
+                                      onTap: () {
+                                        setState(() {
+                                          if (selected) {
+                                            _selectedFriendIds.remove(f.uid);
+                                          } else {
+                                            _selectedFriendIds.add(f.uid);
+                                          }
+                                        });
+                                        setModalState(() {});
+                                      },
+                                    );
+                                  },
+                                ),
+                    ),
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _selectedFriendIds.isEmpty
+                                ? null
+                                : () {
+                                    HapticFeedback.lightImpact();
+                                    Navigator.of(ctx).pop();
+                                    setState(() => _step = 3);
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: innGreen,
+                              disabledBackgroundColor:
+                                  Color.lerp(innGreen, Colors.black, 0.12),
+                              foregroundColor: Colors.white,
+                              disabledForegroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(29),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: const Text('Done'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -1221,13 +1249,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           child: IconButton(
             icon: Icon(Icons.chevron_left_rounded, color: textColor, size: 32),
             onPressed: () {
-              setState(() {
-                if (_withFriends) {
-                  _step = 2;
-                } else {
-                  _step = 1;
-                }
-              });
+              setState(() => _step = 1);
             },
           ),
         ),

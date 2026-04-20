@@ -49,12 +49,14 @@ class FriendService {
         .toList();
   }
 
-  Future<void> sendFriendRequest({
+  /// Returns true when the request was immediately completed (mutual pending → friendship).
+  Future<bool> sendFriendRequest({
     required String fromUid,
     required String toUid,
   }) async {
     try {
-      await _api.sendFriendRequest(toUid);
+      final res = await _api.sendFriendRequest(toUid);
+      return res['becameFriends'] == true;
     } catch (e) {
       throw Exception('Failed to send friend request: $e');
     }

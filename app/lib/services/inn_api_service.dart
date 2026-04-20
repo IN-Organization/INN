@@ -345,8 +345,24 @@ class InnApiService {
     final q =
         '/api/plans?hostUserId=${Uri.encodeComponent(hostUserId)}'
         '${limit != null ? '&limit=$limit' : ''}'
-        '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}';
+        '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}'
+        '&fields=summary';
     return _client.get(q);
+  }
+
+  /// GET /api/plans/joined — plans the user joined as a guest (accepted private invite).
+  Future<Map<String, dynamic>> getJoinedPlans({
+    int? limit,
+    int? offset,
+  }) async {
+    final buf = StringBuffer('/api/plans/joined?fields=summary');
+    if (limit != null) {
+      buf.write('&limit=$limit');
+      buf.write('&offset=${offset ?? 0}');
+    } else if (offset != null) {
+      buf.write('&offset=$offset');
+    }
+    return _client.get(buf.toString());
   }
 
   /// GET /api/plans/hosting-status — whether the host may create another plan (one active published plan).
@@ -694,8 +710,9 @@ class InnApiService {
   }
 
   /// POST /api/friends/requests — send request (body: { "toUserId": "..." }).
-  Future<void> sendFriendRequest(String toUserId) async {
-    await _client.post('/api/friends/requests', body: {'toUserId': toUserId});
+  /// Response may include `{ "becameFriends": true }` when the other user had already sent you a request.
+  Future<Map<String, dynamic>> sendFriendRequest(String toUserId) async {
+    return _client.post('/api/friends/requests', body: {'toUserId': toUserId});
   }
 
   /// POST /api/friends/requests/:requestId/accept

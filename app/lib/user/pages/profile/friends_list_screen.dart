@@ -164,12 +164,13 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
       disableScroll: true,
       actions: [
         TextButton.icon(
-          onPressed: () {
-            Navigator.of(context).push(
+          onPressed: () async {
+            await Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => UserCommunityScreen(user: widget.user),
               ),
             );
+            if (mounted) await _refreshAll();
           },
           icon: const Icon(Icons.add_rounded, color: innGreen, size: 18),
           label: const Text(

@@ -5,7 +5,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
-import 'package:app/user/pages/coming_soon_plans_screen.dart';
+import 'package:app/user/pages/create_plan_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
@@ -184,9 +184,14 @@ class _UserPlansScreenState extends State<UserPlansScreen>
         return;
       }
       if (!mounted) return;
-      Navigator.of(context).push(
+      await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => const ComingSoonPlansScreen(),
+          builder: (_) => CreatePlanScreen(
+            user: widget.user,
+            onPlanCreated: (_) {
+              PlanService.refreshMyHostedPlansSession();
+            },
+          ),
         ),
       );
       return;
@@ -219,9 +224,14 @@ class _UserPlansScreenState extends State<UserPlansScreen>
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).push(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => const ComingSoonPlansScreen(),
+        builder: (_) => CreatePlanScreen(
+          user: widget.user,
+          onPlanCreated: (_) {
+            PlanService.refreshMyHostedPlansSession();
+          },
+        ),
       ),
     );
   }
@@ -634,6 +644,27 @@ class _HostedPlanTile extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (!hostedPlan.isHosting) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: innGreen.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'Guest',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: innGreen,
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (!isCompleted) ...[
                               const SizedBox(width: 8),
                               _myPlansHostedStatusBadge(hostedPlan.status),

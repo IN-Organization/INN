@@ -183,6 +183,14 @@ class PlanService {
     return (items: items, hasMore: hasMore, nextOffset: nextOffset);
   }
 
+  /// Plans the user joined via accepted private invite (GET /api/plans/joined).
+  Future<List<HostedPlan>> refreshJoinedPlansForUser(String uid) async {
+    final res = await _api.getJoinedPlans(limit: 100, offset: 0);
+    final list = _plansFromResponse(res);
+    return list.where((p) => p.status != 'cancelled').toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].
   /// Survives transient network errors: keeps last good list and retries on the next tick.
   Stream<List<HostedPlan>> streamHostedPlansForUser(String uid) async* {
@@ -291,6 +299,25 @@ class PlanService {
 
   Future<void> respondToInvite(String inviteId, String status) async {
     await _api.respondToInvite(inviteId, status);
+  }
+
+  /// Pending private invite for [uid], if any (from GET /api/plans/:id/invites).
+  Future<PlanInvite?> getPendingInviteForCurrentUser(
+    String planId,
+    String uid,
+  ) async {
+    final raw = await _api.getInvitesForPlan(planId);
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final m = Map<String, dynamic>.from(e);
+      final id = m['id']?.toString() ?? '';
+      final inv = PlanInvite.fromMap(id, m);
+      if (inv.inviteeUid == uid &&
+          inv.status.toLowerCase().trim() == 'pending') {
+        return inv;
+      }
+    }
+    return null;
   }
 
   Future<void> createJoinRequest({
@@ -433,7 +460,26 @@ class PlanService {
   static StreamController<List<HostedPlan>>? _myHostedSessionCtrl;
   static String? _myHostedSessionUid;
   static List<HostedPlan>? _myHostedSessionCache;
+  /// Hosted-only rows (pagination); merged with [_myJoinedSessionCache] for the stream.
+  static List<HostedPlan>? _myHostedOnlyAcc;
+  static List<HostedPlan>? _myJoinedSessionCache;
   static final PlanService _myHostedSessionApi = PlanService();
+
+  static List<HostedPlan> _mergeHostedAndJoinedSessions(
+    List<HostedPlan> hosted,
+    List<HostedPlan> joined,
+  ) {
+    final byId = <String, HostedPlan>{};
+    for (final p in hosted) {
+      byId[p.id] = p;
+    }
+    for (final p in joined) {
+      byId.putIfAbsent(p.id, () => p);
+    }
+    final out = byId.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return out;
+  }
   static bool _myPlansTabSelected = false;
   static bool _myPlansAppPaused = false;
   /// Ref-count: while > 0, My Plans initial fetch stays paused (e.g. hosted plan detail on top).
@@ -517,10 +563,21 @@ class PlanService {
         limit: _myHostedSessionPageSize,
         offset: 0,
       );
+      _myHostedOnlyAcc = page.items;
       _myHostedSessionHasMore = page.hasMore;
       _myHostedSessionNextOffset = page.nextOffset;
-      _myHostedSessionCache = page.items;
-      if (!ctrl.isClosed) ctrl.add(page.items);
+      try {
+        _myJoinedSessionCache =
+            await _myHostedSessionApi.refreshJoinedPlansForUser(uid);
+      } catch (_) {
+        _myJoinedSessionCache ??= [];
+      }
+      final merged = _mergeHostedAndJoinedSessions(
+        _myHostedOnlyAcc ?? [],
+        _myJoinedSessionCache ?? [],
+      );
+      _myHostedSessionCache = merged;
+      if (!ctrl.isClosed) ctrl.add(merged);
     } catch (e, st) {
       if (!ctrl.isClosed) ctrl.addError(e, st);
     }
@@ -552,10 +609,21 @@ class PlanService {
         limit: _myHostedSessionPageSize,
         offset: 0,
       );
+      _myHostedOnlyAcc = page.items;
       _myHostedSessionHasMore = page.hasMore;
       _myHostedSessionNextOffset = page.nextOffset;
-      _myHostedSessionCache = page.items;
-      ctrl.add(page.items);
+      try {
+        _myJoinedSessionCache =
+            await _myHostedSessionApi.refreshJoinedPlansForUser(uid);
+      } catch (_) {
+        _myJoinedSessionCache ??= [];
+      }
+      final merged = _mergeHostedAndJoinedSessions(
+        _myHostedOnlyAcc ?? [],
+        _myJoinedSessionCache ?? [],
+      );
+      _myHostedSessionCache = merged;
+      ctrl.add(merged);
     } catch (e, st) {
       ctrl.addError(e, st);
     }
@@ -579,15 +647,19 @@ class PlanService {
         limit: _myHostedSessionPageSize,
         offset: _myHostedSessionNextOffset,
       );
-      final prev = _myHostedSessionCache ?? [];
-      final seen = <String>{for (final p in prev) p.id};
-      final merged = [...prev];
+      final hostedAcc = _myHostedOnlyAcc ?? [];
+      final seen = <String>{for (final p in hostedAcc) p.id};
+      final appended = [...hostedAcc];
       for (final p in page.items) {
-        if (seen.add(p.id)) merged.add(p);
+        if (seen.add(p.id)) appended.add(p);
       }
-      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _myHostedOnlyAcc = appended;
       _myHostedSessionHasMore = page.hasMore;
       _myHostedSessionNextOffset = page.nextOffset;
+      final merged = _mergeHostedAndJoinedSessions(
+        _myHostedOnlyAcc ?? [],
+        _myJoinedSessionCache ?? [],
+      );
       _myHostedSessionCache = merged;
       if (!ctrl.isClosed) ctrl.add(merged);
     } catch (e, st) {
@@ -603,6 +675,8 @@ class PlanService {
     _myHostedSessionCtrl = null;
     _myHostedSessionUid = null;
     _myHostedSessionCache = null;
+    _myHostedOnlyAcc = null;
+    _myJoinedSessionCache = null;
     _myPlansTabSelected = false;
     _myPlansAppPaused = false;
     _myPlansHostedDetailOverlayCount = 0;

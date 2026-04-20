@@ -277,6 +277,9 @@ class HostedPlan {
   /// Vendor check-in / ticket code (`plans.check_in_code`), unique per plan.
   final String? checkInCode;
 
+  /// False when this row came from GET /api/plans/joined (guest); true for hosted plans.
+  final bool isHosting;
+
   /// Never null — avoids hot-reload / stale-state issues with non-nullable [List] fields.
   List<String> get vendorPreviewPhotoUrls =>
       _vendorPreviewPhotoUrls ?? const <String>[];
@@ -297,6 +300,7 @@ class HostedPlan {
     this.planPrice,
     this.lastActivityAt,
     this.checkInCode,
+    this.isHosting = true,
     List<String>? vendorPreviewPhotoUrls,
   }) : _vendorPreviewPhotoUrls = vendorPreviewPhotoUrls;
 
@@ -317,6 +321,7 @@ class HostedPlan {
         if (vendorPreviewPhotoUrls.isNotEmpty)
           'vendorPreviewPhotoUrls': vendorPreviewPhotoUrls.toList(),
         if ((checkInCode ?? '').isNotEmpty) 'checkInCode': checkInCode,
+        if (!isHosting) 'isHosting': false,
       };
 
   static HostedPlan fromMap(String id, Map<String, dynamic> map) {
@@ -381,6 +386,9 @@ class HostedPlan {
             return s.isEmpty ? null : s;
           }();
 
+    final isHostingRaw = map['isHosting'] ?? map['is_hosting'];
+    final isHosting = isHostingRaw != false && isHostingRaw != 0;
+
     return HostedPlan(
       id: id,
       hostUid: _planStr(map['hostUid'] ?? map['host_user_id']),
@@ -404,6 +412,7 @@ class HostedPlan {
       planPrice: PlanActivity._parseDouble(map['price'] ?? map['planPrice']),
       lastActivityAt: lastActivityAtStr,
       checkInCode: checkInCodeStr,
+      isHosting: isHosting,
       vendorPreviewPhotoUrls: (vendorPreviewPhotoUrls == null ||
               vendorPreviewPhotoUrls.isEmpty)
           ? null
@@ -453,6 +462,7 @@ class HostedPlan {
     double? planPrice,
     String? lastActivityAt,
     String? checkInCode,
+    bool? isHosting,
     List<String>? vendorPreviewPhotoUrls,
   }) =>
       HostedPlan(
@@ -471,6 +481,7 @@ class HostedPlan {
         planPrice: planPrice ?? this.planPrice,
         lastActivityAt: lastActivityAt ?? this.lastActivityAt,
         checkInCode: checkInCode ?? this.checkInCode,
+        isHosting: isHosting ?? this.isHosting,
         vendorPreviewPhotoUrls:
             vendorPreviewPhotoUrls ?? _vendorPreviewPhotoUrls,
       );
