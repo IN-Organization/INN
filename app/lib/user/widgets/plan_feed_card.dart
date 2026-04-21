@@ -315,19 +315,37 @@ class _PlanFeedCardState extends State<PlanFeedCard>
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final hasBoundedHeight = constraints.hasBoundedHeight &&
+                    constraints.maxHeight.isFinite;
+                final imageHeight = hasBoundedHeight
+                    ? (constraints.maxHeight * 0.52).clamp(120.0, 240.0)
+                    : null;
+                final imageSection = imageHeight != null
+                    ? SizedBox(
+                        height: imageHeight,
+                        width: double.infinity,
+                        child: PlanFeedImage(
+                          imageUrl: widget.imageUrl,
+                          memCacheWidth: memW,
+                          memCacheHeight: memH,
+                        ),
+                      )
+                    : AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: PlanFeedImage(
+                          imageUrl: widget.imageUrl,
+                          memCacheWidth: memW,
+                          memCacheHeight: memH,
+                        ),
+                      );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: PlanFeedImage(
-                        imageUrl: widget.imageUrl,
-                        memCacheWidth: memW,
-                        memCacheHeight: memH,
-                      ),
-                    ),
+                    Stack(
+                      children: [
+                        imageSection,
                     Positioned.fill(
                       child: Container(
                         decoration: BoxDecoration(
@@ -367,93 +385,99 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                           ),
                         ),
                       ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (widget.hostUsername != null) ...[
-                        Row(
+                      ],
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (widget.isInOfficial)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.asset(
-                                  widget.hostImageUrl ??
-                                      'assets/splash logo.png',
-                                  width: 32,
-                                  height: 32,
-                                  fit: BoxFit.cover,
-                                ),
-                              )
-                            else
-                              InnProfilePhoto(
-                                profilePhotoUrl: widget.hostImageUrl,
-                                radius: 16,
-                              ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Row(
+                            if (widget.hostUsername != null) ...[
+                              Row(
                                 children: [
-                                  Text(
-                                    widget.hostUsername!,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark
-                                          ? Colors.grey.shade400
-                                          : Colors.grey.shade700,
-                                      fontWeight: FontWeight.w500,
+                                  if (widget.isInOfficial)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Image.asset(
+                                        widget.hostImageUrl ??
+                                            'assets/splash logo.png',
+                                        width: 32,
+                                        height: 32,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  else
+                                    InnProfilePhoto(
+                                      profilePhotoUrl: widget.hostImageUrl,
+                                      radius: 16,
+                                    ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Text(
+                                          widget.hostUsername!,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? Colors.grey.shade400
+                                                : Colors.grey.shade700,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        if (widget.isInOfficial) ...[
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                            Icons.verified,
+                                            size: 16,
+                                            color: Colors.blue,
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  if (widget.isInOfficial) ...[
-                                    const SizedBox(width: 4),
-                                    const Icon(
-                                      Icons.verified,
-                                      size: 16,
-                                      color: Colors.blue,
-                                    ),
-                                  ],
                                 ],
                               ),
+                              const SizedBox(height: 10),
+                            ],
+                            Text(
+                              widget.title,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color:
+                                    Theme.of(context).textTheme.bodyLarge?.color,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.description,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const Spacer(),
+                            if (widget.hostUsername != null)
+                              PlanFeedAvatarStack(
+                                participantImages:
+                                    widget.mockParticipantImages ?? [],
+                                isDark: isDark,
+                              ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                      ],
-                      Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).textTheme.bodyLarge?.color,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.description,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark
-                              ? Colors.grey.shade400
-                              : Colors.grey.shade600,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 10),
-                      if (widget.hostUsername != null)
-                        PlanFeedAvatarStack(
-                          participantImages: widget.mockParticipantImages ?? [],
-                          isDark: isDark,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
