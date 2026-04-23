@@ -30,6 +30,11 @@ class AuthService {
     _profileInFlightUid = null;
   }
 
+  /// When [refreshCurrentUser] loads a new profile, the auth shell merges it in
+  /// (Firebase [authStateChanges] does not re-emit for the same session). Static so any
+  /// [AuthService] instance triggers the same listener.
+  static void Function(AppUser? updated)? onProfileRefreshed;
+
   AuthService() {
     final webClientId = dotenv.env['INN_GOOGLE_WEB_CLIENT_ID'] ??
         const String.fromEnvironment('INN_GOOGLE_WEB_CLIENT_ID');
@@ -65,6 +70,19 @@ class AuthService {
     final firebaseUser = _firebaseAuth.currentUser;
     if (firebaseUser == null) return null;
     return await _getUserDataOrCreateFromFirebase(firebaseUser);
+  }
+
+  /// Clears the profile cache and fetches the latest self profile from the backend.
+  Future<AppUser?> refreshCurrentUser() async {
+    final firebaseUser = _firebaseAuth.currentUser;
+    if (firebaseUser == null) return null;
+    clearProfileLoadCache();
+    final u = await _resolveSelfAppUser(
+      firebaseUser,
+      createIfMissing: true,
+    );
+    AuthService.onProfileRefreshed?.call(u);
+    return u;
   }
 
   /// Fetch another user by uid (friends) or self when [FirebaseAuth.currentUser] matches [uid].

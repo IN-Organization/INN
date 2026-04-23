@@ -55,6 +55,9 @@ class AppUser {
   /// Vendor-only: list of specific service offerings
   final List<Map<String, dynamic>>? offerings;
 
+  /// Vendor-only: [vendors.status] from API (`pending`, `approved`, `active`, `rejected`, `suspended`).
+  final String? vendorAccountStatus;
+
   AppUser({
     required this.uid,
     required this.name,
@@ -80,6 +83,7 @@ class AppUser {
     this.priceRangeMin,
     this.priceRangeMax,
     this.offerings,
+    this.vendorAccountStatus,
   });
 
   // Convert AppUser to a map for Firestore
@@ -115,6 +119,7 @@ class AppUser {
     if (priceRangeMin != null) m['priceRangeMin'] = priceRangeMin;
     if (priceRangeMax != null) m['priceRangeMax'] = priceRangeMax;
     if (offerings != null) m['offerings'] = offerings;
+    if (vendorAccountStatus != null) m['vendorAccountStatus'] = vendorAccountStatus;
     return m;
   }
 
@@ -164,6 +169,7 @@ class AppUser {
       offerings: (map['offerings'] as List?)
           ?.map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
+      vendorAccountStatus: (map['vendorAccountStatus'] ?? map['vendor_account_status']) as String?,
     );
   }
 
@@ -204,6 +210,7 @@ class AppUser {
     int? priceRangeMin,
     int? priceRangeMax,
     List<Map<String, dynamic>>? offerings,
+    String? vendorAccountStatus,
   }) {
     return AppUser(
       uid: uid ?? this.uid,
@@ -231,6 +238,7 @@ class AppUser {
       priceRangeMin: priceRangeMin ?? this.priceRangeMin,
       priceRangeMax: priceRangeMax ?? this.priceRangeMax,
       offerings: offerings ?? this.offerings,
+      vendorAccountStatus: vendorAccountStatus ?? this.vendorAccountStatus,
     );
   }
 
@@ -275,6 +283,14 @@ class AppUser {
     final pc = map['partnerCategory'] ?? map['partner_category'];
     if (pc is String && pc.trim().isNotEmpty) return pc.trim();
     return null;
+  }
+
+  /// When API omits [vendorAccountStatus] (older backend), treat vendor as able to use the app.
+  bool get vendorCanUseApp {
+    if (userType != 'vendor') return true;
+    final s = (vendorAccountStatus ?? '').trim().toLowerCase();
+    if (s.isEmpty) return true;
+    return s == 'active' || s == 'approved';
   }
 
   /// Display name for vendor: business name if set, otherwise name.

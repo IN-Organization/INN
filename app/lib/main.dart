@@ -14,6 +14,8 @@ import 'package:app/shared/pages/auth/account_type_screen.dart';
 import 'package:app/user/pages/user_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
+import 'package:app/vendor/pages/vendor_pending_approval_screen.dart';
+import 'package:app/vendor/pages/vendor_rejected_screen.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_home_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
@@ -145,10 +147,23 @@ class _AuthWrapperState extends State<AuthWrapper> {
   /// After vendor completes onboarding, hold updated vendor until next rebuild.
   AppUser? _cachedVendor;
 
+  /// Merged in when [AuthService.refreshCurrentUser] runs (StreamBuilder alone won’t update).
+  AppUser? _profileOverride;
+
   @override
   void initState() {
     super.initState();
+    AuthService.onProfileRefreshed = (AppUser? u) {
+      if (!mounted) return;
+      setState(() => _profileOverride = u);
+    };
     _authStream = _authService.authStateChanges();
+  }
+
+  @override
+  void dispose() {
+    AuthService.onProfileRefreshed = null;
+    super.dispose();
   }
 
   Widget _homeForAppUser(AppUser user) {
@@ -156,6 +171,18 @@ class _AuthWrapperState extends State<AuthWrapper> {
       return AdminHomeScreen(admin: user);
     }
     if (user.userType == 'vendor') {
+      if (!user.vendorCanUseApp) {
+        final s = (user.vendorAccountStatus ?? '').toLowerCase();
+        if (s == 'rejected') {
+          return const VendorRejectedScreen();
+        }
+        if (s == 'suspended') {
+          return const VendorRejectedScreen(suspended: true);
+        }
+        if (s == 'pending' || s.isNotEmpty) {
+          return VendorPendingApprovalScreen(vendor: user);
+        }
+      }
       final vendor =
           (_cachedVendor != null && _cachedVendor!.uid == user.uid)
               ? _cachedVendor!
@@ -188,7 +215,19 @@ class _AuthWrapperState extends State<AuthWrapper> {
           return _buildAuthScreen();
         }
 
-        final AppUser? appUser = snapshot.data;
+        final AppUser? fromStream = snapshot.data;
+        if (fromStream == null) {
+          if (_profileOverride != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _profileOverride = null);
+            });
+          }
+        }
+        final AppUser? appUser = fromStream != null &&
+                _profileOverride != null &&
+                _profileOverride!.uid == fromStream.uid
+            ? _profileOverride
+            : fromStream;
         if (appUser != null) {
           if (kDebugMode && _debugLoggedHomeShellUid != appUser.uid) {
             _debugLoggedHomeShellUid = appUser.uid;
