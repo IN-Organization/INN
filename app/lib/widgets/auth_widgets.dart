@@ -245,7 +245,7 @@ class AuthOrDivider extends StatelessWidget {
   }
 }
 
-/// Social sign-in button: white background, grey border, icon + text (Google/Apple style)
+/// Social sign-in button: white background, grey border, icon + text.
 class SocialSignInButton extends StatelessWidget {
   final String label;
   final Widget icon;

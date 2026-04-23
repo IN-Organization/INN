@@ -129,12 +129,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _onAppleLogin() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Apple Sign In coming soon')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -216,8 +210,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : 'assets/password eye opned.svg',
                             width: 18,
                             height: 18,
-                            colorFilter: const ColorFilter.mode(
-                              Color(0xFF9CA3AF),
+                            colorFilter: ColorFilter.mode(
+                              cs.onSurfaceVariant,
                               BlendMode.srcIn,
                             ),
                           ),
@@ -296,16 +290,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         label: 'Login with Google',
                         onPressed: _loginWithGoogle,
                         isLoading: _googleLoading,
-                      ),
-                      const SizedBox(height: 12),
-                      SocialSignInButton(
-                        label: 'Login with Apple',
-                        icon: Icon(
-                          Icons.apple,
-                          size: 24,
-                          color: cs.onSurface,
-                        ),
-                        onPressed: _onAppleLogin,
                       ),
                       const SizedBox(height: 24),
                       Center(

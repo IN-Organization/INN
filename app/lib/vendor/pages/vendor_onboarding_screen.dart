@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/services/storage_service.dart';
+import 'package:app/widgets/auth_widgets.dart';
+import 'package:app/widgets/inn_data_aware_image.dart';
 
 /// Activity categories for vendor filtering (user app).
 const List<String> kActivityCategories = [
@@ -38,8 +41,11 @@ class VendorOnboardingScreen extends StatefulWidget {
     required this.onComplete,
   });
 
-  /// Returns true if vendor has already completed onboarding (description, capacity, category, location, price).
+  /// Returns true if vendor has already completed onboarding
+  /// (partner name, description, capacity, category, location).
   static bool isComplete(AppUser vendor) {
+    final hasPartnerName =
+        vendor.businessName != null && vendor.businessName!.trim().isNotEmpty;
     final hasDescription =
         vendor.description != null && vendor.description!.trim().isNotEmpty;
     final hasCapacity =
@@ -48,12 +54,11 @@ class VendorOnboardingScreen extends StatefulWidget {
         vendor.partnerCategory != null && vendor.partnerCategory!.isNotEmpty;
     final hasLocation =
         vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty;
-    final hasPrice = vendor.priceRangeMin != null;
-    return hasDescription &&
+    return hasPartnerName &&
+        hasDescription &&
         hasCapacity &&
         hasCategory &&
-        hasLocation &&
-        hasPrice;
+        hasLocation;
   }
 
   @override
@@ -62,33 +67,66 @@ class VendorOnboardingScreen extends StatefulWidget {
 
 class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
   final _authService = AuthService();
+  final _storageService = StorageService();
   final _formKey = GlobalKey<FormState>();
+  final _partnerNameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _capacityController = TextEditingController();
-  final _priceController = TextEditingController();
+  final _locationLinkController = TextEditingController();
 
   String? _selectedPartnerCategory;
   String? _selectedLocation;
+  final List<String?> _placePhotoUrls = [null, null, null];
+  final List<bool> _placeUploading = [false, false, false];
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    _partnerNameController.text = widget.vendor.businessName ?? '';
     _descriptionController.text = widget.vendor.description ?? '';
     _capacityController.text = (widget.vendor.defaultCapacity ?? 50).toString();
     _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.businessAddress;
-    if (widget.vendor.priceRangeMin != null) {
-      _priceController.text = widget.vendor.priceRangeMin.toString();
+    _locationLinkController.text = widget.vendor.locationLink ?? '';
+    final placeUrls = widget.vendor.placePhotoUrls ?? [];
+    for (var i = 0; i < _placePhotoUrls.length && i < placeUrls.length; i++) {
+      _placePhotoUrls[i] = placeUrls[i];
     }
   }
 
   @override
   void dispose() {
+    _partnerNameController.dispose();
     _descriptionController.dispose();
     _capacityController.dispose();
-    _priceController.dispose();
+    _locationLinkController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadPlace(int index) async {
+    if (_placeUploading[index]) return;
+    setState(() => _placeUploading[index] = true);
+    try {
+      final url = await _storageService.pickAndUploadPlacePhoto(
+        widget.vendor.uid,
+        index,
+      );
+      if (mounted && url != null) {
+        setState(() => _placePhotoUrls[index] = url);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _placeUploading[index] = false);
+    }
+  }
+
+  void _removePlacePhoto(int index) {
+    setState(() => _placePhotoUrls[index] = null);
   }
 
   Future<void> _save() async {
@@ -112,10 +150,10 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
       );
       return;
     }
-    final price = int.tryParse(_priceController.text.trim());
-    if (price == null || price < 0) {
+    final partnerName = _partnerNameController.text.trim();
+    if (partnerName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid price')),
+        const SnackBar(content: Text('Enter partner name')),
       );
       return;
     }
@@ -129,28 +167,39 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
 
     setState(() => _isSaving = true);
     try {
+      final placeUrls = _placePhotoUrls.whereType<String>().toList();
       await _authService.updateVendorProfile(
         uid: widget.vendor.uid,
+        businessName: partnerName,
         description: description,
         defaultCapacity: capacity,
         partnerCategory: _selectedPartnerCategory,
         businessAddress: _selectedLocation,
-        priceRangeMin: price,
+        locationLink: _locationLinkController.text.trim(),
+        placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
       );
       final updated = widget.vendor.copyWith(
+        businessName: partnerName,
         description: description,
         defaultCapacity: capacity,
         partnerCategory: _selectedPartnerCategory,
         businessAddress: _selectedLocation,
-        priceRangeMin: price,
+        locationLink: _locationLinkController.text.trim().isEmpty
+            ? null
+            : _locationLinkController.text.trim(),
+        placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
       );
       if (mounted) {
         widget.onComplete(updated);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content:
-                  Text('Profile saved. You can now be discovered by users.')),
-        );
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content:
+                    Text('Profile saved. You can now be discovered by users.')),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -165,40 +214,105 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final fieldDecoration = InputDecoration(
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(
+          color: cs.outline.withOpacity(0.45),
+          width: 1,
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(
+          color: cs.outline.withOpacity(0.45),
+          width: 1,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(
+          color: cs.primary,
+          width: 1,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Colors.red, width: 1),
+      ),
+      filled: true,
+      fillColor: cs.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      isDense: true,
+    );
+
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Complete your vendor profile'),
-        backgroundColor: innGreen,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        toolbarHeight: 100,
+        leading: Padding(
+          padding: const EdgeInsets.only(top: 44, left: 8),
+          child: IconButton(
+            icon: Icon(Icons.chevron_left_rounded, color: cs.onSurface, size: 32),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
           children: [
-            Text(
-              'Add details so users can find and filter your vendor.',
-              style: TextStyle(
-                  fontSize: 15, color: Colors.grey.shade700, height: 1.4),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Complete your vendor profile',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Add details so users can find and filter your vendor.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 28),
-            _sectionTitle('Description'),
-            const SizedBox(height: 6),
-            Text(
-              'Describe your vendor for users.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            CustomTextField(
+              label: 'Partner Name',
+              hintText: 'Enter your partner name',
+              controller: _partnerNameController,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'Enter partner name';
+                return null;
+              },
             ),
-            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                'Description',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             TextFormField(
               controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
+              style: TextStyle(color: cs.onSurface),
+              decoration: fieldDecoration.copyWith(
                 hintText: 'e.g. A cozy cafe with outdoor seating...',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
                 alignLabelWithHint: true,
               ),
               maxLines: 3,
@@ -207,23 +321,130 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 28),
-            _sectionTitle('Capacity'),
-            const SizedBox(height: 6),
-            Text(
-              'Default number of guests your vendor can accommodate.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _capacityController,
-              decoration: const InputDecoration(
-                labelText: 'Capacity (guests)',
-                hintText: '50',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                'Place photos (up to 3)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
               ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 104,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 3,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final imageUrl = _placePhotoUrls[index];
+                  final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+                  return SizedBox(
+                    width: 104,
+                    height: 104,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Material(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            onTap: _placeUploading[index]
+                                ? null
+                                : () => _pickAndUploadPlace(index),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: cs.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: cs.outline.withOpacity(0.28),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (hasImage)
+                                      InnDataAwareImage(
+                                        imageUrl: imageUrl!,
+                                        fit: BoxFit.cover,
+                                        placeholder:
+                                            ColoredBox(color: cs.surfaceContainerHighest),
+                                        errorWidget: Icon(
+                                          Icons.image_outlined,
+                                          size: 30,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      )
+                                    else
+                                      Center(
+                                        child: Icon(
+                                          Icons.add_photo_alternate_outlined,
+                                          size: 30,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    if (_placeUploading[index])
+                                      Container(
+                                        color: Colors.black.withOpacity(0.22),
+                                        child: const Center(
+                                          child: SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (hasImage)
+                          Positioned(
+                            top: -8,
+                            right: -8,
+                            child: GestureDetector(
+                              onTap: _placeUploading[index]
+                                  ? null
+                                  : () => _removePlacePhoto(index),
+                              child: Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.65),
+                                  shape: BoxShape.circle,
+                                  border:
+                                      Border.all(color: Colors.white, width: 1.2),
+                                ),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            CustomTextField(
+              label: 'Capacity (guests)',
+              hintText: '50',
+              controller: _capacityController,
               keyboardType: TextInputType.number,
               validator: (v) {
                 final n = int.tryParse(v ?? '');
@@ -233,17 +454,23 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 28),
-            _sectionTitle('Partner category'),
-            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                'Category',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: _selectedPartnerCategory,
-              decoration: const InputDecoration(
-                labelText: 'Category',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
+              decoration: fieldDecoration.copyWith(hintText: 'Select category'),
+              style: TextStyle(color: cs.onSurface),
+              dropdownColor: cs.surface,
               hint: const Text('Select category'),
               isExpanded: true,
               items: kActivityCategories
@@ -255,25 +482,26 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 });
               },
             ),
-            const SizedBox(height: 28),
-            _sectionTitle('Location'),
-            const SizedBox(height: 6),
-            Text(
-              'Where is your vendor located?',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                'Area',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: _selectedLocation != null &&
                       kVendorLocationOptions.contains(_selectedLocation)
                   ? _selectedLocation
                   : null,
-              decoration: const InputDecoration(
-                labelText: 'Area',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-              ),
+              decoration: fieldDecoration.copyWith(hintText: 'Select location'),
+              style: TextStyle(color: cs.onSurface),
+              dropdownColor: cs.surface,
               items: kVendorLocationOptions
                   .map((loc) => DropdownMenuItem(value: loc, child: Text(loc)))
                   .toList(),
@@ -281,65 +509,22 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Select a location' : null,
             ),
-            const SizedBox(height: 28),
-            _sectionTitle('Price'),
-            const SizedBox(height: 6),
-            Text(
-              'Price of the location (e.g. starting price per person or per session).',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _priceController,
-              decoration: const InputDecoration(
-                labelText: 'Price (starting from)',
-                hintText: '0',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
-                prefixText: 'EGP ',
-              ),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                if (n == null || n < 0) return 'Enter a valid price';
-                return null;
-              },
+            CustomTextField(
+              label: 'Location Link (Maps)',
+              hintText: 'https://maps.google.com/...',
+              controller: _locationLinkController,
+              keyboardType: TextInputType.url,
             ),
             const SizedBox(height: 36),
-            SizedBox(
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: innGreen,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Save and continue'),
-              ),
+            CustomButton(
+              text: 'Save',
+              onPressed: _save,
+              isLoading: _isSaving,
+              backgroundColor: innGreen,
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _sectionTitle(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: Colors.grey.shade800),
     );
   }
 }

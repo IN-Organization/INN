@@ -15,6 +15,7 @@ class AccountTypeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -45,12 +46,12 @@ class AccountTypeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 48),
                     // Create Account
-                    const Text(
+                    Text(
                       'Create Account',
                       style: TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.w700,
-                        color: Colors.black,
+                        color: cs.onSurface,
                         height: 1.2,
                       ),
                     ),
@@ -59,7 +60,7 @@ class AccountTypeScreen extends StatelessWidget {
                       'Choose your account type',
                       style: TextStyle(
                         fontSize: 15,
-                        color: Colors.grey.shade600,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 48),
@@ -89,7 +90,7 @@ class AccountTypeScreen extends StatelessWidget {
                           Text(
                             "Already have an account? ",
                             style: TextStyle(
-                              color: Colors.grey.shade600,
+                              color: cs.onSurfaceVariant,
                               fontSize: 14,
                             ),
                           ),
@@ -134,16 +135,17 @@ class _AccountTypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cs.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0x29475467),
+            color: cs.outline.withOpacity(0.3),
             width: 1,
           ),
         ),
@@ -164,10 +166,10 @@ class _AccountTypeCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: cs.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -175,7 +177,7 @@ class _AccountTypeCard extends StatelessWidget {
                     description,
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey.shade600,
+                      color: cs.onSurfaceVariant,
                     ),
                   ),
                 ],

@@ -270,9 +270,9 @@ class AuthService {
     required String email,
     required String password,
     required String name,
-    required String username,
+    String? username,
     required String phoneNumber,
-    required String businessName,
+    String? businessName,
     String? businessAddress,
   }) async {
     final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
@@ -282,16 +282,21 @@ class AuthService {
     final firebaseUser = userCredential.user;
     if (firebaseUser == null) throw Exception('Failed to create user');
 
+    final normalizedUsername = (username ?? '').trim();
+    final generatedUsername = normalizedUsername.isNotEmpty
+        ? normalizedUsername
+        : 'vendor_${firebaseUser.uid.substring(0, 8)}';
+
     final appUser = AppUser(
       uid: firebaseUser.uid,
       email: email,
       name: name,
-      username: username,
+      username: generatedUsername,
       phoneNumber: phoneNumber,
       userType: 'vendor',
       createdAt: DateTime.now(),
       isVerified: false,
-      businessName: businessName,
+      businessName: businessName?.trim().isEmpty == true ? null : businessName,
       businessAddress: businessAddress,
     );
     await _api.createUser(_userToApiMap(appUser));

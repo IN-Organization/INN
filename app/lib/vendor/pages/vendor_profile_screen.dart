@@ -5,6 +5,7 @@ import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/vendor/pages/vendor_profile_edit_screen.dart';
+import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/services/auth_service.dart';
@@ -92,23 +93,40 @@ class VendorProfileScreen extends StatelessWidget {
     );
   }
 
+  void _openCompleteProfile(BuildContext context) {
+    if (onVendorUpdated == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VendorOnboardingScreen(
+          vendor: vendor,
+          onComplete: onVendorUpdated!,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isArabic = Directionality.of(context) == TextDirection.rtl ||
         VendorLanguageController.isArabic;
+    final isProfileComplete = VendorOnboardingScreen.isComplete(vendor);
     final businessName = vendor.vendorDisplayName;
-    final description = (vendor.description != null &&
-            vendor.description!.isNotEmpty)
-        ? vendor.description!
-        : 'A warm and welcoming cafe serving artisanal coffee and homemade pastries.';
-    final address =
-        (vendor.businessAddress != null && vendor.businessAddress!.isNotEmpty)
-            ? vendor.businessAddress!
-            : '123 Main Street, Downtown';
-    final hoursMap = vendor.effectiveOperatingHours;
-    final defaultCapacity = vendor.defaultCapacity != null
-        ? '${vendor.defaultCapacity} guests'
-        : '50 guests';
+    final description = vendor.description?.trim() ?? '';
+    final address = vendor.businessAddress?.trim() ?? '';
+    final hoursMap = vendor.operatingHours;
+    final defaultCapacity =
+        vendor.defaultCapacity != null ? '${vendor.defaultCapacity} guests' : '';
+    final hasPhotos = (vendor.placePhotoUrls ?? []).isNotEmpty;
+    final hasHours = vendor.operatingHours != null && vendor.operatingHours!.isNotEmpty;
+    final checklist = <({String label, bool done})>[
+      (label: 'Partner name', done: (vendor.businessName ?? '').trim().isNotEmpty),
+      (label: 'Bio', done: description.isNotEmpty),
+      (label: 'Location', done: address.isNotEmpty),
+      (label: 'Guests', done: vendor.defaultCapacity != null && vendor.defaultCapacity! > 0),
+      (label: 'Working hours', done: hasHours),
+      (label: 'Images', done: hasPhotos),
+    ];
+    final completedCount = checklist.where((x) => x.done).length;
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -240,18 +258,92 @@ class VendorProfileScreen extends StatelessWidget {
                           alignment: isArabic
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
-                          child: Text(
-                            description,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: cs.onSurfaceVariant,
-                              height: 1.5,
-                            ),
-                            textAlign: isArabic ? TextAlign.right : TextAlign.left,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: description.isNotEmpty
+                              ? Text(
+                                  description,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: cs.onSurfaceVariant,
+                                    height: 1.5,
+                                  ),
+                                  textAlign:
+                                      isArabic ? TextAlign.right : TextAlign.left,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                )
+                              : Text(
+                                  vendorText(
+                                    context,
+                                    'Add your bio in Complete profile.',
+                                    'أضف نبذة في "إكمال الملف".',
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: cs.onSurfaceVariant,
+                                    height: 1.5,
+                                  ),
+                                ),
                         ),
+                        if (!isProfileComplete) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Profile completed $completedCount/${checklist.length}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: LinearProgressIndicator(
+                                    value: checklist.isEmpty
+                                        ? 0
+                                        : completedCount / checklist.length,
+                                    minHeight: 6,
+                                    color: innGreen,
+                                    backgroundColor:
+                                        cs.onSurface.withOpacity(0.12),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final item in checklist)
+                                      _SetupStatusPill(
+                                        label: item.label,
+                                        done: item.done,
+                                      ),
+                                  ],
+                                ),
+                                if (onVendorUpdated != null) ...[
+                                  const SizedBox(height: 12),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                      onPressed: () =>
+                                          _openCompleteProfile(context),
+                                      child: const Text('Complete profile'),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                         if ((vendor.partnerCategory != null &&
                                 vendor.partnerCategory!.isNotEmpty) ||
                             (vendor.priceRangeMin != null) ||
@@ -273,75 +365,108 @@ class VendorProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            // Place photos (carousel with max 4 photos)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: _ProfileCard(
-                  title: vendorText(context, 'Place photos', 'صور المكان'),
-                  child: _PhotoGrid(
-                    vendor: vendor,
-                    onVendorUpdated: onVendorUpdated,
-                    buildAddPhotoPlaceholder: () =>
-                        _buildAddPhotoPlaceholder(context),
+            if (isProfileComplete) ...[
+              // Place photos (hidden until profile completion)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: _ProfileCard(
+                    title: vendorText(context, 'Place photos', 'صور المكان'),
+                    child: _PhotoGrid(
+                      vendor: vendor,
+                      onVendorUpdated: onVendorUpdated,
+                      buildAddPhotoPlaceholder: () =>
+                          _buildAddPhotoPlaceholder(context),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 44)),
+              const SliverToBoxAdapter(child: SizedBox(height: 44)),
+            ],
             // Operating Hours card
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _ProfileCard(
                   title: vendorText(context, 'Operating Hours', 'ساعات العمل'),
-                  child: Column(
-                    children: [
-                      for (final day in kWeekdayKeys) ...[
-                        Row(
+                  child: (!isProfileComplete || hoursMap == null || hoursMap.isEmpty)
+                      ? _DashedBox(
+                          color: cs.outline.withOpacity(0.55),
+                          borderRadius: 12,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              vendorText(
+                                context,
+                                'Set your working hours after completing profile.',
+                                'حدّد ساعات العمل بعد إكمال الملف.',
+                              ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Column(
                           children: [
-                            Expanded(
-                              child: Text(
-                                _weekdayLabel(context, day),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                ),
-                                textAlign: VendorLanguageController.isArabic
-                                    ? TextAlign.right
-                                    : TextAlign.left,
+                            for (final day in kWeekdayKeys) ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _weekdayLabel(context, day),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                      ),
+                                      textAlign:
+                                          VendorLanguageController.isArabic
+                                              ? TextAlign.right
+                                              : TextAlign.left,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      (hoursMap[day] ?? const DayHours()).isOpen
+                                          ? '${_timeToDisplay((hoursMap[day] ?? const DayHours()).openTime)} – ${_timeToDisplay((hoursMap[day] ?? const DayHours()).closeTime)}'
+                                          : vendorText(context, 'Closed', 'مغلق'),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: (hoursMap[day] ?? const DayHours()).isOpen
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                      ),
+                                      textAlign:
+                                          VendorLanguageController.isArabic
+                                              ? TextAlign.left
+                                              : TextAlign.right,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                hoursMap[day]!.isOpen
-                                    ? '${_timeToDisplay(hoursMap[day]!.openTime)} – ${_timeToDisplay(hoursMap[day]!.closeTime)}'
-                                    : vendorText(context, 'Closed', 'مغلق'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: hoursMap[day]!.isOpen
-                                      ? Theme.of(context).colorScheme.onSurface
-                                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                              if (day != kWeekdayKeys.last)
+                                Divider(
+                                  height: 20,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outline
+                                      .withOpacity(0.25),
                                 ),
-                                textAlign: VendorLanguageController.isArabic
-                                    ? TextAlign.left
-                                    : TextAlign.right,
-                              ),
-                            ),
+                            ],
                           ],
                         ),
-                        if (day != kWeekdayKeys.last)
-                          Divider(
-                            height: 20,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .outline
-                                .withOpacity(0.25),
-                          ),
-                      ],
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -351,6 +476,100 @@ class VendorProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _SetupStatusPill extends StatelessWidget {
+  final String label;
+  final bool done;
+
+  const _SetupStatusPill({
+    required this.label,
+    required this.done,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: done ? innGreen.withOpacity(0.14) : cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        done ? '$label ✓' : label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: done ? innGreen : cs.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBox extends StatelessWidget {
+  final Widget child;
+  final Color color;
+  final double borderRadius;
+
+  const _DashedBox({
+    required this.child,
+    required this.color,
+    this.borderRadius = 12,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedBorderPainter(
+        color: color,
+        borderRadius: borderRadius,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double borderRadius;
+
+  const _DashedBorderPainter({
+    required this.color,
+    required this.borderRadius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final next = distance + dashWidth;
+        canvas.drawPath(
+          metric.extractPath(distance, next.clamp(0, metric.length)),
+          paint,
+        );
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color ||
+        oldDelegate.borderRadius != borderRadius;
   }
 }
 

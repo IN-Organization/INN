@@ -10,13 +10,19 @@ import 'package:app/vendor/pages/vendor_schedule_screen.dart';
 import 'package:app/vendor/pages/vendor_check_in_scan_screen.dart';
 import 'package:app/vendor/pages/vendor_revenue_screen.dart';
 import 'package:app/vendor/pages/vendor_profile_screen.dart';
+import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
+  final void Function(AppUser updatedVendor)? onVendorUpdated;
 
-  const VendorHomeScreen({super.key, required this.vendor});
+  const VendorHomeScreen({
+    super.key,
+    required this.vendor,
+    this.onVendorUpdated,
+  });
 
   @override
   State<VendorHomeScreen> createState() => _VendorHomeScreenState();
@@ -45,18 +51,30 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
       valueListenable: VendorLanguageController.locale,
       builder: (context, locale, _) {
         final isArabic = locale.languageCode == 'ar';
+        final showProfilePrompt = !VendorOnboardingScreen.isComplete(_vendor);
         final List<Widget> tabs = [
           VendorScheduleScreen(
-            vendor: widget.vendor,
-            calendarTab: _VendorHomeTab(vendor: widget.vendor),
+            vendor: _vendor,
+            calendarTab: _VendorHomeTab(
+              vendor: _vendor,
+              showProfilePrompt: showProfilePrompt,
+              onCompleteProfileTap: _openCompleteProfile,
+            ),
           ),
-          VendorRevenueScreen(vendor: widget.vendor, showAppBar: false),
-          VendorCheckInScanScreen(vendor: widget.vendor),
-          _StatsTab(vendor: widget.vendor),
+          VendorRevenueScreen(
+            vendor: _vendor,
+            showAppBar: false,
+            onCompleteProfileTap: _openCompleteProfile,
+          ),
+          VendorCheckInScanScreen(vendor: _vendor),
+          _StatsTab(
+            vendor: _vendor,
+            onCompleteProfileTap: _openCompleteProfile,
+          ),
           VendorProfileScreen(
             vendor: _vendor,
             onLogout: () => _authService.signOut(),
-            onVendorUpdated: (updated) => setState(() => _vendor = updated),
+            onVendorUpdated: _handleVendorUpdated,
           ),
         ];
 
@@ -91,16 +109,34 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     );
   }
 
+  void _handleVendorUpdated(AppUser updated) {
+    setState(() => _vendor = updated);
+    widget.onVendorUpdated?.call(updated);
+  }
+
+  Future<void> _openCompleteProfile() async {
+    final current = _vendor;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VendorOnboardingScreen(
+          vendor: current,
+          onComplete: _handleVendorUpdated,
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomNav(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final border = cs.outlineVariant;
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         border: Border(
           top: BorderSide(
-            color: border,
-            width: 1,
+            color: isDark ? Colors.transparent : border,
+            width: isDark ? 0 : 1,
           ),
         ),
       ),
@@ -245,119 +281,276 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _StatsTab extends StatelessWidget {
+class _StatsTab extends StatefulWidget {
   final AppUser vendor;
+  final VoidCallback onCompleteProfileTap;
 
-  const _StatsTab({required this.vendor});
+  const _StatsTab({
+    required this.vendor,
+    required this.onCompleteProfileTap,
+  });
+
+  @override
+  State<_StatsTab> createState() => _StatsTabState();
+}
+
+class _StatsTabState extends State<_StatsTab> {
+  final PlanService _planService = PlanService();
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _bookings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  DateTime? _parseDate(dynamic value) {
+    if (value is! String || value.trim().isEmpty) return null;
+    final dt = DateTime.tryParse(value);
+    return dt?.toLocal();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final raw = await _planService.getVendorBookings();
+      final items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (!mounted) return;
+      setState(() {
+        _bookings = items;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  int _todayBookingsCount() {
+    final now = DateTime.now();
+    return _bookings.where((b) {
+      final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      return dt != null &&
+          dt.year == now.year &&
+          dt.month == now.month &&
+          dt.day == now.day;
+    }).length;
+  }
+
+  int _checkedInCount() {
+    return _bookings.where((b) {
+      final v = b['checkedInAt'] ?? b['checked_in_at'];
+      return v != null && v.toString().trim().isNotEmpty;
+    }).length;
+  }
+
+  List<({String label, int value})> _last7DaysSeries() {
+    final now = DateTime.now();
+    final days = List.generate(7, (i) => DateTime(now.year, now.month, now.day - (6 - i)));
+    return days.map((d) {
+      final count = _bookings.where((b) {
+        final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+        return dt != null &&
+            dt.year == d.year &&
+            dt.month == d.month &&
+            dt.day == d.day;
+      }).length;
+      final label = '${d.month}/${d.day}';
+      return (label: label, value: count);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isProfileComplete = VendorOnboardingScreen.isComplete(widget.vendor);
+    final cs = Theme.of(context).colorScheme;
+
+    if (!isProfileComplete) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 35),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    vendorText(context, 'Stats', 'الإحصائيات'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.bar_chart_rounded,
+                            size: 56,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            vendorText(
+                              context,
+                              'Stats functionality will be available after your account setup is completed.',
+                              'ستظهر وظائف الإحصائيات بعد إكمال إعداد الحساب.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: cs.onSurfaceVariant,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: widget.onCompleteProfileTap,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: innGreen,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shadowColor: Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                            ),
+                            child: Text(
+                              vendorText(context, 'Complete profile', 'أكمل الملف'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final today = _todayBookingsCount();
+    final checkedIn = _checkedInCount();
+    final total = _bookings.length;
+    final series = _last7DaysSeries();
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 35),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  vendorText(context, 'Stats', 'الإحصائيات'),
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: Theme.of(context).colorScheme.onSurface,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          color: innGreen,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 35),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    vendorText(context, 'Stats', 'الإحصائيات'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: cs.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: _KPICard(
-                      icon: Icons.calendar_today_rounded,
-                      value: '12',
-                      label: vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
+                const SizedBox(height: 24),
+                if (_loading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: CircularProgressIndicator(color: innGreen),
+                    ),
+                  )
+                else if (_error != null)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Column(
+                        children: [
+                          Text(
+                            vendorText(context, 'Could not load stats.', 'تعذر تحميل الإحصائيات.'),
+                            style: TextStyle(color: cs.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(onPressed: _load, child: const Text('Retry')),
+                        ],
+                      ),
+                    ),
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _KPICard(
+                          icon: Icons.calendar_today_rounded,
+                          value: '$today',
+                          label: vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _KPICard(
+                          icon: Icons.check_circle_outline_rounded,
+                          value: '$checkedIn',
+                          label: vendorText(context, 'Checked in', 'تم تسجيل الحضور'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _KPICard(
+                    icon: Icons.list_alt_rounded,
+                    value: '$total',
+                    label: vendorText(context, 'Total bookings', 'إجمالي الحجوزات'),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    vendorText(context, 'Bookings (last 7 days)', 'الحجوزات (آخر 7 أيام)'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _KPICard(
-                      icon: Icons.people_rounded,
-                      value: '45',
-                      label: vendorText(context, 'Total Guests', 'إجمالي الضيوف'),
-                    ),
-                  ),
+                  const SizedBox(height: 12),
+                  _SimpleBookingsChart(series: series),
                 ],
-              ),
-              const SizedBox(height: 24),
-              Text(
-                vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _ActivityCard(
-                title: 'Lunch Special',
-                time: '12:30 PM',
-                participants: 4,
-                status: ActivityStatus.upcoming,
-                onTap: () => showVendorReservationInfoModal(
-                  context: context,
-                  customerName: 'Sarah Johnson',
-                  date: DateTime.now(),
-                  time: '12:30 PM',
-                  guests: 4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _ActivityCard(
-                title: 'Dinner Reservation',
-                time: '7:00 PM',
-                participants: 2,
-                status: ActivityStatus.upcoming,
-                onTap: () => showVendorReservationInfoModal(
-                  context: context,
-                  customerName: 'Mike Chen',
-                  date: DateTime.now(),
-                  time: '7:00 PM',
-                  guests: 2,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _ActivityCard(
-                title: 'Happy Hour',
-                time: '5:30 PM',
-                participants: 6,
-                status: ActivityStatus.upcoming,
-                onTap: () => showVendorReservationInfoModal(
-                  context: context,
-                  customerName: 'Alex Rivera',
-                  date: DateTime.now(),
-                  time: '5:30 PM',
-                  guests: 6,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _ActivityCard(
-                title: 'Breakfast Meeting',
-                time: '9:00 AM',
-                participants: 3,
-                status: ActivityStatus.completed,
-                onTap: () => showVendorReservationInfoModal(
-                  context: context,
-                  customerName: 'Jordan Lee',
-                  date: DateTime.now(),
-                  time: '9:00 AM',
-                  guests: 3,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -365,10 +558,83 @@ class _StatsTab extends StatelessWidget {
   }
 }
 
+class _SimpleBookingsChart extends StatelessWidget {
+  final List<({String label, int value})> series;
+
+  const _SimpleBookingsChart({required this.series});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final maxVal = series.isEmpty
+        ? 1
+        : series.map((x) => x.value).reduce((a, b) => a > b ? a : b).clamp(1, 9999);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outline.withOpacity(0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final item in series)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${item.value}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 90,
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                        height: (item.value / maxVal) * 90,
+                        decoration: BoxDecoration(
+                          color: innGreen,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _VendorHomeTab extends StatefulWidget {
   final AppUser vendor;
+  final bool showProfilePrompt;
+  final VoidCallback onCompleteProfileTap;
 
-  const _VendorHomeTab({required this.vendor});
+  const _VendorHomeTab({
+    required this.vendor,
+    required this.showProfilePrompt,
+    required this.onCompleteProfileTap,
+  });
 
   @override
   State<_VendorHomeTab> createState() => _VendorHomeTabState();
@@ -381,6 +647,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
   Widget build(BuildContext context) {
     const int notificationCount =
         5; // TODO: Replace with actual notification count
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -468,52 +735,153 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                 ),
               ),
               const SizedBox(height: 24),
-              // Calendar/Bookings Toggle Tabs
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    _ScheduleTab(
-                      label: vendorText(context, 'Calendar', 'التقويم'),
-                      isSelected: _selectedTabIndex == 0,
-                      onTap: () => setState(() => _selectedTabIndex = 0),
+              if (widget.showProfilePrompt) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    vendorText(context, 'Bookings', 'الحجوزات'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: cs.onSurface,
                     ),
-                    const SizedBox(width: 12),
-                    _ScheduleTab(
-                      label: vendorText(context, 'Bookings', 'الحجوزات'),
-                      isSelected: _selectedTabIndex == 1,
-                      onTap: () => setState(() => _selectedTabIndex = 1),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              // Show Calendar or Bookings based on selection
-              if (_selectedTabIndex == 0) ...[
-                // Weekly Calendar with Time Slots
+                const SizedBox(height: 28),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          size: 56,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          vendorText(
+                            context,
+                            'Bookings functionality will be available after your account setup is completed.',
+                            'ستظهر وظائف الحجوزات بعد إكمال إعداد الحساب.',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: cs.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: widget.onCompleteProfileTap,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: innGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                          ),
+                          child: Text(
+                            vendorText(context, 'Complete profile', 'أكمل الملف'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    vendorText(context, 'Calendar', 'التقويم'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _CalendarWithTimeSlots(vendor: widget.vendor),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      vendorText(
+                        context,
+                        'Calendar is available after completing your profile.',
+                        'التقويم متاح بعد إكمال الملف.',
+                      ),
+                      style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                    ),
+                  ),
                 ),
               ] else ...[
-                // Cards moved to Stats tab
+                // Calendar/Bookings Toggle Tabs
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SizedBox(
-                    height: 180,
-                    child: Center(
-                      child: Text(
-                        vendorText(context, 'Open Stats tab for booking cards.',
-                            'افتح تبويب الإحصائيات لبطاقات الحجوزات.'),
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
+                  child: Row(
+                    children: [
+                      _ScheduleTab(
+                        label: vendorText(context, 'Calendar', 'التقويم'),
+                        isSelected: _selectedTabIndex == 0,
+                        onTap: () => setState(() => _selectedTabIndex = 0),
+                      ),
+                      const SizedBox(width: 12),
+                      _ScheduleTab(
+                        label: vendorText(context, 'Bookings', 'الحجوزات'),
+                        isSelected: _selectedTabIndex == 1,
+                        onTap: () => setState(() => _selectedTabIndex = 1),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // Show Calendar or Bookings based on selection
+                if (_selectedTabIndex == 0) ...[
+                  // Weekly Calendar with Time Slots
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _CalendarWithTimeSlots(vendor: widget.vendor),
+                  ),
+                ] else ...[
+                  // Cards moved to Stats tab
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      height: 180,
+                      child: Center(
+                        child: Text(
+                          vendorText(context, 'Open Stats tab for booking cards.',
+                              'افتح تبويب الإحصائيات لبطاقات الحجوزات.'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ],
           ),

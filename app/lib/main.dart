@@ -160,15 +160,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
           (_cachedVendor != null && _cachedVendor!.uid == user.uid)
               ? _cachedVendor!
               : user;
-      if (!VendorOnboardingScreen.isComplete(vendor)) {
-        return VendorOnboardingScreen(
-          vendor: vendor,
-          onComplete: (updated) {
-            setState(() => _cachedVendor = updated);
-          },
-        );
-      }
-      return VendorHomeScreen(vendor: vendor);
+      return VendorHomeScreen(
+        vendor: vendor,
+        onVendorUpdated: (updated) {
+          setState(() => _cachedVendor = updated);
+        },
+      );
     }
     return ChangeNotifierProvider<UserNotificationProvider>(
       create: (_) {

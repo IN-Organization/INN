@@ -147,14 +147,9 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
     }
   }
 
-  void _onAppleSignUp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Apple Sign In coming soon')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -179,12 +174,12 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                 ),
                 const SizedBox(height: 48),
                 // Create an account
-                const Text(
+                Text(
                   'Create an account',
                   style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black,
+                    color: cs.onSurface,
                     height: 1.2,
                   ),
                 ),
@@ -194,7 +189,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    color: Colors.grey.shade600,
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -256,8 +251,8 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                           : 'assets/password eye opned.svg',
                       width: 18,
                       height: 18,
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF9CA3AF),
+                      colorFilter: ColorFilter.mode(
+                        cs.onSurfaceVariant,
                         BlendMode.srcIn,
                       ),
                     ),
@@ -281,8 +276,8 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                           : 'assets/password eye opned.svg',
                       width: 18,
                       height: 18,
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF9CA3AF),
+                      colorFilter: ColorFilter.mode(
+                        cs.onSurfaceVariant,
                         BlendMode.srcIn,
                       ),
                     ),
@@ -307,12 +302,6 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                   onPressed: _signUpWithGoogle,
                   isLoading: _isLoading,
                 ),
-                const SizedBox(height: 12),
-                SocialSignInButton(
-                  label: 'Sign up with Apple',
-                  icon: const Icon(Icons.apple, size: 24, color: Colors.black),
-                  onPressed: _onAppleSignUp,
-                ),
                 const SizedBox(height: 32),
                 Center(
                   child: Wrap(
@@ -322,7 +311,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
                       Text(
                         'Already have an account? ',
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: cs.onSurfaceVariant,
                           fontSize: 14,
                         ),
                       ),

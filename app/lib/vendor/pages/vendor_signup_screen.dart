@@ -20,28 +20,21 @@ class VendorSignUpScreen extends StatefulWidget {
 
 class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _businessNameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  String? _errorMessage;
 
   final AuthService _authService = AuthService();
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _usernameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
-    _businessNameController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -54,24 +47,19 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
     });
 
     try {
       await _authService.signUpAsVendor(
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        name: _nameController.text.trim(),
-        username: _usernameController.text.trim(),
+        name: _emailController.text.trim().split('@').first,
         phoneNumber: _phoneController.text.trim(),
-        businessName: _businessNameController.text.trim(),
       );
 
       widget.onSignUpSuccess();
     } catch (e) {
-      setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
-      });
+      await _showErrorDialog(_friendlyErrorMessage(e));
     } finally {
       setState(() {
         _isLoading = false;
@@ -109,16 +97,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
     return null;
   }
 
-  String? _validateUsername(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Username is required';
-    }
-    if (value.length < 3) {
-      return 'Username must be at least 3 characters';
-    }
-    return null;
-  }
-
   String? _validatePhoneNumber(String? value) {
     if (value == null || value.isEmpty) {
       return 'Phone number is required';
@@ -133,16 +111,13 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
   Future<void> _signUpWithGoogle() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
     });
 
     try {
       await _authService.signInWithGoogle(userType: 'vendor');
       widget.onSignUpSuccess();
     } catch (e) {
-      setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
-      });
+      await _showErrorDialog(_friendlyErrorMessage(e));
     } finally {
       setState(() {
         _isLoading = false;
@@ -150,14 +125,38 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
     }
   }
 
-  void _onAppleSignUp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Apple Sign In coming soon')),
+  String _friendlyErrorMessage(Object error) {
+    final raw = error.toString().replaceAll('Exception: ', '').trim();
+    final normalized = raw.toLowerCase();
+    if (normalized.contains('firebase_auth/email-already-in-use') ||
+        normalized.contains('email-already-in-use')) {
+      return 'This email is already registered. Please log in or use another email.';
+    }
+    return raw.isEmpty ? 'Something went wrong. Please try again.' : raw;
+  }
+
+  Future<void> _showErrorDialog(String message) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Sign up failed'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -182,12 +181,12 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                 ),
                 const SizedBox(height: 48),
                 // Create a partner account
-                const Text(
+                Text(
                   'Create a partner account',
                   style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black,
+                    color: cs.onSurface,
                     height: 1.2,
                   ),
                 ),
@@ -197,53 +196,10 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    color: Colors.grey.shade600,
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 24),
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.shade300),
-                    ),
-                    child: Text(
-                      _errorMessage!,
-                      style: TextStyle(color: Colors.red.shade700),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                CustomTextField(
-                  label: 'Full Name',
-                  hintText: 'Enter your full name',
-                  controller: _nameController,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Full name is required';
-                    }
-                    return null;
-                  },
-                ),
-                CustomTextField(
-                  label: 'Username',
-                  hintText: 'Enter your username',
-                  controller: _usernameController,
-                  validator: _validateUsername,
-                ),
-                CustomTextField(
-                  label: 'Business Name',
-                  hintText: 'Enter your business name',
-                  controller: _businessNameController,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Business name is required';
-                    }
-                    return null;
-                  },
-                ),
                 CustomTextField(
                   label: 'Email Address',
                   hintText: 'example@email.com',
@@ -270,8 +226,8 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                           : 'assets/password eye opned.svg',
                       width: 18,
                       height: 18,
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF9CA3AF),
+                      colorFilter: ColorFilter.mode(
+                        cs.onSurfaceVariant,
                         BlendMode.srcIn,
                       ),
                     ),
@@ -295,8 +251,8 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                           : 'assets/password eye opned.svg',
                       width: 18,
                       height: 18,
-                      colorFilter: const ColorFilter.mode(
-                        Color(0xFF9CA3AF),
+                      colorFilter: ColorFilter.mode(
+                        cs.onSurfaceVariant,
                         BlendMode.srcIn,
                       ),
                     ),
@@ -321,12 +277,6 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                   onPressed: _signUpWithGoogle,
                   isLoading: _isLoading,
                 ),
-                const SizedBox(height: 12),
-                SocialSignInButton(
-                  label: 'Sign up with Apple',
-                  icon: const Icon(Icons.apple, size: 24, color: Colors.black),
-                  onPressed: _onAppleSignUp,
-                ),
                 const SizedBox(height: 32),
                 Center(
                   child: Wrap(
@@ -336,7 +286,7 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
                       Text(
                         'Already have an account? ',
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: cs.onSurfaceVariant,
                           fontSize: 14,
                         ),
                       ),

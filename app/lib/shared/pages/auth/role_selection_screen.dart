@@ -12,38 +12,42 @@ class RoleSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Colors.blue.shade900, Colors.blue.shade500],
+            colors: isDark
+                ? [cs.surface, cs.surfaceContainerHighest]
+                : [Colors.blue.shade900, Colors.blue.shade500],
           ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.app_registration,
               size: 80,
-              color: Colors.white,
+              color: isDark ? cs.primary : Colors.white,
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'IN',
               style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: isDark ? cs.onSurface : Colors.white,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Select your account type',
               style: TextStyle(
                 fontSize: 16,
-                color: Colors.white70,
+                color: isDark ? cs.onSurfaceVariant : Colors.white70,
               ),
             ),
             const SizedBox(height: 48),
@@ -93,16 +97,17 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cs.surface,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: cs.shadow.withOpacity(0.12),
               blurRadius: 10,
               offset: const Offset(0, 5),
             ),
@@ -125,18 +130,18 @@ class _RoleCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: cs.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey,
+                      color: cs.onSurfaceVariant,
                     ),
                   ),
                 ],
