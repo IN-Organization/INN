@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -32,6 +34,11 @@ class UserHomeScreen extends StatefulWidget {
 
 class _UserHomeScreenState extends State<UserHomeScreen>
     with WidgetsBindingObserver {
+  static const Duration _kFallbackTripDuration = Duration(hours: 2);
+  static const String _kVendorRatingDoneStorageKey = 'inn_vendor_rating_done_v1';
+  static const String _kVendorRatingSkippedStorageKey =
+      'inn_vendor_rating_skipped_v1';
+
   int _currentIndex = 0;
 
   /// Lazily build tab bodies so opening the app does not mount Activities/Profile/Plans.
@@ -46,6 +53,8 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   /// Latest profile photo URL after PATCH; [ValueNotifier] + [ValueListenableBuilder]
   /// so the bottom nav updates on Flutter web (parent [setState] alone is unreliable there).
   late final ValueNotifier<String?> _bottomNavProfilePhotoOverride;
+  bool _ratingScanInFlight = false;
+  DateTime? _lastRatingScanAt;
 
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
@@ -142,6 +151,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     _rebindHomeFeed(bypassCache: false);
     PlanService.bindMyHostedPlansSession(widget.user.uid);
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAndPromptPendingVendorRating();
+    });
   }
 
   @override
@@ -176,6 +188,279 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       PlanService.setMyHostedPlansAppPaused(true);
     } else if (state == AppLifecycleState.resumed) {
       PlanService.setMyHostedPlansAppPaused(false);
+      _checkAndPromptPendingVendorRating();
+    }
+  }
+
+  Future<void> _checkAndPromptPendingVendorRating() async {
+    if (!mounted || _ratingScanInFlight) return;
+    final now = DateTime.now();
+    if (_lastRatingScanAt != null &&
+        now.difference(_lastRatingScanAt!) < const Duration(seconds: 10)) {
+      return;
+    }
+    _ratingScanInFlight = true;
+    _lastRatingScanAt = now;
+    try {
+      final pending = await _findPendingVendorRating();
+      if (!mounted || pending == null) return;
+      await _showVendorRatingSheet(pending);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[rating] scan failed: $e');
+      }
+    } finally {
+      _ratingScanInFlight = false;
+    }
+  }
+
+  Future<_PendingVendorRating?> _findPendingVendorRating() async {
+    final prefs = await SharedPreferences.getInstance();
+    final done = prefs.getStringList(_kVendorRatingDoneStorageKey) ?? const [];
+    final skipped =
+        prefs.getStringList(_kVendorRatingSkippedStorageKey) ?? const [];
+    final hiddenKeys = {...done, ...skipped};
+
+    final hosted = await PlanService().refreshHostedPlansForUser(widget.user.uid);
+    final joined = await PlanService().refreshJoinedPlansForUser(widget.user.uid);
+    final all = [...hosted, ...joined];
+    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    for (final plan in all) {
+      final detailed = await PlanService().getHostedPlan(plan.id);
+      if (detailed == null) continue;
+      for (final activity in detailed.template.activities) {
+        final pending = _toPendingRatingIfEligible(
+          planId: detailed.id,
+          planTitle: detailed.template.title,
+          activity: activity,
+          hiddenKeys: hiddenKeys,
+        );
+        if (pending != null) return pending;
+      }
+    }
+    return null;
+  }
+
+  _PendingVendorRating? _toPendingRatingIfEligible({
+    required String planId,
+    required String planTitle,
+    required PlanActivity activity,
+    required Set<String> hiddenKeys,
+  }) {
+    final vendorId = activity.vendorId?.trim() ?? '';
+    if (vendorId.isEmpty) return null;
+    final key = '$planId:${activity.id ?? activity.name}:$vendorId';
+    if (hiddenKeys.contains(key)) return null;
+
+    DateTime? endAt;
+    final scheduledEnd = activity.scheduledEnd?.trim() ?? '';
+    if (scheduledEnd.isNotEmpty) {
+      endAt = DateTime.tryParse(scheduledEnd)?.toLocal();
+    }
+    final scheduledStart = activity.scheduledStart?.trim() ?? '';
+    final start = scheduledStart.isNotEmpty
+        ? DateTime.tryParse(scheduledStart)?.toLocal()
+        : null;
+    if (endAt == null && start != null) {
+      final templateDuration = _durationFromTemplateTimes(activity.time, activity.endTime);
+      if (templateDuration != null && templateDuration.inMinutes > 0) {
+        endAt = start.add(templateDuration);
+      }
+    }
+    final checkedInRaw = activity.reservationBookingCheckedInAt?.trim() ?? '';
+    final checkedInAt = checkedInRaw.isNotEmpty
+        ? DateTime.tryParse(checkedInRaw)?.toLocal()
+        : null;
+    endAt ??= checkedInAt?.add(_kFallbackTripDuration);
+    endAt ??= start?.add(_kFallbackTripDuration);
+    if (endAt == null) return null;
+    if (DateTime.now().isBefore(endAt)) return null;
+
+    return _PendingVendorRating(
+      storageKey: key,
+      planId: planId,
+      planTitle: planTitle,
+      planActivityId: activity.id,
+      vendorId: vendorId,
+      activityName: activity.name,
+    );
+  }
+
+  Duration? _durationFromTemplateTimes(String startRaw, String endRaw) {
+    DateTime? hhmm(String raw) {
+      final s = raw.trim();
+      if (s.isEmpty) return null;
+      final parts = s.split(':');
+      if (parts.length != 2) return null;
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h == null || m == null) return null;
+      if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+      return DateTime(2000, 1, 1, h, m);
+    }
+
+    final st = hhmm(startRaw);
+    final en = hhmm(endRaw);
+    if (st == null || en == null) return null;
+    var diff = en.difference(st);
+    if (diff.isNegative || diff.inMinutes == 0) {
+      diff += const Duration(days: 1);
+    }
+    return diff;
+  }
+
+  Future<void> _showVendorRatingSheet(_PendingVendorRating pending) async {
+    if (!mounted) return;
+    int stars = 0;
+    final commentController = TextEditingController();
+    bool sending = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final bottom = MediaQuery.of(ctx).viewInsets.bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'How was your trip?',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${pending.planTitle} · ${pending.activityName}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: List.generate(5, (i) {
+                      final selected = stars >= i + 1;
+                      return IconButton(
+                        onPressed: sending
+                            ? null
+                            : () => setModalState(() => stars = i + 1),
+                        icon: Icon(
+                          selected ? Icons.star_rounded : Icons.star_border_rounded,
+                          color: selected ? Colors.amber : Colors.grey,
+                          size: 34,
+                        ),
+                        splashRadius: 20,
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: commentController,
+                    maxLines: 3,
+                    maxLength: 300,
+                    enabled: !sending,
+                    decoration: const InputDecoration(
+                      hintText: 'Optional comment',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: sending
+                              ? null
+                              : () async {
+                                  await _storeRatingSkipped(pending.storageKey);
+                                  if (ctx.mounted) Navigator.of(ctx).pop();
+                                },
+                          child: const Text('Skip'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: sending || stars <= 0
+                              ? null
+                              : () async {
+                                  setModalState(() => sending = true);
+                                  try {
+                                    await PlanService().submitVendorRating(
+                                      vendorId: pending.vendorId,
+                                      stars: stars,
+                                      comment: commentController.text.trim(),
+                                      hostedPlanId: pending.planId,
+                                      planActivityId: pending.planActivityId,
+                                    );
+                                    await _storeRatingDone(pending.storageKey);
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Could not submit rating: $e'),
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setModalState(() => sending = false);
+                                    }
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: innGreen,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: sending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Submit'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    commentController.dispose();
+  }
+
+  Future<void> _storeRatingDone(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getStringList(_kVendorRatingDoneStorageKey) ?? <String>[];
+    if (!current.contains(key)) {
+      current.add(key);
+      await prefs.setStringList(_kVendorRatingDoneStorageKey, current);
+    }
+  }
+
+  Future<void> _storeRatingSkipped(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current =
+        prefs.getStringList(_kVendorRatingSkippedStorageKey) ?? <String>[];
+    if (!current.contains(key)) {
+      current.add(key);
+      await prefs.setStringList(_kVendorRatingSkippedStorageKey, current);
     }
   }
 
@@ -386,6 +671,24 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       ),
     );
   }
+}
+
+class _PendingVendorRating {
+  final String storageKey;
+  final String planId;
+  final String planTitle;
+  final String? planActivityId;
+  final String vendorId;
+  final String activityName;
+
+  const _PendingVendorRating({
+    required this.storageKey,
+    required this.planId,
+    required this.planTitle,
+    required this.planActivityId,
+    required this.vendorId,
+    required this.activityName,
+  });
 }
 
 /// Home banners: many repeated cycles + start in the middle + invisible [jumpToPage] near the

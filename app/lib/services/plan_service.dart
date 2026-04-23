@@ -150,6 +150,22 @@ class PlanService {
     await _api.deleteVendorExternalSlot(externalSlotId);
   }
 
+  Future<void> submitVendorRating({
+    required String vendorId,
+    required int stars,
+    String? comment,
+    String? hostedPlanId,
+    String? planActivityId,
+  }) async {
+    await _api.submitVendorRating(
+      vendorId: vendorId,
+      stars: stars,
+      comment: comment,
+      hostedPlanId: hostedPlanId,
+      planActivityId: planActivityId,
+    );
+  }
+
   /// One-shot load (same rules as stream poll). Use for pull-to-refresh; may throw.
   Future<List<HostedPlan>> refreshHostedPlansForUser(String uid) async {
     final res = await _api.getPlansByHost(uid);

@@ -826,6 +826,28 @@ class InnApiService {
     );
   }
 
+  /// POST /api/vendors/:vendorId/ratings — submit post-trip user rating.
+  Future<void> submitVendorRating({
+    required String vendorId,
+    required int stars,
+    String? comment,
+    String? hostedPlanId,
+    String? planActivityId,
+  }) async {
+    await _client.post(
+      '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings',
+      body: {
+        'stars': stars,
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
+        if (hostedPlanId != null && hostedPlanId.trim().isNotEmpty)
+          'hostedPlanId': hostedPlanId.trim(),
+        if (planActivityId != null && planActivityId.trim().isNotEmpty)
+          'planActivityId': planActivityId.trim(),
+      },
+    );
+  }
+
   /// POST /api/vendors/me/offerings — sync current vendor's offerings.
   Future<void> syncVendorOfferings(List<Map<String, dynamic>> offerings) async {
     await _client.post('/api/vendors/me/offerings', body: {
