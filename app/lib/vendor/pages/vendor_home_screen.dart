@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/app_colors.dart';
@@ -32,17 +33,24 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   int _currentIndex = 0;
   final AuthService _authService = AuthService();
   late AppUser _vendor;
+  bool _showApprovedBanner = false;
 
   @override
   void initState() {
     super.initState();
     _vendor = widget.vendor;
+    _syncApprovedBannerVisibility();
   }
 
   @override
   void didUpdateWidget(covariant VendorHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.vendor.uid != oldWidget.vendor.uid) _vendor = widget.vendor;
+    final vendorChanged = widget.vendor.uid != oldWidget.vendor.uid ||
+        widget.vendor.vendorAccountStatus != oldWidget.vendor.vendorAccountStatus;
+    if (vendorChanged) {
+      _vendor = widget.vendor;
+      _syncApprovedBannerVisibility();
+    }
   }
 
   @override
@@ -98,7 +106,12 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
               child: DefaultTextStyle.merge(
                 style: TextStyle(fontFamily: isArabic ? 'Cairo' : null),
                 child: Scaffold(
-                  body: tabs[_currentIndex],
+                  body: Column(
+                    children: [
+                      _buildApprovalBanner(context),
+                      Expanded(child: tabs[_currentIndex]),
+                    ],
+                  ),
                   bottomNavigationBar: _buildBottomNav(context),
                 ),
               ),
@@ -109,9 +122,98 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     );
   }
 
+  Widget _buildApprovalBanner(BuildContext context) {
+    final status = (_vendor.vendorAccountStatus ?? '').toLowerCase();
+    final isComplete = VendorOnboardingScreen.isComplete(_vendor);
+    late final String text;
+    late final Color bg;
+    late final Color fg;
+
+    if (!isComplete) {
+      text = 'Complete your info to get reviewed for approval.';
+      bg = const Color(0xFFFFF7E6);
+      fg = const Color(0xFF8A5A00);
+    } else if (status == 'approved' || status == 'active') {
+      if (!_showApprovedBanner) {
+        return const SizedBox.shrink();
+      }
+      text = 'Approved';
+      bg = const Color(0xFFE9F9F4);
+      fg = const Color(0xFF066A43);
+    } else if (status == 'rejected' || status == 'suspended') {
+      text = 'Application rejected';
+      bg = const Color(0xFFFDECEC);
+      fg = const Color(0xFF9F1D1D);
+    } else {
+      text = 'Profile under review for approval.';
+      bg = const Color(0xFFEAF2FF);
+      fg = const Color(0xFF174EA6);
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      color: bg,
+      child: SafeArea(
+        bottom: false,
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, size: 16, color: fg),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (status == 'approved' || status == 'active')
+              InkWell(
+                onTap: _dismissApprovedBanner,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(Icons.close, size: 16, color: fg),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _handleVendorUpdated(AppUser updated) {
     setState(() => _vendor = updated);
+    _syncApprovedBannerVisibility();
     widget.onVendorUpdated?.call(updated);
+  }
+
+  String _approvedBannerSeenKey(String uid) => 'vendor_approved_banner_seen_$uid';
+
+  bool _isApprovedVendor(AppUser v) {
+    final s = (v.vendorAccountStatus ?? '').toLowerCase();
+    return s == 'approved' || s == 'active';
+  }
+
+  Future<void> _syncApprovedBannerVisibility() async {
+    if (!_isApprovedVendor(_vendor)) {
+      if (mounted) setState(() => _showApprovedBanner = false);
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool(_approvedBannerSeenKey(_vendor.uid)) ?? false;
+    if (!mounted) return;
+    setState(() => _showApprovedBanner = !seen);
+  }
+
+  Future<void> _dismissApprovedBanner() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_approvedBannerSeenKey(_vendor.uid), true);
+    if (!mounted) return;
+    setState(() => _showApprovedBanner = false);
   }
 
   Future<void> _openCompleteProfile() async {

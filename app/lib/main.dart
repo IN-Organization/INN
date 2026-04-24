@@ -13,9 +13,6 @@ import 'package:app/shared/pages/auth/login_screen.dart';
 import 'package:app/shared/pages/auth/account_type_screen.dart';
 import 'package:app/user/pages/user_signup_screen.dart';
 import 'package:app/vendor/pages/vendor_signup_screen.dart';
-import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
-import 'package:app/vendor/pages/vendor_pending_approval_screen.dart';
-import 'package:app/vendor/pages/vendor_rejected_screen.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/user_home_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
@@ -171,18 +168,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
       return AdminHomeScreen(admin: user);
     }
     if (user.userType == 'vendor') {
-      if (!user.vendorCanUseApp) {
-        final s = (user.vendorAccountStatus ?? '').toLowerCase();
-        if (s == 'rejected') {
-          return const VendorRejectedScreen();
-        }
-        if (s == 'suspended') {
-          return const VendorRejectedScreen(suspended: true);
-        }
-        if (s == 'pending' || s.isNotEmpty) {
-          return VendorPendingApprovalScreen(vendor: user);
-        }
-      }
       final vendor =
           (_cachedVendor != null && _cachedVendor!.uid == user.uid)
               ? _cachedVendor!
