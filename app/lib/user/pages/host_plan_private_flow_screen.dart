@@ -13,6 +13,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -377,7 +378,10 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _privateFlowDashStepper(isDark),
+                _privateFlowDashStepper(
+                  isDark,
+                  padding: const EdgeInsets.only(bottom: 32),
+                ),
                 const Expanded(
                   child: Center(
                     child: CircularProgressIndicator(color: innGreen),
@@ -388,9 +392,12 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _privateFlowDashStepper(isDark),
+                _privateFlowDashStepper(
+                  isDark,
+                  padding: const EdgeInsets.only(bottom: 32),
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -401,7 +408,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             fontWeight: FontWeight.w700,
                             color: textColor),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 3),
                       Text(
                         'Choose a venue for each activity in your plan.',
                         style: TextStyle(fontSize: 13, color: sub),
@@ -409,7 +416,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 32),
                 Expanded(
                   child: activities.isEmpty
                       ? Center(
@@ -676,49 +683,140 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _privateFlowDashStepper(
-              isDark,
-              padding: const EdgeInsets.only(bottom: 16),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _privateFlowDashStepper(
+                      isDark,
+                      padding: const EdgeInsets.only(bottom: 32),
+                    ),
+                    Text(
+                      'Who\'s in?',
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: textColor),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Host this plan just for you or invite friends.',
+                      style: TextStyle(fontSize: 13, color: sub),
+                    ),
+                    const SizedBox(height: 32),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _OptionTile(
+                            icon: Icons.person_outline_rounded,
+                            title: 'Just me',
+                            subtitle: '',
+                            selected: !_withFriends,
+                            isDark: isDark,
+                            textColor: textColor,
+                            sub: sub,
+                            onTap: () => setState(() {
+                              _withFriends = false;
+                              _selectedFriendIds.clear();
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _OptionTile(
+                            icon: Icons.people_outline_rounded,
+                            title: 'With friends',
+                            subtitle: '',
+                            selected: _withFriends,
+                            isDark: isDark,
+                            textColor: textColor,
+                            sub: sub,
+                            onTap: () async {
+                              HapticFeedback.mediumImpact();
+                              setState(() => _withFriends = true);
+                              await _showInviteFriendsSheet(isDark, textColor, sub);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_withFriends && _selectedFriendIds.isNotEmpty) ...[
+                      const SizedBox(height: 40),
+                      Text(
+                        'Invited friends',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ..._friends
+                          .where((f) => _selectedFriendIds.contains(f.uid))
+                          .map(
+                            (f) => Padding(
+                              padding: const EdgeInsets.only(bottom: 20),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  ClipOval(
+                                    child: InnProfilePhoto(
+                                      profilePhotoUrl: f.profilePhotoUrl,
+                                      radius: 28,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          f.name,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: textColor,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          f.username,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: sub,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        _selectedFriendIds.remove(f.uid);
+                                      });
+                                    },
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 20,
+                                      color: sub,
+                                    ),
+                                    tooltip: 'Remove',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            Text(
-              'Who\'s in?',
-              style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Host this plan just for you or invite friends.',
-              style: TextStyle(fontSize: 13, color: sub),
-            ),
-            const SizedBox(height: 16),
-            _OptionTile(
-              icon: Icons.person_outline_rounded,
-              title: 'Just me',
-              subtitle: 'You\'re going alone.',
-              selected: !_withFriends,
-              isDark: isDark,
-              textColor: textColor,
-              sub: sub,
-              onTap: () => setState(() {
-                _withFriends = false;
-                _selectedFriendIds.clear();
-              }),
-            ),
-            const SizedBox(height: 12),
-            _OptionTile(
-              icon: Icons.people_outline_rounded,
-              title: 'With friends',
-              subtitle: 'Tap Next to choose who to invite.',
-              selected: _withFriends,
-              isDark: isDark,
-              textColor: textColor,
-              sub: sub,
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                setState(() => _withFriends = true);
-              },
-            ),
-            const Spacer(),
             SafeArea(
               child: SizedBox(
                 width: double.infinity,
@@ -728,8 +826,12 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                       : () async {
                           HapticFeedback.lightImpact();
                           if (_withFriends) {
-                            await _showInviteFriendsSheet(
-                                isDark, textColor, sub);
+                            if (_selectedFriendIds.isNotEmpty) {
+                              setState(() => _step = 3);
+                            } else {
+                              await _showInviteFriendsSheet(
+                                  isDark, textColor, sub);
+                            }
                           } else {
                             setState(() => _step = 3);
                           }
@@ -782,17 +884,21 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         final paid = await _presentPaymobCheckout(planId: id);
         if (!mounted) return;
         if (paid != true) {
-          if (!_paymobErrorSnackShown && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Card payment was not completed. Open the plan from My Plans to try again or pay cash from plan details.',
+          await _planService.cancelHostedPlan(id);
+          if (mounted) {
+            setState(() {
+              _isCreating = false;
+              _step = 3;
+            });
+            if (!_paymobErrorSnackShown) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Payment was cancelled. You are back on checkout.'),
+                  behavior: SnackBarBehavior.floating,
                 ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+              );
+            }
           }
-          _goToHostedPlanDetail(id);
           return;
         }
         await _planService.recordHostCashPayment(id, _calculateTotal(),
@@ -851,7 +957,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     }
   }
 
-  /// Modal sheet to pick friends; on Done, advances to checkout (step 3).
+  /// Modal sheet to pick friends; on submit, stays on "Who's in" step.
   Future<void> _showInviteFriendsSheet(
     bool isDark,
     Color textColor,
@@ -890,27 +996,16 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              'Invite friends',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
-                              ),
-                            ),
-                          ),
-                          TextButton(
+                          const Spacer(),
+                          IconButton(
                             onPressed: () => Navigator.of(ctx).pop(),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                color: sub,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            icon: Icon(
+                              Icons.close_rounded,
+                              color: sub,
+                              size: 22,
                             ),
                           ),
                         ],
@@ -919,11 +1014,23 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Text(
-                        'Tap to select who to invite. They can accept or decline.',
+                        'Invite friends',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                        'Tap to select who to invite.',
                         style: TextStyle(fontSize: 13, color: sub),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 20),
                     Expanded(
                       child: _loadingFriends
                           ? const Center(
@@ -967,7 +1074,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                 )
                               : ListView.builder(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
+                                    horizontal: 24,
                                     vertical: 4,
                                   ),
                                   itemCount: _friends.length,
@@ -976,15 +1083,17 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                     final selected =
                                         _selectedFriendIds.contains(f.uid);
                                     return ListTile(
-                                      leading: CircleAvatar(
-                                        backgroundColor: innGreen,
-                                        child: Text(
-                                          f.name.isNotEmpty
-                                              ? f.name[0].toUpperCase()
-                                              : '?',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Container(
+                                        width: 56,
+                                        height: 56,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: ClipOval(
+                                          child: InnProfilePhoto(
+                                            profilePhotoUrl: f.profilePhotoUrl,
+                                            radius: 28,
                                           ),
                                         ),
                                       ),
@@ -997,7 +1106,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '@${f.username}',
+                                        f.username,
                                         style: TextStyle(
                                             fontSize: 13, color: sub),
                                       ),
@@ -1038,7 +1147,6 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                 : () {
                                     HapticFeedback.lightImpact();
                                     Navigator.of(ctx).pop();
-                                    setState(() => _step = 3);
                                   },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: innGreen,
@@ -1052,7 +1160,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                               ),
                               elevation: 0,
                             ),
-                            child: const Text('Done'),
+                            child: const Text('Save'),
                           ),
                         ),
                       ),
@@ -1084,17 +1192,21 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
         final paid = await _presentPaymobCheckout(planId: id);
         if (!mounted) return;
         if (paid != true) {
-          if (!_paymobErrorSnackShown && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Card payment was not completed. Invites were not sent. Open the plan from My Plans to retry.',
+          await _planService.cancelHostedPlan(id);
+          if (mounted) {
+            setState(() {
+              _isCreating = false;
+              _step = 3;
+            });
+            if (!_paymobErrorSnackShown) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Payment was cancelled. You are back on checkout.'),
+                  behavior: SnackBarBehavior.floating,
                 ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+              );
+            }
           }
-          _goToHostedPlanDetail(id);
           return;
         }
         await _planService.recordHostCashPayment(id, _calculateTotal(),
@@ -1238,6 +1350,9 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
   }
 
   Widget _buildCheckoutStep(bool isDark, Color textColor, Color sub) {
+    final total = _calculateTotal();
+    final participantCount = _withFriends ? (1 + _selectedFriendIds.length) : 1;
+    final sharePerPerson = participantCount > 0 ? (total / participantCount) : total;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -1261,23 +1376,23 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
           children: [
             _privateFlowDashStepper(
               isDark,
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 32),
             ),
             Text(
               'Payment',
               style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 3),
             Text(
               'How would you like to pay?',
               style: TextStyle(fontSize: 13, color: sub),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 32),
             _OptionTile(
               icon: Icons.credit_card_rounded,
               title: 'Pay with Card',
-              subtitle: 'Pay online with Paymob (card).',
+              subtitle: '',
               selected: _payWithCard,
               isDark: isDark,
               textColor: _payWithCard ? textColor : textColor.withOpacity(0.85),
@@ -1291,7 +1406,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
             _OptionTile(
               icon: Icons.payments_outlined,
               title: 'Pay Cash',
-              subtitle: 'Reserve the plan and pay at the venue.',
+              subtitle: '',
               selected: !_payWithCard,
               isDark: isDark,
               textColor: !_payWithCard ? textColor : textColor.withOpacity(0.85),
@@ -1305,28 +1420,55 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
             // Total Price Section
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Total Price',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total Price',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      Text(
+                        'EGP ${total.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    'EGP ${_calculateTotal().toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: innGreen,
+                  if (_withFriends) ...[
+                    const SizedBox(height: 6),
+                    RichText(
+                      text: TextSpan(
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: sub,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        children: [
+                          const TextSpan(text: 'Each one will pay '),
+                          TextSpan(
+                            text: '${sharePerPerson.toStringAsFixed(0)} EGP',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
+            const SizedBox(height: 24),
             SafeArea(
               child: SizedBox(
                 width: double.infinity,
@@ -1938,14 +2080,25 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasSubtitle = subtitle.trim().isNotEmpty;
     return Material(
-      color: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(14),
+      color: selected
+          ? innGreen.withOpacity(0.08)
+          : Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected
+              ? innGreen
+              : (isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: [
               Container(
@@ -1965,22 +2118,31 @@ class _OptionTile extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
+                child: hasSubtitle
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor)),
+                          const SizedBox(height: 2),
+                          Text(subtitle,
+                              style: TextStyle(fontSize: 13, color: sub)),
+                        ],
+                      )
+                    : Text(
+                        title,
                         style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: textColor)),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: TextStyle(fontSize: 13, color: sub)),
-                  ],
-                ),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
-              if (selected)
-                const Icon(Icons.check_circle_rounded,
-                    color: innGreen, size: 22),
             ],
           ),
         ),

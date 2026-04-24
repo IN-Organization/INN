@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show min;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/foundation.dart';
@@ -283,6 +284,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       planActivityId: activity.id,
       vendorId: vendorId,
       activityName: activity.name,
+      vendorProfilePhotoUrl: activity.vendorProfilePhotoUrl,
     );
   }
 
@@ -309,15 +311,82 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     return diff;
   }
 
+  Future<String?> _loadVendorAvatarUrl(String vendorId) async {
+    final id = vendorId.trim();
+    if (id.isEmpty) return null;
+    try {
+      final vendor = await InnApiService().getVendorByIdMemo(id);
+      if (vendor == null) return null;
+      final candidates = <dynamic>[
+        vendor['profilePhotoUrl'],
+        vendor['profile_photo_url'],
+        vendor['logoUrl'],
+        vendor['logo_url'],
+        vendor['businessLogoUrl'],
+        vendor['business_logo_url'],
+        vendor['avatarUrl'],
+        vendor['avatar_url'],
+      ];
+      for (final v in candidates) {
+        final url = v?.toString().trim() ?? '';
+        final lower = url.toLowerCase();
+        if (lower.startsWith('http://') || lower.startsWith('https://')) {
+          return url;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<String>> _loadPlanVendorAvatarUrls({
+    required String planId,
+    required String fallbackVendorId,
+    String? preferredSingleUrl,
+  }) async {
+    final urls = <String>[];
+    final seen = <String>{};
+
+    void addUrl(String? raw) {
+      final url = raw?.trim() ?? '';
+      if (url.isEmpty) return;
+      final lower = url.toLowerCase();
+      if (!lower.startsWith('http://') && !lower.startsWith('https://')) return;
+      if (seen.add(url)) urls.add(url);
+    }
+
+    addUrl(preferredSingleUrl);
+
+    final pid = planId.trim();
+    if (pid.isNotEmpty) {
+      try {
+        final hosted = await PlanService().getHostedPlan(pid);
+        for (final a in hosted?.template.activities ?? const <PlanActivity>[]) {
+          addUrl(a.vendorProfilePhotoUrl);
+        }
+      } catch (_) {}
+    }
+
+    if (urls.isEmpty) {
+      addUrl(await _loadVendorAvatarUrl(fallbackVendorId));
+    }
+    return urls;
+  }
+
   Future<void> _showVendorRatingSheet(_PendingVendorRating pending) async {
     if (!mounted) return;
     int stars = 0;
     final commentController = TextEditingController();
+    final vendorAvatarsFuture = _loadPlanVendorAvatarUrls(
+      planId: pending.planId,
+      fallbackVendorId: pending.vendorId,
+      preferredSingleUrl: pending.vendorProfilePhotoUrl,
+    );
     bool sending = false;
+    bool submitted = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -325,117 +394,281 @@ class _UserHomeScreenState extends State<UserHomeScreen>
         return StatefulBuilder(
           builder: (context, setModalState) {
             final bottom = MediaQuery.of(ctx).viewInsets.bottom;
+            final cs = Theme.of(context).colorScheme;
+            final canSubmit = !sending;
             return Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'How was your trip?',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${pending.planTitle} · ${pending.activityName}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
+              padding: EdgeInsets.only(bottom: bottom),
+              child: Container(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height * 0.64,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.14),
+                      blurRadius: 24,
+                      offset: const Offset(0, -4),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: List.generate(5, (i) {
-                      final selected = stars >= i + 1;
-                      return IconButton(
-                        onPressed: sending
-                            ? null
-                            : () => setModalState(() => stars = i + 1),
-                        icon: Icon(
-                          selected ? Icons.star_rounded : Icons.star_border_rounded,
-                          color: selected ? Colors.amber : Colors.grey,
-                          size: 34,
-                        ),
-                        splashRadius: 20,
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: commentController,
-                    maxLines: 3,
-                    maxLength: 300,
-                    enabled: !sending,
-                    decoration: const InputDecoration(
-                      hintText: 'Optional comment',
-                      border: OutlineInputBorder(),
+                  ],
+                ),
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      12,
+                      20,
+                      16,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: sending
-                              ? null
-                              : () async {
-                                  await _storeRatingSkipped(pending.storageKey);
-                                  if (ctx.mounted) Navigator.of(ctx).pop();
-                                },
-                          child: const Text('Skip'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Material(
+                              color: cs.surfaceContainerHighest.withOpacity(0.5),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: sending ? null : () => Navigator.of(ctx).pop(),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 22,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: sending || stars <= 0
-                              ? null
-                              : () async {
-                                  setModalState(() => sending = true);
-                                  try {
-                                    await PlanService().submitVendorRating(
-                                      vendorId: pending.vendorId,
-                                      stars: stars,
-                                      comment: commentController.text.trim(),
-                                      hostedPlanId: pending.planId,
-                                      planActivityId: pending.planActivityId,
-                                    );
-                                    await _storeRatingDone(pending.storageKey);
-                                    if (ctx.mounted) Navigator.of(ctx).pop();
-                                  } catch (e) {
-                                    if (ctx.mounted) {
+                        const SizedBox(height: 16),
+                        Center(
+                          child: FutureBuilder<List<String>>(
+                            future: vendorAvatarsFuture,
+                            builder: (context, snapshot) {
+                              return _RatingVendorAvatarStack(
+                                imageUrls: snapshot.data ?? const <String>[],
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'How was your ${pending.planTitle}?',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Help us improve your next experience.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(5, (i) {
+                            final selected = stars >= i + 1;
+                            return Padding(
+                              padding: EdgeInsets.only(right: i == 4 ? 0 : 10),
+                              child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: sending
+                                  ? null
+                                  : () => setModalState(() => stars = i + 1),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(
+                                  selected
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  color: selected
+                                      ? Colors.amber.shade700
+                                      : cs.onSurfaceVariant.withOpacity(0.55),
+                                  size: 58,
+                                ),
+                              ),
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: commentController,
+                          maxLines: 3,
+                          maxLength: 300,
+                          style: const TextStyle(fontSize: 12),
+                          buildCounter: (
+                            BuildContext context, {
+                            required int currentLength,
+                            required bool isFocused,
+                            required int? maxLength,
+                          }) =>
+                              null,
+                          enabled: !sending,
+                          decoration: InputDecoration(
+                            hintText: 'Add a comment (optional)',
+                            filled: true,
+                            fillColor: cs.surfaceContainerLow.withOpacity(0.35),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: cs.outline.withOpacity(0.2),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: cs.outline.withOpacity(0.2),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: innGreen.withOpacity(0.55),
+                                width: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: canSubmit
+                                ? () async {
+                                    if (submitted) {
                                       ScaffoldMessenger.of(ctx).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Could not submit rating: $e'),
+                                        const SnackBar(
+                                          content: Text('Rating already saved.'),
                                           behavior: SnackBarBehavior.floating,
                                         ),
                                       );
+                                      return;
                                     }
-                                  } finally {
-                                    if (ctx.mounted) {
-                                      setModalState(() => sending = false);
+                                    if (stars <= 0) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Please select a star rating first.'),
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    setModalState(() => sending = true);
+                                    try {
+                                      await PlanService().submitVendorRating(
+                                        vendorId: pending.vendorId,
+                                        stars: stars,
+                                        comment: commentController.text.trim(),
+                                        hostedPlanId: pending.planId,
+                                        planActivityId: pending.planActivityId,
+                                      );
+                                      await _storeRatingDone(pending.storageKey);
+                                      if (ctx.mounted) {
+                                        setModalState(() => submitted = true);
+                                      }
+                                      if (ctx.mounted) {
+                                        await showDialog<void>(
+                                          context: ctx,
+                                          builder: (dialogCtx) {
+                                            final dcs = Theme.of(dialogCtx).colorScheme;
+                                            return AlertDialog(
+                                              backgroundColor: dcs.surface,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(16),
+                                              ),
+                                              title: const Text('Saved'),
+                                              content: const Text(
+                                                'Your rating was submitted successfully.',
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.of(dialogCtx).pop(),
+                                                  child: const Text('OK'),
+                                                ),
+                                              ],
+                                            );
+                                          },
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (ctx.mounted) {
+                                        ScaffoldMessenger.of(ctx).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Could not submit rating: $e'),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      }
+                                    } finally {
+                                      if (ctx.mounted) {
+                                        setModalState(() => sending = false);
+                                      }
                                     }
                                   }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: innGreen,
-                            foregroundColor: Colors.white,
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(54),
+                              backgroundColor: innGreen,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor: cs.surfaceContainerHighest,
+                              disabledForegroundColor: cs.onSurfaceVariant,
+                              elevation: 0,
+                              shadowColor: Colors.transparent,
+                              surfaceTintColor: Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(29),
+                              ),
+                            ),
+                            child: sending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(submitted ? 'Saved' : 'Submit'),
                           ),
-                          child: sending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Submit'),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Center(
+                          child: TextButton(
+                            onPressed: sending
+                                ? null
+                                : () async {
+                                    await _storeRatingSkipped(pending.storageKey);
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                  },
+                            style: TextButton.styleFrom(
+                              foregroundColor: innGreen,
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                decoration: TextDecoration.underline,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const Text('Skip'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -680,6 +913,7 @@ class _PendingVendorRating {
   final String? planActivityId;
   final String vendorId;
   final String activityName;
+  final String? vendorProfilePhotoUrl;
 
   const _PendingVendorRating({
     required this.storageKey,
@@ -688,7 +922,58 @@ class _PendingVendorRating {
     required this.planActivityId,
     required this.vendorId,
     required this.activityName,
+    this.vendorProfilePhotoUrl,
   });
+}
+
+class _RatingVendorAvatarStack extends StatelessWidget {
+  final List<String> imageUrls;
+
+  const _RatingVendorAvatarStack({required this.imageUrls});
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = imageUrls.take(3).toList();
+    final showFallbackOnly = urls.isEmpty;
+    final count = showFallbackOnly ? 1 : urls.length;
+    const avatarSize = 58.0;
+    const overlap = 32.0;
+    return SizedBox(
+      width: avatarSize + ((count - 1) * overlap),
+      height: avatarSize,
+      child: Stack(
+        children: List.generate(count, (index) {
+          final imageUrl = showFallbackOnly ? null : urls[index];
+          return Positioned(
+            left: index * overlap,
+            child: Container(
+              width: avatarSize,
+              height: avatarSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.surface,
+                  width: 2,
+                ),
+              ),
+              child: ClipOval(
+                child: imageUrl == null
+                    ? Container(
+                        color: innGreen,
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) => const ColoredBox(color: innGreen),
+                        errorWidget: (_, __, ___) => const ColoredBox(color: innGreen),
+                      ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
 }
 
 /// Home banners: many repeated cycles + start in the middle + invisible [jumpToPage] near the
