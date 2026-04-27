@@ -45,7 +45,7 @@ class _CuratedPlanDetailHostState extends State<CuratedPlanDetailHost> {
       builder: (context, snap) {
         if (snap.hasError) {
           final msg = snap.error is ApiException
-              ? (snap.error as ApiException).message
+              ? (snap.error as ApiException).toUserMessage()
               : snap.error.toString();
           return Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,

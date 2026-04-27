@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 
@@ -32,6 +33,16 @@ class _AdminSignUpScreenState extends State<AdminSignUpScreen> {
   String? _errorMessage;
 
   final AuthService _authService = AuthService();
+
+  static String _userFacingMessage(Object e) {
+    if (e is ApiException) {
+      if (e.code == 'CONFLICT') {
+        return 'This account already exists. Try another email or username.';
+      }
+      return e.toUserMessage();
+    }
+    return e.toString().replaceAll('Exception: ', '');
+  }
 
   @override
   void dispose() {
@@ -68,7 +79,7 @@ class _AdminSignUpScreenState extends State<AdminSignUpScreen> {
       widget.onSignUpSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _errorMessage = _userFacingMessage(e);
       });
     } finally {
       setState(() {

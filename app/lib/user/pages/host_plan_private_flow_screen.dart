@@ -918,9 +918,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isCreating = false);
-        final msg = e is ApiException && e.statusCode == 409
-            ? e.message
-            : 'Error: $e';
+        final msg = e is ApiException ? e.toUserMessage() : 'Error: $e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
         );
@@ -1240,9 +1238,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isCreating = false);
-        final msg = e is ApiException && e.statusCode == 409
-            ? e.message
-            : 'Error: $e';
+        final msg = e is ApiException ? e.toUserMessage() : 'Error: $e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
         );
@@ -1327,7 +1323,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       if (mounted) {
         _paymobErrorSnackShown = true;
         final msg = e is ApiException
-            ? e.message
+            ? e.toUserMessage()
             : 'Could not start card payment: $e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),

@@ -66,7 +66,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      final msg = e is ApiException ? e.message : e.toString();
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
       );

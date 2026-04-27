@@ -81,9 +81,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      final msg = e.statusCode == 409
+      final msg = e.code == 'CONFLICT'
           ? 'That username is already taken.'
-          : e.message;
+          : e.toUserMessage();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),

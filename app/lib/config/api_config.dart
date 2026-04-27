@@ -13,6 +13,15 @@ String get kInnApiBaseUrl =>
       defaultValue: 'http://localhost:3000',
     );
 
+/// API version segment used by versioned endpoints.
+///
+/// Keep as `v1` for now. If your backend is not yet versioned in URL paths,
+/// callers can continue passing absolute `/api/...` routes.
+const String kInnApiVersion = 'v1';
+
+/// Canonical API base path for versioned routes.
+String get kInnVersionedApiBasePath => '/api/$kInnApiVersion';
+
 /// Origins that may send `postMessage` from `/paymob/return` (iframe) to the Flutter app.
 ///
 /// Always includes [kInnApiBaseUrl]'s origin. Add more via `INN_PAYMOB_POST_MESSAGE_ORIGINS`

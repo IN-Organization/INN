@@ -6,6 +6,76 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:app/config/api_config.dart';
 
+Map<String, dynamic> _apiAsMap(dynamic v) {
+  if (v is Map<String, dynamic>) return v;
+  if (v is Map) return Map<String, dynamic>.from(v);
+  return <String, dynamic>{};
+}
+
+String _pickApiMessage(Map<String, dynamic> body) {
+  final err = body['error'];
+  if (err is Map && err['message'] is String) {
+    return err['message'] as String;
+  }
+  return (body['message'] as String?) ??
+      (err is String ? err : null) ??
+      'Request failed';
+}
+
+String _pickApiCode(int status, Map<String, dynamic> body) {
+  final err = body['error'];
+  if (err is Map && err['code'] is String) return err['code'] as String;
+  if (body['code'] is String) return body['code'] as String;
+  switch (status) {
+    case 400:
+      return 'BAD_REQUEST';
+    case 401:
+      return 'UNAUTHORIZED';
+    case 403:
+      return 'FORBIDDEN';
+    case 404:
+      return 'NOT_FOUND';
+    case 409:
+      return 'CONFLICT';
+    default:
+      return 'INTERNAL_ERROR';
+  }
+}
+
+dynamic _pickApiDetails(Map<String, dynamic> body) {
+  final err = body['error'];
+  if (err is Map && err['details'] != null) return err['details'];
+  return body['details'] ?? body['detail'];
+}
+
+/// Parses canonical envelope (`{ ok, data, meta }`) with legacy fallback support.
+ApiSuccess<dynamic> parseApiResponse(http.Response res) {
+  final status = res.statusCode;
+  final body = res.body.isEmpty ? <String, dynamic>{} : _apiAsMap(jsonDecode(res.body));
+
+  if (status >= 200 && status < 300) {
+    if (body['ok'] == true && body.containsKey('data')) {
+      final dynamic metaRaw = body['meta'];
+      final meta = metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null;
+      return ApiSuccess<dynamic>(data: body['data'], meta: meta);
+    }
+    return ApiSuccess<dynamic>(data: body);
+  }
+
+  throw ApiException(
+    statusCode: status,
+    code: _pickApiCode(status, body),
+    message: _pickApiMessage(body),
+    details: _pickApiDetails(body),
+  );
+}
+
+class ApiSuccess<T> {
+  final T data;
+  final Map<String, dynamic>? meta;
+  const ApiSuccess({required this.data, this.meta});
+}
+
 /// HTTP client that attaches Firebase ID token to requests.
 /// Backend must verify the token and use uid for Postgres users/vendors.
 ///
@@ -21,6 +91,7 @@ class ApiClient {
   /// Idempotent GETs: fewer retries limits duplicate DB reads under flaky networks.
   static const int _maxAttempts = 3;
   static const Duration _baseRetryDelay = Duration(milliseconds: 400);
+
 
   /// Prints the Firebase ID token for Postman/backend tests only when enabled:
   /// `flutter run --dart-define=INN_PRINT_FIREBASE_TOKEN=true`
@@ -126,9 +197,9 @@ class ApiClient {
       final response = await _sharedClient
           .get(uri, headers: _headers(token, bypassCache: bypassCache))
           .timeout(_timeout, onTimeout: () {
-        throw ApiException(
-          0,
-          'Request timed out. Is the backend running at $_baseUrl?',
+        throw ApiException.network(
+          message: 'Request timed out. Is the backend running at $_baseUrl?',
+          code: 'TIMEOUT',
         );
       });
       return _handleResponse(response);
@@ -145,9 +216,9 @@ class ApiClient {
       final response = await _sharedClient
           .get(uri, headers: _headers(token, bypassCache: bypassCache))
           .timeout(_timeout, onTimeout: () {
-        throw ApiException(
-          0,
-          'Request timed out. Is the backend running at $_baseUrl?',
+        throw ApiException.network(
+          message: 'Request timed out. Is the backend running at $_baseUrl?',
+          code: 'TIMEOUT',
         );
       });
       return _handleResponseDynamic(response);
@@ -169,9 +240,9 @@ class ApiClient {
           body: body != null ? jsonEncode(body) : null,
         )
         .timeout(_timeout, onTimeout: () {
-      throw ApiException(
-        0,
-        'Request timed out. Is the backend running at $_baseUrl?',
+      throw ApiException.network(
+        message: 'Request timed out. Is the backend running at $_baseUrl?',
+        code: 'TIMEOUT',
       );
     });
     return _handleResponse(response);
@@ -220,43 +291,74 @@ class ApiClient {
     if (decoded is Map<String, dynamic>) return decoded;
     if (decoded == null) return {};
     throw ApiException(
-      response.statusCode,
-      'Expected JSON object, got ${decoded.runtimeType}',
+      statusCode: response.statusCode,
+      code: 'INVALID_RESPONSE_SHAPE',
+      message: 'Expected JSON object, got ${decoded.runtimeType}',
     );
   }
 
-  /// Decodes successful body as JSON (object, array, or null). Throws [ApiException] on HTTP errors.
+  /// Supports canonical envelope `{ ok, data, meta }` and legacy JSON responses.
+  /// Throws [ApiException] on HTTP errors.
   dynamic _handleResponseDynamic(http.Response response) {
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) return null;
-      try {
-        return jsonDecode(response.body);
-      } catch (_) {
-        throw ApiException(
-          response.statusCode,
-          'Invalid JSON: ${response.body}',
-        );
-      }
-    }
-    String message = response.body;
     try {
-      final json = jsonDecode(response.body) as Map<String, dynamic>?;
-      final err = json?['message'] as String? ?? json?['error'] as String?;
-      final detail = json?['detail'] as String?;
-      if (err != null && err.isNotEmpty) {
-        message = (detail != null && detail.isNotEmpty) ? '$err: $detail' : err;
-      } else {
-        message = err ?? response.body;
-      }
-    } catch (_) {}
-    throw ApiException(response.statusCode, message);
+      final parsed = parseApiResponse(response);
+      return parsed.data;
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: 'INVALID_JSON',
+        message: 'Invalid JSON: ${response.body}',
+      );
+    }
   }
 }
 
 class ApiException implements Exception {
   final int statusCode;
+  final String code;
   final String message;
-  ApiException(this.statusCode, this.message);
+  final dynamic details;
+
+  ApiException({
+    required this.statusCode,
+    required this.code,
+    required this.message,
+    this.details,
+  });
+
+  factory ApiException.network({
+    required String message,
+    String code = 'NETWORK_ERROR',
+    dynamic details,
+  }) {
+    return ApiException(
+      statusCode: 0,
+      code: code,
+      message: message,
+      details: details,
+    );
+  }
+
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => 'ApiException($statusCode, $code): $message';
+}
+
+extension ApiExceptionUxMessage on ApiException {
+  /// User-facing fallback mapping for common auth/permission/state errors.
+  String toUserMessage() {
+    switch (code) {
+      case 'UNAUTHORIZED':
+        return 'Your session expired. Please sign in again.';
+      case 'FORBIDDEN':
+        return 'You do not have permission to do this action.';
+      case 'CONFLICT':
+        return message.isNotEmpty
+            ? message
+            : 'This action conflicts with current data. Please refresh and try again.';
+      default:
+        return message.isNotEmpty ? message : 'Request failed. Please try again.';
+    }
+  }
 }

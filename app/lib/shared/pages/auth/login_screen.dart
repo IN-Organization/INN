@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -41,6 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Extracts a user-facing message from any error (auth, server, or network).
   static String _userFacingMessage(Object e) {
+    if (e is ApiException) return e.toUserMessage();
     final s = e.toString();
     return s.replaceFirst(RegExp(r'^Exception:\s*'), '');
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -126,6 +127,12 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
   }
 
   String _friendlyErrorMessage(Object error) {
+    if (error is ApiException) {
+      if (error.code == 'CONFLICT') {
+        return 'This email is already registered. Please log in or use another email.';
+      }
+      return error.toUserMessage();
+    }
     final raw = error.toString().replaceAll('Exception: ', '').trim();
     final normalized = raw.toLowerCase();
     if (normalized.contains('firebase_auth/email-already-in-use') ||

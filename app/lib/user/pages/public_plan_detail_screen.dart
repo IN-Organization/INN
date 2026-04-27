@@ -742,11 +742,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              e.statusCode == 409
-                  ? 'This slot is already reserved.'
-                  : e.message,
-            ),
+            content: Text(e.toUserMessage()),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -931,6 +927,15 @@ class PublicPlanDetailScreen extends StatelessWidget {
               user: user,
               hostedPlanId: hostedPlanId,
             ),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toUserMessage()),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }

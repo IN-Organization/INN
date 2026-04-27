@@ -98,7 +98,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = e.toUserMessage();
         _loading = false;
       });
     } catch (e) {
@@ -157,7 +157,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        SnackBar(content: Text(e.toUserMessage())),
       );
     }
   }
@@ -179,7 +179,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        SnackBar(content: Text(e.toUserMessage())),
       );
     }
   }
@@ -362,8 +362,11 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                 return true;
                               } catch (e) {
                                 if (context.mounted) {
+                                  final msg = e is ApiException
+                                      ? e.toUserMessage()
+                                      : 'Clear failed: $e';
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Clear failed: $e')),
+                                    SnackBar(content: Text(msg)),
                                   );
                                 }
                                 return false;

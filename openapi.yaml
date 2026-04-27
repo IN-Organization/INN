@@ -1,0 +1,602 @@
+openapi: 3.0.3
+info:
+  title: INN Backend API
+  version: 1.0.0
+  description: |
+    Starter OpenAPI spec for the INN backend used by the Flutter app.
+    Authentication uses Firebase ID tokens in a Bearer header.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://api.example.com
+    description: Production example
+tags:
+  - name: Health
+  - name: Users
+  - name: Vendors
+  - name: Admin
+  - name: Plans
+  - name: Friends
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Get current user from token uid
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+
+  /api/users/{uid}:
+    get:
+      tags: [Users]
+      summary: Get user by uid
+      parameters:
+        - $ref: "#/components/parameters/UidPathParam"
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      tags: [Users]
+      summary: Update user profile
+      parameters:
+        - $ref: "#/components/parameters/UidPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+
+  /api/users:
+    post:
+      tags: [Users]
+      summary: Create user after Firebase sign-up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "200":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+
+  /api/users/username-available:
+    get:
+      tags: [Users]
+      summary: Check username availability
+      parameters:
+        - in: query
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Availability result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+
+  /api/users/email-available:
+    get:
+      tags: [Users]
+      summary: Check email availability
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        "200":
+          description: Availability result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+
+  /api/vendors/{uid}:
+    patch:
+      tags: [Vendors]
+      summary: Update vendor profile
+      parameters:
+        - $ref: "#/components/parameters/UidPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorRequest"
+      responses:
+        "200":
+          description: Updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+
+  /api/admin/validate-key:
+    get:
+      tags: [Admin]
+      summary: Validate admin key
+      parameters:
+        - in: query
+          name: key
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Key validity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid]
+                properties:
+                  valid:
+                    type: boolean
+
+  /api/plans:
+    post:
+      tags: [Plans]
+      summary: Create hosted plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlanRequest"
+      responses:
+        "200":
+          description: Plan created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+    get:
+      tags: [Plans]
+      summary: List plans by host uid
+      parameters:
+        - in: query
+          name: hostUserId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Plans response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Plan"
+
+  /api/plans/{id}:
+    get:
+      tags: [Plans]
+      summary: Get plan by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      tags: [Plans]
+      summary: Update plan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+
+  /api/plans/public:
+    get:
+      tags: [Plans]
+      summary: List public plans
+      parameters:
+        - in: query
+          name: excludeHostUserId
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public plans response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Plan"
+
+  /api/friends/search:
+    get:
+      tags: [Friends]
+      summary: Search users by query
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+
+  /api/friends/requests:
+    post:
+      tags: [Friends]
+      summary: Send friend request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toUserId]
+              properties:
+                toUserId:
+                  type: string
+      responses:
+        "200":
+          description: Friend request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UidPathParam:
+      in: path
+      name: uid
+      required: true
+      schema:
+        type: string
+      description: Firebase UID
+
+  responses:
+    BadRequestError:
+      description: Validation or request formatting error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnauthorizedError:
+      description: Missing, invalid, or expired token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ForbiddenError:
+      description: Not allowed to access requested resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ConflictError:
+      description: Resource conflict (duplicate/invalid state transition)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Invalid or expired session
+        error:
+          type: string
+          nullable: true
+        detail:
+          type: string
+          nullable: true
+
+    GenericSuccess:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Success
+
+    User:
+      type: object
+      required: [uid, email, name, username, userType]
+      properties:
+        uid:
+          type: string
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        username:
+          type: string
+        phoneNumber:
+          type: string
+          nullable: true
+        userType:
+          type: string
+          enum: [user, vendor, admin]
+        isVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        businessName:
+          type: string
+          nullable: true
+        businessAddress:
+          type: string
+          nullable: true
+
+    CreateUserRequest:
+      type: object
+      required:
+        - uid
+        - email
+        - name
+        - username
+        - phoneNumber
+        - userType
+        - createdAt
+      properties:
+        uid:
+          type: string
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        username:
+          type: string
+        phoneNumber:
+          type: string
+        userType:
+          type: string
+          enum: [user, vendor, admin]
+        isVerified:
+          type: boolean
+          default: false
+        createdAt:
+          type: string
+          format: date-time
+        businessName:
+          type: string
+        businessAddress:
+          type: string
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        username:
+          type: string
+        phoneNumber:
+          type: string
+        profilePhotoUrl:
+          type: string
+          format: uri
+
+    UpdateVendorRequest:
+      type: object
+      properties:
+        businessName:
+          type: string
+        businessAddress:
+          type: string
+        description:
+          type: string
+        defaultCapacity:
+          type: integer
+        phoneNumber:
+          type: string
+        coverPhotoUrl:
+          type: string
+          format: uri
+        profilePhotoUrl:
+          type: string
+          format: uri
+        placePhotoUrls:
+          type: array
+          items:
+            type: string
+            format: uri
+        isReservable:
+          type: boolean
+        reservationSlotMinutes:
+          type: integer
+        activityCategories:
+          type: array
+          items:
+            type: string
+        venueLocation:
+          type: string
+        priceRangeMin:
+          type: integer
+        priceRangeMax:
+          type: integer
+
+    Plan:
+      type: object
+      properties:
+        id:
+          type: string
+        hostUid:
+          type: string
+        isPublic:
+          type: boolean
+        status:
+          type: string
+          example: published
+        maxParticipants:
+          type: integer
+        scheduledDate:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        template:
+          type: object
+          additionalProperties: true
+
+    CreatePlanRequest:
+      type: object
+      required: [hostUid, template, isPublic]
+      properties:
+        hostUid:
+          type: string
+        isPublic:
+          type: boolean
+        maxParticipants:
+          type: integer
+        scheduledDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+        template:
+          type: object
+          additionalProperties: true

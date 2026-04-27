@@ -108,7 +108,11 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
       final plan = res['plan'];
       final activities = res['activities'];
       if (plan is! Map<String, dynamic> || activities is! List<dynamic>) {
-        throw ApiException(0, 'Unexpected response');
+        throw ApiException(
+          statusCode: 0,
+          code: 'INVALID_RESPONSE_SHAPE',
+          message: 'Unexpected response',
+        );
       }
       await showModalBottomSheet<void>(
         context: context,
@@ -122,7 +126,7 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
     } catch (e) {
       if (!mounted) return;
       final msg = e is ApiException
-          ? (e.message.isNotEmpty ? e.message : 'Request failed')
+          ? e.toUserMessage()
           : 'Could not load plan';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),

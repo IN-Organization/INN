@@ -365,8 +365,8 @@ class _HostPlanPublicFlowScreenState extends State<HostPlanPublicFlowScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isPublishing = false);
-        final msg = e is ApiException && e.statusCode == 409
-            ? e.message
+        final msg = e is ApiException
+            ? e.toUserMessage()
             : 'Could not publish: $e';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/app_colors.dart';
@@ -34,6 +35,16 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
 
   final AuthService _authService = AuthService();
 
+  static String _userFacingMessage(Object e) {
+    if (e is ApiException) {
+      if (e.code == 'CONFLICT') {
+        return 'This account already exists. Try logging in instead.';
+      }
+      return e.toUserMessage();
+    }
+    return e.toString().replaceAll('Exception: ', '');
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -67,7 +78,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
       widget.onSignUpSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _errorMessage = _userFacingMessage(e);
       });
     } finally {
       setState(() {
@@ -138,7 +149,7 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
       widget.onSignUpSuccess();
     } catch (e) {
       setState(() {
-        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _errorMessage = _userFacingMessage(e);
       });
     } finally {
       setState(() {
