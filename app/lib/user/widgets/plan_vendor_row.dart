@@ -112,6 +112,15 @@ class PlanVendorRow extends StatelessWidget {
             (vendor['locationLink'] ?? vendor['location_link'] ?? '').toString().trim();
         final schedule = activityScheduleLine?.trim() ?? '';
         final showSchedule = schedule.isNotEmpty && schedule != '—';
+        final avgRatingRaw = vendor['averageRating'] ?? vendor['average_rating'];
+        final ratingCountRaw = vendor['ratingCount'] ?? vendor['rating_count'];
+        final avgRating = avgRatingRaw is num
+            ? avgRatingRaw.toDouble()
+            : double.tryParse(avgRatingRaw?.toString() ?? '');
+        final ratingCount = ratingCountRaw is num
+            ? ratingCountRaw.toInt()
+            : int.tryParse(ratingCountRaw?.toString() ?? '');
+        final showRating = avgRating != null && (ratingCount ?? 0) > 0;
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -201,6 +210,30 @@ class PlanVendorRow extends StatelessWidget {
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (showRating) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.star_rounded,
+                          size: 13,
+                          color: vendorCheckInComplete
+                              ? sub.withValues(alpha: 0.65)
+                              : Colors.amber.shade700,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${avgRating.toStringAsFixed(1)} (${(ratingCount ?? 0).toString()})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: vendorCheckInComplete
+                                ? sub.withValues(alpha: 0.65)
+                                : sub,
                           ),
                         ),
                       ],

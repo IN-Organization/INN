@@ -63,6 +63,18 @@ int? _vInt(Map<String, dynamic> m, List<String> keys) {
   return null;
 }
 
+double? _vDouble(Map<String, dynamic> m, List<String> keys) {
+  for (final k in keys) {
+    final o = m[k];
+    if (o == null) continue;
+    if (o is double) return o;
+    if (o is num) return o.toDouble();
+    final p = double.tryParse(o.toString());
+    if (p != null) return p;
+  }
+  return null;
+}
+
 bool? _vBool(Map<String, dynamic> m, List<String> keys) {
   for (final k in keys) {
     final o = m[k];
@@ -106,12 +118,6 @@ List<String> _vActivityCategories(Map<String, dynamic> m) {
       .map((e) => e.toString().trim())
       .where((s) => s.isNotEmpty)
       .toList();
-}
-
-/// Short line for header category card (first few names, comma-separated).
-String _vendorCategoryLine(List<String> categories) {
-  if (categories.isEmpty) return '—';
-  return categories.take(4).join(', ');
 }
 
 List<Map<String, dynamic>> _vOfferings(Map<String, dynamic> m) {
@@ -374,6 +380,9 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               final capacity = _vInt(v, ['capacity', 'defaultCapacity', 'default_capacity']);
               final slotMin = _vInt(v, ['reservationSlotMinutes', 'reservation_slot_minutes']);
               final categories = _vActivityCategories(v);
+              final ratingCount = _vInt(v, ['ratingCount', 'rating_count']) ?? 0;
+              final averageRating =
+                  _vDouble(v, ['averageRating', 'average_rating']) ?? 0;
               final offerings = _vOfferings(v);
               // Match API: only explicit false blocks; null defaults to reservable for UX.
               final isReservable =
@@ -411,6 +420,8 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                           logoUrl: logoUrl,
                           capacity: capacity,
                           categories: categories,
+                          averageRating: averageRating,
+                          ratingCount: ratingCount,
                         ),
                       ),
                       SliverToBoxAdapter(
@@ -1009,6 +1020,8 @@ class _VendorCoverHeader extends StatelessWidget {
   final String? logoUrl;
   final int? capacity;
   final List<String> categories;
+  final double averageRating;
+  final int ratingCount;
 
   const _VendorCoverHeader({
     required this.topInset,
@@ -1020,6 +1033,8 @@ class _VendorCoverHeader extends StatelessWidget {
     required this.logoUrl,
     required this.capacity,
     required this.categories,
+    required this.averageRating,
+    required this.ratingCount,
   });
 
   @override
@@ -1035,6 +1050,8 @@ class _VendorCoverHeader extends StatelessWidget {
     final capacityValue = (cap != null && cap > 0)
         ? 'Up to $cap guests'
         : '—';
+    final categoryValue =
+        categories.isNotEmpty ? categories.join(', ') : '—';
 
     return SizedBox(
       height: stackHeight,
@@ -1124,6 +1141,27 @@ class _VendorCoverHeader extends StatelessWidget {
                               ],
                             ),
                           ],
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: Colors.amber.shade700,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                ratingCount > 0
+                                    ? '${averageRating.toStringAsFixed(1)} (${ratingCount.toString()})'
+                                    : 'No ratings yet',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: sub,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -1145,7 +1183,7 @@ class _VendorCoverHeader extends StatelessWidget {
                     Expanded(
                       child: _VendorHeaderStatCard(
                         label: 'Category',
-                        value: _vendorCategoryLine(categories),
+                        value: categoryValue,
                         textColor: textColor,
                         sub: sub,
                       ),

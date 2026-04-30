@@ -66,6 +66,8 @@ class MyBookingsListView extends StatefulWidget {
 
 class _MyBookingsListViewState extends State<MyBookingsListView> {
   late Future<List<dynamic>> _future;
+  static const Duration _kFallbackTripDuration = Duration(hours: 3);
+  final Map<String, int> _localSubmittedRatings = <String, int>{};
 
   void _onActivityBookingsRevision() {
     if (mounted) _reload();
@@ -88,6 +90,144 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     setState(() {
       _future = PlanService().getMyBookings();
     });
+  }
+
+  DateTime? _parseLocalTime(dynamic raw) {
+    final s = raw?.toString().trim() ?? '';
+    if (s.isEmpty) return null;
+    return DateTime.tryParse(s)?.toLocal();
+  }
+
+  /// Returns true when the trip has ended and no rating has been submitted
+  /// (checking both the backend-returned stars and any locally-submitted rating
+  /// that hasn't yet been reflected by a fresh reload).
+  bool _canRateBooking(Map<String, dynamic> map, {int? resolvedStars}) {
+    // If we already have stars (from server or local submit), nothing to rate.
+    if (resolvedStars != null) return false;
+    final tripEndAt = _parseLocalTime(map['tripEndAt'] ?? map['trip_end_at']);
+    final scheduledStart = _parseLocalTime(map['scheduledStart'] ?? map['scheduled_start']);
+    final effectiveEnd = tripEndAt ?? scheduledStart?.add(_kFallbackTripDuration);
+    if (effectiveEnd == null) return false;
+    return DateTime.now().isAfter(effectiveEnd);
+  }
+
+  Future<void> _openRateBookingDialog({
+    required BuildContext context,
+    required String vendorId,
+    required String vendorName,
+    required String? hostedPlanId,
+    required String? planActivityId,
+    required String bookingId,
+  }) async {
+    if (vendorId.trim().isEmpty) return;
+    int stars = 0;
+    String comment = '';
+    bool sending = false;
+    final rootContext = context;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Rate ${vendorName.trim().isEmpty ? 'vendor' : vendorName.trim()}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final selected = stars >= i + 1;
+                  return IconButton(
+                    onPressed: sending ? null : () => setDialogState(() => stars = i + 1),
+                    icon: Icon(
+                      selected ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: selected ? Colors.amber.shade700 : Colors.grey.shade500,
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                enabled: !sending,
+                maxLength: 300,
+                maxLines: 3,
+                onChanged: (v) => comment = v,
+                decoration: const InputDecoration(
+                  hintText: 'Add a comment (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (stars <= 0) {
+                        ScaffoldMessenger.of(rootContext).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please select a star rating first.'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        return;
+                      }
+                      setDialogState(() => sending = true);
+                      try {
+                        await PlanService().submitVendorRating(
+                          vendorId: vendorId.trim(),
+                          stars: stars,
+                          comment: comment.trim(),
+                          hostedPlanId: hostedPlanId,
+                          planActivityId: planActivityId,
+                          bookingId: bookingId.trim().isEmpty ? null : bookingId.trim(),
+                        );
+                        if (mounted && bookingId.trim().isNotEmpty) {
+                          setState(() {
+                            _localSubmittedRatings[bookingId.trim()] = stars;
+                          });
+                        }
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (rootContext.mounted) {
+                          ScaffoldMessenger.of(rootContext).showSnackBar(
+                            const SnackBar(
+                              content: Text('Thanks! Your rating was submitted.'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                        _reload();
+                      } catch (e) {
+                        if (rootContext.mounted) {
+                          ScaffoldMessenger.of(rootContext).showSnackBar(
+                            SnackBar(
+                              content: Text('Could not submit rating: $e'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                        if (ctx.mounted) {
+                          setDialogState(() => sending = false);
+                        }
+                      }
+                    },
+              child: sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Activities tab: show the same pass as after checkout instead of vendor profile.
@@ -171,6 +311,10 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required BookingVendorSheetContext bookingCtx,
     required String bookingRowId,
     required String? bookingConfirmationCode,
+    required int? ratingStars,
+    required bool canRateBooking,
+    required bool isUnrated,
+    required VoidCallback? onRatePressed,
     double? linePriceEgp,
     bool paymentRecorded = false,
   }) {
@@ -358,6 +502,66 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                     ),
                   ],
                 ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF1F1F1F)
+                      : const Color(0xFFF5F5F5),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ratingStars != null
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'You rated ${ratingStars.toString()}/5',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: sub,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.star_rounded,
+                            color: Colors.amber.shade700,
+                            size: 22,
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Text(
+                            'Rate',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                          const Spacer(),
+                          Wrap(
+                            spacing: 2,
+                            children: List.generate(5, (index) {
+                              return GestureDetector(
+                                onTap: isUnrated ? onRatePressed : null,
+                                child: Icon(
+                                  Icons.star_outline_rounded,
+                                  color: Colors.grey.shade500,
+                                  size: 28,
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ),
+              ),
             ],
           ),
         ),
@@ -490,6 +694,20 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               ],
             );
           }
+          // Prune local overrides for bookings the server now confirms as rated.
+          if (_localSubmittedRatings.isNotEmpty) {
+            for (final item in items) {
+              if (item is! Map) continue;
+              final m = Map<String, dynamic>.from(item);
+              final bid = m['id']?.toString() ?? m['booking_id']?.toString() ?? '';
+              if (bid.isEmpty) continue;
+              final serverStarsRaw = m['ratingStars'] ?? m['rating_stars'];
+              if (serverStarsRaw != null) {
+                _localSubmittedRatings.remove(bid.trim());
+              }
+            }
+          }
+
           return ListView.builder(
             shrinkWrap: embedded,
             physics: embedded
@@ -539,10 +757,20 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               ]);
               final bookingRowId =
                   map['id']?.toString() ?? map['booking_id']?.toString() ?? '';
+              final planActivityId = map['planActivityId']?.toString() ??
+                  map['plan_activity_id']?.toString();
               final bookingConfirmationCode = _firstNonEmptyStr(map, [
                 'confirmationCode',
                 'confirmation_code',
               ]);
+              final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
+              final backendRatingStars = ratingStarsRaw is num
+                  ? ratingStarsRaw.toInt()
+                  : int.tryParse(ratingStarsRaw?.toString() ?? '');
+              final ratingStars =
+                  _localSubmittedRatings[bookingRowId.trim()] ?? backendRatingStars;
+              final isUnrated = ratingStars == null;
+              final canRateBooking = _canRateBooking(map, resolvedStars: ratingStars);
               final lineRaw = map['linePrice'] ?? map['line_price'];
               double? linePriceEgp;
               if (lineRaw is num) {
@@ -577,6 +805,34 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                   bookingCtx: bookingCtx,
                   bookingRowId: bookingRowId,
                   bookingConfirmationCode: bookingConfirmationCode,
+                  ratingStars: ratingStars,
+                  canRateBooking: canRateBooking,
+                  isUnrated: isUnrated,
+                  onRatePressed: isUnrated
+                      ? () {
+                          if (!canRateBooking) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'You can rate after the activity date/time is completed.',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
+                          _openRateBookingDialog(
+                            context: context,
+                            vendorId: vendorId,
+                            vendorName: vendorNameStr ?? '',
+                            hostedPlanId: planId.trim().isEmpty ? null : planId.trim(),
+                            planActivityId: planActivityId?.trim().isEmpty ?? true
+                                ? null
+                                : planActivityId!.trim(),
+                            bookingId: bookingRowId,
+                          );
+                        }
+                      : null,
                   linePriceEgp: linePriceEgp,
                   paymentRecorded: paymentRecorded,
                 ),

@@ -156,6 +156,7 @@ class PlanService {
     String? comment,
     String? hostedPlanId,
     String? planActivityId,
+    String? bookingId,
   }) async {
     await _api.submitVendorRating(
       vendorId: vendorId,
@@ -163,6 +164,7 @@ class PlanService {
       comment: comment,
       hostedPlanId: hostedPlanId,
       planActivityId: planActivityId,
+      bookingId: bookingId,
     );
   }
 

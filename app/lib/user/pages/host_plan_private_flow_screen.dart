@@ -1552,6 +1552,14 @@ class _VendorSelectionTile extends StatelessWidget {
         .toString();
     final minPrice = vendor['priceRangeMin'] ?? vendor['price_range_min'];
     final maxPrice = vendor['priceRangeMax'] ?? vendor['price_range_max'];
+    final avgRatingRaw = vendor['averageRating'] ?? vendor['average_rating'];
+    final ratingCountRaw = vendor['ratingCount'] ?? vendor['rating_count'];
+    final avgRating = avgRatingRaw is num
+        ? avgRatingRaw.toDouble()
+        : double.tryParse(avgRatingRaw?.toString() ?? '');
+    final ratingCount = ratingCountRaw is num
+        ? ratingCountRaw.toInt()
+        : int.tryParse(ratingCountRaw?.toString() ?? '');
     String priceStr = '';
     if (minPrice != null && maxPrice != null) {
       priceStr = 'EGP $minPrice – $maxPrice';
@@ -1604,6 +1612,16 @@ class _VendorSelectionTile extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                         color: innGreen,
                       ),
+                    ),
+                  if (avgRating != null && (ratingCount ?? 0) > 0)
+                    Text(
+                      'Rating ${avgRating.toStringAsFixed(1)} (${ratingCount.toString()})',
+                      style: TextStyle(fontSize: 12, color: sub),
+                    )
+                  else
+                    Text(
+                      'No ratings yet',
+                      style: TextStyle(fontSize: 12, color: sub),
                     ),
                 ],
               ),

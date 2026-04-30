@@ -58,6 +58,20 @@ class InnApiService {
     }
   }
 
+  /// For selected write endpoints, try versioned path first, then legacy on 404.
+  Future<Map<String, dynamic>> _postV1ThenLegacy(
+    String legacyPath, {
+    Map<String, dynamic>? body,
+  }) async {
+    final versioned = _v(legacyPath);
+    try {
+      return await _client.post(versioned, body: body);
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      return _client.post(legacyPath, body: body);
+    }
+  }
+
   /// Session cache for home tab ([loadHomeFeed]); cleared by pull-to-refresh / [invalidateHomeFeedCache].
   static InnHomeFeedData? _cachedHomeFeed;
   static DateTime? _homeFeedFetchedAt;
@@ -689,7 +703,11 @@ class InnApiService {
 
   /// GET /api/users/me/bookings — current user's reservations.
   Future<List<dynamic>> getMyBookings() async {
-    final res = await _getV1ThenLegacy('/api/users/me/bookings');
+    // Ratings can change immediately after submit; always bypass intermediaries cache.
+    final res = await _getV1ThenLegacy(
+      '/api/users/me/bookings',
+      bypassCache: true,
+    );
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
@@ -894,9 +912,10 @@ class InnApiService {
     String? comment,
     String? hostedPlanId,
     String? planActivityId,
+    String? bookingId,
   }) async {
-    await _client.post(
-      _v('/api/vendors/${Uri.encodeComponent(vendorId)}/ratings'),
+    await _postV1ThenLegacy(
+      '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings',
       body: {
         'stars': stars,
         if (comment != null && comment.trim().isNotEmpty)
@@ -905,8 +924,63 @@ class InnApiService {
           'hostedPlanId': hostedPlanId.trim(),
         if (planActivityId != null && planActivityId.trim().isNotEmpty)
           'planActivityId': planActivityId.trim(),
+        if (bookingId != null && bookingId.trim().isNotEmpty)
+          'bookingId': bookingId.trim(),
       },
     );
+    // Rating changes vendor aggregates; clear in-memory vendor/profile directories.
+    invalidateVendorDirectoryCache();
+    clearVendorByIdMemo();
+  }
+
+  /// POST /api/plans/:id/ratings — submit overall plan rating (1..5).
+  Future<Map<String, dynamic>> submitPlanRating({
+    required String planId,
+    required int stars,
+    String? comment,
+  }) async {
+    final res = await _postV1ThenLegacy(
+      '/api/plans/${Uri.encodeComponent(planId)}/ratings',
+      body: {
+        'stars': stars,
+        if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
+      },
+    );
+    final agg = res['aggregate'];
+    if (agg is Map) {
+      final aggregate = Map<String, dynamic>.from(agg);
+      final avgRaw = aggregate['averageRating'] ?? aggregate['average_rating'];
+      final cntRaw = aggregate['ratingCount'] ?? aggregate['rating_count'];
+      final avg = avgRaw is num ? avgRaw.toDouble() : double.tryParse('$avgRaw');
+      final cnt = cntRaw is num ? cntRaw.toInt() : int.tryParse('$cntRaw');
+      if (avg != null && cnt != null && _cachedHomeFeed != null) {
+        final curated = List<dynamic>.from(_cachedHomeFeed!.curated);
+        var touched = false;
+        for (var i = 0; i < curated.length; i++) {
+          final row = curated[i];
+          if (row is! Map) continue;
+          final m = Map<String, dynamic>.from(row);
+          final id = (m['id'] ?? '').toString().trim();
+          if (id != planId.trim()) continue;
+          m['averageRating'] = avg;
+          m['ratingCount'] = cnt;
+          curated[i] = m;
+          touched = true;
+          break;
+        }
+        if (touched) {
+          final updated = InnHomeFeedData(
+            curated: curated,
+            banners: List<dynamic>.from(_cachedHomeFeed!.banners),
+          );
+          _applyHomeFeedToSessionCache(updated);
+          await _persistHomeFeedToDisk(updated);
+        }
+      }
+    }
+    // Rebuild home cards from the updated session/disk feed right away.
+    homeFeedRefreshNotifier.value++;
+    return res;
   }
 
   /// POST /api/vendors/me/offerings — sync current vendor's offerings.
@@ -925,7 +999,7 @@ class InnApiService {
     String? source,
     String? appPlatform,
   }) async {
-    await _client.post(_v('/api/feedback'), body: {
+    await _postV1ThenLegacy('/api/feedback', body: {
       'message': message,
       'category': category,
       if (source != null) 'source': source,

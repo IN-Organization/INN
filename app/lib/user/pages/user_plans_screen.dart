@@ -1,10 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/create_plan_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
@@ -135,12 +137,16 @@ class _UserPlansScreenState extends State<UserPlansScreen>
   ({bool canHostNew, String? blockingPlanId})? _cachedHostingStatus;
   DateTime? _cachedHostingStatusAt;
   static const Duration _hostingStatusTtl = Duration(seconds: 45);
+  final Map<String, int> _localSubmittedVendorRatings = <String, int>{};
+  final Map<String, int> _localSubmittedPlanActivityRatings = <String, int>{};
+  List<Map<String, dynamic>> _myBookingsForRatings = const <Map<String, dynamic>>[];
 
   @override
   void initState() {
     super.initState();
     _ensureBookingsTabController();
     _plansScrollController.addListener(_onPlansScrollNearEnd);
+    unawaited(_loadMyBookingsForRatings());
   }
 
   @override
@@ -164,6 +170,626 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     if (pos.maxScrollExtent <= 0) return;
     if (pos.pixels < pos.maxScrollExtent - 400) return;
     PlanService.loadMoreMyHostedPlansSession();
+  }
+
+  DateTime? _parseLocalTime(dynamic raw) {
+    final s = raw?.toString().trim() ?? '';
+    if (s.isEmpty) return null;
+    return DateTime.tryParse(s)?.toLocal();
+  }
+
+  bool _canRateBooking(Map<String, dynamic> map) {
+    final stars = map['ratingStars'] ?? map['rating_stars'];
+    if (stars != null) return false;
+    final tripEndAt = _parseLocalTime(map['tripEndAt'] ?? map['trip_end_at']);
+    final scheduledStart =
+        _parseLocalTime(map['scheduledStart'] ?? map['scheduled_start']);
+    final effectiveEnd = tripEndAt ?? scheduledStart?.add(const Duration(hours: 3));
+    if (effectiveEnd == null) return false;
+    return DateTime.now().isAfter(effectiveEnd);
+  }
+
+  Future<void> _loadMyBookingsForRatings() async {
+    try {
+      final rows = await _planService.getMyBookings();
+      final items = rows
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+      if (!mounted) return;
+      setState(() {
+        _myBookingsForRatings = items;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openRateBookingDialog({
+    required BuildContext context,
+    required String vendorId,
+    required String vendorName,
+    required String? hostedPlanId,
+    required String? planActivityId,
+    String? bookingId,
+  }) async {
+    if (vendorId.trim().isEmpty) return;
+    int stars = 0;
+    String comment = '';
+    bool sending = false;
+    final rootContext = context;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Rate ${vendorName.trim().isEmpty ? 'vendor' : vendorName.trim()}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (i) {
+                    final selected = stars >= i + 1;
+                    return IconButton(
+                      onPressed:
+                          sending ? null : () => setDialogState(() => stars = i + 1),
+                      icon: Icon(
+                        selected ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: selected ? Colors.amber.shade700 : Colors.grey.shade500,
+                        size: 30,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  enabled: !sending,
+                  maxLength: 300,
+                  maxLines: 3,
+                  onChanged: (v) => comment = v,
+                  decoration: const InputDecoration(
+                    hintText: 'Add a comment (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: sending ? null : () => Navigator.of(ctx).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: sending
+                            ? null
+                            : () async {
+                                if (stars <= 0) {
+                                  ScaffoldMessenger.of(rootContext).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Please select a star rating first.'),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setDialogState(() => sending = true);
+                                try {
+                                  await PlanService().submitVendorRating(
+                                    vendorId: vendorId.trim(),
+                                    stars: stars,
+                                    comment: comment.trim(),
+                                    hostedPlanId: hostedPlanId,
+                                    planActivityId: planActivityId,
+                                    bookingId: bookingId?.trim().isNotEmpty == true
+                                        ? bookingId!.trim()
+                                        : null,
+                                  );
+                                  if (mounted && bookingId?.trim().isNotEmpty == true) {
+                                    setState(() {
+                                      _localSubmittedVendorRatings[bookingId!.trim()] = stars;
+                                    });
+                                  }
+                                  if (mounted &&
+                                      planActivityId != null &&
+                                      planActivityId.trim().isNotEmpty) {
+                                    setState(() {
+                                      _localSubmittedPlanActivityRatings[
+                                          planActivityId.trim()] = stars;
+                                    });
+                                  }
+                                  unawaited(_loadMyBookingsForRatings());
+                                  if (ctx.mounted) Navigator.of(ctx).pop();
+                                  if (rootContext.mounted) {
+                                    ScaffoldMessenger.of(rootContext).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Thanks! Your rating was submitted.'),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (rootContext.mounted) {
+                                    ScaffoldMessenger.of(rootContext).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Could not submit rating: $e'),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                  if (ctx.mounted) {
+                                    setDialogState(() => sending = false);
+                                  }
+                                }
+                              },
+                        child: sending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Text('Submit'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPlanVendorRatingsSheet(HostedPlan plan) async {
+    final planId = plan.id.trim();
+    if (planId.isEmpty) return;
+    final isPlanCompleted = plan.status.toLowerCase().trim() == 'completed';
+    if (!isPlanCompleted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You can rate vendors only after the plan is completed.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    List<dynamic> rows;
+    try {
+      rows = await _planService.getMyBookings();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not load plan bookings: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    HostedPlan resolvedPlan = plan;
+    try {
+      final fresh = await _planService.getHostedPlan(planId);
+      if (fresh != null) {
+        resolvedPlan = fresh;
+      }
+    } catch (_) {}
+    final filtered = rows
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((m) =>
+            (m['planId']?.toString() ?? m['plan_id']?.toString() ?? '').trim() ==
+            planId)
+        .toList();
+    final targets = <Map<String, dynamic>>[];
+    final activities = resolvedPlan.template.activities;
+    if (activities.isNotEmpty) {
+      for (final activity in activities) {
+        final activityVendorId = (activity.vendorId ?? '').trim();
+        final activityId = (activity.id ?? '').trim();
+        Map<String, dynamic>? matchedBooking;
+        if (activityId.isNotEmpty) {
+          for (final row in filtered) {
+            final rowPlanActivityId =
+                (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
+                    .trim();
+            if (rowPlanActivityId == activityId) {
+              matchedBooking = row;
+              break;
+            }
+          }
+        }
+        final bookingId = (matchedBooking?['id']?.toString() ??
+                matchedBooking?['booking_id']?.toString() ??
+                '')
+            .trim();
+        final resolvedVendorId = (activityVendorId.isNotEmpty
+                ? activityVendorId
+                : (matchedBooking?['vendorId']?.toString() ??
+                    matchedBooking?['vendor_id']?.toString() ??
+                    ''))
+            .trim();
+        if (resolvedVendorId.isEmpty) continue;
+        final vendorName = (matchedBooking?['vendorName']?.toString() ??
+                matchedBooking?['vendor_name']?.toString() ??
+                matchedBooking?['businessName']?.toString() ??
+                matchedBooking?['business_name']?.toString() ??
+                'Vendor')
+            .trim();
+        final effectivePlanActivityId = activityId.isNotEmpty
+            ? activityId
+            : (matchedBooking?['planActivityId']?.toString() ??
+                    matchedBooking?['plan_activity_id']?.toString() ??
+                    '')
+                .trim();
+        targets.add({
+          'booking': matchedBooking,
+          'bookingId': bookingId,
+          'vendorId': resolvedVendorId,
+          'vendorName': vendorName,
+          'vendorProfilePhotoUrl': (matchedBooking?['vendorProfilePhotoUrl']?.toString() ??
+                  matchedBooking?['vendor_profile_photo_url']?.toString() ??
+                  activity.vendorProfilePhotoUrl ??
+                  '')
+              .trim(),
+          'activityName': activity.name.trim().isEmpty ? 'Activity' : activity.name.trim(),
+          'planActivityId': effectivePlanActivityId,
+        });
+      }
+    } else {
+      for (final row in filtered) {
+        final bookingId =
+            (row['id']?.toString() ?? row['booking_id']?.toString() ?? '').trim();
+        targets.add({
+          'booking': row,
+          'bookingId': bookingId,
+          'vendorId':
+              (row['vendorId']?.toString() ?? row['vendor_id']?.toString() ?? '').trim(),
+          'vendorName': (row['vendorName']?.toString() ??
+                  row['vendor_name']?.toString() ??
+                  row['businessName']?.toString() ??
+                  row['business_name']?.toString() ??
+                  'Vendor')
+              .trim(),
+          'vendorProfilePhotoUrl': (row['vendorProfilePhotoUrl']?.toString() ??
+                  row['vendor_profile_photo_url']?.toString() ??
+                  '')
+              .trim(),
+          'activityName':
+              (row['activityName']?.toString() ?? row['activity_name']?.toString() ?? 'Activity')
+                  .trim(),
+          'planActivityId':
+              (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
+                  .trim(),
+        });
+      }
+    }
+    if (targets.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No vendor activities found for this plan.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) {
+        final textColor =
+            Theme.of(sheetContext).textTheme.bodyLarge?.color ?? Colors.black;
+        final sub = Theme.of(sheetContext).brightness == Brightness.dark
+            ? Colors.grey.shade400
+            : Colors.grey.shade600;
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            int remaining = 0;
+            for (final target in targets) {
+              final map = target['booking'] as Map<String, dynamic>? ?? <String, dynamic>{};
+              final bookingId = (target['bookingId']?.toString() ?? '').trim();
+              final planActivityId = (target['planActivityId']?.toString() ?? '').trim();
+              final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
+              final backendRatingStars = ratingStarsRaw is num
+                  ? ratingStarsRaw.toInt()
+                  : int.tryParse(ratingStarsRaw?.toString() ?? '');
+              final ratingStars = _localSubmittedVendorRatings[bookingId] ??
+                  _localSubmittedPlanActivityRatings[planActivityId] ??
+                  backendRatingStars;
+              if (ratingStars == null) remaining++;
+            }
+            final allRated = remaining == 0;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade400,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Rate Vendors',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: targets.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (_, index) {
+                          final target = targets[index];
+                          final map =
+                              target['booking'] as Map<String, dynamic>? ?? <String, dynamic>{};
+                          final bookingId = (target['bookingId']?.toString() ?? '').trim();
+                          final vendorId = (target['vendorId']?.toString() ?? '').trim();
+                          final vendorName = (target['vendorName']?.toString() ?? 'Vendor').trim();
+                          final vendorProfilePhotoUrl =
+                              (target['vendorProfilePhotoUrl']?.toString() ?? '').trim();
+                          final activityName =
+                              (target['activityName']?.toString() ?? 'Activity').trim();
+                          final planActivityId = target['planActivityId']?.toString();
+                          final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
+                          final backendRatingStars = ratingStarsRaw is num
+                              ? ratingStarsRaw.toInt()
+                              : int.tryParse(ratingStarsRaw?.toString() ?? '');
+                          final ratingStars = _localSubmittedVendorRatings[bookingId] ??
+                              _localSubmittedPlanActivityRatings[
+                                  (planActivityId ?? '').trim()] ??
+                              backendRatingStars;
+                          final isUnrated = ratingStars == null;
+                          final canRate = isPlanCompleted || _canRateBooking(map);
+                          return Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(sheetContext).cardColor,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: FutureBuilder<Map<String, dynamic>?>(
+                              future: (vendorId.isNotEmpty &&
+                                      (vendorName.toLowerCase() == 'vendor' ||
+                                          vendorProfilePhotoUrl.isEmpty))
+                                  ? InnApiService().getVendorByIdMemo(vendorId)
+                                  : Future.value(null),
+                              builder: (context, vendorSnap) {
+                                final fetched = vendorSnap.data ?? const <String, dynamic>{};
+                                final resolvedVendorName = (() {
+                                  if (vendorName.isNotEmpty &&
+                                      vendorName.toLowerCase() != 'vendor') {
+                                    return vendorName;
+                                  }
+                                  final b = (fetched['businessName'] ??
+                                              fetched['business_name'] ??
+                                              fetched['name'])
+                                          ?.toString()
+                                          .trim() ??
+                                      '';
+                                  return b.isEmpty ? 'Vendor' : b;
+                                })();
+                                final resolvedVendorPhotoUrl = (() {
+                                  if (vendorProfilePhotoUrl.isNotEmpty) {
+                                    return vendorProfilePhotoUrl;
+                                  }
+                                  return (fetched['vendorProfilePhotoUrl'] ??
+                                              fetched['vendor_profile_photo_url'] ??
+                                              fetched['profilePhotoUrl'] ??
+                                              fetched['profile_photo_url'])
+                                          ?.toString()
+                                          .trim() ??
+                                      '';
+                                })();
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        ClipOval(
+                                          child: resolvedVendorPhotoUrl.isEmpty
+                                              ? Container(
+                                                  width: 28,
+                                                  height: 28,
+                                                  color: Colors.grey.shade300,
+                                                  child: Icon(
+                                                    Icons.storefront_rounded,
+                                                    size: 16,
+                                                    color: Colors.grey.shade700,
+                                                  ),
+                                                )
+                                              : CachedNetworkImage(
+                                                  imageUrl: resolvedVendorPhotoUrl,
+                                                  width: 28,
+                                                  height: 28,
+                                                  fit: BoxFit.cover,
+                                                  errorWidget: (_, __, ___) => Container(
+                                                    width: 28,
+                                                    height: 28,
+                                                    color: Colors.grey.shade300,
+                                                    child: Icon(
+                                                      Icons.storefront_rounded,
+                                                      size: 16,
+                                                      color: Colors.grey.shade700,
+                                                    ),
+                                                  ),
+                                                ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            resolvedVendorName,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: textColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  activityName,
+                                  style: TextStyle(fontSize: 13, color: sub),
+                                ),
+                                const SizedBox(height: 8),
+                                if (ratingStars != null)
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'You rated ${ratingStars.toString()}/5',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: sub,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.star_rounded,
+                                        color: Colors.amber.shade700,
+                                        size: 20,
+                                      ),
+                                    ],
+                                  )
+                                else
+                                  Row(
+                                    children: [
+                                      Text(
+                                        canRate
+                                            ? 'Rate'
+                                            : 'Available after activity ends',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: canRate ? textColor : sub,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Wrap(
+                                        spacing: 2,
+                                        children: List.generate(5, (starIndex) {
+                                          return GestureDetector(
+                                            onTap: !isUnrated
+                                                ? null
+                                                : () async {
+                                                    if (!canRate) {
+                                                      ScaffoldMessenger.of(context)
+                                                          .showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                            'You can rate after the activity date/time is completed.',
+                                                          ),
+                                                          behavior: SnackBarBehavior.floating,
+                                                        ),
+                                                      );
+                                                      return;
+                                                    }
+                                                    await _openRateBookingDialog(
+                                                      context: context,
+                                                      vendorId: vendorId,
+                                                      vendorName: resolvedVendorName,
+                                                      hostedPlanId: planId,
+                                                      planActivityId:
+                                                          planActivityId?.trim().isEmpty ??
+                                                                  true
+                                                              ? null
+                                                              : planActivityId!.trim(),
+                                                      bookingId:
+                                                          bookingId.isEmpty ? null : bookingId,
+                                                    );
+                                                    if (sheetContext.mounted) {
+                                                      setSheetState(() {});
+                                                    }
+                                                  },
+                                            child: Icon(
+                                              Icons.star_outline_rounded,
+                                              color: Colors.grey.shade500,
+                                              size: 26,
+                                            ),
+                                          );
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                  ],
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: allRated
+                            ? () => Navigator.of(sheetContext).pop()
+                            : null,
+                        child: Text(
+                          allRated
+                              ? 'Done'
+                              : 'Rate all vendors to continue',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _openCreatePlan() async {
@@ -357,7 +983,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                 children: [
                   RefreshIndicator(
                     color: innGreen,
-                    onRefresh: PlanService.refreshMyHostedPlansSession,
+                    onRefresh: () async {
+                      await PlanService.refreshMyHostedPlansSession();
+                      await _loadMyBookingsForRatings();
+                    },
                     child: StreamBuilder<List<HostedPlan>>(
                       stream: PlanService.myHostedPlansSessionStream,
                       initialData: PlanService.myHostedPlansSessionCache,
@@ -539,14 +1168,77 @@ class _UserPlansScreenState extends State<UserPlansScreen>
       itemCount: hostedPlans.length,
       itemBuilder: (context, index) {
         final plan = hostedPlans[index];
+        final planId = plan.id.trim();
+        final relatedBookings = _myBookingsForRatings.where((m) {
+          return (m['planId']?.toString() ?? m['plan_id']?.toString() ?? '')
+                  .trim() ==
+              planId;
+        }).toList();
+        final totalActivities = (plan.activityCount != null && plan.activityCount! > 0)
+            ? plan.activityCount!
+            : plan.template.activities.length;
+        var ratedActivities = 0;
+        if (plan.template.activities.isNotEmpty) {
+          for (final activity in plan.template.activities) {
+            final planActivityId = (activity.id ?? '').trim();
+            Map<String, dynamic>? bookingMap;
+            if (planActivityId.isNotEmpty) {
+              for (final b in relatedBookings) {
+                final rowPlanActivityId =
+                    (b['planActivityId']?.toString() ?? b['plan_activity_id']?.toString() ?? '')
+                        .trim();
+                if (rowPlanActivityId == planActivityId) {
+                  bookingMap = b;
+                  break;
+                }
+              }
+            }
+            final bookingId = (bookingMap?['id']?.toString() ??
+                    bookingMap?['booking_id']?.toString() ??
+                    '')
+                .trim();
+            final ratingStarsRaw = bookingMap?['ratingStars'] ?? bookingMap?['rating_stars'];
+            final backendRatingStars = ratingStarsRaw is num
+                ? ratingStarsRaw.toInt()
+                : int.tryParse(ratingStarsRaw?.toString() ?? '');
+            final ratingStars = _localSubmittedVendorRatings[bookingId] ??
+                _localSubmittedPlanActivityRatings[planActivityId] ??
+                backendRatingStars;
+            if (ratingStars != null) ratedActivities++;
+          }
+        } else {
+          final ratedActivityIds = <String>{};
+          for (final row in relatedBookings) {
+            final planActivityId =
+                (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
+                    .trim();
+            if (planActivityId.isEmpty) continue;
+            final bookingId =
+                (row['id']?.toString() ?? row['booking_id']?.toString() ?? '').trim();
+            final ratingStarsRaw = row['ratingStars'] ?? row['rating_stars'];
+            final backendRatingStars = ratingStarsRaw is num
+                ? ratingStarsRaw.toInt()
+                : int.tryParse(ratingStarsRaw?.toString() ?? '');
+            final ratingStars = _localSubmittedVendorRatings[bookingId] ??
+                _localSubmittedPlanActivityRatings[planActivityId] ??
+                backendRatingStars;
+            if (ratingStars != null) ratedActivityIds.add(planActivityId);
+          }
+          ratedActivities = ratedActivityIds.length;
+        }
         return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: 20),
           child: _HostedPlanTile(
             hostedPlan: plan,
             user: widget.user,
             isDark: isDark,
             textColor: textColor,
             secondaryColor: secondaryColor,
+            showVendorRatingCta:
+                plan.status.toLowerCase().trim() == 'completed',
+            totalVendorRatingRows: totalActivities,
+            ratedVendorRows: ratedActivities,
+            onVendorRatePressed: () => _openPlanVendorRatingsSheet(plan),
           ),
         );
       },
@@ -560,6 +1252,10 @@ class _HostedPlanTile extends StatelessWidget {
   final bool isDark;
   final Color textColor;
   final Color secondaryColor;
+  final bool showVendorRatingCta;
+  final int totalVendorRatingRows;
+  final int ratedVendorRows;
+  final VoidCallback? onVendorRatePressed;
 
   const _HostedPlanTile({
     required this.hostedPlan,
@@ -567,6 +1263,10 @@ class _HostedPlanTile extends StatelessWidget {
     required this.isDark,
     required this.textColor,
     required this.secondaryColor,
+    required this.showVendorRatingCta,
+    required this.totalVendorRatingRows,
+    required this.ratedVendorRows,
+    required this.onVendorRatePressed,
   });
 
   @override
@@ -753,6 +1453,75 @@ class _HostedPlanTile extends StatelessWidget {
                       ),
                     ],
                   ],
+                ),
+              ],
+              if (showVendorRatingCta) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF1F1F1F)
+                        : const Color(0xFFF5F5F5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      if (totalVendorRatingRows > 0 &&
+                          ratedVendorRows >= totalVendorRatingRows) ...[
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: innGreen,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Rated',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: innGreen,
+                          ),
+                        ),
+                      ] else ...[
+                        Text(
+                          'Rate vendors',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '$ratedVendorRows/$totalVendorRatingRows',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: secondaryColor,
+                          ),
+                        ),
+                        const Spacer(),
+                        Wrap(
+                          spacing: 2,
+                          children: List.generate(5, (index) {
+                            return GestureDetector(
+                              onTap: onVendorRatePressed,
+                              child: Icon(
+                                Icons.star_outline_rounded,
+                                color: Colors.grey.shade500,
+                                size: 28,
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ],

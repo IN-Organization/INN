@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show min;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -14,6 +15,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_coming_soon_screen.dart';
@@ -37,6 +39,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     with WidgetsBindingObserver {
   static const Duration _kFallbackTripDuration = Duration(hours: 2);
   static const String _kVendorRatingDoneStorageKey = 'inn_vendor_rating_done_v1';
+  static const String _kPlanRatingValueStorageKey = 'inn_plan_rating_value_v1';
   static const String _kVendorRatingSkippedStorageKey =
       'inn_vendor_rating_skipped_v1';
 
@@ -194,25 +197,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   }
 
   Future<void> _checkAndPromptPendingVendorRating() async {
-    if (!mounted || _ratingScanInFlight) return;
-    final now = DateTime.now();
-    if (_lastRatingScanAt != null &&
-        now.difference(_lastRatingScanAt!) < const Duration(seconds: 10)) {
-      return;
-    }
-    _ratingScanInFlight = true;
-    _lastRatingScanAt = now;
-    try {
-      final pending = await _findPendingVendorRating();
-      if (!mounted || pending == null) return;
-      await _showVendorRatingSheet(pending);
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[rating] scan failed: $e');
-      }
-    } finally {
-      _ratingScanInFlight = false;
-    }
+    // Plan-level popup rating is disabled.
+    // Ratings are now submitted at vendor/activity level from My Bookings Activities.
+    return;
   }
 
   Future<_PendingVendorRating?> _findPendingVendorRating() async {
@@ -229,63 +216,57 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     for (final plan in all) {
       final detailed = await PlanService().getHostedPlan(plan.id);
       if (detailed == null) continue;
+      final storageKey = 'plan:${detailed.id}';
+      if (hiddenKeys.contains(storageKey)) continue;
+      DateTime? planEndAt;
       for (final activity in detailed.template.activities) {
-        final pending = _toPendingRatingIfEligible(
-          planId: detailed.id,
-          planTitle: detailed.template.title,
-          activity: activity,
-          hiddenKeys: hiddenKeys,
-        );
-        if (pending != null) return pending;
+        DateTime? endAt;
+        final scheduledEnd = activity.scheduledEnd?.trim() ?? '';
+        if (scheduledEnd.isNotEmpty) {
+          endAt = DateTime.tryParse(scheduledEnd)?.toLocal();
+        }
+        final scheduledStart = activity.scheduledStart?.trim() ?? '';
+        final start = scheduledStart.isNotEmpty
+            ? DateTime.tryParse(scheduledStart)?.toLocal()
+            : null;
+        if (endAt == null && start != null) {
+          final templateDuration =
+              _durationFromTemplateTimes(activity.time, activity.endTime);
+          if (templateDuration != null && templateDuration.inMinutes > 0) {
+            endAt = start.add(templateDuration);
+          } else {
+            endAt = start.add(_kFallbackTripDuration);
+          }
+        }
+        if (endAt != null && (planEndAt == null || endAt.isAfter(planEndAt))) {
+          planEndAt = endAt;
+        }
       }
+      if (planEndAt == null && (detailed.lastActivityAt ?? '').trim().isNotEmpty) {
+        planEndAt = DateTime.tryParse(detailed.lastActivityAt!.trim())?.toLocal();
+      }
+      if (planEndAt == null || DateTime.now().isBefore(planEndAt)) continue;
+      final firstActivity =
+          detailed.template.activities.isNotEmpty ? detailed.template.activities.first : null;
+      return _PendingVendorRating(
+        storageKey: storageKey,
+        planId: detailed.id,
+        planTitle: detailed.template.title,
+        vendorId: firstActivity?.vendorId?.trim() ?? '',
+        vendorProfilePhotoUrl: firstActivity?.vendorProfilePhotoUrl,
+      );
     }
     return null;
   }
 
-  _PendingVendorRating? _toPendingRatingIfEligible({
-    required String planId,
-    required String planTitle,
-    required PlanActivity activity,
-    required Set<String> hiddenKeys,
-  }) {
-    final vendorId = activity.vendorId?.trim() ?? '';
-    if (vendorId.isEmpty) return null;
-    final key = '$planId:${activity.id ?? activity.name}:$vendorId';
-    if (hiddenKeys.contains(key)) return null;
-
-    DateTime? endAt;
-    final scheduledEnd = activity.scheduledEnd?.trim() ?? '';
-    if (scheduledEnd.isNotEmpty) {
-      endAt = DateTime.tryParse(scheduledEnd)?.toLocal();
-    }
-    final scheduledStart = activity.scheduledStart?.trim() ?? '';
-    final start = scheduledStart.isNotEmpty
-        ? DateTime.tryParse(scheduledStart)?.toLocal()
-        : null;
-    if (endAt == null && start != null) {
-      final templateDuration = _durationFromTemplateTimes(activity.time, activity.endTime);
-      if (templateDuration != null && templateDuration.inMinutes > 0) {
-        endAt = start.add(templateDuration);
+  String _ratingSubmitErrorMessage(Object error) {
+    if (error is ApiException) {
+      if (error.statusCode == 404) {
+        return 'Feedback service is unavailable right now. Please try again.';
       }
+      return 'Could not submit feedback (${error.statusCode}). Please try again.';
     }
-    final checkedInRaw = activity.reservationBookingCheckedInAt?.trim() ?? '';
-    final checkedInAt = checkedInRaw.isNotEmpty
-        ? DateTime.tryParse(checkedInRaw)?.toLocal()
-        : null;
-    endAt ??= checkedInAt?.add(_kFallbackTripDuration);
-    endAt ??= start?.add(_kFallbackTripDuration);
-    if (endAt == null) return null;
-    if (DateTime.now().isBefore(endAt)) return null;
-
-    return _PendingVendorRating(
-      storageKey: key,
-      planId: planId,
-      planTitle: planTitle,
-      planActivityId: activity.id,
-      vendorId: vendorId,
-      activityName: activity.name,
-      vendorProfilePhotoUrl: activity.vendorProfilePhotoUrl,
-    );
+    return 'Could not submit feedback. Please check your connection and try again.';
   }
 
   Duration? _durationFromTemplateTimes(String startRaw, String endRaw) {
@@ -340,7 +321,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   Future<List<String>> _loadPlanVendorAvatarUrls({
     required String planId,
-    required String fallbackVendorId,
+    String? fallbackVendorId,
     String? preferredSingleUrl,
   }) async {
     final urls = <String>[];
@@ -366,7 +347,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       } catch (_) {}
     }
 
-    if (urls.isEmpty) {
+    if (urls.isEmpty && fallbackVendorId != null && fallbackVendorId.trim().isNotEmpty) {
       addUrl(await _loadVendorAvatarUrl(fallbackVendorId));
     }
     return urls;
@@ -374,8 +355,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   Future<void> _showVendorRatingSheet(_PendingVendorRating pending) async {
     if (!mounted) return;
+    final rootContext = context;
     int stars = 0;
-    final commentController = TextEditingController();
+    String comment = '';
     final vendorAvatarsFuture = _loadPlanVendorAvatarUrls(
       planId: pending.planId,
       fallbackVendorId: pending.vendorId,
@@ -505,9 +487,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                         ),
                         const SizedBox(height: 20),
                         TextField(
-                          controller: commentController,
                           maxLines: 3,
                           maxLength: 300,
+                          onChanged: (value) => comment = value,
                           style: const TextStyle(fontSize: 12),
                           buildCounter: (
                             BuildContext context, {
@@ -549,7 +531,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                             onPressed: canSubmit
                                 ? () async {
                                     if (submitted) {
-                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                      ScaffoldMessenger.of(rootContext).showSnackBar(
                                         const SnackBar(
                                           content: Text('Rating already saved.'),
                                           behavior: SnackBarBehavior.floating,
@@ -558,7 +540,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                                       return;
                                     }
                                     if (stars <= 0) {
-                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                      ScaffoldMessenger.of(rootContext).showSnackBar(
                                         const SnackBar(
                                           content: Text('Please select a star rating first.'),
                                           behavior: SnackBarBehavior.floating,
@@ -568,20 +550,26 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                                     }
                                     setModalState(() => sending = true);
                                     try {
-                                      await PlanService().submitVendorRating(
-                                        vendorId: pending.vendorId,
+                                      final trimmedComment = comment.trim();
+                                      await InnApiService().submitPlanRating(
+                                        planId: pending.planId,
                                         stars: stars,
-                                        comment: commentController.text.trim(),
-                                        hostedPlanId: pending.planId,
-                                        planActivityId: pending.planActivityId,
+                                        comment: trimmedComment,
+                                      );
+                                      await _storePlanRatingValue(
+                                        planId: pending.planId,
+                                        stars: stars,
                                       );
                                       await _storeRatingDone(pending.storageKey);
                                       if (ctx.mounted) {
                                         setModalState(() => submitted = true);
                                       }
                                       if (ctx.mounted) {
+                                        Navigator.of(ctx).pop();
+                                      }
+                                      if (rootContext.mounted) {
                                         await showDialog<void>(
-                                          context: ctx,
+                                          context: rootContext,
                                           builder: (dialogCtx) {
                                             final dcs = Theme.of(dialogCtx).colorScheme;
                                             return AlertDialog(
@@ -605,11 +593,22 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                                         );
                                       }
                                     } catch (e) {
-                                      if (ctx.mounted) {
-                                        ScaffoldMessenger.of(ctx).showSnackBar(
-                                          SnackBar(
-                                            content: Text('Could not submit rating: $e'),
-                                            behavior: SnackBarBehavior.floating,
+                                      if (kDebugMode) {
+                                        debugPrint('[rating] submit failed: $e');
+                                      }
+                                      if (rootContext.mounted) {
+                                        await showDialog<void>(
+                                          context: rootContext,
+                                          builder: (dialogCtx) => AlertDialog(
+                                            title: const Text('Could not submit rating'),
+                                            content: Text(_ratingSubmitErrorMessage(e)),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(dialogCtx).pop(),
+                                                child: const Text('OK'),
+                                              ),
+                                            ],
                                           ),
                                         );
                                       }
@@ -675,7 +674,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
         );
       },
     );
-    commentController.dispose();
   }
 
   Future<void> _storeRatingDone(String key) async {
@@ -685,6 +683,27 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       current.add(key);
       await prefs.setStringList(_kVendorRatingDoneStorageKey, current);
     }
+  }
+
+  Future<void> _storePlanRatingValue({
+    required String planId,
+    required int stars,
+  }) async {
+    final id = planId.trim();
+    if (id.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kPlanRatingValueStorageKey);
+    Map<String, dynamic> map = <String, dynamic>{};
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    map['plan:$id'] = stars;
+    await prefs.setString(_kPlanRatingValueStorageKey, jsonEncode(map));
   }
 
   Future<void> _storeRatingSkipped(String key) async {
@@ -862,7 +881,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                         const ColorFilter.mode(innGreen, BlendMode.srcIn),
                   ),
                 ),
-                label: 'My Plans',
+                label: 'My Bookings',
               ),
               BottomNavigationBarItem(
                 icon: Padding(
@@ -910,18 +929,14 @@ class _PendingVendorRating {
   final String storageKey;
   final String planId;
   final String planTitle;
-  final String? planActivityId;
   final String vendorId;
-  final String activityName;
   final String? vendorProfilePhotoUrl;
 
   const _PendingVendorRating({
     required this.storageKey,
     required this.planId,
     required this.planTitle,
-    required this.planActivityId,
     required this.vendorId,
-    required this.activityName,
     this.vendorProfilePhotoUrl,
   });
 }

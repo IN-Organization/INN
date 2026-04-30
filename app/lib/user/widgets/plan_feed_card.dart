@@ -426,14 +426,6 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
-                                        if (widget.isInOfficial) ...[
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            Icons.verified,
-                                            size: 16,
-                                            color: Colors.blue,
-                                          ),
-                                        ],
                                       ],
                                     ),
                                   ),
