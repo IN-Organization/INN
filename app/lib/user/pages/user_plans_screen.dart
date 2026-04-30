@@ -138,7 +138,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
   DateTime? _cachedHostingStatusAt;
   static const Duration _hostingStatusTtl = Duration(seconds: 45);
   final Map<String, int> _localSubmittedVendorRatings = <String, int>{};
-  final Map<String, int> _localSubmittedPlanActivityRatings = <String, int>{};
   List<Map<String, dynamic>> _myBookingsForRatings = const <Map<String, dynamic>>[];
 
   @override
@@ -208,10 +207,9 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     required String vendorId,
     required String vendorName,
     required String? hostedPlanId,
-    required String? planActivityId,
-    String? bookingId,
+    required String bookingId,
   }) async {
-    if (vendorId.trim().isEmpty) return;
+    if (vendorId.trim().isEmpty || bookingId.trim().isEmpty) return;
     int stars = 0;
     String comment = '';
     bool sending = false;
@@ -309,22 +307,11 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                     stars: stars,
                                     comment: comment.trim(),
                                     hostedPlanId: hostedPlanId,
-                                    planActivityId: planActivityId,
-                                    bookingId: bookingId?.trim().isNotEmpty == true
-                                        ? bookingId!.trim()
-                                        : null,
+                                    bookingId: bookingId!.trim(),
                                   );
                                   if (mounted && bookingId?.trim().isNotEmpty == true) {
                                     setState(() {
                                       _localSubmittedVendorRatings[bookingId!.trim()] = stars;
-                                    });
-                                  }
-                                  if (mounted &&
-                                      planActivityId != null &&
-                                      planActivityId.trim().isNotEmpty) {
-                                    setState(() {
-                                      _localSubmittedPlanActivityRatings[
-                                          planActivityId.trim()] = stars;
                                     });
                                   }
                                   unawaited(_loadMyBookingsForRatings());
@@ -527,14 +514,12 @@ class _UserPlansScreenState extends State<UserPlansScreen>
             for (final target in targets) {
               final map = target['booking'] as Map<String, dynamic>? ?? <String, dynamic>{};
               final bookingId = (target['bookingId']?.toString() ?? '').trim();
-              final planActivityId = (target['planActivityId']?.toString() ?? '').trim();
               final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
               final backendRatingStars = ratingStarsRaw is num
                   ? ratingStarsRaw.toInt()
                   : int.tryParse(ratingStarsRaw?.toString() ?? '');
-              final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                  _localSubmittedPlanActivityRatings[planActivityId] ??
-                  backendRatingStars;
+              final ratingStars =
+                  _localSubmittedVendorRatings[bookingId] ?? backendRatingStars;
               if (ratingStars == null) remaining++;
             }
             final allRated = remaining == 0;
@@ -576,17 +561,12 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                           final vendorName = (target['vendorName']?.toString() ?? 'Vendor').trim();
                           final vendorProfilePhotoUrl =
                               (target['vendorProfilePhotoUrl']?.toString() ?? '').trim();
-                          final activityName =
-                              (target['activityName']?.toString() ?? 'Activity').trim();
-                          final planActivityId = target['planActivityId']?.toString();
                           final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
                           final backendRatingStars = ratingStarsRaw is num
                               ? ratingStarsRaw.toInt()
                               : int.tryParse(ratingStarsRaw?.toString() ?? '');
-                          final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                              _localSubmittedPlanActivityRatings[
-                                  (planActivityId ?? '').trim()] ??
-                              backendRatingStars;
+                          final ratingStars =
+                              _localSubmittedVendorRatings[bookingId] ?? backendRatingStars;
                           final isUnrated = ratingStars == null;
                           final canRate = isPlanCompleted || _canRateBooking(map);
                           return Container(
@@ -633,7 +613,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                   children: [
                                     Row(
                                       children: [
-                                        ClipOval(
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(5),
                                           child: resolvedVendorPhotoUrl.isEmpty
                                               ? Container(
                                                   width: 28,
@@ -671,95 +652,72 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                               fontWeight: FontWeight.w700,
                                               color: textColor,
                                             ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Wrap(
+                                          spacing: 2,
+                                          children: List.generate(5, (starIndex) {
+                                            final selected = ratingStars != null
+                                                ? starIndex < ratingStars
+                                                : false;
+                                            return GestureDetector(
+                                              onTap: !isUnrated
+                                                  ? null
+                                                  : () async {
+                                                      if (!canRate) {
+                                                        ScaffoldMessenger.of(context)
+                                                            .showSnackBar(
+                                                          const SnackBar(
+                                                            content: Text(
+                                                              'You can rate after the activity date/time is completed.',
+                                                            ),
+                                                            behavior:
+                                                                SnackBarBehavior.floating,
+                                                          ),
+                                                        );
+                                                        return;
+                                                      }
+                                                      if (bookingId.isEmpty) {
+                                                        ScaffoldMessenger.of(context)
+                                                            .showSnackBar(
+                                                          const SnackBar(
+                                                            content: Text(
+                                                              'This activity has no booking yet, so it cannot be rated.',
+                                                            ),
+                                                            behavior:
+                                                                SnackBarBehavior.floating,
+                                                          ),
+                                                        );
+                                                        return;
+                                                      }
+                                                      await _openRateBookingDialog(
+                                                        context: context,
+                                                        vendorId: vendorId,
+                                                        vendorName: resolvedVendorName,
+                                                        hostedPlanId: planId,
+                                                        bookingId: bookingId,
+                                                      );
+                                                      if (sheetContext.mounted) {
+                                                        setSheetState(() {});
+                                                      }
+                                                    },
+                                              child: Icon(
+                                                selected
+                                                    ? Icons.star_rounded
+                                                    : Icons.star_outline_rounded,
+                                                color: selected
+                                                    ? Colors.amber.shade700
+                                                    : Colors.grey.shade500,
+                                                size: 24,
+                                              ),
+                                            );
+                                          }),
                                         ),
                                       ],
                                     ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  activityName,
-                                  style: TextStyle(fontSize: 13, color: sub),
-                                ),
-                                const SizedBox(height: 8),
-                                if (ratingStars != null)
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'You rated ${ratingStars.toString()}/5',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: sub,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Icon(
-                                        Icons.star_rounded,
-                                        color: Colors.amber.shade700,
-                                        size: 20,
-                                      ),
-                                    ],
-                                  )
-                                else
-                                  Row(
-                                    children: [
-                                      Text(
-                                        canRate
-                                            ? 'Rate'
-                                            : 'Available after activity ends',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: canRate ? textColor : sub,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Wrap(
-                                        spacing: 2,
-                                        children: List.generate(5, (starIndex) {
-                                          return GestureDetector(
-                                            onTap: !isUnrated
-                                                ? null
-                                                : () async {
-                                                    if (!canRate) {
-                                                      ScaffoldMessenger.of(context)
-                                                          .showSnackBar(
-                                                        SnackBar(
-                                                          content: Text(
-                                                            'You can rate after the activity date/time is completed.',
-                                                          ),
-                                                          behavior: SnackBarBehavior.floating,
-                                                        ),
-                                                      );
-                                                      return;
-                                                    }
-                                                    await _openRateBookingDialog(
-                                                      context: context,
-                                                      vendorId: vendorId,
-                                                      vendorName: resolvedVendorName,
-                                                      hostedPlanId: planId,
-                                                      planActivityId:
-                                                          planActivityId?.trim().isEmpty ??
-                                                                  true
-                                                              ? null
-                                                              : planActivityId!.trim(),
-                                                      bookingId:
-                                                          bookingId.isEmpty ? null : bookingId,
-                                                    );
-                                                    if (sheetContext.mounted) {
-                                                      setSheetState(() {});
-                                                    }
-                                                  },
-                                            child: Icon(
-                                              Icons.star_outline_rounded,
-                                              color: Colors.grey.shade500,
-                                              size: 26,
-                                            ),
-                                          );
-                                        }),
-                                      ),
-                                    ],
-                                  ),
                                   ],
                                 );
                               },
@@ -1202,7 +1160,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                 ? ratingStarsRaw.toInt()
                 : int.tryParse(ratingStarsRaw?.toString() ?? '');
             final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                _localSubmittedPlanActivityRatings[planActivityId] ??
                 backendRatingStars;
             if (ratingStars != null) ratedActivities++;
           }
@@ -1220,7 +1177,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                 ? ratingStarsRaw.toInt()
                 : int.tryParse(ratingStarsRaw?.toString() ?? '');
             final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                _localSubmittedPlanActivityRatings[planActivityId] ??
                 backendRatingStars;
             if (ratingStars != null) ratedActivityIds.add(planActivityId);
           }

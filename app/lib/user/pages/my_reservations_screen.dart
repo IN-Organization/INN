@@ -116,10 +116,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required String vendorId,
     required String vendorName,
     required String? hostedPlanId,
-    required String? planActivityId,
     required String bookingId,
   }) async {
-    if (vendorId.trim().isEmpty) return;
+    if (vendorId.trim().isEmpty || bookingId.trim().isEmpty) return;
     int stars = 0;
     String comment = '';
     bool sending = false;
@@ -184,8 +183,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                           stars: stars,
                           comment: comment.trim(),
                           hostedPlanId: hostedPlanId,
-                          planActivityId: planActivityId,
-                          bookingId: bookingId.trim().isEmpty ? null : bookingId.trim(),
+                          bookingId: bookingId.trim(),
                         );
                         if (mounted && bookingId.trim().isNotEmpty) {
                           setState(() {
@@ -757,8 +755,6 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               ]);
               final bookingRowId =
                   map['id']?.toString() ?? map['booking_id']?.toString() ?? '';
-              final planActivityId = map['planActivityId']?.toString() ??
-                  map['plan_activity_id']?.toString();
               final bookingConfirmationCode = _firstNonEmptyStr(map, [
                 'confirmationCode',
                 'confirmation_code',
@@ -826,9 +822,6 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                             vendorId: vendorId,
                             vendorName: vendorNameStr ?? '',
                             hostedPlanId: planId.trim().isEmpty ? null : planId.trim(),
-                            planActivityId: planActivityId?.trim().isEmpty ?? true
-                                ? null
-                                : planActivityId!.trim(),
                             bookingId: bookingRowId,
                           );
                         }

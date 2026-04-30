@@ -353,7 +353,7 @@ class InnApiService {
 
   /// POST /api/plans — create hosted plan. Returns { "id": "..." }.
   Future<Map<String, dynamic>> createPlan(Map<String, dynamic> body) async {
-    return _client.post(_v('/api/plans'), body: body);
+    return _postV1ThenLegacy('/api/plans', body: body);
   }
 
   /// PATCH /api/plans/:id
@@ -372,8 +372,8 @@ class InnApiService {
     required double amount,
     String method = 'cash',
   }) async {
-    return _client.post(
-      _v('/api/plans/${Uri.encodeComponent(planId)}/host-payment'),
+    return _postV1ThenLegacy(
+      '/api/plans/${Uri.encodeComponent(planId)}/host-payment',
       body: {'amount': amount, 'method': method},
     );
   }
@@ -385,7 +385,9 @@ class InnApiService {
     String? bookingId,
     Map<String, dynamic>? billingData,
   }) async {
-    return _client.post(_v('/api/payments/paymob/session'), body: {
+    // Payments endpoint is not versioned in all environments yet.
+    // Use the same v1->legacy fallback used by other write endpoints.
+    return _postV1ThenLegacy('/api/payments/paymob/session', body: {
       'purpose': purpose,
       if (planId != null) 'planId': planId,
       if (bookingId != null) 'bookingId': bookingId,
@@ -546,8 +548,10 @@ class InnApiService {
 
   /// POST /api/plans/:planId/invites — create invites (body: { "inviteeUids": [...] }).
   Future<void> createInvites(String planId, List<String> inviteeUids) async {
-    await _client
-        .post(_v('/api/plans/$planId/invites'), body: {'inviteeUids': inviteeUids});
+    await _postV1ThenLegacy(
+      '/api/plans/$planId/invites',
+      body: {'inviteeUids': inviteeUids},
+    );
   }
 
   /// GET /api/plans/:planId/invites
@@ -626,8 +630,10 @@ class InnApiService {
 
   /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
   Future<Map<String, dynamic>> createBooking(String planActivityId) async {
-    return _client
-        .post(_v('/api/bookings'), body: {'planActivityId': planActivityId});
+    return _postV1ThenLegacy(
+      '/api/bookings',
+      body: {'planActivityId': planActivityId},
+    );
   }
 
   /// GET /api/bookings/:id — booking owner only (poll Paymob / payment status).
@@ -911,8 +917,7 @@ class InnApiService {
     required int stars,
     String? comment,
     String? hostedPlanId,
-    String? planActivityId,
-    String? bookingId,
+    required String bookingId,
   }) async {
     await _postV1ThenLegacy(
       '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings',
@@ -922,10 +927,7 @@ class InnApiService {
           'comment': comment.trim(),
         if (hostedPlanId != null && hostedPlanId.trim().isNotEmpty)
           'hostedPlanId': hostedPlanId.trim(),
-        if (planActivityId != null && planActivityId.trim().isNotEmpty)
-          'planActivityId': planActivityId.trim(),
-        if (bookingId != null && bookingId.trim().isNotEmpty)
-          'bookingId': bookingId.trim(),
+        'bookingId': bookingId.trim(),
       },
     );
     // Rating changes vendor aggregates; clear in-memory vendor/profile directories.
