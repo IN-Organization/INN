@@ -649,7 +649,7 @@ class InnApiService {
     String? scheduledEndIso,
     String paymentMethod = 'cash',
   }) async {
-    return _client.post(_v('/api/bookings'), body: {
+    return _postV1ThenLegacy('/api/bookings', body: {
       'vendorId': vendorId,
       'vendorOfferingId': vendorOfferingId,
       'scheduledStart': scheduledStartIso,
@@ -660,7 +660,7 @@ class InnApiService {
 
   /// PATCH /api/bookings/:id — user marks cash / in-person payment done for direct bookings only.
   Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
-    return _client.patch(_v('/api/bookings/$bookingId'), body: {
+    return _postV1ThenLegacy('/api/bookings/$bookingId', body: {
       'markDirectPaymentPaid': true,
     });
   }
@@ -677,8 +677,8 @@ class InnApiService {
     required String bookingId,
     required bool isPublic,
   }) async {
-    return _client.patch(
-      _v('/api/bookings/${Uri.encodeComponent(bookingId)}'),
+    return _postV1ThenLegacy(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {
         'publicActivityVisibility': isPublic ? 'public' : 'private',
       },
@@ -698,13 +698,15 @@ class InnApiService {
 
   /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _client
-        .patch(_v('/api/bookings/$bookingId'), body: {'status': 'cancelled'});
+    return _postV1ThenLegacy(
+      '/api/bookings/$bookingId',
+      body: {'status': 'cancelled'},
+    );
   }
 
   /// POST /api/bookings/:id/check-in — vendor marks guest checked in (sets checked_in_at).
   Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
-    return _client.post(_v('/api/bookings/$bookingId/check-in'), body: {});
+    return _postV1ThenLegacy('/api/bookings/$bookingId/check-in', body: {});
   }
 
   /// GET /api/users/me/bookings — current user's reservations.
