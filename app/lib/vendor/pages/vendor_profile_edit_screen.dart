@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/storage_service.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -31,7 +32,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _businessNameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
   final _defaultCapacityController = TextEditingController();
   final _locationLinkController = TextEditingController();
   final _storageService = StorageService();
@@ -67,7 +67,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _businessNameController.text = widget.vendor.vendorDisplayName;
     _descriptionController.text = widget.vendor.description ?? '';
     _phoneController.text = widget.vendor.phoneNumber;
-    _emailController.text = widget.vendor.email;
     _defaultCapacityController.text =
         (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
@@ -140,7 +139,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _businessNameController.dispose();
     _descriptionController.dispose();
     _phoneController.dispose();
-    _emailController.dispose();
     _defaultCapacityController.dispose();
     _locationLinkController.dispose();
     super.dispose();
@@ -329,8 +327,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('${vendorText(context, 'Failed to save', 'فشل الحفظ')}: $e')));
+        final detail =
+            e is ApiException ? e.toUserMessage() : e.toString();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${vendorText(context, 'Failed to save', 'فشل الحفظ')}: $detail',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -468,11 +474,37 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
               const SizedBox(height: 24),
               _fieldLabel(vendorText(context, 'Email', 'البريد الإلكتروني')),
               const SizedBox(height: 6),
-              TextFormField(
-                controller: _emailController,
-                decoration: _inputDecoration(),
-                keyboardType: TextInputType.emailAddress,
-                readOnly: true,
+              InputDecorator(
+                decoration: _inputDecoration().copyWith(
+                  fillColor: const Color(0xFFF3F4F6),
+                  suffixIcon: Icon(
+                    Icons.lock_outline_rounded,
+                    size: 20,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.65),
+                  ),
+                  helperText: vendorText(
+                    context,
+                    'Official contact email for IN — it cannot be changed in this app.',
+                    'البريد الرسمي للتواصل مع IN — لا يمكن تغييره من التطبيق.',
+                  ),
+                  helperMaxLines: 3,
+                ),
+                child: SelectableText(
+                  widget.vendor.email.trim().isEmpty
+                      ? '—'
+                      : widget.vendor.email.trim(),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(
+                          alpha: widget.vendor.email.trim().isEmpty
+                              ? 0.45
+                              : 1,
+                        ),
+                  ),
+                ),
               ),
               _sectionDivider(),
               _sectionTitle(

@@ -178,9 +178,9 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: LayoutBuilder(
+    return Material(
+      color: Colors.black,
+      child: LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.biggest;
           final scanRect = _scanWindowRect(size, pad);

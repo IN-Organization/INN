@@ -309,13 +309,17 @@ class InnApiService {
   }
 
   /// PATCH /api/users/:uid — update user profile (name, phoneNumber, etc.)
+  ///
+  /// Uses legacy `/api/...` only: IN backend mounts `/api/users`, not `/api/v1/users`.
   Future<void> updateUser(String uid, Map<String, dynamic> body) async {
-    await _client.patch(_v('/api/users/$uid'), body: body);
+    await _client.patch('/api/users/$uid', body: body);
   }
 
   /// PATCH /api/vendors/:uid — update vendor profile (businessName, operatingHours, photos, etc.)
+  ///
+  /// Uses legacy `/api/...` only: IN backend mounts `/api/vendors`, not `/api/v1/vendors`.
   Future<void> updateVendor(String uid, Map<String, dynamic> body) async {
-    await _client.patch(_v('/api/vendors/$uid'), body: body);
+    await _client.patch('/api/vendors/$uid', body: body);
   }
 
   /// GET /api/admin/validate-key?key=... — validate admin key.
@@ -988,9 +992,40 @@ class InnApiService {
   }
 
   /// POST /api/vendors/me/offerings — sync current vendor's offerings.
+  ///
+  /// Uses legacy `/api/...` only. Body matches [offerings.controller] `normalizeOfferings`.
   Future<void> syncVendorOfferings(List<Map<String, dynamic>> offerings) async {
-    await _client.post(_v('/api/vendors/me/offerings'), body: {
-      'offerings': offerings,
+    final uuidLooksLike = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    );
+    final clean = <Map<String, dynamic>>[];
+    for (final o in offerings) {
+      final name = (o['name'] ?? '').toString().trim();
+      final raw = o['price'];
+      final p = raw is num
+          ? raw.toDouble()
+          : double.tryParse(raw?.toString().replaceAll(',', '').trim() ?? '') ??
+              double.nan;
+      if (name.isEmpty || p.isNaN || p < 0) continue;
+      final desc = (o['description'] ?? '').toString().trim();
+      String? idStr;
+      for (final key in ['id', 'offeringId', 'offering_id']) {
+        final v = o[key]?.toString().trim();
+        if (v != null && v.isNotEmpty) {
+          idStr = v;
+          break;
+        }
+      }
+      clean.add({
+        'name': name,
+        'price': p,
+        if (desc.isNotEmpty) 'description': desc,
+        if (idStr != null && uuidLooksLike.hasMatch(idStr)) 'id': idStr.toLowerCase(),
+      });
+    }
+    await _client.post('/api/vendors/me/offerings', body: {
+      'offerings': clean,
     });
   }
 

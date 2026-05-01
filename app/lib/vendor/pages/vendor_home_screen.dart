@@ -14,6 +14,7 @@ import 'package:app/vendor/pages/vendor_profile_screen.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/services/api_client.dart';
 
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
@@ -229,19 +230,8 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 
   Widget _buildBottomNav(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final border = cs.outlineVariant;
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? Colors.transparent : border,
-            width: isDark ? 0 : 1,
-          ),
-        ),
-      ),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Container(
           height: 82,
@@ -405,13 +395,24 @@ class _StatsTabState extends State<_StatsTab> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
-  DateTime? _parseDate(dynamic value) {
-    if (value is! String || value.trim().isEmpty) return null;
-    final dt = DateTime.tryParse(value);
-    return dt?.toLocal();
+  /// Same idea as revenue/calendar: ISO strings from API; anything else is ignored.
+  DateTime? _parseScheduled(dynamic value) {
+    if (value == null) return null;
+    if (value is String && value.trim().isNotEmpty) {
+      return DateTime.tryParse(value)?.toLocal();
+    }
+    return null;
+  }
+
+  static bool _isCancelled(Map<String, dynamic> b) {
+    final status =
+        (b['bookingStatus'] ?? b['booking_status'] ?? '').toString().toLowerCase();
+    return status == 'cancelled' || status == 'canceled';
   }
 
   Future<void> _load() async {
@@ -421,8 +422,12 @@ class _StatsTabState extends State<_StatsTab> {
     });
     try {
       final raw = await _planService.getVendorBookings();
-      final items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       if (!mounted) return;
+      final items = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((b) => !_isCancelled(b))
+          .toList();
       setState(() {
         _bookings = items;
         _loading = false;
@@ -430,7 +435,7 @@ class _StatsTabState extends State<_StatsTab> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = e is ApiException ? e.toUserMessage() : e.toString();
         _loading = false;
       });
     }
@@ -439,7 +444,7 @@ class _StatsTabState extends State<_StatsTab> {
   int _todayBookingsCount() {
     final now = DateTime.now();
     return _bookings.where((b) {
-      final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      final dt = _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
       return dt != null &&
           dt.year == now.year &&
           dt.month == now.month &&
@@ -447,8 +452,18 @@ class _StatsTabState extends State<_StatsTab> {
     }).length;
   }
 
-  int _checkedInCount() {
+  /// Check-ins for reservations scheduled **today** (matches vendor operations view).
+  int _checkedInTodayCount() {
+    final now = DateTime.now();
     return _bookings.where((b) {
+      final scheduled =
+          _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
+      if (scheduled == null ||
+          scheduled.year != now.year ||
+          scheduled.month != now.month ||
+          scheduled.day != now.day) {
+        return false;
+      }
       final v = b['checkedInAt'] ?? b['checked_in_at'];
       return v != null && v.toString().trim().isNotEmpty;
     }).length;
@@ -456,17 +471,22 @@ class _StatsTabState extends State<_StatsTab> {
 
   List<({String label, int value})> _last7DaysSeries() {
     final now = DateTime.now();
-    final days = List.generate(7, (i) => DateTime(now.year, now.month, now.day - (6 - i)));
+    final days =
+        List.generate(7, (i) => DateTime(now.year, now.month, now.day - (6 - i)));
+    String labelForDay(DateTime d) {
+      final dd = d.day.toString().padLeft(2, '0');
+      final mm = d.month.toString().padLeft(2, '0');
+      return '$dd/$mm';
+    }
     return days.map((d) {
       final count = _bookings.where((b) {
-        final dt = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+        final dt = _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
         return dt != null &&
             dt.year == d.year &&
             dt.month == d.month &&
             dt.day == d.day;
       }).length;
-      final label = '${d.month}/${d.day}';
-      return (label: label, value: count);
+      return (label: labelForDay(d), value: count);
     }).toList();
   }
 
@@ -476,9 +496,9 @@ class _StatsTabState extends State<_StatsTab> {
     final cs = Theme.of(context).colorScheme;
 
     if (!isProfileComplete) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: SafeArea(
+      return Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
             child: Column(
@@ -561,13 +581,13 @@ class _StatsTabState extends State<_StatsTab> {
     }
 
     final today = _todayBookingsCount();
-    final checkedIn = _checkedInCount();
+    final checkedInToday = _checkedInTodayCount();
     final total = _bookings.length;
     final series = _last7DaysSeries();
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           color: innGreen,
@@ -608,7 +628,11 @@ class _StatsTabState extends State<_StatsTab> {
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           const SizedBox(height: 8),
-                          TextButton(onPressed: _load, child: const Text('Retry')),
+                          TextButton(
+                            onPressed: _load,
+                            child: Text(
+                                vendorText(context, 'Retry', 'إعادة المحاولة')),
+                          ),
                         ],
                       ),
                     ),
@@ -627,8 +651,9 @@ class _StatsTabState extends State<_StatsTab> {
                       Expanded(
                         child: _KPICard(
                           icon: Icons.check_circle_outline_rounded,
-                          value: '$checkedIn',
-                          label: vendorText(context, 'Checked in', 'تم تسجيل الحضور'),
+                          value: '$checkedInToday',
+                          label: vendorText(
+                              context, 'Checked in today', 'تم الحضور اليوم'),
                         ),
                       ),
                     ],
@@ -637,7 +662,10 @@ class _StatsTabState extends State<_StatsTab> {
                   _KPICard(
                     icon: Icons.list_alt_rounded,
                     value: '$total',
-                    label: vendorText(context, 'Total bookings', 'إجمالي الحجوزات'),
+                    label: vendorText(
+                        context,
+                        'All reservations',
+                        'جميع الحجوزات النشطة'),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -677,7 +705,6 @@ class _SimpleBookingsChart extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cs.outline.withOpacity(0.18)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -743,17 +770,14 @@ class _VendorHomeTab extends StatefulWidget {
 }
 
 class _VendorHomeTabState extends State<_VendorHomeTab> {
-  int _selectedTabIndex = 0; // 0 = Calendar, 1 = Bookings
-
   @override
   Widget build(BuildContext context) {
-    const int notificationCount =
-        5; // TODO: Replace with actual notification count
+    const int notificationCount = 0;
     final cs = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
         top: true,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
@@ -937,90 +961,12 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                   ),
                 ),
               ] else ...[
-                // Calendar/Bookings Toggle Tabs
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      _ScheduleTab(
-                        label: vendorText(context, 'Calendar', 'التقويم'),
-                        isSelected: _selectedTabIndex == 0,
-                        onTap: () => setState(() => _selectedTabIndex = 0),
-                      ),
-                      const SizedBox(width: 12),
-                      _ScheduleTab(
-                        label: vendorText(context, 'Bookings', 'الحجوزات'),
-                        isSelected: _selectedTabIndex == 1,
-                        onTap: () => setState(() => _selectedTabIndex = 1),
-                      ),
-                    ],
-                  ),
+                  child: _CalendarWithTimeSlots(vendor: widget.vendor),
                 ),
-                const SizedBox(height: 24),
-                // Show Calendar or Bookings based on selection
-                if (_selectedTabIndex == 0) ...[
-                  // Weekly Calendar with Time Slots
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _CalendarWithTimeSlots(vendor: widget.vendor),
-                  ),
-                ] else ...[
-                  // Cards moved to Stats tab
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: SizedBox(
-                      height: 180,
-                      child: Center(
-                        child: Text(
-                          vendorText(context, 'Open Stats tab for booking cards.',
-                              'افتح تبويب الإحصائيات لبطاقات الحجوزات.'),
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScheduleTab extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _ScheduleTab({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? innGreen : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : cs.onSurface,
           ),
         ),
       ),
@@ -1047,7 +993,6 @@ class _KPICard extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.outline.withOpacity(0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1413,9 +1358,15 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return '$startLabel - ${_slotLabelFromDate(end)}';
   }
 
-  Color _getSlotColor(Map<String, dynamic>? booking, ColorScheme cs) {
+  Color _getSlotColor(
+    Map<String, dynamic>? booking,
+    ColorScheme cs,
+    bool isLight,
+  ) {
     if (booking == null) {
-      return cs.surfaceContainerHighest.withOpacity(0.45);
+      return isLight
+          ? cs.surface
+          : cs.surfaceContainerHighest.withOpacity(0.45);
     }
     if (_bookingType(booking) == 'External') {
       return const Color(0xFFE3137A).withOpacity(0.15);
@@ -1436,6 +1387,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isLight = Theme.of(context).brightness == Brightness.light;
     final weekDays = _getWeekDays();
     final selectedDate = weekDays[_selectedDayIndex];
     final bookingsBySlot = _bookingsBySlotForDay(selectedDate);
@@ -1445,9 +1397,23 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.outline.withOpacity(0.18)),
+        border: isLight
+            ? null
+            : Border.all(
+                color: cs.outline.withOpacity(0.18),
+                width: 1,
+              ),
+        boxShadow: isLight
+            ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         children: [
@@ -1469,7 +1435,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? innGreen
-                          : cs.surfaceContainerHighest,
+                          : (isLight ? cs.surface : cs.surfaceContainerHighest),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -1482,7 +1448,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                             fontWeight: FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
-                                : cs.onSurfaceVariant,
+                                : (isLight ? cs.onSurface : cs.onSurfaceVariant),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1592,7 +1558,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     final booking = bookingsBySlot[timeSlot];
                     final bookingType =
                         booking == null ? null : _bookingType(booking);
-                    final slotColor = _getSlotColor(booking, cs);
+                    final slotColor = _getSlotColor(booking, cs, isLight);
                     final textColor = _getSlotTextColor(booking, cs);
 
                     final timeParts = timeSlot.split(' ');
@@ -1702,11 +1668,6 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                         decoration: BoxDecoration(
                           color: slotColor,
                           borderRadius: BorderRadius.circular(8),
-                          border: bookingType == null
-                              ? Border.all(
-                                  color: cs.outline.withOpacity(0.35),
-                                  width: 1.5)
-                              : null,
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -1749,9 +1710,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     borderColor: null),
                 const SizedBox(width: 16),
                 _LegendItem(
-                    color: cs.surfaceContainerHighest,
+                    color: isLight ? cs.surface : cs.surfaceContainerHighest,
                     label: vendorText(context, 'Available', 'متاح'),
-                    borderColor: cs.outline.withOpacity(0.4)),
+                    borderColor: null),
               ],
             ),
           ],

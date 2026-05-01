@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/operating_hours.dart';
@@ -14,6 +13,8 @@ import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
+import 'package:app/widgets/vendor_place_photo_lightbox.dart';
+import 'package:app/widgets/vendor_profile_cover_header.dart';
 
 /// Context from a booking row (API fields) shown alongside vendor profile.
 class BookingVendorSheetContext {
@@ -200,23 +201,6 @@ String? _footerOfferingPriceLine(List<Map<String, dynamic>> offerings) {
   return _formatOfferingPrice(offerings.first['price']);
 }
 
-/// Header logo size; only the top quarter sits on the gradient; the rest overlaps the sheet.
-const double _kVendorCoverLogoSize = 100;
-
-const String _kLocationPinAsset = 'assets/location.svg';
-const double _kVendorCoverLogoHalf = _kVendorCoverLogoSize / 2;
-const double _kVendorCoverLogoQuarter = _kVendorCoverLogoSize / 4;
-/// Pull sheet up by the portion of the logo below the gradient (bottom ¾).
-const double _kVendorCoverLogoSheetOverlap =
-    _kVendorCoverLogoSize - _kVendorCoverLogoQuarter;
-
-/// White sheet top padding: ~40 logical px from stat cards to first sheet section.
-const double _kVendorSheetTopPaddingUnderLogo =
-    _kVendorCoverLogoSheetOverlap + 20;
-
-/// Borders on this screen in dark mode (footer, calendar, logo tile).
-const Color _kVendorDetailDarkBorder = Color(0xFF343434);
-
 /// Prefer profile photo for the header logo; fall back to cover / place photos.
 String? _vendorLogoUrlFromVendor(Map<String, dynamic> v) {
   for (final key in [
@@ -299,25 +283,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
   }
 
   void _openPlacePhotoViewer(List<String> urls, int initialIndex) {
-    if (urls.isEmpty) return;
-    final i = initialIndex.clamp(0, urls.length - 1);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withOpacity(0.92),
-      useSafeArea: false,
-      builder: (dialogContext) {
-        return Dialog(
-          insetPadding: EdgeInsets.zero,
-          backgroundColor: Colors.transparent,
-          child: SizedBox(
-            width: MediaQuery.sizeOf(dialogContext).width,
-            height: MediaQuery.sizeOf(dialogContext).height,
-            child: _PlacePhotosViewer(urls: urls, initialIndex: i),
-          ),
-        );
-      },
-    );
+    showVendorPlacePhotoLightbox(context, urls: urls, initialIndex: initialIndex);
   }
 
   @override
@@ -410,7 +376,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                     physics: const BouncingScrollPhysics(),
                     slivers: [
                       SliverToBoxAdapter(
-                        child: _VendorCoverHeader(
+                        child: VendorProfileCoverHeader(
                           topInset: topInset,
                           isDark: isDark,
                           textColor: textColor,
@@ -426,8 +392,8 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                       ),
                       SliverToBoxAdapter(
                         child: Transform.translate(
-                          offset:
-                              const Offset(0, -_kVendorCoverLogoSheetOverlap),
+                          offset: const Offset(
+                              0, -kVendorProfileCoverLogoSheetOverlap),
                           child: Container(
                             width: double.infinity,
                             decoration: BoxDecoration(
@@ -435,7 +401,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                             ),
                             padding: const EdgeInsets.fromLTRB(
                               24,
-                              _kVendorSheetTopPaddingUnderLogo,
+                              kVendorProfileSheetTopPaddingUnderLogo,
                               24,
                               120,
                             ),
@@ -443,7 +409,8 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (desc.isNotEmpty) ...[
-                                  _SectionTitle(text: 'About', color: textColor),
+                                  VendorProfileSheetSectionTitle(
+                                      text: 'About', color: textColor),
                                   const SizedBox(height: 10),
                                   Text(
                                     desc,
@@ -559,7 +526,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                 ],
                                 if (desc.isNotEmpty || placePhotos.isNotEmpty)
                                   const SizedBox(height: 40),
-                                _SectionTitle(
+                                VendorProfileSheetSectionTitle(
                                   text: 'Availability',
                                   color: textColor,
                                 ),
@@ -584,7 +551,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                 ),
                                 if (ctx != null) ...[
                                   const SizedBox(height: 22),
-                                  _SectionTitle(
+                                  VendorProfileSheetSectionTitle(
                                       text: 'Your booking', color: textColor),
                                   const SizedBox(height: 6),
                                   Text(
@@ -622,7 +589,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                       shape: Border(
                         top: BorderSide(
                           color: isDark
-                              ? _kVendorDetailDarkBorder
+                              ? kVendorProfileDetailDarkBorder
                               : const Color(0xFFE0E0E0),
                           width: 1,
                         ),
@@ -801,479 +768,3 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
   }
 }
 
-/// Fullscreen-style viewer for vendor place photos (swipe between, tap outside closes).
-class _PlacePhotosViewer extends StatefulWidget {
-  final List<String> urls;
-  final int initialIndex;
-
-  const _PlacePhotosViewer({
-    required this.urls,
-    required this.initialIndex,
-  });
-
-  @override
-  State<_PlacePhotosViewer> createState() => _PlacePhotosViewerState();
-}
-
-class _PlacePhotosViewerState extends State<_PlacePhotosViewer> {
-  late final PageController _pageController;
-  late int _current;
-
-  @override
-  void initState() {
-    super.initState();
-    _current =
-        widget.initialIndex.clamp(0, widget.urls.length - 1);
-    _pageController = PageController(initialPage: _current);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            itemCount: widget.urls.length,
-            onPageChanged: (idx) => setState(() => _current = idx),
-            itemBuilder: (context, idx) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: InnDataAwareImage(
-                    imageUrl: widget.urls[idx],
-                    fit: BoxFit.contain,
-                    placeholder: const Center(
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white54,
-                        ),
-                      ),
-                    ),
-                    errorWidget: const Icon(
-                      Icons.image_not_supported_outlined,
-                      color: Colors.white54,
-                      size: 56,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          SafeArea(
-            child: Stack(
-              children: [
-                if (widget.urls.length > 1)
-                  Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 0, 0),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.45),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          child: Text(
-                            '${_current + 1} / ${widget.urls.length}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 4, 4, 0),
-                    child: IconButton(
-                      style: IconButton.styleFrom(
-                        backgroundColor:
-                            Colors.black.withOpacity(0.45),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String text;
-  final Color color;
-
-  const _SectionTitle({required this.text, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.w800,
-        color: color,
-        fontFamily: 'Poppins',
-      ),
-    );
-  }
-}
-
-/// Rounded stat card under the vendor header (capacity / category).
-class _VendorHeaderStatCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color textColor;
-  final Color sub;
-
-  const _VendorHeaderStatCard({
-    required this.label,
-    required this.value,
-    required this.textColor,
-    required this.sub,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = Theme.of(context).cardColor;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: sub,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: textColor,
-              height: 1.2,
-              fontFamily: 'Poppins',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Brand gradient cover: primary at top → [ColorScheme.surface] (sheet line).
-/// Only the top quarter of the logo sits on the gradient; the sheet meets the rest.
-class _VendorCoverHeader extends StatelessWidget {
-  /// Colored band height below safe top. With [_belowSafe] and logo overlap math,
-  /// gradient paint height below status bar = 110 logical px (79 + 56 − 50 + 25).
-  static const double _gradientBodyHeight = 79;
-
-  static const double _belowSafe = 56.0;
-
-  /// Gap below logo row + two stat cards + bottom spacing (includes 24px gap).
-  static const double _cardsBlockHeight = 116;
-
-  final double topInset;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
-  final String displayName;
-  final String locationLine;
-  final String? logoUrl;
-  final int? capacity;
-  final List<String> categories;
-  final double averageRating;
-  final int ratingCount;
-
-  const _VendorCoverHeader({
-    required this.topInset,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-    required this.displayName,
-    required this.locationLine,
-    required this.logoUrl,
-    required this.capacity,
-    required this.categories,
-    required this.averageRating,
-    required this.ratingCount,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final logoAnchorBottom = topInset + _belowSafe + _gradientBodyHeight;
-    final logoTop = logoAnchorBottom - _kVendorCoverLogoHalf;
-    /// Bottom of painted gradient: only the top quarter of the logo is on the cover.
-    final gradientPaintBottom = logoTop + _kVendorCoverLogoQuarter;
-    final stackHeight =
-        logoAnchorBottom + _kVendorCoverLogoHalf + _cardsBlockHeight;
-
-    final cap = capacity;
-    final capacityValue = (cap != null && cap > 0)
-        ? 'Up to $cap guests'
-        : '—';
-    final categoryValue =
-        categories.isNotEmpty ? categories.join(', ') : '—';
-
-    return SizedBox(
-      height: stackHeight,
-      width: double.infinity,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: gradientPaintBottom,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    isDark
-                        ? innGreen.withOpacity(0.92)
-                        : innGreen,
-                    Theme.of(context).colorScheme.surface,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            top: logoTop,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _VendorLogoTile(
-                      url: logoUrl,
-                      displayName: displayName,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            displayName,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: textColor,
-                              height: 1.2,
-                              fontFamily: 'Poppins',
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (locationLine.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                SvgPicture.asset(
-                                  _kLocationPinAsset,
-                                  width: 16,
-                                  height: 16,
-                                  colorFilter: ColorFilter.mode(
-                                      sub, BlendMode.srcIn),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    locationLine,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: sub,
-                                      height: 1.25,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: Colors.amber.shade700,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                ratingCount > 0
-                                    ? '${averageRating.toStringAsFixed(1)} (${ratingCount.toString()})'
-                                    : 'No ratings yet',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: sub,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _VendorHeaderStatCard(
-                        label: 'Capacity',
-                        value: capacityValue,
-                        textColor: textColor,
-                        sub: sub,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _VendorHeaderStatCard(
-                        label: 'Category',
-                        value: categoryValue,
-                        textColor: textColor,
-                        sub: sub,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VendorLogoTile extends StatelessWidget {
-  final String? url;
-  final String displayName;
-  final bool isDark;
-
-  const _VendorLogoTile({
-    required this.url,
-    required this.displayName,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    final border = isDark
-        ? _kVendorDetailDarkBorder
-        : Colors.white.withOpacity(0.85);
-    return Container(
-      width: _kVendorCoverLogoSize,
-      height: _kVendorCoverLogoSize,
-      decoration: BoxDecoration(
-        borderRadius:
-            BorderRadius.circular(_kVendorCoverLogoSize * 16 / 76),
-        border: Border.all(color: border, width: 1.5),
-        color: surface,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_kVendorCoverLogoSize * 0.19),
-        child: url != null && url!.isNotEmpty
-            ? InnDataAwareImage(
-                imageUrl: url!,
-                fit: BoxFit.cover,
-                placeholder: ColoredBox(color: surface),
-                errorWidget:
-                    _VendorLogoPlaceholder(displayName: displayName, isDark: isDark),
-              )
-            : _VendorLogoPlaceholder(displayName: displayName, isDark: isDark),
-      ),
-    );
-  }
-}
-
-class _VendorLogoPlaceholder extends StatelessWidget {
-  final String displayName;
-  final bool isDark;
-
-  const _VendorLogoPlaceholder({
-    required this.displayName,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: Center(
-        child: Text(
-          _vendorInitialGlyph(displayName),
-          style: TextStyle(
-            fontSize: _kVendorCoverLogoSize * 28 / 76,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white70 : innGreen.withOpacity(0.75),
-            fontFamily: 'Poppins',
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-String _vendorInitialGlyph(String name) {
-  final t = name.trim();
-  if (t.isEmpty) return '?';
-  final it = t.runes.iterator;
-  if (!it.moveNext()) return '?';
-  final ch = String.fromCharCode(it.current);
-  return ch.toUpperCase();
-}

@@ -25,6 +25,7 @@ import 'package:app/config/api_config.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/inn_route_observer.dart';
 import 'package:app/inn_webview_platform.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -41,6 +42,8 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     ),
     themeProvider.loadFromPrefs(),
+    initializeDateFormatting('en'),
+    initializeDateFormatting('ar'),
   ]);
   debugPrint('IN API URL: $kInnApiBaseUrl');
   runApp(

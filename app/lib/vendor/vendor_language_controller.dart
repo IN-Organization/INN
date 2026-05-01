@@ -15,8 +15,8 @@ class VendorLanguageController {
 }
 
 String vendorText(BuildContext context, String en, String ar) {
+  final dir = Directionality.maybeOf(context);
   final isArabic =
-      Directionality.of(context) == TextDirection.rtl ||
-      VendorLanguageController.isArabic;
+      dir == TextDirection.rtl || VendorLanguageController.isArabic;
   return isArabic ? ar : en;
 }
