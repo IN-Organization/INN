@@ -1,4 +1,4 @@
-# Frontend Bug Log & Responsible Handling
+﻿# Frontend Bug Log & Responsible Handling
 
 This document supports **responsible handling of issues** on the Flutter frontend (Section 4.4): when a widget test fails or a manual check finds an issue, the discoverer logs it here, classifies severity, assigns an owner, and the team tracks fix and verification.
 
@@ -65,7 +65,8 @@ Add one row per issue. Copy the header row and fill a new line.
 | ID  | Summary                                                    | Severity | Owner | Status | Failed check | Root cause / fix note                                                                                                                           |
 | --- | ---------------------------------------------------------- | -------- | ----- | ------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 001 | Plan detail shows all slots as Booked with no reservations | High     | Taha  | Fixed  | F4           | Frontend used `bookingStatus` to infer “booked”; changed to use only `isAvailable === false` so slots show Reserve when backend says available. |
-| 002 | *(add new bugs below)*                                     |          |       | Open   |              |                                                                                                                                                 |
+| 002 | UI overflow errors visible on multiple screens             | Medium   | Fares | Fixed  | F4           | Several widgets used fixed widths that overflowed on smaller screens. Fixed by wrapping with Flexible/Expanded and responsive padding. Verified by navigating all screens on device/emulator. |
+| 003 | Profile photos missing in Friends list                     | High     | Fares | Fixed  | F4           | Friends list showed placeholder avatar instead of real photo. profilePhotoUrl from /api/friends was not passed to CachedNetworkImage due to mismatched field name. Fixed field mapping in my_friends_screen.dart. Verified photos render. |
 
 
 ---
