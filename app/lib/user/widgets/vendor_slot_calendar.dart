@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/operating_hours.dart';
+import 'package:app/vendor/vendor_language_controller.dart'
+    show VendorLanguageController, vendorSansFont, vendorText;
 
 DateTime? parseSlotIsoLocal(dynamic value) {
   if (value is! String) return null;
@@ -116,15 +117,44 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
     return false;
   }
 
-  String _dayHeader(DateTime d) {
+  static const List<String> _enWeekdayShort = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  static const List<String> _arWeekdayShort = [
+    'الإثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  String _weekdayShort(BuildContext context, DateTime d) {
+    final i = d.weekday - 1;
+    if (i < 0 || i >= 7) return '';
+    return VendorLanguageController.isArabic ? _arWeekdayShort[i] : _enWeekdayShort[i];
+  }
+
+  String _dayHeader(BuildContext context, DateTime d) {
     final n = DateTime.now();
     final t = DateTime(n.year, n.month, n.day);
-    if (DateTime(d.year, d.month, d.day) == t) return 'Today';
-    return DateFormat('EEE').format(d);
+    if (DateTime(d.year, d.month, d.day) == t) {
+      return vendorText(context, 'Today', 'اليوم');
+    }
+    return _weekdayShort(context, d);
   }
 
   @override
   Widget build(BuildContext context) {
+    final sans = vendorSansFont();
     final slotChipFill = Theme.of(context).cardColor;
     final days = _days;
     final idx = _dayIndex.clamp(0, days.length - 1);
@@ -166,11 +196,12 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            _dayHeader(d),
+                            _dayHeader(context, d),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: sel ? Colors.white : widget.sub,
+                              fontFamily: sans,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -180,6 +211,7 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: sel ? Colors.white : widget.textColor,
+                              fontFamily: sans,
                             ),
                           ),
                         ],
@@ -194,8 +226,12 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
         const SizedBox(height: 16),
         if (slots.isEmpty)
           Text(
-            'Closed on this day.',
-            style: TextStyle(fontSize: 13, color: widget.sub),
+            vendorText(context, 'Closed on this day.', 'مغلق في هذا اليوم.'),
+            style: TextStyle(
+              fontSize: 13,
+              color: widget.sub,
+              fontFamily: sans,
+            ),
           )
         else
           Wrap(
@@ -230,6 +266,7 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: fg.withValues(alpha: dimmed ? 0.55 : 1.0),
+                    fontFamily: sans,
                   ),
                 ),
               );

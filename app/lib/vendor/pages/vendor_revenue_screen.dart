@@ -4,11 +4,85 @@ import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
+import 'package:app/services/api_client.dart';
 import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
-String _formatVendorRevenueAmount(double value) =>
-    NumberFormat('#,##0', 'en').format(value.round());
+String _formatVendorRevenueAmount(double value) {
+  try {
+    final loc = VendorLanguageController.isArabic ? 'ar' : 'en';
+    return NumberFormat('#,##0', loc).format(value.round());
+  } catch (_) {
+    return NumberFormat('#,##0', 'en').format(value.round());
+  }
+}
+
+String _formatTransactionRowDate(BuildContext context, DateTime? d) {
+  if (d == null) {
+    return vendorText(context, '—', '—');
+  }
+  try {
+    final loc = VendorLanguageController.isArabic ? 'ar' : 'en';
+    return DateFormat('d MMM yyyy', loc).format(d);
+  } catch (_) {
+    return '${d.day}/${d.month}/${d.year}';
+  }
+}
+
+/// English: `EGP 1,234` · Arabic: `1,234 ج.م.`
+String _formatVendorCurrencyLine(
+  BuildContext context,
+  double amount, {
+  bool showPlus = false,
+}) {
+  final cur = vendorCurrencyCode(context);
+  final amt = _formatVendorRevenueAmount(amount);
+  final body = vendorText(context, '$cur $amt', '$amt $cur');
+  if (showPlus && amount > 0) {
+    return '+ $body';
+  }
+  return body;
+}
+
+String _vendorRevenueErrorMessage(BuildContext context, Object e) {
+  if (e is ApiException) {
+    switch (e.code) {
+      case 'UNAUTHORIZED':
+        return vendorText(
+          context,
+          'Your session expired. Please sign in again.',
+          'انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.',
+        );
+      case 'FORBIDDEN':
+        return vendorText(
+          context,
+          'You do not have permission to do this action.',
+          'ليس لديك صلاحية لتنفيذ هذا الإجراء.',
+        );
+      case 'CONFLICT':
+        return e.message.isNotEmpty
+            ? e.message
+            : vendorText(
+                context,
+                'This action conflicts with current data. Please refresh and try again.',
+                'هذا الإجراء يتعارض مع البيانات الحالية. يرجى التحديث والمحاولة مرة أخرى.',
+              );
+      default:
+        return e.message.isNotEmpty
+            ? e.message
+            : vendorText(
+                context,
+                'Could not load revenue.',
+                'تعذّر تحميل الإيرادات.',
+              );
+    }
+  }
+  return vendorText(
+    context,
+    'Could not load revenue.',
+    'تعذّر تحميل الإيرادات.',
+  );
+}
 
 class VendorRevenueScreen extends StatefulWidget {
   final AppUser vendor;
@@ -44,9 +118,50 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     });
   }
 
+  /// ISO strings, SQL-style `"YYYY-MM-DD HH:mm:ss"`, epoch ms/sec, or Firestore-style maps.
   DateTime? _parseDate(dynamic value) {
-    if (value is String && value.isNotEmpty) {
-      return DateTime.tryParse(value)?.toLocal();
+    if (value == null) return null;
+    if (value is DateTime) return value.toLocal();
+    if (value is int) {
+      // > ~year 2286 in seconds → treat as milliseconds since epoch.
+      if (value > 9999999999) {
+        return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true).toLocal();
+      }
+      return DateTime.fromMillisecondsSinceEpoch(value * 1000, isUtc: true)
+          .toLocal();
+    }
+    if (value is double) {
+      final i = value.round();
+      if (i > 9999999999) {
+        return DateTime.fromMillisecondsSinceEpoch(i, isUtc: true).toLocal();
+      }
+      return DateTime.fromMillisecondsSinceEpoch(i * 1000, isUtc: true)
+          .toLocal();
+    }
+    if (value is String) {
+      final s = value.trim();
+      if (s.isEmpty) return null;
+      var dt = DateTime.tryParse(s);
+      if (dt != null) return dt.toLocal();
+      // e.g. Postgres without `T`: "2024-05-01 14:30:00"
+      final normalized = s.contains('T') ? s : s.replaceFirst(RegExp(r'\s+'), 'T');
+      dt = DateTime.tryParse(normalized);
+      if (dt != null) return dt.toLocal();
+      if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) {
+        dt = DateTime.tryParse('${s}T00:00:00');
+        if (dt != null) return dt.toLocal();
+      }
+      return null;
+    }
+    if (value is Map) {
+      final sec = value['_seconds'] ?? value['seconds'];
+      if (sec is int) {
+        final nanos = value['_nanoseconds'] ?? value['nanoseconds'];
+        final extraMs = nanos is int ? (nanos / 1000000).round() : 0;
+        return DateTime.fromMillisecondsSinceEpoch(sec * 1000 + extraMs,
+                isUtc: true)
+            .toLocal();
+      }
     }
     return null;
   }
@@ -82,11 +197,18 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     return 0;
   }
 
-  /// Prefer scheduled slot time; fall back to booking creation for month filtering.
+  /// Prefer scheduled slot time; fall back to end time, then booking creation.
   DateTime? _bookingSortDate(Map<String, dynamic> b) {
     final sched = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
     if (sched != null) return sched;
-    return _parseDate(b['bookingCreatedAt'] ?? b['booking_created_at']);
+    final end = _parseDate(b['scheduledEnd'] ?? b['scheduled_end']);
+    if (end != null) return end;
+    return _parseDate(
+      b['bookingCreatedAt'] ??
+          b['booking_created_at'] ??
+          b['createdAt'] ??
+          b['created_at'],
+    );
   }
 
   bool _isInCurrentMonth(DateTime dt) {
@@ -177,7 +299,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
         final amt = _bookingAmount(b);
         return _TransactionItem(
           title: title,
-          date: date != null ? DateFormat('MMM d, yyyy').format(date) : '—',
+          transactionDate: date,
           amountEgp: amt,
           hostName: hostName,
           hostImageUrl: hostImage,
@@ -196,10 +318,10 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
         _hasBookingsWithoutListPrice = tx.isEmpty && items.isNotEmpty;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not load revenue.';
+        _error = _vendorRevenueErrorMessage(context, e);
         _loading = false;
         _hasBookingsWithoutListPrice = false;
       });
@@ -234,6 +356,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                       color: cs.onSurface,
+                      fontFamily: vendorSansFont(),
                     ),
                   ),
                 ),
@@ -264,6 +387,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                             color: cs.onSurfaceVariant,
                             height: 1.45,
                             fontWeight: FontWeight.w500,
+                            fontFamily: vendorSansFont(),
                           ),
                         ),
                         if (widget.onCompleteProfileTap != null) ...[
@@ -285,9 +409,10 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                             ),
                             child: Text(
                               vendorText(context, 'Complete profile', 'أكمل الملف'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
+                                fontFamily: vendorSansFont(),
                               ),
                             ),
                           ),
@@ -322,6 +447,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
               color: cs.onSurface,
               fontSize: 18,
               fontWeight: FontWeight.w600,
+              fontFamily: vendorSansFont(),
             ),
           ),
           centerTitle: false,
@@ -358,6 +484,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                       color:
                           Theme.of(context).textTheme.bodyLarge?.color ??
                               Colors.black,
+                      fontFamily: vendorSansFont(),
                     ),
                   ),
                 ),
@@ -380,16 +507,18 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: Colors.white.withOpacity(0.95),
+                        fontFamily: vendorSansFont(),
                       ),
                     ),
                     const SizedBox(height: 0),
                     Text(
-                      'EGP ${_formatVendorRevenueAmount(_monthRevenueEgp)}',
-                      style: const TextStyle(
+                      _formatVendorCurrencyLine(context, _monthRevenueEgp),
+                      style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
                         letterSpacing: -0.5,
+                        fontFamily: vendorSansFont(),
                       ),
                     ),
                     const SizedBox(height: 0),
@@ -399,6 +528,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                         fontSize: 13,
                         color: Colors.white.withOpacity(0.9),
                         fontWeight: FontWeight.w500,
+                        fontFamily: vendorSansFont(),
                       ),
                     ),
                   ],
@@ -412,6 +542,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: Colors.grey.shade800,
+                  fontFamily: vendorSansFont(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -424,7 +555,13 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
               else if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontFamily: vendorSansFont(),
+                    ),
+                  ),
                 )
               else if (_transactions.isEmpty)
                   Padding(
@@ -443,6 +580,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                         color: Colors.grey.shade600,
                         fontWeight: FontWeight.w500,
                         height: 1.45,
+                        fontFamily: vendorSansFont(),
                       ),
                     ),
                   )
@@ -453,7 +591,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _TransactionCard(
                       title: t.title,
-                      date: t.date,
+                      transactionDate: t.transactionDate,
                       amountEgp: t.amountEgp,
                       hostName: t.hostName,
                       hostImageUrl: t.hostImageUrl,
@@ -484,10 +622,11 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
         ),
         title: Text(
           vendorText(context, 'Revenue', 'الإيرادات'),
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.black87,
             fontSize: 18,
             fontWeight: FontWeight.w600,
+            fontFamily: vendorSansFont(),
           ),
         ),
         centerTitle: false,
@@ -499,14 +638,14 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
 
 class _TransactionItem {
   final String title;
-  final String date;
+  final DateTime? transactionDate;
   final double amountEgp;
   final String hostName;
   final String hostImageUrl;
 
   const _TransactionItem({
     required this.title,
-    required this.date,
+    required this.transactionDate,
     required this.amountEgp,
     required this.hostName,
     required this.hostImageUrl,
@@ -515,14 +654,14 @@ class _TransactionItem {
 
 class _TransactionCard extends StatelessWidget {
   final String title;
-  final String date;
+  final DateTime? transactionDate;
   final double amountEgp;
   final String hostName;
   final String hostImageUrl;
 
   const _TransactionCard({
     required this.title,
-    required this.date,
+    required this.transactionDate,
     required this.amountEgp,
     required this.hostName,
     required this.hostImageUrl,
@@ -545,19 +684,21 @@ class _TransactionCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Colors.black87,
+                    fontFamily: vendorSansFont(),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  date,
+                  _formatTransactionRowDate(context, transactionDate),
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.grey.shade600,
                     fontWeight: FontWeight.w500,
+                    fontFamily: vendorSansFont(),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -581,6 +722,7 @@ class _TransactionCard extends StatelessWidget {
                         fontSize: 13,
                         color: Colors.grey.shade600,
                         fontWeight: FontWeight.w500,
+                        fontFamily: vendorSansFont(),
                       ),
                     ),
                   ],
@@ -590,11 +732,12 @@ class _TransactionCard extends StatelessWidget {
           ),
           Text(
             amountEgp > 0
-                ? '+ EGP ${_formatVendorRevenueAmount(amountEgp)}'
-                : 'EGP ${_formatVendorRevenueAmount(0)}',
+                ? _formatVendorCurrencyLine(context, amountEgp, showPlus: true)
+                : _formatVendorCurrencyLine(context, 0),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
+              fontFamily: vendorSansFont(),
               color: amountEgp > 0
                   ? const Color(0xFF01A669)
                   : Colors.grey.shade500,

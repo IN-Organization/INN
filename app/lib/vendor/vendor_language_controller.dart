@@ -20,3 +20,11 @@ String vendorText(BuildContext context, String en, String ar) {
       dir == TextDirection.rtl || VendorLanguageController.isArabic;
   return isArabic ? ar : en;
 }
+
+/// Latin UI uses Poppins; Arabic uses Cairo — matches [VendorHomeScreen] theme.
+String vendorSansFont() =>
+    VendorLanguageController.isArabic ? 'Cairo' : 'Poppins';
+
+/// Egyptian pound: Latin vs Arabic abbreviation (e.g. revenue).
+String vendorCurrencyCode(BuildContext context) =>
+    vendorText(context, 'EGP', 'ج.م.');

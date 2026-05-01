@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
+import 'package:app/vendor/vendor_language_controller.dart'
+    show vendorSansFont, vendorText;
 
 /// Header logo size; only the top quarter sits on the gradient; the rest overlaps the sheet.
 const double kVendorProfileCoverLogoSize = 100;
@@ -42,7 +44,7 @@ class VendorProfileSheetSectionTitle extends StatelessWidget {
         fontSize: 17,
         fontWeight: FontWeight.w800,
         color: color,
-        fontFamily: 'Poppins',
+        fontFamily: vendorSansFont(),
       ),
     );
   }
@@ -85,6 +87,7 @@ class VendorProfileCoverHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sans = vendorSansFont();
     final logoAnchorBottom = topInset + _belowSafe + _gradientBodyHeight;
     final logoTop = logoAnchorBottom - _kVendorCoverLogoHalf;
     final gradientPaintBottom = logoTop + _kVendorCoverLogoQuarter;
@@ -92,8 +95,9 @@ class VendorProfileCoverHeader extends StatelessWidget {
         logoAnchorBottom + _kVendorCoverLogoHalf + _cardsBlockHeight;
 
     final cap = capacity;
-    final capacityValue =
-        (cap != null && cap > 0) ? 'Up to $cap guests' : '—';
+    final capacityValue = (cap != null && cap > 0)
+        ? vendorText(context, 'Up to $cap guests', 'حتى $cap ضيفاً')
+        : '—';
     final categoryValue =
         categories.isNotEmpty ? categories.join(', ') : '—';
 
@@ -150,7 +154,7 @@ class VendorProfileCoverHeader extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               color: textColor,
                               height: 1.2,
-                              fontFamily: 'Poppins',
+                              fontFamily: sans,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -175,6 +179,7 @@ class VendorProfileCoverHeader extends StatelessWidget {
                                       fontSize: 14,
                                       color: sub,
                                       height: 1.25,
+                                      fontFamily: sans,
                                     ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -195,11 +200,16 @@ class VendorProfileCoverHeader extends StatelessWidget {
                               Text(
                                 ratingCount > 0
                                     ? '${averageRating.toStringAsFixed(1)} (${ratingCount.toString()})'
-                                    : 'No ratings yet',
+                                    : vendorText(
+                                        context,
+                                        'No ratings yet',
+                                        'لا توجد تقييمات بعد',
+                                      ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: sub,
+                                  fontFamily: sans,
                                 ),
                               ),
                             ],
@@ -215,19 +225,21 @@ class VendorProfileCoverHeader extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _VendorHeaderStatCard(
-                        label: 'Capacity',
+                        label: vendorText(context, 'Capacity', 'السعة'),
                         value: capacityValue,
                         textColor: textColor,
                         sub: sub,
+                        fontFamily: sans,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _VendorHeaderStatCard(
-                        label: 'Category',
+                        label: vendorText(context, 'Category', 'التصنيف'),
                         value: categoryValue,
                         textColor: textColor,
                         sub: sub,
+                        fontFamily: sans,
                       ),
                     ),
                   ],
@@ -246,12 +258,14 @@ class _VendorHeaderStatCard extends StatelessWidget {
   final String value;
   final Color textColor;
   final Color sub;
+  final String fontFamily;
 
   const _VendorHeaderStatCard({
     required this.label,
     required this.value,
     required this.textColor,
     required this.sub,
+    required this.fontFamily,
   });
 
   @override
@@ -275,6 +289,7 @@ class _VendorHeaderStatCard extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: sub,
+              fontFamily: fontFamily,
             ),
           ),
           const SizedBox(height: 4),
@@ -287,7 +302,7 @@ class _VendorHeaderStatCard extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: textColor,
               height: 1.2,
-              fontFamily: 'Poppins',
+              fontFamily: fontFamily,
             ),
           ),
         ],
@@ -358,7 +373,7 @@ class _VendorLogoPlaceholder extends StatelessWidget {
             fontSize: kVendorProfileCoverLogoSize * 28 / 76,
             fontWeight: FontWeight.w800,
             color: isDark ? Colors.white70 : innGreen.withOpacity(0.75),
-            fontFamily: 'Poppins',
+            fontFamily: vendorSansFont(),
           ),
         ),
       ),

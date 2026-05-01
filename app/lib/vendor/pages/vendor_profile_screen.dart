@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/models/operating_hours.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart'
-    show VendorLanguageController, vendorText;
+    show VendorLanguageController, vendorSansFont, vendorText;
 import 'package:app/services/auth_service.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
@@ -34,7 +33,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
   AppUser get _v => widget.vendor;
 
   bool get _isArabic =>
-      Directionality.of(context) == TextDirection.rtl ||
+      Directionality.maybeOf(context) == TextDirection.rtl ||
       VendorLanguageController.isArabic;
 
   String? _logoUrlForVendor(AppUser v) {
@@ -118,6 +117,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
     final pageBg = theme.scaffoldBackgroundColor;
     final sheetSurface = colorScheme.surface;
     final topInset = MediaQuery.paddingOf(context).top;
+    final sans = vendorSansFont();
 
     final isProfileComplete = VendorOnboardingScreen.isComplete(_v);
     final businessName = _v.vendorDisplayName;
@@ -126,13 +126,19 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
     final hoursMap = _v.operatingHours;
     final hasHours = hoursMap != null && hoursMap.isNotEmpty;
     final checklist = <({String label, bool done})>[
-      (label: 'Partner name', done: (_v.businessName ?? '').trim().isNotEmpty),
-      (label: 'Bio', done: description.isNotEmpty),
-      (label: 'Location', done: address.isNotEmpty),
-      (label: 'Guests',
-          done: _v.defaultCapacity != null && _v.defaultCapacity! > 0),
-      (label: 'Working hours', done: hasHours),
-      (label: 'Images', done: (_v.placePhotoUrls ?? []).isNotEmpty),
+      (
+        label: vendorText(context, 'Business name', 'اسم النشاط'),
+        done: (_v.businessName ?? '').trim().isNotEmpty
+      ),
+      (label: vendorText(context, 'Bio', 'نبذة'), done: description.isNotEmpty),
+      (label: vendorText(context, 'Location', 'الموقع'), done: address.isNotEmpty),
+      (
+        label: vendorText(context, 'Guests', 'السعة'),
+        done: _v.defaultCapacity != null && _v.defaultCapacity! > 0
+      ),
+      (label: vendorText(context, 'Working hours', 'ساعات العمل'), done: hasHours),
+      (label: vendorText(context, 'Images', 'الصور'),
+          done: (_v.placePhotoUrls ?? []).isNotEmpty),
     ];
     final completedCount = checklist.where((x) => x.done).length;
 
@@ -194,6 +200,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: colorScheme.onSurface,
+                              fontFamily: sans,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -218,6 +225,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                                 _SetupStatusPill(
                                   label: item.label,
                                   done: item.done,
+                                  fontFamily: sans,
                                 ),
                             ],
                           ),
@@ -250,6 +258,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         fontSize: 15,
                         height: 1.45,
                         color: sub,
+                        fontFamily: sans,
                       ),
                       textAlign: _isArabic ? TextAlign.right : TextAlign.left,
                     )
@@ -260,7 +269,12 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         'Add your bio in Complete profile.',
                         'أضف نبذة في "إكمال الملف".',
                       ),
-                      style: TextStyle(fontSize: 15, height: 1.45, color: sub),
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.45,
+                        color: sub,
+                        fontFamily: sans,
+                      ),
                       textAlign: _isArabic ? TextAlign.right : TextAlign.left,
                     ),
                   if (description.length > 200)
@@ -277,7 +291,10 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         _descriptionExpanded
                             ? vendorText(context, 'Less', 'أقل')
                             : vendorText(context, 'More', 'المزيد'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontFamily: sans,
+                        ),
                       ),
                     ),
                   if (isProfileComplete && placePhotos.isNotEmpty) ...[
@@ -394,7 +411,8 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         'Set your working hours after completing profile.',
                         'حدّد ساعات العمل بعد إكمال الملف.',
                       ),
-                      style: TextStyle(fontSize: 12, color: sub),
+                      style: TextStyle(
+                          fontSize: 12, color: sub, fontFamily: sans),
                     )
                   else if (!isReservable)
                     Text(
@@ -403,7 +421,8 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         'Direct reservations are off for your listing.',
                         'الحجز المباشر غير مفعّل لملفك.',
                       ),
-                      style: TextStyle(fontSize: 12, color: sub),
+                      style: TextStyle(
+                          fontSize: 12, color: sub, fontFamily: sans),
                     )
                   else
                     Text(
@@ -412,7 +431,8 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                         'Typical weekly slots guests can book (next 8 days).',
                         'الفترات المعتادة التي يمكن للضيوف حجزها (الأيام الثمانية القادمة).',
                       ),
-                      style: TextStyle(fontSize: 12, color: sub),
+                      style: TextStyle(
+                          fontSize: 12, color: sub, fontFamily: sans),
                     ),
                   if (hasHours && isReservable) ...[
                     const SizedBox(height: 16),
@@ -470,10 +490,12 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
 class _SetupStatusPill extends StatelessWidget {
   final String label;
   final bool done;
+  final String fontFamily;
 
   const _SetupStatusPill({
     required this.label,
     required this.done,
+    required this.fontFamily,
   });
 
   @override
@@ -491,6 +513,7 @@ class _SetupStatusPill extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: done ? innGreen : cs.onSurfaceVariant,
+          fontFamily: fontFamily,
         ),
       ),
     );
