@@ -9,8 +9,13 @@ const String kDefaultProfilePhotoAsset = 'assets/no profile.jpg';
 /// User/partner profile image: network, `data:image/...`, or [kDefaultProfilePhotoAsset].
 ///
 /// Provide either [radius] (circular, diameter `2 * radius`) or both [width] and [height].
+///
+/// Callers showing lists of avatars should pass a unique [Key] (e.g. [ValueKey]) **and**
+/// optional [cacheNamespace] (listing + user identity) so decoded pixels never bleed across slots.
 class InnProfilePhoto extends StatelessWidget {
   final String? profilePhotoUrl;
+  /// Optional logical identity for [CachedNetworkImage.cacheKey], e.g. `listingId:userId:slot`.
+  final String? cacheNamespace;
   final BoxFit fit;
   final double? radius;
   final double? width;
@@ -19,6 +24,7 @@ class InnProfilePhoto extends StatelessWidget {
   const InnProfilePhoto({
     super.key,
     required this.profilePhotoUrl,
+    this.cacheNamespace,
     this.fit = BoxFit.cover,
     this.radius,
     this.width,
@@ -59,11 +65,22 @@ class InnProfilePhoto extends StatelessWidget {
         inner = _placeholder(w, h);
       }
     } else if (url.startsWith('http://') || url.startsWith('https://')) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final memW = w != null ? (w * dpr).round().clamp(48, 1024) : null;
+      final memH = h != null ? (h * dpr).round().clamp(48, 1024) : null;
+      final ns = cacheNamespace?.trim();
       inner = CachedNetworkImage(
         imageUrl: url,
+        cacheKey: (ns != null && ns.isNotEmpty) ? '$ns|$url' : url,
+        memCacheWidth: memW,
+        memCacheHeight: memH,
         fit: fit,
         width: w,
         height: h,
+        // Avoid showing a previous row’s bitmap when [profilePhotoUrl] changes (lists / recycling).
+        useOldImageOnUrlChange: false,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
         placeholder: (_, __) => _placeholder(w, h),
         errorWidget: (_, __, ___) => _placeholder(w, h),
       );

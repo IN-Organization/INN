@@ -6,6 +6,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/api_client.dart' show ApiException;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
@@ -401,6 +402,12 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                   sub,
                 );
               }
+              final err = _loadError;
+              final isForbidden = err is ApiException &&
+                  (err.statusCode == 403 || err.statusCode == 404);
+              final emptyMessage = isForbidden
+                  ? 'This plan is private. You need an invitation to view it.'
+                  : 'Couldn\'t load this plan.';
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
@@ -410,7 +417,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                     height: MediaQuery.of(context).size.height * 0.3,
                     child: Center(
                       child: Text(
-                        'Couldn\'t load this plan.',
+                        emptyMessage,
                         style: TextStyle(color: Colors.grey.shade400),
                         textAlign: TextAlign.center,
                       ),

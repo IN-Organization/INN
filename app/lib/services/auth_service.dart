@@ -7,6 +7,7 @@ import 'package:app/models/operating_hours.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 
 class AuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
@@ -341,6 +342,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    VendorLanguageController.setLanguageCode('en');
     clearProfileLoadCache();
     FriendService.invalidateFriendsListCache();
     InnApiService.invalidateHomeFeedCache();

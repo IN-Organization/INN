@@ -230,8 +230,11 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 
   Widget _buildBottomNav(BuildContext context) {
+    final navBg =
+        Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
+            Theme.of(context).scaffoldBackgroundColor;
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: navBg,
       child: SafeArea(
         child: Container(
           height: 82,

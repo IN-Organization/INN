@@ -25,6 +25,7 @@ import 'package:app/config/api_config.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/inn_route_observer.dart';
 import 'package:app/inn_webview_platform.dart';
+import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart';
 
@@ -167,6 +168,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Widget _homeForAppUser(AppUser user) {
+    // Vendor Arabic UI must not leak into user/admin shells (shared widgets use vendorText).
+    if (user.userType != 'vendor') {
+      VendorLanguageController.setLanguageCode('en');
+    }
     if (user.userType == 'admin') {
       return AdminHomeScreen(admin: user);
     }

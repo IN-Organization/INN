@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/api_client.dart' show ApiException;
 
 class PlanService {
   final InnApiService _api = InnApiService();
@@ -339,7 +340,18 @@ class PlanService {
   Future<void> createJoinRequest({
     required String hostedPlanId,
     required String requesterUid,
+    bool? isPublic,
   }) async {
+    // Backend refuses join requests on private plans with 404 so outsiders can't
+    // enumerate them. When the caller already knows the plan is private, avoid
+    // the useless request entirely and surface a clear message.
+    if (isPublic == false) {
+      throw ApiException(
+        statusCode: 403,
+        code: 'FORBIDDEN',
+        message: 'This plan is private. You need an invitation to join.',
+      );
+    }
     await _api.createJoinRequest(hostedPlanId);
   }
 

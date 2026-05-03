@@ -72,6 +72,20 @@ class InnApiService {
     }
   }
 
+  /// PATCH — same fallback pattern as [_postV1ThenLegacy].
+  Future<Map<String, dynamic>> _patchV1ThenLegacy(
+    String legacyPath, {
+    Map<String, dynamic>? body,
+  }) async {
+    final versioned = _v(legacyPath);
+    try {
+      return await _client.patch(versioned, body: body);
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      return _client.patch(legacyPath, body: body);
+    }
+  }
+
   /// Session cache for home tab ([loadHomeFeed]); cleared by pull-to-refresh / [invalidateHomeFeedCache].
   static InnHomeFeedData? _cachedHomeFeed;
   static DateTime? _homeFeedFetchedAt;
@@ -383,10 +397,17 @@ class InnApiService {
   }
 
   /// POST /api/payments/paymob/session — server computes amount. Returns `iframeUrl`, `merchantOrderId`, etc.
+  ///
+  /// Direct activity card checkout: pass [vendorId], [vendorOfferingId], [scheduledStart] (+ optional [scheduledEnd])
+  /// and omit [bookingId] — booking is created only after payment succeeds (`directBookingIntentId` in response).
   Future<Map<String, dynamic>> createPaymobPaymentSession({
     required String purpose,
     String? planId,
     String? bookingId,
+    String? vendorId,
+    String? vendorOfferingId,
+    String? scheduledStart,
+    String? scheduledEnd,
     Map<String, dynamic>? billingData,
   }) async {
     // Payments endpoint is not versioned in all environments yet.
@@ -395,8 +416,19 @@ class InnApiService {
       'purpose': purpose,
       if (planId != null) 'planId': planId,
       if (bookingId != null) 'bookingId': bookingId,
+      if (vendorId != null) 'vendorId': vendorId,
+      if (vendorOfferingId != null) 'vendorOfferingId': vendorOfferingId,
+      if (scheduledStart != null) 'scheduledStart': scheduledStart,
+      if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
       if (billingData != null) 'billingData': billingData,
     });
+  }
+
+  /// GET /api/payments/paymob/direct-booking-intent/:id — poll after Paymob until [completed] and [booking] exist.
+  Future<Map<String, dynamic>> getDirectBookingCheckoutIntent(String intentId) {
+    return _getV1ThenLegacy(
+      '/api/payments/paymob/direct-booking-intent/${Uri.encodeComponent(intentId)}',
+    );
   }
 
   /// GET /api/plans?hostUserId=:uid — list hosted plans for user (exclude cancelled if desired).
@@ -664,9 +696,10 @@ class InnApiService {
 
   /// PATCH /api/bookings/:id — user marks cash / in-person payment done for direct bookings only.
   Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
-    return _postV1ThenLegacy('/api/bookings/$bookingId', body: {
-      'markDirectPaymentPaid': true,
-    });
+    return _patchV1ThenLegacy(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}',
+      body: {'markDirectPaymentPaid': true},
+    );
   }
 
   /// GET /api/bookings/:id/public-activity — host: join requests for this direct booking.
@@ -681,7 +714,7 @@ class InnApiService {
     required String bookingId,
     required bool isPublic,
   }) async {
-    return _postV1ThenLegacy(
+    return _patchV1ThenLegacy(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {
         'publicActivityVisibility': isPublic ? 'public' : 'private',
@@ -694,16 +727,16 @@ class InnApiService {
     String requestId,
     String status,
   ) async {
-    return _client.patch(
-      _v('/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}'),
+    return _patchV1ThenLegacy(
+      '/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}',
       body: {'status': status},
     );
   }
 
   /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _postV1ThenLegacy(
-      '/api/bookings/$bookingId',
+    return _patchV1ThenLegacy(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {'status': 'cancelled'},
     );
   }
@@ -901,10 +934,26 @@ class InnApiService {
         .toList();
   }
 
+  /// GET /api/public-activities/:listingId/join-requests/me — current user's request (if any).
+  /// Returns `null` when there is no row (404).
+  Future<Map<String, dynamic>?> getMyPublicActivityJoinRequest(
+    String listingId,
+  ) async {
+    try {
+      final res = await _getV1ThenLegacy(
+        '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests/me',
+      );
+      return Map<String, dynamic>.from(res);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// POST /api/public-activities/:listingId/join-requests — request to join a listing.
   Future<void> createPublicActivityJoinRequest(String listingId) async {
-    await _client.post(
-      _v('/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests'),
+    await _postV1ThenLegacy(
+      '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
       body: {},
     );
   }

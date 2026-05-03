@@ -59,11 +59,19 @@ class PublicPlanDetailScreen extends StatelessWidget {
           if (planSnap.hasError ||
               !planSnap.hasData ||
               planSnap.data == null) {
+            // Backend now hides private plans from outsiders behind a 404 so a
+            // missing plan is either genuinely deleted or inaccessible.
+            final err = planSnap.error;
+            final isForbidden = err is ApiException &&
+                (err.statusCode == 403 || err.statusCode == 404);
+            final msg = isForbidden
+                ? 'This plan is private. You need an invitation to view it.'
+                : 'Couldn\'t load this plan.';
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Couldn\'t load this plan.',
+                  msg,
                   style: TextStyle(color: sub),
                   textAlign: TextAlign.center,
                 ),
@@ -877,7 +885,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return GestureDetector(
-          onTap: () => _requestToJoin(context),
+          onTap: () => _requestToJoin(context, isPublic: plan.isPublic),
           child: Container(
             width: double.infinity,
             padding: EdgeInsets.symmetric(
@@ -906,12 +914,13 @@ class PublicPlanDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _requestToJoin(BuildContext context) async {
+  Future<void> _requestToJoin(BuildContext context, {bool? isPublic}) async {
     HapticFeedback.mediumImpact();
     try {
       await PlanService().createJoinRequest(
         hostedPlanId: hostedPlanId,
         requesterUid: user.uid,
+        isPublic: isPublic,
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

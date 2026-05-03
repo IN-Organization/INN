@@ -430,12 +430,24 @@ class _DirectActivityReservationScreenState
     };
   }
 
-  Future<void> _pollUntilBookingPaid(String bookingId) async {
-    for (var i = 0; i < 45; i++) {
+  /// After Paymob iframe success, wait until webhook creates the booking (no row exists before payment).
+  Future<Map<String, dynamic>> _pollDirectBookingIntent(String intentId) async {
+    final id = intentId.trim();
+    if (id.isEmpty) {
+      throw Exception('Missing checkout session');
+    }
+    for (var i = 0; i < 60; i++) {
       await Future<void>.delayed(const Duration(seconds: 1));
-      final b = await _api.getBooking(bookingId);
-      final paid = b['directPaymentPaidAt'] ?? b['direct_payment_paid_at'];
-      if (paid != null) return;
+      final s = await _api.getDirectBookingCheckoutIntent(id);
+      if (s['expired'] == true) {
+        throw Exception('Checkout timed out. Choose the time again.');
+      }
+      if (s['completed'] == true) {
+        final b = s['booking'];
+        if (b is Map) {
+          return Map<String, dynamic>.from(b);
+        }
+      }
     }
     throw Exception(
       'Payment is still processing. Check My Bookings in a moment.',
@@ -466,35 +478,28 @@ class _DirectActivityReservationScreenState
 
     setState(() => _submitting = true);
     try {
-      final res = await PlanService().createDirectVendorBooking(
-        vendorId: widget.vendorId,
-        vendorOfferingId: oid,
-        scheduledStartIso: start.toUtc().toIso8601String(),
-        scheduledEndIso: end.toUtc().toIso8601String(),
-        paymentMethod: 'card',
-      );
-      final id =
-          (res['id'] ?? res['bookingId'] ?? res['booking_id'])?.toString() ?? '';
-      final code = (res['confirmationCode'] ??
-              res['confirmation_code'] ??
-              '')
-          .toString()
-          .trim();
-      if (id.isEmpty) throw Exception('No booking id returned');
-      if (!mounted) return;
-
-      setState(() => _submitting = false);
-
       final session = await _api.createPaymobPaymentSession(
         purpose: 'direct_booking',
-        bookingId: id,
+        vendorId: widget.vendorId,
+        vendorOfferingId: oid,
+        scheduledStart: start.toUtc().toIso8601String(),
+        scheduledEnd: end.toUtc().toIso8601String(),
         billingData: _paymobBillingBody(),
       );
       final iframeUrl = session['iframeUrl'] as String?;
+      final intentId = (session['directBookingIntentId'] ??
+              session['direct_booking_intent_id'])
+          ?.toString()
+          .trim();
       if (iframeUrl == null || iframeUrl.isEmpty) {
         throw Exception('Missing iframeUrl from payment session');
       }
+      if (intentId == null || intentId.isEmpty) {
+        throw Exception('Missing checkout session id');
+      }
       if (!mounted) return;
+
+      setState(() => _submitting = false);
 
       final paid = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
@@ -507,7 +512,7 @@ class _DirectActivityReservationScreenState
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Card payment was not completed. The time slot is held until you finish payment or cancel the booking from My Bookings.',
+                'Card payment was not completed. The time slot stays available.',
               ),
               behavior: SnackBarBehavior.floating,
             ),
@@ -517,13 +522,21 @@ class _DirectActivityReservationScreenState
       }
 
       setState(() => _submitting = true);
+      Map<String, dynamic> bookingRow;
       try {
-        await _pollUntilBookingPaid(id);
+        bookingRow = await _pollDirectBookingIntent(intentId);
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
 
       if (!mounted) return;
+      final id = (bookingRow['id'] ?? bookingRow['booking_id'])?.toString() ?? '';
+      final code = (bookingRow['confirmationCode'] ??
+              bookingRow['confirmation_code'] ??
+              '')
+          .toString()
+          .trim();
+      if (id.isEmpty) throw Exception('No booking id returned');
       final qr =
           code.isNotEmpty ? 'INN_DIRECT:$code' : 'INN_DIRECT_BOOKING:$id';
       setState(() {
@@ -1499,6 +1512,29 @@ class _DirectActivityReservationScreenState
                   tcSub: tcSub,
                 ),
               ],
+              // Closing control only after finishing reserve flow — not on ticket opened from My Bookings.
+              if (!widget.ticketOnly)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: 16,
+                    bottom: 16 + MediaQuery.of(context).padding.bottom,
+                  ),
+                  child: FilledButton(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      _finish();
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: innGreen,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

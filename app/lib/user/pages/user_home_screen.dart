@@ -60,6 +60,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   bool _ratingScanInFlight = false;
   DateTime? _lastRatingScanAt;
 
+  /// Bumped on pull-to-refresh so [PublicActivitiesStrip] remounts and reloads listings.
+  int _homeFeedRefreshGeneration = 0;
+
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
   static const double _profileNavAvatarSize = 30;
@@ -719,6 +722,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   Future<void> _refreshHomeFeed() async {
     InnApiService.invalidateHomeFeedCache();
     setState(() {
+      _homeFeedRefreshGeneration++;
       _rebindHomeFeed(bypassCache: true);
     });
     await _homeFeedBundle;
@@ -734,6 +738,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
             user: widget.user,
             homeFeedFuture: _homeFeedBundle,
             onRefreshHomeFeed: _refreshHomeFeed,
+            homeFeedRefreshGeneration: _homeFeedRefreshGeneration,
           ),
         ),
       );
@@ -821,7 +826,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
             unselectedFontSize: 12,
             selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
             unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-            backgroundColor: cs.surface,
+            backgroundColor:
+                Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
+                    cs.surface,
             elevation: 0,
             enableFeedback: false,
             items: [
@@ -1312,11 +1319,13 @@ class _HomeTab extends StatelessWidget {
   /// Single future for banners + curated so one [FutureBuilder] schedules one loading→data transition.
   final Future<InnHomeFeedData> homeFeedFuture;
   final Future<void> Function() onRefreshHomeFeed;
+  final int homeFeedRefreshGeneration;
 
   const _HomeTab({
     required this.user,
     required this.homeFeedFuture,
     required this.onRefreshHomeFeed,
+    required this.homeFeedRefreshGeneration,
   });
 
   static String _notificationCountText(int count) {
@@ -1641,7 +1650,10 @@ class _HomeTab extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 32),
-                DeferredPublicActivitiesMockStrip(user: user),
+                PublicActivitiesStrip(
+                  key: ValueKey<int>(homeFeedRefreshGeneration),
+                  user: user,
+                ),
               ],
             ),
           ),

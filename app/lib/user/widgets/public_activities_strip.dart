@@ -1,130 +1,101 @@
 import 'package:flutter/material.dart';
-import 'package:app/models/user_model.dart';
-import 'package:app/user/widgets/plan_feed_card.dart';
 
-/// Builds after first frame so home banners / IN plans decode and paint first.
-class DeferredPublicActivitiesMockStrip extends StatefulWidget {
+import 'package:app/models/user_model.dart';
+import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/public_activity_feed_card.dart';
+
+/// Home tab: public activity listings from GET /api/public-activities.
+/// Same card chrome as the Activities tab; hidden when the API returns nothing.
+class PublicActivitiesStrip extends StatefulWidget {
   final AppUser user;
 
-  const DeferredPublicActivitiesMockStrip({super.key, required this.user});
+  const PublicActivitiesStrip({super.key, required this.user});
 
   @override
-  State<DeferredPublicActivitiesMockStrip> createState() =>
-      _DeferredPublicActivitiesMockStripState();
+  State<PublicActivitiesStrip> createState() => _PublicActivitiesStripState();
 }
 
-class _DeferredPublicActivitiesMockStripState
-    extends State<DeferredPublicActivitiesMockStrip> {
-  bool _visible = false;
+class _PublicActivitiesStripState extends State<PublicActivitiesStrip> {
+  List<Map<String, dynamic>> _listings = [];
+  bool _ready = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _visible = true);
-    });
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await InnApiService().listPublicActivities();
+      if (!mounted) return;
+      setState(() {
+        _listings = rows;
+        _ready = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _listings = [];
+        _ready = true;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
-    return PublicActivitiesMockStrip(user: widget.user);
-  }
-}
+    if (!_ready || _listings.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-/// Mock "Public activities" horizontal carousel (non-tapping cards).
-/// Uses placeholders only (no external image URLs) to avoid bandwidth and decode contention.
-class PublicActivitiesMockStrip extends StatelessWidget {
-  final AppUser user;
-
-  const PublicActivitiesMockStrip({super.key, required this.user});
-
-  static const List<Map<String, dynamic>> _mockPublicPlans = [
-    {
-      'title': 'Beach day at JBR',
-      'description':
-          'Sun, sand and good vibes. Join us for a day at the beach.',
-      'tags': ['Outdoors', 'Beach', 'Food'],
-      'imageUrl': '',
-      'hostName': 'Ahmed Taha',
-      'hostImage': '',
-    },
-    {
-      'title': 'Downtown food crawl',
-      'description':
-          'Try the best bites in Downtown Dubai. Walking tour included.',
-      'tags': ['Food', 'Downtown', 'Walking'],
-      'imageUrl': '',
-      'hostName': 'Sara Mohamed',
-      'hostImage': '',
-    },
-    {
-      'title': 'Weekend brunch & pool',
-      'description':
-          'Chill brunch followed by pool time. Limited spots.',
-      'tags': ['Brunch', 'Pool', 'Weekend'],
-      'imageUrl': '',
-      'hostName': 'Khaled Ali',
-      'hostImage': '',
-    },
-  ];
-
-  @override
-  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = Theme.of(context).textTheme.bodyLarge?.color;
+    final secondaryColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'Public activities',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: titleColor,
-            ),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Public activities',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Activities others are hosting.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: secondaryColor,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'Activities others are hosting.',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
         SizedBox(
-          height: 355,
-          child: ListView.builder(
+          height: 300,
+          child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            itemCount: _mockPublicPlans.length,
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            itemCount: _listings.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 16),
             itemBuilder: (context, index) {
-              final plan = _mockPublicPlans[index];
-
-              return Padding(
-                padding: EdgeInsets.only(
-                    right: index < _mockPublicPlans.length - 1 ? 16 : 0),
+              final cardWidth = MediaQuery.sizeOf(context).width * 0.75;
+              return Align(
+                alignment: Alignment.topCenter,
                 child: SizedBox(
-                  width: MediaQuery.of(context).size.width * 0.75,
-                  child: PlanFeedCard(
-                    user: user,
-                    imageUrl: plan['imageUrl'] as String,
-                    title: plan['title'] as String,
-                    description: plan['description'] as String,
-                    tags: plan['tags'] as List<String>,
-                    isSaved: false,
-                    heroTag: 'activities_public_plan_$index',
-                    hostUsername: plan['hostName'] as String,
-                    hostImageUrl: plan['hostImage'] as String,
-                    openOnTap: false,
+                  width: cardWidth,
+                  child: PublicActivityFeedCard(
+                    listing: _listings[index],
+                    currentUser: widget.user,
                   ),
                 ),
               );

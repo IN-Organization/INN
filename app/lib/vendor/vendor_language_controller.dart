@@ -14,11 +14,14 @@ class VendorLanguageController {
   }
 }
 
+/// Vendor UI copy only — follows [VendorLanguageController], **not** system RTL.
+///
+/// Do not use [Directionality]: Arabic phones get RTL layout app-wide; tying strings
+/// to RTL would show Arabic in the **user** app (no language toggle there) and in
+/// shared widgets like [VendorSlotCalendar]. RTL for vendor chrome comes from
+/// [VendorHomeScreen]'s `textDirection` when Arabic is selected.
 String vendorText(BuildContext context, String en, String ar) {
-  final dir = Directionality.maybeOf(context);
-  final isArabic =
-      dir == TextDirection.rtl || VendorLanguageController.isArabic;
-  return isArabic ? ar : en;
+  return VendorLanguageController.isArabic ? ar : en;
 }
 
 /// Latin UI uses Poppins; Arabic uses Cairo — matches [VendorHomeScreen] theme.

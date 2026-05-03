@@ -12,6 +12,7 @@ import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/pages/my_reservations_screen.dart';
+import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
 
 /// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
 const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
@@ -54,7 +55,8 @@ Widget _myPlansHostedStatusBadge(String status) {
           color: _kHostedPlanCompletedGreen,
           shape: BoxShape.circle,
         ),
-        child: const Icon(Icons.check_rounded, size: iconSz, color: Colors.white),
+        child:
+            const Icon(Icons.check_rounded, size: iconSz, color: Colors.white),
       );
     }
     if (s == 'published') {
@@ -78,7 +80,8 @@ Widget _myPlansHostedStatusBadge(String status) {
           color: Colors.red.shade600.withOpacity(0.18),
           shape: BoxShape.circle,
         ),
-        child: Icon(Icons.close_rounded, size: iconSz, color: Colors.red.shade600),
+        child:
+            Icon(Icons.close_rounded, size: iconSz, color: Colors.red.shade600),
       );
     }
     return Container(
@@ -93,7 +96,8 @@ Widget _myPlansHostedStatusBadge(String status) {
     );
   }
 
-  final Color labelColor = s == 'completed' ? _kHostedPlanCompletedGreen : color;
+  final Color labelColor =
+      s == 'completed' ? _kHostedPlanCompletedGreen : color;
 
   return Row(
     mainAxisSize: MainAxisSize.min,
@@ -127,6 +131,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     with SingleTickerProviderStateMixin {
   final PlanService _planService = PlanService();
   final ScrollController _plansScrollController = ScrollController();
+
   /// Nullable so hot reload can recover: [initState] is not re-run, but [reassemble] is.
   TabController? _bookingsTabController;
 
@@ -138,7 +143,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
   DateTime? _cachedHostingStatusAt;
   static const Duration _hostingStatusTtl = Duration(seconds: 45);
   final Map<String, int> _localSubmittedVendorRatings = <String, int>{};
-  List<Map<String, dynamic>> _myBookingsForRatings = const <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _myBookingsForRatings =
+      const <Map<String, dynamic>>[];
 
   @override
   void initState() {
@@ -183,7 +189,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     final tripEndAt = _parseLocalTime(map['tripEndAt'] ?? map['trip_end_at']);
     final scheduledStart =
         _parseLocalTime(map['scheduledStart'] ?? map['scheduled_start']);
-    final effectiveEnd = tripEndAt ?? scheduledStart?.add(const Duration(hours: 3));
+    final effectiveEnd =
+        tripEndAt ?? scheduledStart?.add(const Duration(hours: 3));
     if (effectiveEnd == null) return false;
     return DateTime.now().isAfter(effectiveEnd);
   }
@@ -206,156 +213,32 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     required BuildContext context,
     required String vendorId,
     required String vendorName,
+    required String activityName,
+    String? vendorProfilePhotoUrl,
     required String? hostedPlanId,
     required String bookingId,
   }) async {
     if (vendorId.trim().isEmpty || bookingId.trim().isEmpty) return;
-    int stars = 0;
-    String comment = '';
-    bool sending = false;
-    final rootContext = context;
-    await showModalBottomSheet<void>(
+    final trimmedPhoto = vendorProfilePhotoUrl?.trim();
+    final submitted = await showActivityVendorRatingDialog(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              12,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Rate ${vendorName.trim().isEmpty ? 'vendor' : vendorName.trim()}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (i) {
-                    final selected = stars >= i + 1;
-                    return IconButton(
-                      onPressed:
-                          sending ? null : () => setDialogState(() => stars = i + 1),
-                      icon: Icon(
-                        selected ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: selected ? Colors.amber.shade700 : Colors.grey.shade500,
-                        size: 30,
-                      ),
-                    );
-                  }),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  enabled: !sending,
-                  maxLength: 300,
-                  maxLines: 3,
-                  onChanged: (v) => comment = v,
-                  decoration: const InputDecoration(
-                    hintText: 'Add a comment (optional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: sending ? null : () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: sending
-                            ? null
-                            : () async {
-                                if (stars <= 0) {
-                                  ScaffoldMessenger.of(rootContext).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Please select a star rating first.'),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                setDialogState(() => sending = true);
-                                try {
-                                  await PlanService().submitVendorRating(
-                                    vendorId: vendorId.trim(),
-                                    stars: stars,
-                                    comment: comment.trim(),
-                                    hostedPlanId: hostedPlanId,
-                                    bookingId: bookingId!.trim(),
-                                  );
-                                  if (mounted && bookingId?.trim().isNotEmpty == true) {
-                                    setState(() {
-                                      _localSubmittedVendorRatings[bookingId!.trim()] = stars;
-                                    });
-                                  }
-                                  unawaited(_loadMyBookingsForRatings());
-                                  if (ctx.mounted) Navigator.of(ctx).pop();
-                                  if (rootContext.mounted) {
-                                    ScaffoldMessenger.of(rootContext).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Thanks! Your rating was submitted.'),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                } catch (e) {
-                                  if (rootContext.mounted) {
-                                    ScaffoldMessenger.of(rootContext).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Could not submit rating: $e'),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                  if (ctx.mounted) {
-                                    setDialogState(() => sending = false);
-                                  }
-                                }
-                              },
-                        child: sending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Text('Submit'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+      activityName: activityName,
+      vendorProfilePhotoUrl:
+          trimmedPhoto?.isEmpty ?? true ? null : trimmedPhoto,
+      vendorName: vendorName.trim().isEmpty ? 'Vendor' : vendorName.trim(),
+      onSubmit: (stars) => PlanService().submitVendorRating(
+        vendorId: vendorId.trim(),
+        stars: stars,
+        hostedPlanId: hostedPlanId,
+        bookingId: bookingId.trim(),
       ),
     );
+    if (submitted != null && mounted && bookingId.trim().isNotEmpty) {
+      setState(() {
+        _localSubmittedVendorRatings[bookingId.trim()] = submitted;
+      });
+      unawaited(_loadMyBookingsForRatings());
+    }
   }
 
   Future<void> _openPlanVendorRatingsSheet(HostedPlan plan) async {
@@ -366,7 +249,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You can rate vendors only after the plan is completed.'),
+          content:
+              Text('You can rate vendors only after the plan is completed.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -396,7 +280,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where((m) =>
-            (m['planId']?.toString() ?? m['plan_id']?.toString() ?? '').trim() ==
+            (m['planId']?.toString() ?? m['plan_id']?.toString() ?? '')
+                .trim() ==
             planId)
         .toList();
     final targets = <Map<String, dynamic>>[];
@@ -408,9 +293,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
         Map<String, dynamic>? matchedBooking;
         if (activityId.isNotEmpty) {
           for (final row in filtered) {
-            final rowPlanActivityId =
-                (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
-                    .trim();
+            final rowPlanActivityId = (row['planActivityId']?.toString() ??
+                    row['plan_activity_id']?.toString() ??
+                    '')
+                .trim();
             if (rowPlanActivityId == activityId) {
               matchedBooking = row;
               break;
@@ -445,24 +331,29 @@ class _UserPlansScreenState extends State<UserPlansScreen>
           'bookingId': bookingId,
           'vendorId': resolvedVendorId,
           'vendorName': vendorName,
-          'vendorProfilePhotoUrl': (matchedBooking?['vendorProfilePhotoUrl']?.toString() ??
-                  matchedBooking?['vendor_profile_photo_url']?.toString() ??
-                  activity.vendorProfilePhotoUrl ??
-                  '')
-              .trim(),
-          'activityName': activity.name.trim().isEmpty ? 'Activity' : activity.name.trim(),
+          'vendorProfilePhotoUrl':
+              (matchedBooking?['vendorProfilePhotoUrl']?.toString() ??
+                      matchedBooking?['vendor_profile_photo_url']?.toString() ??
+                      activity.vendorProfilePhotoUrl ??
+                      '')
+                  .trim(),
+          'activityName':
+              activity.name.trim().isEmpty ? 'Activity' : activity.name.trim(),
           'planActivityId': effectivePlanActivityId,
         });
       }
     } else {
       for (final row in filtered) {
         final bookingId =
-            (row['id']?.toString() ?? row['booking_id']?.toString() ?? '').trim();
+            (row['id']?.toString() ?? row['booking_id']?.toString() ?? '')
+                .trim();
         targets.add({
           'booking': row,
           'bookingId': bookingId,
-          'vendorId':
-              (row['vendorId']?.toString() ?? row['vendor_id']?.toString() ?? '').trim(),
+          'vendorId': (row['vendorId']?.toString() ??
+                  row['vendor_id']?.toString() ??
+                  '')
+              .trim(),
           'vendorName': (row['vendorName']?.toString() ??
                   row['vendor_name']?.toString() ??
                   row['businessName']?.toString() ??
@@ -473,12 +364,14 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                   row['vendor_profile_photo_url']?.toString() ??
                   '')
               .trim(),
-          'activityName':
-              (row['activityName']?.toString() ?? row['activity_name']?.toString() ?? 'Activity')
-                  .trim(),
-          'planActivityId':
-              (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
-                  .trim(),
+          'activityName': (row['activityName']?.toString() ??
+                  row['activity_name']?.toString() ??
+                  'Activity')
+              .trim(),
+          'planActivityId': (row['planActivityId']?.toString() ??
+                  row['plan_activity_id']?.toString() ??
+                  '')
+              .trim(),
         });
       }
     }
@@ -505,14 +398,12 @@ class _UserPlansScreenState extends State<UserPlansScreen>
       builder: (sheetContext) {
         final textColor =
             Theme.of(sheetContext).textTheme.bodyLarge?.color ?? Colors.black;
-        final sub = Theme.of(sheetContext).brightness == Brightness.dark
-            ? Colors.grey.shade400
-            : Colors.grey.shade600;
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
             int remaining = 0;
             for (final target in targets) {
-              final map = target['booking'] as Map<String, dynamic>? ?? <String, dynamic>{};
+              final map = target['booking'] as Map<String, dynamic>? ??
+                  <String, dynamic>{};
               final bookingId = (target['bookingId']?.toString() ?? '').trim();
               final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
               final backendRatingStars = ratingStarsRaw is num
@@ -555,20 +446,30 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                         itemBuilder: (_, index) {
                           final target = targets[index];
                           final map =
-                              target['booking'] as Map<String, dynamic>? ?? <String, dynamic>{};
-                          final bookingId = (target['bookingId']?.toString() ?? '').trim();
-                          final vendorId = (target['vendorId']?.toString() ?? '').trim();
-                          final vendorName = (target['vendorName']?.toString() ?? 'Vendor').trim();
+                              target['booking'] as Map<String, dynamic>? ??
+                                  <String, dynamic>{};
+                          final bookingId =
+                              (target['bookingId']?.toString() ?? '').trim();
+                          final vendorId =
+                              (target['vendorId']?.toString() ?? '').trim();
+                          final vendorName =
+                              (target['vendorName']?.toString() ?? 'Vendor')
+                                  .trim();
                           final vendorProfilePhotoUrl =
-                              (target['vendorProfilePhotoUrl']?.toString() ?? '').trim();
-                          final ratingStarsRaw = map['ratingStars'] ?? map['rating_stars'];
+                              (target['vendorProfilePhotoUrl']?.toString() ??
+                                      '')
+                                  .trim();
+                          final ratingStarsRaw =
+                              map['ratingStars'] ?? map['rating_stars'];
                           final backendRatingStars = ratingStarsRaw is num
                               ? ratingStarsRaw.toInt()
                               : int.tryParse(ratingStarsRaw?.toString() ?? '');
                           final ratingStars =
-                              _localSubmittedVendorRatings[bookingId] ?? backendRatingStars;
+                              _localSubmittedVendorRatings[bookingId] ??
+                                  backendRatingStars;
                           final isUnrated = ratingStars == null;
-                          final canRate = isPlanCompleted || _canRateBooking(map);
+                          final canRate =
+                              isPlanCompleted || _canRateBooking(map);
                           return Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -582,7 +483,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                   ? InnApiService().getVendorByIdMemo(vendorId)
                                   : Future.value(null),
                               builder: (context, vendorSnap) {
-                                final fetched = vendorSnap.data ?? const <String, dynamic>{};
+                                final fetched = vendorSnap.data ??
+                                    const <String, dynamic>{};
                                 final resolvedVendorName = (() {
                                   if (vendorName.isNotEmpty &&
                                       vendorName.toLowerCase() != 'vendor') {
@@ -601,7 +503,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                     return vendorProfilePhotoUrl;
                                   }
                                   return (fetched['vendorProfilePhotoUrl'] ??
-                                              fetched['vendor_profile_photo_url'] ??
+                                              fetched[
+                                                  'vendor_profile_photo_url'] ??
                                               fetched['profilePhotoUrl'] ??
                                               fetched['profile_photo_url'])
                                           ?.toString()
@@ -614,7 +517,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                     Row(
                                       children: [
                                         ClipRRect(
-                                          borderRadius: BorderRadius.circular(5),
+                                          borderRadius:
+                                              BorderRadius.circular(5),
                                           child: resolvedVendorPhotoUrl.isEmpty
                                               ? Container(
                                                   width: 28,
@@ -627,18 +531,21 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                                   ),
                                                 )
                                               : CachedNetworkImage(
-                                                  imageUrl: resolvedVendorPhotoUrl,
+                                                  imageUrl:
+                                                      resolvedVendorPhotoUrl,
                                                   width: 28,
                                                   height: 28,
                                                   fit: BoxFit.cover,
-                                                  errorWidget: (_, __, ___) => Container(
+                                                  errorWidget: (_, __, ___) =>
+                                                      Container(
                                                     width: 28,
                                                     height: 28,
                                                     color: Colors.grey.shade300,
                                                     child: Icon(
                                                       Icons.storefront_rounded,
                                                       size: 16,
-                                                      color: Colors.grey.shade700,
+                                                      color:
+                                                          Colors.grey.shade700,
                                                     ),
                                                   ),
                                                 ),
@@ -659,7 +566,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                         const SizedBox(width: 12),
                                         Wrap(
                                           spacing: 2,
-                                          children: List.generate(5, (starIndex) {
+                                          children:
+                                              List.generate(5, (starIndex) {
                                             final selected = ratingStars != null
                                                 ? starIndex < ratingStars
                                                 : false;
@@ -668,27 +576,31 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                                   ? null
                                                   : () async {
                                                       if (!canRate) {
-                                                        ScaffoldMessenger.of(context)
+                                                        ScaffoldMessenger.of(
+                                                                context)
                                                             .showSnackBar(
                                                           const SnackBar(
                                                             content: Text(
                                                               'You can rate after the activity date/time is completed.',
                                                             ),
                                                             behavior:
-                                                                SnackBarBehavior.floating,
+                                                                SnackBarBehavior
+                                                                    .floating,
                                                           ),
                                                         );
                                                         return;
                                                       }
                                                       if (bookingId.isEmpty) {
-                                                        ScaffoldMessenger.of(context)
+                                                        ScaffoldMessenger.of(
+                                                                context)
                                                             .showSnackBar(
                                                           const SnackBar(
                                                             content: Text(
                                                               'This activity has no booking yet, so it cannot be rated.',
                                                             ),
                                                             behavior:
-                                                                SnackBarBehavior.floating,
+                                                                SnackBarBehavior
+                                                                    .floating,
                                                           ),
                                                         );
                                                         return;
@@ -696,18 +608,28 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                                       await _openRateBookingDialog(
                                                         context: context,
                                                         vendorId: vendorId,
-                                                        vendorName: resolvedVendorName,
+                                                        vendorName:
+                                                            resolvedVendorName,
+                                                        activityName:
+                                                            (target['activityName']
+                                                                        ?.toString() ??
+                                                                    'Activity')
+                                                                .trim(),
+                                                        vendorProfilePhotoUrl:
+                                                            resolvedVendorPhotoUrl,
                                                         hostedPlanId: planId,
                                                         bookingId: bookingId,
                                                       );
-                                                      if (sheetContext.mounted) {
+                                                      if (sheetContext
+                                                          .mounted) {
                                                         setSheetState(() {});
                                                       }
                                                     },
                                               child: Icon(
                                                 selected
                                                     ? Icons.star_rounded
-                                                    : Icons.star_outline_rounded,
+                                                    : Icons
+                                                        .star_outline_rounded,
                                                 color: selected
                                                     ? Colors.amber.shade700
                                                     : Colors.grey.shade500,
@@ -734,9 +656,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                             ? () => Navigator.of(sheetContext).pop()
                             : null,
                         child: Text(
-                          allRated
-                              ? 'Done'
-                              : 'Rate all vendors to continue',
+                          allRated ? 'Done' : 'Rate all vendors to continue',
                         ),
                       ),
                     ),
@@ -985,8 +905,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                             await PlanService
                                                 .refreshMyHostedPlansSession();
                                           },
-                                          icon: const Icon(
-                                              Icons.refresh_rounded),
+                                          icon:
+                                              const Icon(Icons.refresh_rounded),
                                           label: const Text('Try again'),
                                         ),
                                       ],
@@ -1132,9 +1052,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                   .trim() ==
               planId;
         }).toList();
-        final totalActivities = (plan.activityCount != null && plan.activityCount! > 0)
-            ? plan.activityCount!
-            : plan.template.activities.length;
+        final totalActivities =
+            (plan.activityCount != null && plan.activityCount! > 0)
+                ? plan.activityCount!
+                : plan.template.activities.length;
         var ratedActivities = 0;
         if (plan.template.activities.isNotEmpty) {
           for (final activity in plan.template.activities) {
@@ -1142,9 +1063,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
             Map<String, dynamic>? bookingMap;
             if (planActivityId.isNotEmpty) {
               for (final b in relatedBookings) {
-                final rowPlanActivityId =
-                    (b['planActivityId']?.toString() ?? b['plan_activity_id']?.toString() ?? '')
-                        .trim();
+                final rowPlanActivityId = (b['planActivityId']?.toString() ??
+                        b['plan_activity_id']?.toString() ??
+                        '')
+                    .trim();
                 if (rowPlanActivityId == planActivityId) {
                   bookingMap = b;
                   break;
@@ -1155,29 +1077,32 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                     bookingMap?['booking_id']?.toString() ??
                     '')
                 .trim();
-            final ratingStarsRaw = bookingMap?['ratingStars'] ?? bookingMap?['rating_stars'];
+            final ratingStarsRaw =
+                bookingMap?['ratingStars'] ?? bookingMap?['rating_stars'];
             final backendRatingStars = ratingStarsRaw is num
                 ? ratingStarsRaw.toInt()
                 : int.tryParse(ratingStarsRaw?.toString() ?? '');
-            final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                backendRatingStars;
+            final ratingStars =
+                _localSubmittedVendorRatings[bookingId] ?? backendRatingStars;
             if (ratingStars != null) ratedActivities++;
           }
         } else {
           final ratedActivityIds = <String>{};
           for (final row in relatedBookings) {
-            final planActivityId =
-                (row['planActivityId']?.toString() ?? row['plan_activity_id']?.toString() ?? '')
-                    .trim();
+            final planActivityId = (row['planActivityId']?.toString() ??
+                    row['plan_activity_id']?.toString() ??
+                    '')
+                .trim();
             if (planActivityId.isEmpty) continue;
             final bookingId =
-                (row['id']?.toString() ?? row['booking_id']?.toString() ?? '').trim();
+                (row['id']?.toString() ?? row['booking_id']?.toString() ?? '')
+                    .trim();
             final ratingStarsRaw = row['ratingStars'] ?? row['rating_stars'];
             final backendRatingStars = ratingStarsRaw is num
                 ? ratingStarsRaw.toInt()
                 : int.tryParse(ratingStarsRaw?.toString() ?? '');
-            final ratingStars = _localSubmittedVendorRatings[bookingId] ??
-                backendRatingStars;
+            final ratingStars =
+                _localSubmittedVendorRatings[bookingId] ?? backendRatingStars;
             if (ratingStars != null) ratedActivityIds.add(planActivityId);
           }
           ratedActivities = ratedActivityIds.length;
@@ -1228,16 +1153,14 @@ class _HostedPlanTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = hostedPlan.template;
-    final activityCount =
-        hostedPlan.activityCount ?? t.activities.length;
+    final activityCount = hostedPlan.activityCount ?? t.activities.length;
     final vendorPhotoUrls = hostedPlan.vendorPreviewPhotoUrls.isNotEmpty
         ? hostedPlan.vendorPreviewPhotoUrls
         : _orderedVendorPhotoUrls(t.activities);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final avatarMem = (24 * dpr).round();
     final completionDate = _completionDateLine(hostedPlan);
-    final isCompleted =
-        hostedPlan.status.toLowerCase().trim() == 'completed';
+    final isCompleted = hostedPlan.status.toLowerCase().trim() == 'completed';
 
     return Material(
       color: Theme.of(context).cardColor,
@@ -1391,8 +1314,7 @@ class _HostedPlanTile extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         'Up to ${hostedPlan.maxParticipants}',
-                        style:
-                            TextStyle(fontSize: 12, color: secondaryColor),
+                        style: TextStyle(fontSize: 12, color: secondaryColor),
                       ),
                     ],
                     if (hostedPlan.maxParticipants != null &&
@@ -1404,8 +1326,7 @@ class _HostedPlanTile extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         _formatDate(hostedPlan.scheduledDate!),
-                        style:
-                            TextStyle(fontSize: 12, color: secondaryColor),
+                        style: TextStyle(fontSize: 12, color: secondaryColor),
                       ),
                     ],
                   ],
@@ -1491,8 +1412,18 @@ class _HostedPlanTile extends StatelessWidget {
     final d = DateTime.tryParse(raw);
     if (d == null) return raw;
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return '${d.day} ${months[d.month - 1]}';
   }
@@ -1585,7 +1516,8 @@ class _VendorAvatarStack extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: borderColor, width: 2),
-                  color: isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200,
+                  color:
+                      isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200,
                 ),
                 child: ClipOval(
                   child: CachedNetworkImage(
@@ -1615,9 +1547,8 @@ class _VendorAvatarStack extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark
-                      ? const Color(0xFF3D3D3D)
-                      : Colors.grey.shade400,
+                  color:
+                      isDark ? const Color(0xFF3D3D3D) : Colors.grey.shade400,
                   border: Border.all(color: borderColor, width: 2),
                 ),
                 alignment: Alignment.center,
@@ -1636,4 +1567,3 @@ class _VendorAvatarStack extends StatelessWidget {
     );
   }
 }
-

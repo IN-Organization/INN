@@ -50,6 +50,7 @@ abstract final class AppTheme {
       dialogBg: _lightCard,
       bottomNavUnselected:
           scheme.onSurface.withOpacity(0.55),
+      bottomNavigationBackground: Colors.white,
     );
   }
 
@@ -72,6 +73,7 @@ abstract final class AppTheme {
       card: _darkCard,
       dialogBg: _darkCard,
       bottomNavUnselected: _darkNavUnselected,
+      bottomNavigationBackground: null,
     );
   }
 
@@ -81,7 +83,9 @@ abstract final class AppTheme {
     required Color card,
     required Color dialogBg,
     required Color bottomNavUnselected,
+    Color? bottomNavigationBackground,
   }) {
+    final bottomNavBg = bottomNavigationBackground ?? scaffoldBackground;
     return ThemeData(
       colorScheme: colorScheme,
       useMaterial3: true,
@@ -104,7 +108,7 @@ abstract final class AppTheme {
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: scaffoldBackground,
+        backgroundColor: bottomNavBg,
         selectedItemColor: innGreen,
         unselectedItemColor: bottomNavUnselected,
         selectedLabelStyle: const TextStyle(

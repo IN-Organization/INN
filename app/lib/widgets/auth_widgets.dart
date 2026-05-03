@@ -119,6 +119,8 @@ class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;
   final bool isLoading;
+  /// When false, the button is non-interactive and styled as disabled.
+  final bool enabled;
   final Color? backgroundColor;
   final Color? textColor;
   final double? width;
@@ -129,6 +131,7 @@ class CustomButton extends StatelessWidget {
     required this.text,
     required this.onPressed,
     this.isLoading = false,
+    this.enabled = true,
     this.backgroundColor,
     this.textColor,
     this.width,
@@ -137,11 +140,13 @@ class CustomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveOnPressed =
+        (isLoading || !enabled) ? null : onPressed;
     return SizedBox(
       width: width ?? double.infinity,
       height: height,
       child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
+        onPressed: effectiveOnPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: backgroundColor ?? innGreen,
           disabledBackgroundColor: Colors.grey,
