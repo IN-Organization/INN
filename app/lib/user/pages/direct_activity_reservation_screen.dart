@@ -1450,6 +1450,7 @@ class _DirectActivityReservationScreenState
                               isDark: isDark,
                               textColor: tcMain,
                               sub: tcSub,
+                              showVendorRating: false,
                               activityScheduleLine: _visitLineForTicket().trim().isEmpty
                                   ? null
                                   : _visitLineForTicket(),

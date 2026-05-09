@@ -23,6 +23,7 @@ import 'package:app/user/pages/user_notifications_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
+import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
 
@@ -42,6 +43,10 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   static const String _kPlanRatingValueStorageKey = 'inn_plan_rating_value_v1';
   static const String _kVendorRatingSkippedStorageKey =
       'inn_vendor_rating_skipped_v1';
+  static const String _kSplitPaymentIntroShownKey =
+      'inn_split_payment_intro_shown_v1';
+  static const String _kActivitiesRatingIntroShownKey =
+      'inn_activities_rating_intro_shown_v1';
 
   int _currentIndex = 0;
 
@@ -160,7 +165,34 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndPromptPendingVendorRating();
+      unawaited(_maybeShowSplitPaymentIntro());
     });
+  }
+
+  Future<void> _maybeShowSplitPaymentIntro() async {
+    if (!kInnFeatureIntroDesignValidationMode) {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_kSplitPaymentIntroShownKey) == true) return;
+    }
+    if (!mounted) return;
+    await showSplitPaymentFeatureIntroPopup(context);
+    if (!kInnFeatureIntroDesignValidationMode && mounted) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kSplitPaymentIntroShownKey, true);
+    }
+  }
+
+  Future<void> _maybeShowActivitiesRatingIntro() async {
+    if (!kInnFeatureIntroDesignValidationMode) {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_kActivitiesRatingIntroShownKey) == true) return;
+    }
+    if (!mounted) return;
+    await showActivitiesRatingFeatureIntroPopup(context);
+    if (!kInnFeatureIntroDesignValidationMode && mounted) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kActivitiesRatingIntroShownKey, true);
+    }
   }
 
   @override
@@ -817,6 +849,15 @@ class _UserHomeScreenState extends State<UserHomeScreen>
               });
               if (prev != index) {
                 PlanService.setMyHostedPlansTabVisible(index == 1);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  if (index == 0 && kInnFeatureIntroDesignValidationMode) {
+                    unawaited(showSplitPaymentFeatureIntroPopup(context));
+                  }
+                  if (index == 2) {
+                    unawaited(_maybeShowActivitiesRatingIntro());
+                  }
+                });
               }
             },
             type: BottomNavigationBarType.fixed,

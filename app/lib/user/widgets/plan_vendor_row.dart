@@ -24,6 +24,8 @@ class PlanVendorRow extends StatelessWidget {
   final Color sub;
   /// When set (non-empty, not "—"), shown under location next to the logo.
   final String? activityScheduleLine;
+  /// When false, hides average rating on the pass (e.g. QR ticket screens).
+  final bool showVendorRating;
 
   const PlanVendorRow({
     super.key,
@@ -33,6 +35,7 @@ class PlanVendorRow extends StatelessWidget {
     required this.textColor,
     required this.sub,
     this.activityScheduleLine,
+    this.showVendorRating = true,
   });
 
   @override
@@ -120,7 +123,9 @@ class PlanVendorRow extends StatelessWidget {
         final ratingCount = ratingCountRaw is num
             ? ratingCountRaw.toInt()
             : int.tryParse(ratingCountRaw?.toString() ?? '');
-        final showRating = avgRating != null && (ratingCount ?? 0) > 0;
+        final showRating = showVendorRating &&
+            avgRating != null &&
+            (ratingCount ?? 0) > 0;
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.center,

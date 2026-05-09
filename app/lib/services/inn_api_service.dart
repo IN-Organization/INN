@@ -15,6 +15,13 @@ class InnHomeFeedData {
   const InnHomeFeedData({required this.curated, required this.banners});
 }
 
+class _SplitPaymentsCacheEntry {
+  final Map<String, dynamic> data;
+  final DateTime fetchedAt;
+
+  _SplitPaymentsCacheEntry(this.data, this.fetchedAt);
+}
+
 /// All backend API calls for IN. Backend verifies Firebase ID token and uses uid.
 /// Source of truth for app data is PostgreSQL; this service does not use Firestore.
 class InnApiService {
@@ -83,6 +90,17 @@ class InnApiService {
     } on ApiException catch (e) {
       if (e.statusCode != 404) rethrow;
       return _client.patch(legacyPath, body: body);
+    }
+  }
+
+  /// DELETE — same fallback as [_postV1ThenLegacy].
+  Future<Map<String, dynamic>> _deleteV1ThenLegacy(String legacyPath) async {
+    final versioned = _v(legacyPath);
+    try {
+      return await _client.delete(versioned);
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      return _client.delete(legacyPath);
     }
   }
 
@@ -600,13 +618,15 @@ class InnApiService {
 
   /// PATCH /api/plans/invites/:inviteId — respond (body: { "status": "accepted"|"declined" }).
   Future<void> respondToInvite(String inviteId, String status) async {
-    await _client
-        .patch(_v('/api/plans/invites/$inviteId'), body: {'status': status});
+    await _patchV1ThenLegacy(
+      '/api/plans/invites/${Uri.encodeComponent(inviteId)}',
+      body: {'status': status},
+    );
   }
 
   /// POST /api/plans/:planId/join-requests — create join request (requester from token).
   Future<void> createJoinRequest(String planId) async {
-    await _client.post(_v('/api/plans/$planId/join-requests'));
+    await _postV1ThenLegacy('/api/plans/$planId/join-requests');
   }
 
   /// GET /api/vendors/categories — list dynamic vendor categories
@@ -660,6 +680,109 @@ class InnApiService {
   Future<void> rejectJoinRequest(String requestId) async {
     await _client.patch(_v('/api/plans/join-requests/$requestId'),
         body: {'status': 'rejected'});
+  }
+
+  // ─── Split payments (host splits upfront cost across joined users) ───────
+
+  /// In-memory GET cache to avoid repeat network/DB work when reopening Who’s-in, etc.
+  static final Map<String, _SplitPaymentsCacheEntry> _splitPaymentsGetCache = {};
+  static const Duration _splitPaymentsGetTtl = Duration(seconds: 60);
+
+  static String _splitPaymentsCacheKeyPlan(String planId) =>
+      'split:plan:${planId.trim()}';
+  static String _splitPaymentsCacheKeyActivity(String listingId) =>
+      'split:pubact:${listingId.trim()}';
+
+  /// Clears split-payment GET cache (call on sign-out; also cleared after mutations).
+  static void clearSplitPaymentsCache() {
+    _splitPaymentsGetCache.clear();
+  }
+
+  /// GET /api/split-payments/plans/:planId — eligible users + requests (host sees all).
+  Future<Map<String, dynamic>> getPlanSplitPayments(String planId) async {
+    final key = _splitPaymentsCacheKeyPlan(planId);
+    final now = DateTime.now();
+    final hit = _splitPaymentsGetCache[key];
+    if (hit != null &&
+        now.difference(hit.fetchedAt) < _splitPaymentsGetTtl) {
+      return Map<String, dynamic>.from(hit.data);
+    }
+    final data = await _getV1ThenLegacy(
+      '/api/split-payments/plans/${Uri.encodeComponent(planId)}',
+    );
+    _splitPaymentsGetCache[key] = _SplitPaymentsCacheEntry(
+      Map<String, dynamic>.from(data),
+      now,
+    );
+    return data;
+  }
+
+  /// POST /api/split-payments/plans/:planId — body: totalAmount, payerUserIds.
+  Future<Map<String, dynamic>> postPlanSplitPayments(
+    String planId, {
+    required double totalAmount,
+    required List<String> payerUserIds,
+  }) async {
+    final res = await _postV1ThenLegacy(
+      '/api/split-payments/plans/${Uri.encodeComponent(planId)}',
+      body: {
+        'totalAmount': totalAmount,
+        'payerUserIds': payerUserIds,
+      },
+    );
+    _splitPaymentsGetCache.remove(_splitPaymentsCacheKeyPlan(planId));
+    return res;
+  }
+
+  /// GET /api/split-payments/public-activities/:listingId
+  Future<Map<String, dynamic>> getPublicActivitySplitPayments(
+    String listingId) async {
+    final key = _splitPaymentsCacheKeyActivity(listingId);
+    final now = DateTime.now();
+    final hit = _splitPaymentsGetCache[key];
+    if (hit != null &&
+        now.difference(hit.fetchedAt) < _splitPaymentsGetTtl) {
+      return Map<String, dynamic>.from(hit.data);
+    }
+    final data = await _getV1ThenLegacy(
+      '/api/split-payments/public-activities/${Uri.encodeComponent(listingId)}',
+    );
+    _splitPaymentsGetCache[key] = _SplitPaymentsCacheEntry(
+      Map<String, dynamic>.from(data),
+      now,
+    );
+    return data;
+  }
+
+  /// POST /api/split-payments/public-activities/:listingId
+  Future<Map<String, dynamic>> postPublicActivitySplitPayments(
+    String listingId, {
+    required double totalAmount,
+    required List<String> payerUserIds,
+  }) async {
+    final res = await _postV1ThenLegacy(
+      '/api/split-payments/public-activities/${Uri.encodeComponent(listingId)}',
+      body: {
+        'totalAmount': totalAmount,
+        'payerUserIds': payerUserIds,
+      },
+    );
+    _splitPaymentsGetCache.remove(_splitPaymentsCacheKeyActivity(listingId));
+    return res;
+  }
+
+  /// PATCH /api/split-payments/requests/:requestId — host only; status paid|unpaid.
+  Future<Map<String, dynamic>> patchSplitPaymentRequest(
+    String requestId, {
+    required String status,
+  }) async {
+    final res = await _patchV1ThenLegacy(
+      '/api/split-payments/requests/${Uri.encodeComponent(requestId)}',
+      body: {'status': status},
+    );
+    // Request id does not encode plan/listing; invalidate all split GET caches.
+    clearSplitPaymentsCache();
+    return res;
   }
 
   // ─── Bookings (reservation slots) ─────────────────────────────────────────
@@ -831,22 +954,28 @@ class InnApiService {
   /// POST /api/friends/requests — send request (body: { "toUserId": "..." }).
   /// Response may include `{ "becameFriends": true }` when the other user had already sent you a request.
   Future<Map<String, dynamic>> sendFriendRequest(String toUserId) async {
-    return _client.post(_v('/api/friends/requests'), body: {'toUserId': toUserId});
+    return _postV1ThenLegacy('/api/friends/requests', body: {'toUserId': toUserId});
   }
 
   /// POST /api/friends/requests/:requestId/accept
   Future<void> acceptFriendRequest(String requestId) async {
-    await _client.post(_v('/api/friends/requests/$requestId/accept'));
+    await _postV1ThenLegacy(
+      '/api/friends/requests/${Uri.encodeComponent(requestId)}/accept',
+    );
   }
 
   /// DELETE /api/friends/requests/:requestId — cancel or decline.
   Future<void> cancelFriendRequest(String requestId) async {
-    await _client.delete(_v('/api/friends/requests/$requestId'));
+    await _deleteV1ThenLegacy(
+      '/api/friends/requests/${Uri.encodeComponent(requestId)}',
+    );
   }
 
   /// DELETE /api/friends/:otherUserId — remove friendship.
   Future<void> removeFriend(String otherUserId) async {
-    await _client.delete(_v('/api/friends/$otherUserId'));
+    await _deleteV1ThenLegacy(
+      '/api/friends/${Uri.encodeComponent(otherUserId)}',
+    );
   }
 
   /// GET /api/friends/check?userId=:otherUserId — are we friends? Returns { "friends": true|false }.
@@ -932,6 +1061,22 @@ class InnApiService {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+  }
+
+  /// GET /api/public-activities/:id — one listing when the user may view it (host, joiner, split payer). 403/404 on failure.
+  Future<Map<String, dynamic>?> getPublicActivityByIdForViewer(
+    String listingId,
+  ) async {
+    try {
+      final res = await _getV1ThenLegacy(
+        '/api/public-activities/${Uri.encodeComponent(listingId)}',
+      );
+      if (res.isEmpty) return null;
+      return Map<String, dynamic>.from(res);
+    } on ApiException catch (e) {
+      if (e.statusCode == 403 || e.statusCode == 404) return null;
+      rethrow;
+    }
   }
 
   /// GET /api/public-activities/:listingId/join-requests/me — current user's request (if any).

@@ -9,6 +9,8 @@ import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/user/widgets/split_payment_section.dart';
+import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 
 /// Shown when user taps a plan from the Public Plans section (join flow).
@@ -222,10 +224,24 @@ class PublicPlanDetailScreen extends StatelessWidget {
                               hostUid: plan.hostUid,
                               planService: planService,
                               friendService: friendService,
+                              currentUserUid: user.uid,
+                              isPlanHost: isHost,
                               isDark: isDark,
                               textColor: textColor,
                               sub: sub,
                             ),
+                            if (isHost || isApproved) ...[
+                              const SizedBox(height: 16),
+                              SplitPaymentSection(
+                                kind: SplitPaymentEntityKind.plan,
+                                entityId: hostedPlanId,
+                                isHost: isHost,
+                                user: user,
+                                textColor: textColor,
+                                subColor: sub,
+                                reserveReferenceEgp: hostedPlanTotalEgp(plan),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             Text(
                               'Activities',
@@ -1024,6 +1040,8 @@ class _WhoIsInList extends StatefulWidget {
   final String hostUid;
   final PlanService planService;
   final FriendService friendService;
+  final String currentUserUid;
+  final bool isPlanHost;
   final bool isDark;
   final Color textColor;
   final Color sub;
@@ -1033,6 +1051,8 @@ class _WhoIsInList extends StatefulWidget {
     required this.hostUid,
     required this.planService,
     required this.friendService,
+    required this.currentUserUid,
+    required this.isPlanHost,
     required this.isDark,
     required this.textColor,
     required this.sub,
@@ -1112,10 +1132,24 @@ class _WhoIsInListState extends State<_WhoIsInList>
             final requests = snap.data!;
             final approved =
                 requests.where((r) => r.status == 'approved').toList();
-            final participantUids =
-                [widget.hostUid] + approved.map((r) => r.requesterUid).toList();
+            final sheetEntries = <WhoIsInPlanSheetEntry>[
+              WhoIsInPlanSheetEntry(
+                uid: widget.hostUid,
+                overlay: WhoIsInPresenceOverlay.inCheck,
+              ),
+              ...approved.map(
+                (r) => WhoIsInPlanSheetEntry(
+                  uid: r.requesterUid,
+                  overlay: WhoIsInPresenceOverlay.inCheck,
+                ),
+              ),
+            ];
+            final stackUids = [
+              widget.hostUid,
+              ...approved.map((r) => r.requesterUid),
+            ];
 
-            if (participantUids.isEmpty) {
+            if (widget.hostUid.isEmpty && approved.isEmpty) {
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
@@ -1125,110 +1159,33 @@ class _WhoIsInListState extends State<_WhoIsInList>
               );
             }
 
-            return Column(
-              children: participantUids.map((uid) {
-                final isHost = uid == widget.hostUid;
-                return _ParticipantTile(
-                  uid: uid,
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: WhoIsInPlanAvatarStrip(
+                stackUids: stackUids,
+                totalParticipantCount: sheetEntries.length,
+                friendService: widget.friendService,
+                isDark: isDark,
+                onTap: () => showPlanWhoIsInDialog(
+                  context,
+                  title: 'Who\'s In',
+                  entries: sheetEntries,
                   friendService: widget.friendService,
-                  label: isHost ? 'Host' : 'In',
-                  labelColor: isHost
-                      ? innGreen
-                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  currentUserUid: widget.currentUserUid,
                   isDark: isDark,
                   textColor: textColor,
                   sub: sub,
-                );
-              }).toList(),
+                  splitConfig: WhoIsInSplitDialogConfig(
+                    kind: SplitPaymentEntityKind.plan,
+                    entityId: widget.hostedPlanId,
+                    hostCanMarkPaid: widget.isPlanHost,
+                  ),
+                ),
+              ),
             );
           },
         ),
       ],
-    );
-  }
-}
-
-class _ParticipantTile extends StatelessWidget {
-  final String uid;
-  final FriendService friendService;
-  final String label;
-  final Color labelColor;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
-
-  const _ParticipantTile({
-    required this.uid,
-    required this.friendService,
-    required this.label,
-    required this.labelColor,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<AppUser?>(
-      future: friendService.getUserByUid(uid),
-      builder: (context, snap) {
-        final u = snap.data;
-        final name = u?.name ?? 'Unknown';
-        final username = u?.username ?? '';
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              InnProfilePhoto(
-                profilePhotoUrl: u?.profilePhotoUrl,
-                radius: 22,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                    ),
-                    Text(
-                      '@$username',
-                      style: TextStyle(fontSize: 13, color: sub),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: labelColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: labelColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

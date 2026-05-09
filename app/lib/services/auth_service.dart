@@ -350,6 +350,7 @@ class AuthService {
     InnApiService.invalidateVendorDirectoryCache();
     InnApiService.invalidateQuestionnaireCache();
     InnApiService.clearVendorByIdMemo();
+    InnApiService.clearSplitPaymentsCache();
     await _firebaseAuth.signOut();
     await _googleSignIn.signOut();
   }

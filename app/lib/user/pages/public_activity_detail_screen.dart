@@ -7,8 +7,9 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/user/widgets/split_payment_section.dart';
+import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/widgets/auth_widgets.dart';
-import 'package:app/widgets/inn_profile_photo.dart';
 
 /// Detail for a row from [InnApiService.listPublicActivities].
 class PublicActivityDetailScreen extends StatefulWidget {
@@ -264,21 +265,48 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                     style: theme.textTheme.bodyMedium?.copyWith(color: tcSub),
                   )
                 else
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < joined.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 24),
-                        _JoinedPersonTile(
-                          listingId: listingIdForKeys,
-                          rowIndex: i,
-                          participant: joined[i],
-                          tcMain: tcMain,
-                          tcSub: tcSub,
-                        ),
-                      ],
-                    ],
+                  WhoIsInActivityAvatarStrip(
+                    participants: joined,
+                    listingId: listingIdForKeys.isNotEmpty
+                        ? listingIdForKeys
+                        : 'activity',
+                    isDark: theme.brightness == Brightness.dark,
+                    onTap: () {
+                      final id = listingIdForKeys.isNotEmpty
+                          ? listingIdForKeys
+                          : 'activity';
+                      showActivityWhoIsInDialog(
+                        context,
+                        title: 'Joined',
+                        listingId: id,
+                        participants: joined,
+                        currentUserUid: widget.user.uid,
+                        textColor: tcMain,
+                        sub: tcSub,
+                        splitConfig: id != 'activity'
+                            ? WhoIsInSplitDialogConfig(
+                                kind: SplitPaymentEntityKind.publicActivity,
+                                entityId: id,
+                                hostCanMarkPaid: isHost,
+                              )
+                            : null,
+                      );
+                    },
                   ),
+                if (listingIdForKeys.isNotEmpty &&
+                    (isHost ||
+                        _myJoinRequestStatus == 'accepted' ||
+                        _myJoinRequestStatus == 'approved')) ...[
+                  const SizedBox(height: 24),
+                  SplitPaymentSection(
+                    kind: SplitPaymentEntityKind.publicActivity,
+                    entityId: listingIdForKeys,
+                    isHost: isHost,
+                    user: widget.user,
+                    textColor: tcMain,
+                    subColor: tcSub,
+                  ),
+                ],
               ],
             ),
           ),
@@ -320,85 +348,6 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
             ),
         ],
       ),
-    );
-  }
-}
-
-class _JoinedPersonTile extends StatelessWidget {
-  final String listingId;
-  final int rowIndex;
-  final PublicActivityParticipant participant;
-  final Color tcMain;
-  final Color tcSub;
-
-  const _JoinedPersonTile({
-    required this.listingId,
-    required this.rowIndex,
-    required this.participant,
-    required this.tcMain,
-    required this.tcSub,
-  });
-
-  String _primaryLine() {
-    final d = participant.displayName?.trim() ?? '';
-    if (d.isNotEmpty) return d;
-    final u = participant.username?.trim() ?? '';
-    if (u.isNotEmpty) return u;
-    return 'Member';
-  }
-
-  String _usernameLabel() {
-    final raw = participant.username?.trim() ?? '';
-    if (raw.isEmpty) return '';
-    return raw.startsWith('@') ? raw : '@$raw';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final usernameLabel = _usernameLabel();
-    final avatarKey =
-        participant.avatarIdentityKey(listingId, rowIndex);
-
-    /// Avatar | column: display name, then @username underneath the display name.
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        InnProfilePhoto(
-          key: ValueKey<String>('detail_$avatarKey'),
-          cacheNamespace: avatarKey,
-          profilePhotoUrl: participant.profilePhotoUrl,
-          radius: 28,
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _primaryLine(),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                  color: tcMain,
-                ),
-              ),
-              if (usernameLabel.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  usernameLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: tcSub, height: 1.2),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

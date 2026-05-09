@@ -11,8 +11,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/user/widgets/split_payment_section.dart';
+import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
-import 'package:app/formatting/price_display.dart';
+import 'package:app/formatting/price_display.dart'
+    show hostedPlanTotalEgp, hostedPlanTotalPriceLabel;
 import 'package:qr_flutter/qr_flutter.dart';
 
 /// Activities with vendor check-in complete are shown last; order otherwise preserved.
@@ -715,6 +718,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                                         isDark: isDark,
                                         textColor: tcMain,
                                         sub: tcSub,
+                                        showVendorRating: false,
                                         activityScheduleLine:
                                             _formatActivityTime(
                                           activity.scheduledStart,
@@ -752,6 +756,120 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                             ],
                           );
                         }),
+                      const SizedBox(height: 24),
+                      if (!plan.isPublic &&
+                          plan.hostUid != widget.user.uid &&
+                          _pendingInviteForMe != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: innGreen.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'You\'re invited',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: tcMain,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Let the host know if you\'re in.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: tcSub,
+                                  height: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _inviteRespondBusy
+                                          ? null
+                                          : () =>
+                                              _respondToInvite('declined'),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: innGreen,
+                                        elevation: 0,
+                                        shadowColor: Colors.transparent,
+                                        surfaceTintColor: Colors.transparent,
+                                        side: const BorderSide(
+                                          color: innGreen,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Text('out'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: _inviteRespondBusy
+                                          ? null
+                                          : () =>
+                                              _respondToInvite('accepted'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: innGreen,
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        shadowColor: Colors.transparent,
+                                        surfaceTintColor: Colors.transparent,
+                                      ),
+                                      child: _inviteRespondBusy
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text('in'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      Text(
+                        plan.isPublic ? 'Who\'s joining' : 'Who\'s in',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: tcMain,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      plan.isPublic
+                          ? _PublicParticipantsList(
+                              hostedPlanId: widget.hostedPlanId,
+                              hostUid: plan.hostUid,
+                              currentUserUid: widget.user.uid,
+                              isDark: isDark,
+                              textColor: tcMain,
+                              sub: tcSub,
+                            )
+                          : _PrivateParticipantsList(
+                              hostedPlanId: widget.hostedPlanId,
+                              hostUid: plan.hostUid,
+                              currentUser: widget.user,
+                              localInviteeStatusOverride:
+                                  _localInviteeStatusOverride,
+                              isDark: isDark,
+                              textColor: tcMain,
+                              sub: tcSub,
+                            ),
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
                         child: Row(
@@ -792,107 +910,15 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                         ),
                         const SizedBox(height: 20),
                       ],
-                      if (!plan.isPublic &&
-                          plan.hostUid != widget.user.uid &&
-                          _pendingInviteForMe != null) ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: innGreen.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: innGreen.withOpacity(0.35)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'You\'re invited',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: tcMain,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Let the host know if you\'re in.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: tcSub,
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: _inviteRespondBusy
-                                          ? null
-                                          : () =>
-                                              _respondToInvite('declined'),
-                                      child: const Text('I am out'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: ElevatedButton(
-                                      onPressed: _inviteRespondBusy
-                                          ? null
-                                          : () =>
-                                              _respondToInvite('accepted'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: innGreen,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      child: _inviteRespondBusy
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
-                                              ),
-                                            )
-                                          : const Text('I am in'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-                      Text(
-                        plan.isPublic ? 'Who\'s joining' : 'Who\'s in',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: tcMain,
-                        ),
+                      SplitPaymentSection(
+                        kind: SplitPaymentEntityKind.plan,
+                        entityId: widget.hostedPlanId,
+                        isHost: plan.hostUid == widget.user.uid,
+                        user: widget.user,
+                        textColor: tcMain,
+                        subColor: tcSub,
+                        reserveReferenceEgp: hostedPlanTotalEgp(plan),
                       ),
-                      const SizedBox(height: 12),
-                      plan.isPublic
-                          ? _PublicParticipantsList(
-                              hostedPlanId: widget.hostedPlanId,
-                              hostUid: plan.hostUid,
-                              currentUserUid: widget.user.uid,
-                              isDark: isDark,
-                              textColor: tcMain,
-                              sub: tcSub,
-                            )
-                          : _PrivateParticipantsList(
-                              hostedPlanId: widget.hostedPlanId,
-                              hostUid: plan.hostUid,
-                              currentUser: widget.user,
-                              localInviteeStatusOverride:
-                                  _localInviteeStatusOverride,
-                              isDark: isDark,
-                              textColor: tcMain,
-                              sub: tcSub,
-                            ),
                       SizedBox(
                           height: MediaQuery.of(context).padding.bottom + 32),
                     ],
@@ -1167,26 +1193,43 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
                   )),
               const SizedBox(height: 16),
             ],
-            if (approved.isNotEmpty) ...[
-              Text(
-                'Who\'s in',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: sub,
+            if (approved.isNotEmpty || pending.isNotEmpty) ...[
+              WhoIsInPlanAvatarStrip(
+                stackUids: [
+                  widget.hostUid,
+                  ...approved.map((r) => r.requesterUid),
+                ],
+                totalParticipantCount: 1 + approved.length,
+                friendService: _friendService,
+                isDark: isDark,
+                onTap: () => showPlanWhoIsInDialog(
+                  context,
+                  title: 'Who\'s in',
+                  entries: [
+                    WhoIsInPlanSheetEntry(
+                      uid: widget.hostUid,
+                      overlay: WhoIsInPresenceOverlay.inCheck,
+                    ),
+                    ...approved.map(
+                      (r) => WhoIsInPlanSheetEntry(
+                        uid: r.requesterUid,
+                        overlay: WhoIsInPresenceOverlay.inCheck,
+                      ),
+                    ),
+                  ],
+                  friendService: _friendService,
+                  currentUserUid: widget.currentUserUid,
+                  isDark: isDark,
+                  textColor: textColor,
+                  sub: sub,
+                  splitConfig: WhoIsInSplitDialogConfig(
+                    kind: SplitPaymentEntityKind.plan,
+                    entityId: widget.hostedPlanId,
+                    hostCanMarkPaid:
+                        widget.currentUserUid == widget.hostUid,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              ...approved.map((r) => _UserTile(
-                    uid: r.requesterUid,
-                    friendService: _friendService,
-                    currentUserUid: widget.currentUserUid,
-                    label: 'In',
-                    labelColor: innGreen,
-                    isDark: isDark,
-                    textColor: textColor,
-                    sub: sub,
-                  )),
             ],
             if (approved.isEmpty && pending.isEmpty)
               Padding(
@@ -1398,152 +1441,58 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
         final isDark = widget.isDark;
         final textColor = widget.textColor;
         final sub = widget.sub;
-        return Column(
-          children: [
-            _UserTile(
-              uid: widget.hostUid,
-              friendService: _friendService,
-              currentUserUid: widget.currentUser.uid,
-              label: 'Host',
-              labelColor: innGreen,
-              isDark: isDark,
-              textColor: textColor,
-              sub: sub,
+
+        final entries = <WhoIsInPlanSheetEntry>[
+          WhoIsInPlanSheetEntry(
+            uid: widget.hostUid,
+            overlay: WhoIsInPresenceOverlay.inCheck,
+          ),
+        ];
+        final acceptedUids = <String>[];
+        for (final inv in invites) {
+          final raw = inv.inviteeUid == widget.currentUser.uid &&
+                  widget.localInviteeStatusOverride != null
+              ? widget.localInviteeStatusOverride!
+              : inv.status;
+          final st = raw.toLowerCase().trim();
+          late WhoIsInPresenceOverlay overlay;
+          if (st == 'accepted') {
+            overlay = WhoIsInPresenceOverlay.inCheck;
+            acceptedUids.add(inv.inviteeUid);
+          } else if (st == 'declined') {
+            overlay = WhoIsInPresenceOverlay.outX;
+          } else {
+            overlay = WhoIsInPresenceOverlay.neutral;
+          }
+          entries.add(
+            WhoIsInPlanSheetEntry(
+              uid: inv.inviteeUid,
+              overlay: overlay,
             ),
-            ...invites.map((inv) {
-              final raw = inv.inviteeUid == widget.currentUser.uid &&
-                      widget.localInviteeStatusOverride != null
-                  ? widget.localInviteeStatusOverride!
-                  : inv.status;
-              final st = raw.toLowerCase().trim();
-              String label;
-              Color labelColor;
-              if (st == 'accepted') {
-                label = 'In';
-                labelColor = innGreen;
-              } else if (st == 'declined') {
-                label = 'Out';
-                labelColor =
-                    isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-              } else {
-                label = 'Pending';
-                labelColor =
-                    isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-              }
-              return _UserTile(
-                uid: inv.inviteeUid,
-                friendService: _friendService,
-                currentUserUid: widget.currentUser.uid,
-                label: label,
-                labelColor: labelColor,
-                isDark: isDark,
-                textColor: textColor,
-                sub: sub,
-              );
-            }),
-          ],
-        );
-      },
-    );
-  }
-}
+          );
+        }
 
-class _UserTile extends StatelessWidget {
-  final String uid;
-  final FriendService friendService;
-  final String currentUserUid;
-  final String label;
-  final Color labelColor;
-  final bool isDark;
-  final Color textColor;
-  final Color sub;
+        final stackUids = [widget.hostUid, ...acceptedUids];
 
-  const _UserTile({
-    required this.uid,
-    required this.friendService,
-    required this.currentUserUid,
-    required this.label,
-    required this.labelColor,
-    required this.isDark,
-    required this.textColor,
-    required this.sub,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<AppUser?>(
-      future: friendService.getUserByUidMemo(uid),
-      builder: (context, snap) {
-        final u = snap.data;
-        final name = u != null && u.name.isNotEmpty ? u.name : (u?.username ?? 'Unknown');
-        final username = u?.username ?? '';
-        final isYou = uid == currentUserUid;
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              InnProfilePhoto(
-                profilePhotoUrl: u?.profilePhotoUrl,
-                radius: 22,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: name,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                          if (isYou)
-                            TextSpan(
-                              text: ' (you)',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: sub,
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (username.isNotEmpty && username != name)
-                      Text(
-                        '@$username',
-                        style: TextStyle(fontSize: 13, color: sub),
-                      ),
-                  ],
-                ),
-              ),
-              if (label.isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: labelColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: labelColor,
-                    ),
-                  ),
-                ),
-            ],
+        return WhoIsInPlanAvatarStrip(
+          stackUids: stackUids,
+          totalParticipantCount: entries.length,
+          friendService: _friendService,
+          isDark: isDark,
+          onTap: () => showPlanWhoIsInDialog(
+            context,
+            title: 'Who\'s in',
+            entries: entries,
+            friendService: _friendService,
+            currentUserUid: widget.currentUser.uid,
+            isDark: isDark,
+            textColor: textColor,
+            sub: sub,
+            splitConfig: WhoIsInSplitDialogConfig(
+              kind: SplitPaymentEntityKind.plan,
+              entityId: widget.hostedPlanId,
+              hostCanMarkPaid: widget.currentUser.uid == widget.hostUid,
+            ),
           ),
         );
       },

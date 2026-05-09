@@ -6,6 +6,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
+import 'package:app/user/pages/public_activity_detail_screen.dart';
 import 'package:app/user/notifications_local_store.dart';
 import 'package:app/user/user_notification_provider.dart';
 
@@ -110,6 +111,22 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
     }
   }
 
+  Future<Map<String, dynamic>?> _tryFindListingInFeed(
+    String listingId,
+  ) async {
+    try {
+      final list = await _api.listPublicActivities();
+      for (final m in list) {
+        if (m['id']?.toString() == listingId) {
+          return m;
+        }
+      }
+    } catch (_) {
+      /* ignore */
+    }
+    return null;
+  }
+
   Future<void> _loadMore() async {
     if (_loadingMore || _nextCursor == null) return;
     setState(() => _loadingMore = true);
@@ -209,6 +226,8 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
         return Icons.person_add_rounded;
       case NotificationType.planCancelled:
         return Icons.event_busy_rounded;
+      case NotificationType.splitPayment:
+        return Icons.payments_rounded;
     }
   }
 
@@ -224,6 +243,8 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
         return Colors.purple;
       case NotificationType.planCancelled:
         return Colors.red;
+      case NotificationType.splitPayment:
+        return Colors.teal;
     }
   }
 
@@ -401,19 +422,73 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                 }
                                 if (!context.mounted) return;
                                 final meta = notification.metadata;
+                                if (meta == null) return;
+                                final planId = _metaIdString(meta, const [
+                                  'planId',
+                                  'plan_id',
+                                ]);
+                                final listingId = _metaIdString(meta, const [
+                                  'listingId',
+                                  'listing_id',
+                                ]);
+
                                 if (notification.type ==
                                         NotificationType.planInvite &&
-                                    meta != null) {
-                                  final planId =
-                                      meta['planId']?.toString() ??
-                                          meta['plan_id']?.toString();
-                                  if (planId != null && planId.isNotEmpty) {
+                                    planId != null) {
+                                  await Navigator.of(context).push<void>(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => HostedPlanDetailScreen(
+                                        user: widget.user,
+                                        hostedPlanId: planId,
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                if (notification.type ==
+                                    NotificationType.splitPayment) {
+                                  if (planId != null) {
                                     await Navigator.of(context).push<void>(
                                       MaterialPageRoute<void>(
                                         builder: (_) =>
                                             HostedPlanDetailScreen(
                                           user: widget.user,
                                           hostedPlanId: planId,
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (listingId != null) {
+                                    Map<String, dynamic>? listingMap =
+                                        await _api.getPublicActivityByIdForViewer(
+                                      listingId,
+                                    );
+                                    listingMap ??= await _tryFindListingInFeed(
+                                      listingId,
+                                    );
+                                    if (!context.mounted) return;
+                                    if (listingMap == null) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Could not open this activity.',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final resolvedListing = listingMap;
+                                    await Navigator.of(context).push<void>(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            PublicActivityDetailScreen(
+                                          user: widget.user,
+                                          listing: Map<String, dynamic>.from(
+                                            resolvedListing,
+                                          ),
                                         ),
                                       ),
                                     );
@@ -526,6 +601,9 @@ NotificationType _notificationTypeFromApi(String? raw) {
       return NotificationType.planUpdate;
     case 'plan_cancelled':
       return NotificationType.planCancelled;
+    case 'split_payment_reminder':
+    case 'split_payment_owed':
+      return NotificationType.splitPayment;
     default:
       return NotificationType.planUpdate;
   }
@@ -583,4 +661,17 @@ enum NotificationType {
   planReminder,
   friendRequest,
   planCancelled,
+  splitPayment,
+}
+
+/// Non-empty metadata id, or null if missing / JSON null.
+String? _metaIdString(Map<String, dynamic> meta, List<String> keys) {
+  for (final k in keys) {
+    final v = meta[k];
+    if (v == null) continue;
+    final s = v.toString().trim();
+    if (s.isEmpty || s == 'null') continue;
+    return s;
+  }
+  return null;
 }
