@@ -27,48 +27,9 @@ import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
 
-/// Split payment / rating intro popups: first launch, then again every [interval].
-const Duration _kInnFeatureIntroRepeatInterval = Duration(days: 4);
-
-const String _kSplitPaymentIntroLastMsKey =
-    'inn_split_payment_intro_last_ms_v2';
-const String _kActivitiesRatingIntroLastMsKey =
-    'inn_activities_rating_intro_last_ms_v2';
-
-/// Legacy once-only flags (migrated to timestamp keys above).
-const String _kSplitPaymentIntroLegacyShownKey =
-    'inn_split_payment_intro_shown_v1';
-const String _kActivitiesRatingIntroLegacyShownKey =
-    'inn_activities_rating_intro_shown_v1';
-
-Future<bool> _innShouldShowFeatureIntro(
-  SharedPreferences prefs, {
-  required String lastMsKey,
-  required String legacyShownKey,
-}) async {
-  if (kInnFeatureIntroDesignValidationMode) return true;
-  final lastMs = prefs.getInt(lastMsKey);
-  if (lastMs != null) {
-    final last = DateTime.fromMillisecondsSinceEpoch(lastMs);
-    return DateTime.now().difference(last) >= _kInnFeatureIntroRepeatInterval;
-  }
-  if (prefs.getBool(legacyShownKey) == true) {
-    await prefs.setInt(lastMsKey, DateTime.now().millisecondsSinceEpoch);
-    await prefs.remove(legacyShownKey);
-    return false;
-  }
-  return true;
-}
-
-Future<void> _innMarkFeatureIntroShown(
-  SharedPreferences prefs, {
-  required String lastMsKey,
-  required String legacyShownKey,
-}) async {
-  if (kInnFeatureIntroDesignValidationMode) return;
-  await prefs.setInt(lastMsKey, DateTime.now().millisecondsSinceEpoch);
-  await prefs.remove(legacyShownKey);
-}
+/// Split payment / rating intro popups: once per app **process** (cold start).
+/// Dismissed popups do not reappear until the app is fully terminated and relaunched
+/// (same session: background/resume or switching tabs does not show them again).
 
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
@@ -105,6 +66,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   /// Bumped on pull-to-refresh so [PublicActivitiesStrip] remounts and reloads listings.
   int _homeFeedRefreshGeneration = 0;
+
+  bool _splitPaymentIntroShownThisSession = false;
+  bool _activitiesRatingIntroShownThisSession = false;
 
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
@@ -208,41 +172,27 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   }
 
   Future<void> _maybeShowSplitPaymentIntro() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await _innShouldShowFeatureIntro(
-      prefs,
-      lastMsKey: _kSplitPaymentIntroLastMsKey,
-      legacyShownKey: _kSplitPaymentIntroLegacyShownKey,
-    )) {
+    if (kInnFeatureIntroDesignValidationMode) {
+      if (!mounted) return;
+      await showSplitPaymentFeatureIntroPopup(context);
       return;
     }
+    if (_splitPaymentIntroShownThisSession) return;
     if (!mounted) return;
     await showSplitPaymentFeatureIntroPopup(context);
-    if (!mounted) return;
-    await _innMarkFeatureIntroShown(
-      await SharedPreferences.getInstance(),
-      lastMsKey: _kSplitPaymentIntroLastMsKey,
-      legacyShownKey: _kSplitPaymentIntroLegacyShownKey,
-    );
+    _splitPaymentIntroShownThisSession = true;
   }
 
   Future<void> _maybeShowActivitiesRatingIntro() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await _innShouldShowFeatureIntro(
-      prefs,
-      lastMsKey: _kActivitiesRatingIntroLastMsKey,
-      legacyShownKey: _kActivitiesRatingIntroLegacyShownKey,
-    )) {
+    if (kInnFeatureIntroDesignValidationMode) {
+      if (!mounted) return;
+      await showActivitiesRatingFeatureIntroPopup(context);
       return;
     }
+    if (_activitiesRatingIntroShownThisSession) return;
     if (!mounted) return;
     await showActivitiesRatingFeatureIntroPopup(context);
-    if (!mounted) return;
-    await _innMarkFeatureIntroShown(
-      await SharedPreferences.getInstance(),
-      lastMsKey: _kActivitiesRatingIntroLastMsKey,
-      legacyShownKey: _kActivitiesRatingIntroLegacyShownKey,
-    );
+    _activitiesRatingIntroShownThisSession = true;
   }
 
   @override

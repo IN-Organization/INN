@@ -20,8 +20,8 @@ const double kInnFeatureAnnouncementRatingImageHeight = 140;
 /// Tune 16–28. Capped vs image height so layout stays sane.
 const double kInnFeatureImageTopOverflow = 22;
 
-/// **`true`** = ignore prefs; repeat popups whenever you revisit Home / Activities tab (design QA).
-/// Set to **`false`** before shipping.
+/// **`true`** = ignore session guards; repeat intros whenever triggered (Home load / Activities tab).
+/// Production uses once-per-process session flags in [UserHomeScreen]. Set to **`false`** before shipping.
 const bool kInnFeatureIntroDesignValidationMode = false;
 
 Future<void> showSplitPaymentFeatureIntroPopup(BuildContext context) {

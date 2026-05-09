@@ -9,6 +9,59 @@ import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 
+/// Maps Firebase Auth failures to short, user-facing messages (no `[firebase_auth/...]` noise).
+Exception _firebaseAuthUserMessage(FirebaseAuthException e) {
+  switch (e.code) {
+    case 'network-request-failed':
+      return Exception(
+        'Could not reach the sign-in service. Check your internet connection and try again. '
+        'If you use a VPN or strict firewall, try another network.',
+      );
+    case 'invalid-email':
+      return Exception('Please enter a valid email address.');
+    case 'user-disabled':
+      return Exception('This account has been disabled.');
+    case 'user-not-found':
+    case 'wrong-password':
+    case 'invalid-credential':
+      return Exception('Incorrect email or password. Please try again.');
+    case 'too-many-requests':
+      return Exception('Too many attempts. Please wait a moment and try again.');
+    case 'operation-not-allowed':
+      return Exception('This sign-in method is not enabled for the app.');
+    case 'email-already-in-use':
+      return Exception('An account already exists for this email.');
+    case 'weak-password':
+      return Exception('Password is too weak. Choose a stronger password.');
+    case 'requires-recent-login':
+      return Exception('Please sign in again to complete this action.');
+    default:
+      final msg = e.message;
+      if (msg != null && msg.isNotEmpty && !msg.startsWith('[')) {
+        return Exception(msg);
+      }
+      return Exception('Sign-in failed. Please try again.');
+  }
+}
+
+/// Retries transient Firebase Auth network errors (common on flaky Wi‑Fi / mobile).
+Future<T> _withFirebaseAuthRetry<T>(Future<T> Function() fn) async {
+  const maxAttempts = 3;
+  for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } on FirebaseAuthException catch (e) {
+      final retryable = e.code == 'network-request-failed' && attempt < maxAttempts;
+      if (retryable) {
+        await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+        continue;
+      }
+      rethrow;
+    }
+  }
+  throw StateError('_withFirebaseAuthRetry: exhausted attempts');
+}
+
 class AuthService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
   final InnApiService _api = InnApiService();
@@ -238,10 +291,17 @@ class AuthService {
     required String phoneNumber,
     String userType = 'user',
   }) async {
-    final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    final UserCredential userCredential;
+    try {
+      userCredential = await _withFirebaseAuthRetry(() async {
+        return _firebaseAuth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
     final firebaseUser = userCredential.user;
     if (firebaseUser == null) throw Exception('Failed to create user');
 
@@ -294,10 +354,17 @@ class AuthService {
     String? businessName,
     String? businessAddress,
   }) async {
-    final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    final UserCredential userCredential;
+    try {
+      userCredential = await _withFirebaseAuthRetry(() async {
+        return _firebaseAuth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
     final firebaseUser = userCredential.user;
     if (firebaseUser == null) throw Exception('Failed to create user');
 
@@ -326,10 +393,16 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    await _firebaseAuth.signInWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    try {
+      await _withFirebaseAuthRetry(() async {
+        await _firebaseAuth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
     final firebaseUser = _firebaseAuth.currentUser;
     if (firebaseUser == null) throw Exception('Failed to login');
     // If backend returns 404 (user not in Postgres), create user from Firebase and retry
@@ -364,7 +437,13 @@ class AuthService {
       accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,
     );
-    await _firebaseAuth.signInWithCredential(credential);
+    try {
+      await _withFirebaseAuthRetry(() async {
+        await _firebaseAuth.signInWithCredential(credential);
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
     final firebaseUser = _firebaseAuth.currentUser;
     if (firebaseUser == null) throw Exception('Failed to sign in with Google');
     final firebaseIdToken = await firebaseUser.getIdToken();
@@ -402,7 +481,13 @@ class AuthService {
   }
 
   Future<void> resetPassword({required String email}) async {
-    await _firebaseAuth.sendPasswordResetEmail(email: email);
+    try {
+      await _withFirebaseAuthRetry(() async {
+        await _firebaseAuth.sendPasswordResetEmail(email: email);
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
   }
 
   /// Change password for email/password users.
@@ -424,8 +509,16 @@ class AuthService {
       email: email,
       password: currentPassword,
     );
-    await user.reauthenticateWithCredential(credential);
-    await user.updatePassword(newPassword);
+    try {
+      await _withFirebaseAuthRetry(() async {
+        await user.reauthenticateWithCredential(credential);
+      });
+      await _withFirebaseAuthRetry(() async {
+        await user.updatePassword(newPassword);
+      });
+    } on FirebaseAuthException catch (e) {
+      throw _firebaseAuthUserMessage(e);
+    }
   }
 
   Future<void> updateUserProfile({
