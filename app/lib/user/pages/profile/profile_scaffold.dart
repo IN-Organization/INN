@@ -9,6 +9,9 @@ class ProfileScaffold extends StatelessWidget {
   final Color? backgroundColor;
   final bool disableScroll;
 
+  /// Vertical space between the title row and the scrollable body (default matches prior 8+8 layout).
+  final double gapBelowTitle;
+
   const ProfileScaffold({
     super.key,
     required this.title,
@@ -16,6 +19,7 @@ class ProfileScaffold extends StatelessWidget {
     this.actions,
     this.backgroundColor,
     this.disableScroll = false,
+    this.gapBelowTitle = 16,
   });
 
   @override
@@ -32,7 +36,7 @@ class ProfileScaffold extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(32, 35, 32, 8),
+              padding: const EdgeInsets.fromLTRB(32, 35, 32, 0),
               child: Stack(
                 children: [
                   Align(
@@ -65,20 +69,29 @@ class ProfileScaffold extends StatelessWidget {
                   if (actions != null)
                     Positioned(
                       right: 0,
-                      child: Row(children: actions!),
+                      top: 0,
+                      bottom: 0,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: actions!,
+                        ),
+                      ),
                     ),
                 ],
               ),
             ),
+            SizedBox(height: gapBelowTitle),
             Expanded(
               child: disableScroll
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
+                      padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                       child: child,
                     )
                   : SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
+                      padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                       child: child,
                     ),
             ),

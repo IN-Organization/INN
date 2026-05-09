@@ -591,7 +591,7 @@ class _JoinRequestsViewState extends State<_JoinRequestsView>
                                       ),
                                     ),
                                     Text(
-                                      '@$username',
+                                      username,
                                       style: TextStyle(
                                           fontSize: 13,
                                           color: isDark

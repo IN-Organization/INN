@@ -2365,7 +2365,7 @@ class _InviteTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '@$username',
+                      username,
                       style: TextStyle(
                         fontSize: 13,
                         color: isDark

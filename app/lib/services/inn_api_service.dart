@@ -941,7 +941,7 @@ class InnApiService {
 
   // ─── Friends ────────────────────────────────────────────────────────────
 
-  /// GET /api/friends/search?q=... — search users by username prefix.
+  /// GET /api/friends/search?q=... — search users by name or username (substring match).
   Future<List<dynamic>> searchUsers(String query) async {
     final res = await _getV1ThenLegacy(
       '/api/friends/search?q=${Uri.encodeComponent(query)}',

@@ -64,7 +64,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   void _onSearchChanged(String query) {
     if (_searchDebounce?.isActive ?? false) _searchDebounce!.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 500), () async {
-      if (query.isEmpty) {
+      if (FriendService.normalizeFriendSearchQuery(query).isEmpty) {
         setState(() {
           _searchResults = [];
           _isSearching = false;
@@ -250,17 +250,19 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         Expanded(
           child: _isSearching
               ? const Center(child: CircularProgressIndicator(color: innGreen))
-              : (_searchResults.isEmpty && _searchController.text.isEmpty)
+              : (FriendService.normalizeFriendSearchQuery(
+                          _searchController.text)
+                      .isEmpty)
                   ? _buildEmptyState(
                       'Find friends',
-                      'Search by username to find people you know and add them.',
+                      'Search by name or username to find people you know.',
                       Icons.person_search_rounded,
                       isDark,
                     )
                   : (_searchResults.isEmpty)
                       ? _buildEmptyState(
                           'No results found',
-                          'Try searching for a different username.',
+                          'Try a different name or username.',
                           Icons.search_rounded,
                           isDark,
                         )
@@ -304,7 +306,7 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
           controller: _searchController,
           onChanged: _onSearchChanged,
           decoration: const InputDecoration(
-            hintText: 'Search username...',
+            hintText: 'Search by name or username',
             hintStyle: TextStyle(color: Color(0xFF5F6064), fontSize: 16),
             prefixIcon:
                 Icon(Icons.search_rounded, color: Color(0xFF5F6064)),
@@ -351,9 +353,10 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
                   ),
                 ),
                 Text(
-                  '@${person.username}',
+                  person.username,
                   style: TextStyle(
                     fontSize: 13,
+                    fontWeight: FontWeight.w400,
                     color: Colors.grey.shade500,
                   ),
                 ),
@@ -433,13 +436,11 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         toUid: person.uid,
       );
       FriendService.invalidateFriendsListCache();
-      if (mounted) {
+      if (mounted && becameFriends) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              becameFriends
-                  ? 'You and ${person.username} are now friends!'
-                  : 'Friend request sent to ${person.username}!',
+              'You and ${person.username} are now friends!',
             ),
             backgroundColor: innGreen,
             behavior: SnackBarBehavior.floating,

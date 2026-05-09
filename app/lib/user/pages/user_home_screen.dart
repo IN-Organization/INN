@@ -27,6 +27,49 @@ import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/public_activities_strip.dart';
 
+/// Split payment / rating intro popups: first launch, then again every [interval].
+const Duration _kInnFeatureIntroRepeatInterval = Duration(days: 4);
+
+const String _kSplitPaymentIntroLastMsKey =
+    'inn_split_payment_intro_last_ms_v2';
+const String _kActivitiesRatingIntroLastMsKey =
+    'inn_activities_rating_intro_last_ms_v2';
+
+/// Legacy once-only flags (migrated to timestamp keys above).
+const String _kSplitPaymentIntroLegacyShownKey =
+    'inn_split_payment_intro_shown_v1';
+const String _kActivitiesRatingIntroLegacyShownKey =
+    'inn_activities_rating_intro_shown_v1';
+
+Future<bool> _innShouldShowFeatureIntro(
+  SharedPreferences prefs, {
+  required String lastMsKey,
+  required String legacyShownKey,
+}) async {
+  if (kInnFeatureIntroDesignValidationMode) return true;
+  final lastMs = prefs.getInt(lastMsKey);
+  if (lastMs != null) {
+    final last = DateTime.fromMillisecondsSinceEpoch(lastMs);
+    return DateTime.now().difference(last) >= _kInnFeatureIntroRepeatInterval;
+  }
+  if (prefs.getBool(legacyShownKey) == true) {
+    await prefs.setInt(lastMsKey, DateTime.now().millisecondsSinceEpoch);
+    await prefs.remove(legacyShownKey);
+    return false;
+  }
+  return true;
+}
+
+Future<void> _innMarkFeatureIntroShown(
+  SharedPreferences prefs, {
+  required String lastMsKey,
+  required String legacyShownKey,
+}) async {
+  if (kInnFeatureIntroDesignValidationMode) return;
+  await prefs.setInt(lastMsKey, DateTime.now().millisecondsSinceEpoch);
+  await prefs.remove(legacyShownKey);
+}
+
 class UserHomeScreen extends StatefulWidget {
   final AppUser user;
 
@@ -43,11 +86,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   static const String _kPlanRatingValueStorageKey = 'inn_plan_rating_value_v1';
   static const String _kVendorRatingSkippedStorageKey =
       'inn_vendor_rating_skipped_v1';
-  static const String _kSplitPaymentIntroShownKey =
-      'inn_split_payment_intro_shown_v1';
-  static const String _kActivitiesRatingIntroShownKey =
-      'inn_activities_rating_intro_shown_v1';
-
   int _currentIndex = 0;
 
   /// Lazily build tab bodies so opening the app does not mount Activities/Profile/Plans.
@@ -170,29 +208,41 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   }
 
   Future<void> _maybeShowSplitPaymentIntro() async {
-    if (!kInnFeatureIntroDesignValidationMode) {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(_kSplitPaymentIntroShownKey) == true) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!await _innShouldShowFeatureIntro(
+      prefs,
+      lastMsKey: _kSplitPaymentIntroLastMsKey,
+      legacyShownKey: _kSplitPaymentIntroLegacyShownKey,
+    )) {
+      return;
     }
     if (!mounted) return;
     await showSplitPaymentFeatureIntroPopup(context);
-    if (!kInnFeatureIntroDesignValidationMode && mounted) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kSplitPaymentIntroShownKey, true);
-    }
+    if (!mounted) return;
+    await _innMarkFeatureIntroShown(
+      await SharedPreferences.getInstance(),
+      lastMsKey: _kSplitPaymentIntroLastMsKey,
+      legacyShownKey: _kSplitPaymentIntroLegacyShownKey,
+    );
   }
 
   Future<void> _maybeShowActivitiesRatingIntro() async {
-    if (!kInnFeatureIntroDesignValidationMode) {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(_kActivitiesRatingIntroShownKey) == true) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!await _innShouldShowFeatureIntro(
+      prefs,
+      lastMsKey: _kActivitiesRatingIntroLastMsKey,
+      legacyShownKey: _kActivitiesRatingIntroLegacyShownKey,
+    )) {
+      return;
     }
     if (!mounted) return;
     await showActivitiesRatingFeatureIntroPopup(context);
-    if (!kInnFeatureIntroDesignValidationMode && mounted) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kActivitiesRatingIntroShownKey, true);
-    }
+    if (!mounted) return;
+    await _innMarkFeatureIntroShown(
+      await SharedPreferences.getInstance(),
+      lastMsKey: _kActivitiesRatingIntroLastMsKey,
+      legacyShownKey: _kActivitiesRatingIntroLegacyShownKey,
+    );
   }
 
   @override

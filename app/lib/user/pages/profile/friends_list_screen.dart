@@ -74,6 +74,48 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     await _loadFriendUids();
   }
 
+  Future<void> _confirmRemoveFriend(AppUser friend) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          backgroundColor: cs.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          title: const Text('Remove friend'),
+          content: Text(
+            'Are you sure you want to remove ${friend.name}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text(
+                'Remove',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _removeFriend(friend);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not remove friend: $e')),
+      );
+    }
+  }
+
   Future<void> _loadRequests() async {
     if (mounted) {
       setState(() => _loadingRequests = true);
@@ -160,7 +202,10 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
 
     return ProfileScaffold(
-      title: 'Freinds',
+      title: 'Friends',
+      backgroundColor:
+          isDark ? null : Colors.white,
+      gapBelowTitle: 34,
       disableScroll: true,
       actions: [
         TextButton.icon(
@@ -174,7 +219,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
           },
           icon: const Icon(Icons.add_rounded, color: innGreen, size: 18),
           label: const Text(
-            'add friend',
+            'Add',
             style: TextStyle(
               color: innGreen,
               fontWeight: FontWeight.w700,
@@ -329,7 +374,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                         return _friendTile(
                           user: friend,
                           action: GestureDetector(
-                            onTap: () => _removeFriend(friend),
+                            onTap: () => _confirmRemoveFriend(friend),
                             child: Icon(
                               Icons.close_rounded,
                               size: 17,
@@ -400,11 +445,11 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  user.username,
+                  user.username.isNotEmpty ? user.username : '',
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF5F6064).withOpacity(0.5),
+                    fontWeight: FontWeight.w400,
+                    color: const Color(0xFF5F6064).withValues(alpha: 0.5),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

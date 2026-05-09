@@ -161,7 +161,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintColor: hintColor,
                     textColor: textColor,
                     icon: Icons.alternate_email_rounded,
-                    prefix: '@',
                     validator: (v) {
                       if (v == null || _normalizeUsername(v).isEmpty) {
                         return 'Username is required';

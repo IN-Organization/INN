@@ -22,7 +22,7 @@ const double kInnFeatureImageTopOverflow = 22;
 
 /// **`true`** = ignore prefs; repeat popups whenever you revisit Home / Activities tab (design QA).
 /// Set to **`false`** before shipping.
-const bool kInnFeatureIntroDesignValidationMode = true;
+const bool kInnFeatureIntroDesignValidationMode = false;
 
 Future<void> showSplitPaymentFeatureIntroPopup(BuildContext context) {
   return showInnFeatureAnnouncementDialog(
@@ -79,34 +79,6 @@ Future<void> showInnFeatureAnnouncementDialog(
       // Image band that overlaps the sheet below its top rounded edge (`H − overflow`).
       final double leadingOverlap = resolvedImageHeight - overflow;
 
-      final glowShadows = <BoxShadow>[
-        if (isDark) ...[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.6),
-            blurRadius: 32,
-            spreadRadius: 5,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 48,
-            spreadRadius: -4,
-          ),
-        ] else ...[
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.95),
-            blurRadius: 28,
-            spreadRadius: 3,
-            offset: const Offset(0, -4),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.65),
-            blurRadius: 44,
-            spreadRadius: 8,
-          ),
-        ],
-      ];
-
       return Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -114,8 +86,8 @@ Future<void> showInnFeatureAnnouncementDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Material(
           color: dialogSurface,
-          elevation: isDark ? 10 : 14,
-          shadowColor: cs.shadow.withValues(alpha: isDark ? 0.55 : 0.22),
+          elevation: 0,
+          shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -131,7 +103,11 @@ Future<void> showInnFeatureAnnouncementDialog(
                       : kInnFeatureAnnouncementImageWidth;
 
               return SingleChildScrollView(
-                child: Stack(
+                child: SizedBox(
+                  width: constraints.maxWidth.isFinite
+                      ? constraints.maxWidth
+                      : double.infinity,
+                  child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.topCenter,
                   children: [
@@ -201,7 +177,6 @@ Future<void> showInnFeatureAnnouncementDialog(
                         height: resolvedImageHeight,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          boxShadow: glowShadows,
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
@@ -222,7 +197,25 @@ Future<void> showInnFeatureAnnouncementDialog(
                         ),
                       ),
                     ),
+                    Positioned(
+                      top: 14,
+                      right: 14,
+                      child: IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        tooltip: 'Close',
+                        style: IconButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(28, 28),
+                          foregroundColor:
+                              onSurface.withValues(alpha: 0.65),
+                        ),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ),
                   ],
+                ),
                 ),
               );
             },

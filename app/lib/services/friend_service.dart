@@ -19,9 +19,20 @@ class FriendService {
   static List<String>? get cachedFriendIds =>
       _friendIdsCache == null ? null : List<String>.from(_friendIdsCache!);
 
+  /// Trims and strips one leading `@` so `@alex` matches username `alex` and search APIs stay consistent.
+  static String normalizeFriendSearchQuery(String raw) {
+    var s = raw.trim();
+    if (s.startsWith('@')) {
+      s = s.substring(1).trimLeft();
+    }
+    return s;
+  }
+
   Future<List<AppUser>> searchUsers(String query, String currentUid) async {
     try {
-      final items = await _api.searchUsers(query.trim());
+      final q = normalizeFriendSearchQuery(query);
+      if (q.isEmpty) return [];
+      final items = await _api.searchUsers(q);
       return _mapToUsers(items, currentUid);
     } catch (e) {
       return [];

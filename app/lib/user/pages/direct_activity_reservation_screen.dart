@@ -274,9 +274,10 @@ class _DirectActivityReservationScreenState
                             ),
                             if (u.username.isNotEmpty)
                               Text(
-                                '@${u.username}',
+                                u.username ?? '',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
                           ],
@@ -1702,7 +1703,7 @@ class _DirectActivityReservationScreenState
                                       if (un.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          '@$un',
+                                          un,
                                           style: TextStyle(
                                             fontSize: 12,
                                             color: tcSub,

@@ -473,11 +473,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                '@${_displayUser.username}',
+                _displayUser.username,
                 style: TextStyle(
                   fontSize: 14,
                   color: secondaryTextColor,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
               const SizedBox(height: 8),

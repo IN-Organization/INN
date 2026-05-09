@@ -700,7 +700,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '@${user.username}',
+                    user.username,
                     style: TextStyle(fontSize: 13, color: sub),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -801,7 +801,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '@${s.username}',
+                      s.username,
                       style: TextStyle(fontSize: 11, color: sub),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1071,7 +1071,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '@${user.username}',
+                      user.username,
                       style: TextStyle(fontSize: 13, color: sub),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1191,7 +1191,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        '@${user.username}',
+                        user.username,
                         style: TextStyle(fontSize: 13, color: sub),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1354,7 +1354,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('@${user.username}',
+                  Text(user.username,
                       style: TextStyle(fontSize: 13, color: sub)),
                 ],
               ),

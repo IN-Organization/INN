@@ -262,7 +262,9 @@ class WhoIsInPersonRow extends StatelessWidget {
                       ),
                       if (username.isNotEmpty && username != name)
                         Text(
-                          username.startsWith('@') ? username : '@$username',
+                          username.startsWith('@')
+                              ? username.substring(1)
+                              : username,
                           style: TextStyle(fontSize: 13, color: sub),
                         ),
                     ],
@@ -333,7 +335,7 @@ class WhoIsInActivityPersonRow extends StatelessWidget {
   String _usernameLabel() {
     final raw = participant.username?.trim() ?? '';
     if (raw.isEmpty) return '';
-    return raw.startsWith('@') ? raw : '@$raw';
+    return raw.startsWith('@') ? raw.substring(1) : raw;
   }
 
   @override

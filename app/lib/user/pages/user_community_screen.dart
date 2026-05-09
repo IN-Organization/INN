@@ -38,6 +38,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   // Set of user IDs to whom we already sent a request (for button state)
   final Set<String> _sentToUids = {};
+  /// Pending outgoing request id per recipient (from GET …/requests/sent).
+  final Map<String, String> _pendingRequestIdByToUid = {};
   // Set of user IDs that are already friends (pre-loaded so Discover shows right state)
   final Set<String> _friendUids = {};
   // Suggestions hidden by user from this list.
@@ -85,17 +87,24 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     try {
       final items = await _api.getSentRequests();
       final uids = <String>{};
+      final idByTo = <String, String>{};
       for (final item in items) {
         final m = Map<String, dynamic>.from(item as Map);
         final uid = (m['toUserId'] ?? m['to_user_id'] ?? m['recipientId'])
             ?.toString();
-        if (uid != null && uid.isNotEmpty) uids.add(uid);
+        if (uid == null || uid.isEmpty) continue;
+        uids.add(uid);
+        final rid = (m['id'] ?? m['requestId'])?.toString();
+        if (rid != null && rid.isNotEmpty) idByTo[uid] = rid;
       }
       if (mounted) {
         setState(() {
           _sentToUids
             ..clear()
             ..addAll(uids);
+          _pendingRequestIdByToUid
+            ..clear()
+            ..addAll(idByTo);
         });
       }
     } catch (_) {}
@@ -122,12 +131,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
           fromUid: widget.user.uid, toUid: person.uid);
       FriendService.invalidateFriendsListCache();
       await _loadAll();
-      if (mounted) {
-        if (becameFriends) {
-          _showSnack('You and @${person.username} are now friends');
-        } else {
-          _showSnack('Friend request sent to @${person.username}');
-        }
+      if (mounted && becameFriends) {
+        _showSnack('You and ${person.username} are now friends');
       }
     } catch (e) {
       if (mounted) {
@@ -143,6 +148,65 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
       backgroundColor: isError ? Colors.red : innGreen,
       behavior: SnackBarBehavior.floating,
     ));
+  }
+
+  Future<void> _confirmCancelOutgoingRequest(AppUser person) async {
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cs.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Text('Cancel request?'),
+        content: Text(
+          'Cancel your friend request to ${person.username}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Cancel request',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    var requestId = _pendingRequestIdByToUid[person.uid];
+    if (requestId == null || requestId.isEmpty) {
+      await _loadSentRequests();
+      requestId = _pendingRequestIdByToUid[person.uid];
+    }
+    if (requestId == null || requestId.isEmpty) {
+      _showSnack(
+        'Could not find that request. Pull down to refresh and try again.',
+        isError: true,
+      );
+      return;
+    }
+
+    try {
+      await _friendService.cancelFriendRequest(requestId);
+      FriendService.invalidateFriendsListCache();
+      if (mounted) {
+        setState(() {
+          _sentToUids.remove(person.uid);
+          _pendingRequestIdByToUid.remove(person.uid);
+        });
+      }
+      // Do not await [_loadSentRequests] here: it refetches and rebuilds the
+      // whole list (felt like a lag/refresh). Local state is already correct.
+    } catch (e) {
+      if (mounted) {
+        _showSnack('Could not cancel request: $e', isError: true);
+      }
+    }
   }
 
   Future<void> _openSuggestedProfile(AppUser initial) async {
@@ -164,7 +228,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
   void _onSearchChanged(String query) {
     if (_searchDebounce?.isActive ?? false) _searchDebounce!.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 450), () async {
-      if (query.trim().isEmpty) {
+      if (FriendService.normalizeFriendSearchQuery(query).isEmpty) {
         if (mounted) {
           setState(() {
           _searchResults = [];
@@ -176,7 +240,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
       if (mounted) setState(() => _isSearching = true);
       try {
         final results =
-            await _friendService.searchUsers(query.trim(), widget.user.uid);
+            await _friendService.searchUsers(query, widget.user.uid);
         if (mounted) {
           setState(() {
           _searchResults = results;
@@ -193,13 +257,16 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    final textColor =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final baseUsers = _searchController.text.trim().isEmpty
-        ? _allUsers
-        : _searchResults;
+    // This route uses a fixed light canvas (product ask): white bg + dark ink.
+    const scaffoldBg = Colors.white;
+    const ink = Color(0xFF141414);
+    const inkMuted = Color(0xFF6B7280);
+    const textColor = ink;
+    final baseUsers =
+        FriendService.normalizeFriendSearchQuery(_searchController.text)
+                .isEmpty
+            ? _allUsers
+            : _searchResults;
     final suggested = baseUsers
         .where((u) => u.uid != widget.user.uid)
         .where((u) => !_friendUids.contains(u.uid))
@@ -207,7 +274,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: bg,
+      backgroundColor: scaffoldBg,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: RefreshIndicator(
@@ -237,7 +304,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     Align(
                       alignment: Alignment.center,
                       child: Text(
-                        'find freinds',
+                        'Find friends',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -248,11 +315,11 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 32),
               Container(
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F2F6),
+                  color: const Color(0xFFF1F2F6),
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: TextField(
@@ -260,14 +327,14 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   onChanged: _onSearchChanged,
                   style: TextStyle(fontSize: 15, color: textColor),
                   decoration: InputDecoration(
-                    hintText: 'Search friends',
+                    hintText: 'Search by name or username',
                     hintStyle: TextStyle(
-                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                      color: Colors.grey.shade400,
                       fontSize: 15,
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                      color: Colors.grey.shade400,
                       size: 20,
                     ),
                     border: InputBorder.none,
@@ -275,13 +342,14 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Text(
                 'Suggested Accounts',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: inkMuted,
+                  letterSpacing: 0.2,
                 ),
               ),
               const SizedBox(height: 10),
@@ -292,7 +360,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   'Could not load suggestions.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                    color: inkMuted,
                   ),
                 )
               else if (suggested.isEmpty)
@@ -300,7 +368,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   'No suggested accounts right now.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade600,
+                    color: inkMuted,
                   ),
                 )
               else
@@ -309,7 +377,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _UserTile(
                       user: person,
-                      isDark: isDark,
+                      isDark: false,
                       textColor: textColor,
                       onProfileTap: () => _openSuggestedProfile(person),
                       trailing: Row(
@@ -336,21 +404,32 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                               ],
                             )
                           else if (_sentToUids.contains(person.uid))
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                'Pending',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey.shade500,
+                            Tooltip(
+                              message: 'Tap to cancel request',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  _confirmCancelOutgoingRequest(person);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black
+                                        .withValues(alpha: 0.06),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Requested',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
                                 ),
                               ),
                             )
@@ -394,9 +473,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                             child: Icon(
                               Icons.close_rounded,
                               size: 17,
-                              color: isDark
-                                  ? Colors.grey.shade500.withOpacity(0.65)
-                                  : Colors.grey.shade700.withOpacity(0.55),
+                              color: Colors.grey.shade700
+                                  .withValues(alpha: 0.55),
                             ),
                           ),
                         ],
@@ -471,11 +549,11 @@ class _UserTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                user.username.isNotEmpty ? '@${user.username}' : '',
+                user.username.isNotEmpty ? user.username : '',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: subMuted.withOpacity(0.85),
+                  fontWeight: FontWeight.w400,
+                  color: subMuted.withValues(alpha: 0.85),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -486,12 +564,8 @@ class _UserTile extends StatelessWidget {
       ],
     );
 
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -526,7 +600,7 @@ class _UserTile extends StatelessWidget {
   }
 }
 
-/// Full profile preview for a suggested account (photo, name, @username, email).
+/// Full profile preview for a suggested account (photo, name, username, email).
 class _SuggestedAccountProfileSheet extends StatefulWidget {
   final AppUser initial;
   final InnApiService api;
@@ -619,11 +693,11 @@ class _SuggestedAccountProfileSheetState
               const SizedBox(height: 6),
               if (u.username.isNotEmpty)
                 Text(
-                  '@${u.username}',
+                  u.username,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w400,
                     color: sub,
                   ),
                 ),
