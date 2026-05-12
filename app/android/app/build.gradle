@@ -1,82 +1,172 @@
 plugins {
+
     id "com.android.application"
+
     // START: FlutterFire Configuration
+
     id 'com.google.gms.google-services'
+
     // END: FlutterFire Configuration
+
     id "kotlin-android"
+
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+
     id "dev.flutter.flutter-gradle-plugin"
+
 }
+
+
 
 def localProperties = new Properties()
+
 def localPropertiesFile = rootProject.file("local.properties")
+
 if (localPropertiesFile.exists()) {
+
     localPropertiesFile.withReader("UTF-8") { reader ->
+
         localProperties.load(reader)
+
     }
+
 }
 
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("key.properties")
-keystorePropertiesFile.withReader("UTF-8") { reader ->
-    keystoreProperties.load(reader)
-}
+
 
 def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
+
 if (flutterVersionCode == null) {
+
     flutterVersionCode = "1"
+
 }
+
+
 
 def flutterVersionName = localProperties.getProperty("flutter.versionName")
+
 if (flutterVersionName == null) {
+
     flutterVersionName = "1.0"
+
 }
+
+
+
+def keystoreProperties = new Properties()
+
+def keystorePropertiesFile = rootProject.file("key.properties")
+
+if (keystorePropertiesFile.exists()) {
+
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+
+}
+
+
 
 def minSdkFromEnv = System.getenv("MIN_SDK") != null
+
         ? System.getenv("MIN_SDK").toInteger()
+
         : 24
 
+
+
 android {
+
     namespace = "com.inhangouts.app"
+
     compileSdk = flutter.compileSdkVersion
 
+
+
     compileOptions {
+
         sourceCompatibility = JavaVersion.VERSION_17
+
         targetCompatibility = JavaVersion.VERSION_17
+
     }
+
+
 
     kotlinOptions {
+
         jvmTarget = "17"
+
     }
+
+
 
     signingConfigs {
+
         release {
-            keyAlias keystoreProperties["keyAlias"]
-            keyPassword keystoreProperties["keyPassword"]
-            storeFile rootProject.file(keystoreProperties["storeFile"])
-            storePassword keystoreProperties["storePassword"]
+
+            if (keystorePropertiesFile.exists()) {
+
+                keyAlias = keystoreProperties["keyAlias"]
+
+                keyPassword = keystoreProperties["keyPassword"]
+
+                storeFile = rootProject.file(keystoreProperties["storeFile"])
+
+                storePassword = keystoreProperties["storePassword"]
+
+            }
+
         }
+
     }
+
+
 
     defaultConfig {
+
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+
         applicationId = "com.inhangouts.app"
+
         // You can update the following values to match your application needs.
+
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
+
         // Default minSdkVersion is 23, but can be overridden using the MIN_SDK environment variable.
+
         minSdkVersion = minSdkFromEnv
+
         targetSdk = flutter.targetSdkVersion
+
         versionCode = flutterVersionCode.toInteger()
+
         versionName = flutterVersionName
+
     }
+
+
 
     buildTypes {
+
         release {
-            signingConfig = signingConfigs.release
+
+            signingConfig = keystorePropertiesFile.exists()
+
+                    ? signingConfigs.release
+
+                    : signingConfigs.debug
+
         }
+
     }
+
 }
 
+
+
 flutter {
+
     source = "../.."
+
 }
+
