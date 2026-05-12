@@ -1,4 +1,4 @@
-package com.example.app
+package com.inhangouts.app
 
 import io.flutter.embedding.android.FlutterActivity
 

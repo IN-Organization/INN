@@ -21,7 +21,8 @@ app/windows/flutter/generated_plugin_registrant.*
 app/windows/flutter/generated_plugins.cmake
 
 # Android
-app/android/app/debug/
+app/android/key.properties
+app/android/upload-keystore.jks
 app/android/app/profile/
 app/android/app/release/
 app/android/.gradle/
@@ -31,6 +32,7 @@ app/android/**/GeneratedPluginRegistrant.java
 *.aab
 *.ap_
 *.dex
+*.jks
 
 # iOS / macOS
 app/ios/Pods/

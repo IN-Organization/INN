@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:620885067595:android:eba4c7f3074d18d5b6cace",
         "android_client_info": {
-          "package_name": "com.example.app"
+          "package_name": "com.inhangouts.app"
         }
       },
       "oauth_client": [
@@ -34,7 +34,7 @@
               "client_id": "620885067595-ftskgg2uht142ojlf4b03giavjukbqc3.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.app"
+                "bundle_id": "com.inhangouts.app"
               }
             }
           ]

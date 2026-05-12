@@ -16,6 +16,12 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+keystorePropertiesFile.withReader("UTF-8") { reader ->
+    keystoreProperties.load(reader)
+}
+
 def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
 if (flutterVersionCode == null) {
     flutterVersionCode = "1"
@@ -31,7 +37,7 @@ def minSdkFromEnv = System.getenv("MIN_SDK") != null
         : 24
 
 android {
-    namespace = "com.example.app"
+    namespace = "com.inhangouts.app"
     compileSdk = flutter.compileSdkVersion
 
     compileOptions {
@@ -43,9 +49,18 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        release {
+            keyAlias keystoreProperties["keyAlias"]
+            keyPassword keystoreProperties["keyPassword"]
+            storeFile rootProject.file(keystoreProperties["storeFile"])
+            storePassword keystoreProperties["storePassword"]
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.app"
+        applicationId = "com.inhangouts.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         // Default minSdkVersion is 23, but can be overridden using the MIN_SDK environment variable.
@@ -57,17 +72,11 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.release
         }
     }
 }
 
 flutter {
     source = "../.."
-}
-
-kotlin {
-    jvmToolchain(17)
 }

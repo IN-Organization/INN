@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAJmbgY9GELQxXRkX7UC8WNp5ysmyS8emg',
-    appId: '1:620885067595:android:eba4c7f3074d18d5b6cace',
+    appId: '1:620885067595:android:da32cf87554d53a1b6cace',
     messagingSenderId: '620885067595',
     projectId: 'inn-project-74005',
     storageBucket: 'inn-project-74005.firebasestorage.app',
@@ -60,20 +60,24 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAK_7vo6w5Ozir7ToN8B3nufO1FuWlAegk',
-    appId: '1:620885067595:ios:ecf8546a0dbf0e72b6cace',
+    appId: '1:620885067595:ios:d421e55b2c5cd09db6cace',
     messagingSenderId: '620885067595',
     projectId: 'inn-project-74005',
     storageBucket: 'inn-project-74005.firebasestorage.app',
-    iosBundleId: 'com.example.app',
+    androidClientId: '620885067595-pok7hh2f9nur8a9febel7otf7p04ar8s.apps.googleusercontent.com',
+    iosClientId: '620885067595-i6ppimubvosenhq01q7otfoo3ar46quh.apps.googleusercontent.com',
+    iosBundleId: 'com.inhangouts.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyAK_7vo6w5Ozir7ToN8B3nufO1FuWlAegk',
-    appId: '1:620885067595:ios:ecf8546a0dbf0e72b6cace',
+    appId: '1:620885067595:ios:d421e55b2c5cd09db6cace',
     messagingSenderId: '620885067595',
     projectId: 'inn-project-74005',
     storageBucket: 'inn-project-74005.firebasestorage.app',
-    iosBundleId: 'com.example.app',
+    androidClientId: '620885067595-pok7hh2f9nur8a9febel7otf7p04ar8s.apps.googleusercontent.com',
+    iosClientId: '620885067595-i6ppimubvosenhq01q7otfoo3ar46quh.apps.googleusercontent.com',
+    iosBundleId: 'com.inhangouts.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
@@ -85,4 +89,5 @@ class DefaultFirebaseOptions {
     storageBucket: 'inn-project-74005.firebasestorage.app',
     measurementId: 'G-0H3CZWFM5Q',
   );
+
 }
