@@ -551,12 +551,18 @@ class PlanService {
   /// Pause/resume when app is backgrounded; otherwise follow My Plans tab visibility.
   static void setMyHostedPlansAppPaused(bool appPaused) {
     _myPlansAppPaused = appPaused;
+    if (!appPaused) {
+      _retryInitialHostedPlansFetchIfNeeded();
+    }
     _applyMyHostedPlansPauseState();
   }
 
   /// When the user leaves or returns to the My Plans tab (one-shot fetch on first visible).
   static void setMyHostedPlansTabVisible(bool tabSelected) {
     _myPlansTabSelected = tabSelected;
+    if (tabSelected) {
+      _retryInitialHostedPlansFetchIfNeeded();
+    }
     _applyMyHostedPlansPauseState();
   }
 
@@ -571,6 +577,7 @@ class PlanService {
     if (_myPlansHostedDetailOverlayCount > 0) {
       _myPlansHostedDetailOverlayCount -= 1;
     }
+    _retryInitialHostedPlansFetchIfNeeded();
     _applyMyHostedPlansPauseState();
   }
 
@@ -580,11 +587,21 @@ class PlanService {
         _myPlansHostedDetailOverlayCount <= 0;
   }
 
+  /// A prior initial fetch may have been skipped (tab left, overlay, app pause)
+  /// before any data reached the stream — allow one more automatic load.
+  static void _retryInitialHostedPlansFetchIfNeeded() {
+    if (_myHostedSessionCache != null) return;
+    if (!_myHostedPlansShouldPoll()) return;
+    _myHostedSessionDidInitialFetch = false;
+  }
+
   static Future<void> _pollMyHostedSessionOnce() async {
     final uid = _myHostedSessionUid;
     final ctrl = _myHostedSessionCtrl;
     if (uid == null || ctrl == null || ctrl.isClosed) return;
     if (!_myHostedPlansShouldPoll()) return;
+    if (_myHostedSessionDidInitialFetch) return;
+    _myHostedSessionDidInitialFetch = true;
     try {
       final page = await _myHostedSessionApi.refreshHostedPlansPageForUser(
         uid,
@@ -622,7 +639,6 @@ class PlanService {
     if (_myHostedSessionDidInitialFetch) {
       return;
     }
-    _myHostedSessionDidInitialFetch = true;
     unawaited(_pollMyHostedSessionOnce());
   }
 

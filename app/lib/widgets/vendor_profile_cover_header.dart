@@ -41,8 +41,8 @@ class VendorProfileSheetSectionTitle extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.w800,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: color,
         fontFamily: vendorSansFont(),
       ),
@@ -69,6 +69,10 @@ class VendorProfileCoverHeader extends StatelessWidget {
   final List<String> categories;
   final double averageRating;
   final int ratingCount;
+  final double belowSafe;
+  final Color? gradientEndColor;
+  final bool showGradient;
+  final bool showStatCards;
 
   const VendorProfileCoverHeader({
     super.key,
@@ -83,16 +87,23 @@ class VendorProfileCoverHeader extends StatelessWidget {
     required this.categories,
     required this.averageRating,
     required this.ratingCount,
+    this.belowSafe = _belowSafe,
+    this.gradientEndColor,
+    this.showGradient = true,
+    this.showStatCards = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final sans = vendorSansFont();
-    final logoAnchorBottom = topInset + _belowSafe + _gradientBodyHeight;
+    final logoAnchorBottom = topInset + belowSafe + _gradientBodyHeight;
     final logoTop = logoAnchorBottom - _kVendorCoverLogoHalf;
     final gradientPaintBottom = logoTop + _kVendorCoverLogoQuarter;
-    final stackHeight =
-        logoAnchorBottom + _kVendorCoverLogoHalf + _cardsBlockHeight;
+    final stackHeight = logoAnchorBottom +
+        _kVendorCoverLogoHalf +
+        (showStatCards ? _cardsBlockHeight : 16);
+    final fadeEnd =
+        gradientEndColor ?? Theme.of(context).colorScheme.surface;
 
     final cap = capacity;
     final capacityValue = (cap != null && cap > 0)
@@ -107,24 +118,25 @@ class VendorProfileCoverHeader extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: gradientPaintBottom,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    isDark ? innGreen.withOpacity(0.92) : innGreen,
-                    Theme.of(context).colorScheme.surface,
-                  ],
+          if (showGradient)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: gradientPaintBottom,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      isDark ? innGreen.withOpacity(0.92) : innGreen,
+                      fadeEnd,
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
           Positioned(
             left: 24,
             right: 24,
@@ -150,8 +162,8 @@ class VendorProfileCoverHeader extends StatelessWidget {
                           Text(
                             displayName,
                             style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                               color: textColor,
                               height: 1.2,
                               fontFamily: sans,
@@ -219,31 +231,33 @@ class VendorProfileCoverHeader extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _VendorHeaderStatCard(
-                        label: vendorText(context, 'Capacity', 'السعة'),
-                        value: capacityValue,
-                        textColor: textColor,
-                        sub: sub,
-                        fontFamily: sans,
+                if (showStatCards) ...[
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _VendorHeaderStatCard(
+                          label: vendorText(context, 'Capacity', 'السعة'),
+                          value: capacityValue,
+                          textColor: textColor,
+                          sub: sub,
+                          fontFamily: sans,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _VendorHeaderStatCard(
-                        label: vendorText(context, 'Category', 'التصنيف'),
-                        value: categoryValue,
-                        textColor: textColor,
-                        sub: sub,
-                        fontFamily: sans,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _VendorHeaderStatCard(
+                          label: vendorText(context, 'Category', 'التصنيف'),
+                          value: categoryValue,
+                          textColor: textColor,
+                          sub: sub,
+                          fontFamily: sans,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
