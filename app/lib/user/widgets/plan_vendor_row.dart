@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:app/app_colors.dart';
+import 'package:app/app_fonts.dart';
 import 'package:app/services/inn_api_service.dart';
 
 /// Grayscale matrix (luminance) for completed vendor row image.
@@ -151,7 +152,7 @@ class PlanVendorRow extends StatelessWidget {
                   Text(
                     name,
                     style: TextStyle(
-                      fontFamily: 'Poppins',
+                      fontFamily: AppFonts.latinSans(),
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       color: vendorCheckInComplete ? sub : textColor,

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/app_fonts.dart';
 
-/// App shell / page background in light mode (matches IN-Owner `--background`, not pure white).
-const Color _lightScaffold = Color(0xFFF8FAFC);
-
-/// Elevated surfaces (cards, grouped content) — cool grey, not green-tinted.
-const Color _lightCard = Color(0xFFEDF2F5);
+/// Light page background and elevated surfaces ([innLightBackground], [innLightCard]).
+const Color _lightScaffold = innLightBackground;
+const Color _lightCard = innLightCard;
 
 /// Dark shell: page background, bottom nav, and [ColorScheme.surface] baseline.
 const Color _darkScaffold = Color(0xFF0B1014);
@@ -26,8 +25,7 @@ const Color _darkNavUnselected = Color(0xFF828682);
 /// - **Text / icons on surfaces:** `scheme.onSurface`, `scheme.onSurfaceVariant`
 /// - **Dividers:** `scheme.outlineVariant`
 ///
-/// **Light mode:** soft slate canvas ([_lightScaffold]) plus [_lightCard] for cards — avoids
-/// harsh `#FFFFFF` full-screen while keeping enough contrast vs dark surfaces.
+/// **Light mode:** white canvas ([_lightScaffold]) plus [_lightCard] for cards and dialogs.
 abstract final class AppTheme {
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
@@ -86,10 +84,11 @@ abstract final class AppTheme {
     Color? bottomNavigationBackground,
   }) {
     final bottomNavBg = bottomNavigationBackground ?? scaffoldBackground;
+    final latinFont = AppFonts.latinSans();
     return ThemeData(
       colorScheme: colorScheme,
       useMaterial3: true,
-      fontFamily: 'Poppins',
+      fontFamily: latinFont,
       scaffoldBackgroundColor: scaffoldBackground,
       canvasColor: scaffoldBackground,
       cardColor: card,
@@ -104,22 +103,22 @@ abstract final class AppTheme {
           color: colorScheme.onSurface,
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          fontFamily: 'Poppins',
+          fontFamily: latinFont,
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: bottomNavBg,
         selectedItemColor: innGreen,
         unselectedItemColor: bottomNavUnselected,
-        selectedLabelStyle: const TextStyle(
+        selectedLabelStyle: TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 12,
-          fontFamily: 'Poppins',
+          fontFamily: latinFont,
         ),
-        unselectedLabelStyle: const TextStyle(
+        unselectedLabelStyle: TextStyle(
           fontWeight: FontWeight.w500,
           fontSize: 12,
-          fontFamily: 'Poppins',
+          fontFamily: latinFont,
         ),
         type: BottomNavigationBarType.fixed,
         elevation: 0,

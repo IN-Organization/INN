@@ -19,6 +19,7 @@ import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
 import 'package:app/widgets/vendor_profile_cover_header.dart';
+import 'package:app/user/pages/host_flow_primary_button.dart';
 
 class HostPlanPrivateFlowScreen extends StatefulWidget {
   final AppUser user;
@@ -665,15 +666,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                   setState(() => _step = 1);
                                 }
                               : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: innGreen,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(29),
-                            ),
-                            elevation: 0,
-                          ),
+                          style: hostFlowPrimaryElevatedStyle(),
                           child: const Text('Next'),
                         ),
                       ),
@@ -940,18 +933,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             setState(() => _step = 3);
                           }
                         },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: innGreen,
-                    disabledBackgroundColor:
-                        Color.lerp(innGreen, Colors.black, 0.12),
-                    foregroundColor: Colors.white,
-                    disabledForegroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(29),
-                    ),
-                    elevation: 0,
-                  ),
+                  style: hostFlowPrimaryElevatedStyle(),
                   child: _isCreating && !_withFriends
                       ? const SizedBox(
                           width: 22,
@@ -1250,18 +1232,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                     HapticFeedback.lightImpact();
                                     Navigator.of(ctx).pop();
                                   },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: innGreen,
-                              disabledBackgroundColor:
-                                  Color.lerp(innGreen, Colors.black, 0.12),
-                              foregroundColor: Colors.white,
-                              disabledForegroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(29),
-                              ),
-                              elevation: 0,
-                            ),
+                            style: hostFlowPrimaryElevatedStyle(),
                             child: const Text('Save'),
                           ),
                         ),
@@ -1538,18 +1509,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                             _createAlone();
                           }
                         },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: innGreen,
-                    disabledBackgroundColor:
-                        Color.lerp(innGreen, Colors.black, 0.12),
-                    foregroundColor: Colors.white,
-                    disabledForegroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(29),
-                    ),
-                    elevation: 0,
-                  ),
+                  style: hostFlowPrimaryElevatedStyle(),
                   child: _isCreating
                       ? const SizedBox(
                           width: 22,
@@ -1614,12 +1574,10 @@ class _VendorSelectionCard extends StatelessWidget {
       child: Container(
         width: 148,
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: isSelected
+              ? innGreen.withValues(alpha: 0.06)
+              : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-            width: 1,
-          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -1637,8 +1595,8 @@ class _VendorSelectionCard extends StatelessWidget {
                           ? const Color(0xFF252525)
                           : Colors.grey.shade100,
                       child: SizedBox(
-                        width: 70,
-                        height: 70,
+                        width: 90,
+                        height: 90,
                         child: _VendorSelectionCard._vendorImage(
                           imageUrl,
                           isDark,
@@ -2175,12 +2133,7 @@ class _PlanVendorSlotPickSheetState extends State<_PlanVendorSlotPickSheet> {
                           child: FilledButton(
                             onPressed:
                                 _confirming ? null : _onConfirmPressed,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: innGreen,
-                              foregroundColor: Colors.white,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
-                            ),
+                            style: hostFlowPrimaryFilledStyle(),
                             child: _confirming
                                 ? const SizedBox(
                                     width: 20,
@@ -2190,11 +2143,7 @@ class _PlanVendorSlotPickSheetState extends State<_PlanVendorSlotPickSheet> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text(
-                                    'Confirm',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w600),
-                                  ),
+                                : const Text('Confirm'),
                           ),
                         ),
                       ],
@@ -2244,8 +2193,7 @@ class _CheckoutPriceSummary extends StatelessWidget {
     final displayCount =
         showSplit ? (totalParticipants > 3 ? 3 : totalParticipants) : 0;
     final overflow = showSplit ? totalParticipants - displayCount : 0;
-    final ringColor =
-        isDark ? Theme.of(context).scaffoldBackgroundColor : Colors.white;
+    final ringColor = Theme.of(context).scaffoldBackgroundColor;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2317,7 +2265,7 @@ class _CheckoutPriceSummary extends StatelessWidget {
               ],
               Expanded(
                 child: Text(
-                  'Divided on $participantCount · ${sharePerPerson.toStringAsFixed(0)} EGP each',
+                  'Split among $participantCount · ${sharePerPerson.toStringAsFixed(0)} EGP each',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
@@ -2780,15 +2728,7 @@ class _ChecklistViewState extends State<_ChecklistView>
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
           child: ElevatedButton(
             onPressed: widget.onDone,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: innGreen,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(29),
-              ),
-              elevation: 0,
-            ),
+            style: hostFlowPrimaryElevatedStyle(),
             child: const Text('View my plan'),
           ),
         ),

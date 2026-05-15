@@ -1,3 +1,4 @@
+import 'package:app/app_fonts.dart';
 import 'package:flutter/material.dart';
 
 class VendorLanguageController {
@@ -24,9 +25,9 @@ String vendorText(BuildContext context, String en, String ar) {
   return VendorLanguageController.isArabic ? ar : en;
 }
 
-/// Latin UI uses Poppins; Arabic uses Cairo — matches [VendorHomeScreen] theme.
+/// Latin UI uses SF Pro; Arabic uses Cairo — matches [VendorHomeScreen] theme.
 String vendorSansFont() =>
-    VendorLanguageController.isArabic ? 'Cairo' : 'Poppins';
+    AppFonts.sans(isArabic: VendorLanguageController.isArabic);
 
 /// Egyptian pound: Latin vs Arabic abbreviation (e.g. revenue).
 String vendorCurrencyCode(BuildContext context) =>

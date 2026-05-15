@@ -1,3 +1,4 @@
+import 'package:app/app_fonts.dart';
 import 'package:flutter/material.dart';
 
 /// Vertical gap between the step title and the subtitle (logical px).
@@ -9,6 +10,6 @@ TextStyle hostFlowStepTitleStyle(Color textColor) {
     fontSize: 28,
     fontWeight: FontWeight.w700,
     color: textColor,
-    fontFamily: 'Poppins',
+    fontFamily: AppFonts.latinSans(),
   );
 }

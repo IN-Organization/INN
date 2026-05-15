@@ -228,7 +228,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
           ),
         ),
       ),
-      backgroundColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

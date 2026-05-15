@@ -233,7 +233,8 @@ class _VendorLogoSquare extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final innerBg = isDark ? const Color(0xFF2C2C2E) : Colors.white;
+    final innerBg =
+        isDark ? const Color(0xFF2C2C2E) : Theme.of(context).cardColor;
     final radius = size * 0.14;
     final mem = (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(
           80,

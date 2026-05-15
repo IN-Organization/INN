@@ -53,7 +53,7 @@ double _hostedPlanBodyTopPadding(double topInset) =>
     topInset + kToolbarHeight + 8;
 
 /// Hosted plan “ticket” screen — neutral grey behind the white pass.
-const Color _kHostedTicketScreenBg = Color(0xFFEDF2F5);
+const Color _kHostedTicketScreenBg = Color(0xFFFFFFFF);
 const Color _kHostedTicketScreenBgDark = Color(0xFF121518);
 const Color _kHostedTicketDividerColor = Color(0xFFE6E6E6);
 const Color _kHostedTicketDividerColorDark = Color(0xFF343A40);

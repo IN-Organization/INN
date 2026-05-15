@@ -105,6 +105,13 @@ flutter:
   # https://flutter.dev/assets-and-images/#from-packages
 
   fonts:
+    - family: SF Pro Text
+      fonts:
+        - asset: assets/fonts/SF-Pro-Text-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SF-Pro-Text-Italic.ttf
+          style: italic
+          weight: 400
     - family: Poppins
       fonts:
         - asset: assets/fonts/Poppins-Light.ttf

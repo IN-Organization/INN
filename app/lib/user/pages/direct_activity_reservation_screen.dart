@@ -19,7 +19,7 @@ import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 
 /// Screen behind the pass — matches [HostedPlanDetailScreen] ticket tab.
-const Color _kDirectPassScreenBg = Color(0xFFEDF2F5);
+const Color _kDirectPassScreenBg = Color(0xFFFFFFFF);
 const Color _kDirectPassScreenBgDark = Color(0xFF121518);
 const Color _kDirectPassPaper = Color(0xFFFFFFFF);
 const Color _kDirectPassPaperDark = Color(0xFF1E2226);

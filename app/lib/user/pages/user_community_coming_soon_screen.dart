@@ -196,7 +196,7 @@ class _UserCommunityComingSoonScreenState
     // primary scroll view may use [PrimaryScrollController] per route.
     return Scaffold(
       primary: false,
-      backgroundColor: isDark ? theme.scaffoldBackgroundColor : Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,7 +275,7 @@ class _UserCommunityComingSoonScreenState
                   final filterBorderUnselected =
                       isDark ? filterBorderUnselectedDark : filterBorderUnselectedLight;
                   final filterBgUnselected =
-                      isDark ? theme.cardColor : Colors.white;
+                      theme.cardColor;
                   final filterTextUnselected =
                       isDark ? Colors.grey.shade300 : filterTextLight;
                   return FilterChip(
