@@ -1,26 +1,24 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Backend API base URL for IN (no trailing slash).
-/// Loaded from .env (INN_API_URL) when you run the app; edit .env for device/emulator (use your PC IP).
 ///
-/// - Same machine / desktop: http://localhost:3000
-/// - Device or emulator: use your host machine's IP, e.g. http://192.168.1.9:3000
-///   (Find IP: Windows → ipconfig  |  Mac/Linux → ifconfig)
-String get kInnApiBaseUrl =>
-    dotenv.env['INN_API_URL'] ??
-    const String.fromEnvironment(
-      'INN_API_URL',
-      defaultValue: 'http://localhost:3000',
-    );
-
-/// API version segment used by versioned endpoints.
+/// Priority (highest first):
+/// 1. `--dart-define=INN_API_URL=...` (required for Play / production builds)
+/// 2. `.env` (`INN_API_URL`, for local dev)
 ///
-/// Keep as `v1` for now. If your backend is not yet versioned in URL paths,
-/// callers can continue passing absolute `/api/...` routes.
-const String kInnApiVersion = 'v1';
+/// No implicit localhost default — configure the URL explicitly.
+String get kInnApiBaseUrl {
+  const fromDefine = String.fromEnvironment('INN_API_URL');
+  if (fromDefine.isNotEmpty) return fromDefine;
 
-/// Canonical API base path for versioned routes.
-String get kInnVersionedApiBasePath => '/api/$kInnApiVersion';
+  final fromDotenv = dotenv.env['INN_API_URL']?.trim();
+  if (fromDotenv != null && fromDotenv.isNotEmpty) return fromDotenv;
+
+  throw StateError(
+    'INN_API_URL is not set. Add it to app/.env for local dev, or pass '
+    '--dart-define=INN_API_URL=https://your-api.example.com for release builds.',
+  );
+}
 
 /// Origins that may send `postMessage` from `/paymob/return` (iframe) to the Flutter app.
 ///

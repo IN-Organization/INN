@@ -27,83 +27,6 @@ class _SplitPaymentsCacheEntry {
 class InnApiService {
   final ApiClient _client = ApiClient();
 
-  static const String _kLegacyApiPrefix = '/api/';
-
-  /// Maps legacy `/api/...` paths to versioned `/api/vX/...` using config.
-  /// Returns the original path when it is not under `/api/`.
-  String _v(String path) {
-    if (!path.startsWith(_kLegacyApiPrefix)) return path;
-    final suffix = path.substring(_kLegacyApiPrefix.length);
-    return '$kInnVersionedApiBasePath/$suffix';
-  }
-
-  /// For selected read endpoints, try versioned path first, then legacy on 404.
-  Future<Map<String, dynamic>> _getV1ThenLegacy(
-    String legacyPath, {
-    bool bypassCache = false,
-  }) async {
-    final versioned = _v(legacyPath);
-    try {
-      return await _client.get(versioned, bypassCache: bypassCache);
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      return _client.get(legacyPath, bypassCache: bypassCache);
-    }
-  }
-
-  /// Like [_getV1ThenLegacy] but for JSON object/array/null responses.
-  Future<dynamic> _getJsonV1ThenLegacy(
-    String legacyPath, {
-    bool bypassCache = false,
-  }) async {
-    final versioned = _v(legacyPath);
-    try {
-      return await _client.getJson(versioned, bypassCache: bypassCache);
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      return _client.getJson(legacyPath, bypassCache: bypassCache);
-    }
-  }
-
-  /// For selected write endpoints, try versioned path first, then legacy on 404.
-  Future<Map<String, dynamic>> _postV1ThenLegacy(
-    String legacyPath, {
-    Map<String, dynamic>? body,
-  }) async {
-    final versioned = _v(legacyPath);
-    try {
-      return await _client.post(versioned, body: body);
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      return _client.post(legacyPath, body: body);
-    }
-  }
-
-  /// PATCH — same fallback pattern as [_postV1ThenLegacy].
-  Future<Map<String, dynamic>> _patchV1ThenLegacy(
-    String legacyPath, {
-    Map<String, dynamic>? body,
-  }) async {
-    final versioned = _v(legacyPath);
-    try {
-      return await _client.patch(versioned, body: body);
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      return _client.patch(legacyPath, body: body);
-    }
-  }
-
-  /// DELETE — same fallback as [_postV1ThenLegacy].
-  Future<Map<String, dynamic>> _deleteV1ThenLegacy(String legacyPath) async {
-    final versioned = _v(legacyPath);
-    try {
-      return await _client.delete(versioned);
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      return _client.delete(legacyPath);
-    }
-  }
-
   /// Session cache for home tab ([loadHomeFeed]); cleared by pull-to-refresh / [invalidateHomeFeedCache].
   static InnHomeFeedData? _cachedHomeFeed;
   static DateTime? _homeFeedFetchedAt;
@@ -177,7 +100,7 @@ class InnApiService {
   Future<InnHomeFeedData> _fetchHomeFeedFromNetwork(
       {required bool bypassCache}) async {
     try {
-      final decoded = await _getJsonV1ThenLegacy(
+      final decoded = await _client.getJson(
         '/api/home-feed',
         bypassCache: bypassCache,
       );
@@ -327,50 +250,46 @@ class InnApiService {
 
   /// GET /api/users/me — current user (uid from token).
   Future<Map<String, dynamic>> getCurrentUser() async {
-    return _getV1ThenLegacy('/api/users/me');
+    return _client.get('/api/users/me');
   }
 
   /// GET /api/users/:uid — also used for hosts/vendors on public plans (not only self).
   Future<Map<String, dynamic>> getUser(String uid) async {
-    return _getV1ThenLegacy('/api/users/$uid');
+    return _client.get('/api/users/$uid');
   }
 
   /// POST /api/users — create user (call after Firebase signup; body has uid from token or passed).
   Future<Map<String, dynamic>> createUser(Map<String, dynamic> body) async {
-    return _client.post(_v('/api/users'), body: body);
+    return _client.post('/api/users', body: body);
   }
 
   /// PATCH /api/users/:uid — update user profile (name, phoneNumber, etc.)
-  ///
-  /// Uses legacy `/api/...` only: IN backend mounts `/api/users`, not `/api/v1/users`.
   Future<void> updateUser(String uid, Map<String, dynamic> body) async {
     await _client.patch('/api/users/$uid', body: body);
   }
 
   /// PATCH /api/vendors/:uid — update vendor profile (businessName, operatingHours, photos, etc.)
-  ///
-  /// Uses legacy `/api/...` only: IN backend mounts `/api/vendors`, not `/api/v1/vendors`.
   Future<void> updateVendor(String uid, Map<String, dynamic> body) async {
     await _client.patch('/api/vendors/$uid', body: body);
   }
 
   /// GET /api/admin/validate-key?key=... — validate admin key.
   Future<Map<String, dynamic>> validateAdminKey(String key) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/admin/validate-key?key=${Uri.encodeComponent(key)}',
     );
   }
 
   /// GET /api/users/username-available?username=...
   Future<Map<String, dynamic>> usernameAvailable(String username) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/users/username-available?username=${Uri.encodeComponent(username)}',
     );
   }
 
   /// GET /api/users/email-available?email=...
   Future<Map<String, dynamic>> emailAvailable(String email) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/users/email-available?email=${Uri.encodeComponent(email)}',
     );
   }
@@ -378,7 +297,7 @@ class InnApiService {
   /// GET /api/users?userType=user — list all regular users (for Discover tab).
   /// Backend should exclude the calling user and return paginated or full list.
   Future<List<dynamic>> getAllUsers() async {
-    final res = await _getV1ThenLegacy('/api/users?userType=user');
+    final res = await _client.get('/api/users?userType=user');
     return (res['items'] as List<dynamic>?) ??
         (res['users'] as List<dynamic>?) ??
         (res['data'] as List<dynamic>?) ??
@@ -389,17 +308,17 @@ class InnApiService {
 
   /// POST /api/plans — create hosted plan. Returns { "id": "..." }.
   Future<Map<String, dynamic>> createPlan(Map<String, dynamic> body) async {
-    return _postV1ThenLegacy('/api/plans', body: body);
+    return _client.post('/api/plans', body: body);
   }
 
   /// PATCH /api/plans/:id
   Future<void> updatePlan(String id, Map<String, dynamic> body) async {
-    await _client.patch(_v('/api/plans/$id'), body: body);
+    await _client.patch('/api/plans/$id', body: body);
   }
 
   /// GET /api/plans/:id
   Future<Map<String, dynamic>> getPlan(String id) async {
-    return _getV1ThenLegacy('/api/plans/$id');
+    return _client.get('/api/plans/$id');
   }
 
   /// POST /api/plans/:id/host-payment — host completed cash checkout; required for My Plans list.
@@ -408,7 +327,7 @@ class InnApiService {
     required double amount,
     String method = 'cash',
   }) async {
-    return _postV1ThenLegacy(
+    return _client.post(
       '/api/plans/${Uri.encodeComponent(planId)}/host-payment',
       body: {'amount': amount, 'method': method},
     );
@@ -428,9 +347,7 @@ class InnApiService {
     String? scheduledEnd,
     Map<String, dynamic>? billingData,
   }) async {
-    // Payments endpoint is not versioned in all environments yet.
-    // Use the same v1->legacy fallback used by other write endpoints.
-    return _postV1ThenLegacy('/api/payments/paymob/session', body: {
+    return _client.post('/api/payments/paymob/session', body: {
       'purpose': purpose,
       if (planId != null) 'planId': planId,
       if (bookingId != null) 'bookingId': bookingId,
@@ -444,7 +361,7 @@ class InnApiService {
 
   /// GET /api/payments/paymob/direct-booking-intent/:id — poll after Paymob until [completed] and [booking] exist.
   Future<Map<String, dynamic>> getDirectBookingCheckoutIntent(String intentId) {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/payments/paymob/direct-booking-intent/${Uri.encodeComponent(intentId)}',
     );
   }
@@ -461,7 +378,7 @@ class InnApiService {
         '${limit != null ? '&limit=$limit' : ''}'
         '${limit != null && offset != null ? '&offset=$offset' : limit != null ? '&offset=0' : ''}'
         '&fields=summary';
-    return _getV1ThenLegacy(q);
+    return _client.get(q);
   }
 
   /// GET /api/plans/joined — plans the user joined as a guest (accepted private invite).
@@ -476,12 +393,12 @@ class InnApiService {
     } else if (offset != null) {
       buf.write('&offset=$offset');
     }
-    return _getV1ThenLegacy(buf.toString());
+    return _client.get(buf.toString());
   }
 
   /// GET /api/plans/hosting-status — whether the host may create another plan (one active published plan).
   Future<Map<String, dynamic>> getHostingStatus(String hostUserId) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/plans/hosting-status?hostUserId=${Uri.encodeComponent(hostUserId)}',
     );
   }
@@ -489,7 +406,7 @@ class InnApiService {
   /// GET /api/plans/curated — full curated catalog (not the home tab slice).
   /// Does not read [_cachedHomeFeed]: home feed caps curated count; this endpoint returns up to 400.
   Future<List<dynamic>> getCuratedPlans({bool bypassCache = false}) async {
-    final decoded = await _getJsonV1ThenLegacy(
+    final decoded = await _client.getJson(
       '/api/plans/curated',
       bypassCache: bypassCache,
     );
@@ -511,7 +428,7 @@ class InnApiService {
   /// Used by plan_detail_screen to fetch real vendor cards per activity slot.
   Future<Map<String, dynamic>> getVendorsByCategory(String categoryId,
       {bool bypassCache = false}) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/vendors?categoryId=${Uri.encodeComponent(categoryId)}',
       bypassCache: bypassCache,
     );
@@ -526,7 +443,7 @@ class InnApiService {
           .map((e) => Map<String, dynamic>.from(e))
           .toList(growable: false);
     }
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/vendors/all',
       bypassCache: bypassCache,
     );
@@ -555,7 +472,7 @@ class InnApiService {
   Future<Map<String, dynamic>?> getVendorById(String id,
       {bool bypassCache = false}) async {
     try {
-      return await _getV1ThenLegacy(
+      return await _client.get(
         '/api/vendors/${Uri.encodeComponent(id)}',
         bypassCache: bypassCache,
       );
@@ -585,15 +502,15 @@ class InnApiService {
     if (excludeHostUserId != null && excludeHostUserId.isNotEmpty) {
       final q =
           '?excludeHostUserId=${Uri.encodeComponent(excludeHostUserId)}';
-      return _getV1ThenLegacy('/api/plans/public$q', bypassCache: bypassCache);
+      return _client.get('/api/plans/public$q', bypassCache: bypassCache);
     }
-    return _getV1ThenLegacy('/api/plans/public', bypassCache: bypassCache);
+    return _client.get('/api/plans/public', bypassCache: bypassCache);
   }
 
   /// GET /api/plans/:planId/join-requests/me — my join request for a plan (if any).
   Future<Map<String, dynamic>?> getMyJoinRequest(String planId) async {
     try {
-      return await _getV1ThenLegacy('/api/plans/$planId/join-requests/me');
+      return await _client.get('/api/plans/$planId/join-requests/me');
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;
@@ -602,7 +519,7 @@ class InnApiService {
 
   /// POST /api/plans/:planId/invites — create invites (body: { "inviteeUids": [...] }).
   Future<void> createInvites(String planId, List<String> inviteeUids) async {
-    await _postV1ThenLegacy(
+    await _client.post(
       '/api/plans/$planId/invites',
       body: {'inviteeUids': inviteeUids},
     );
@@ -610,7 +527,7 @@ class InnApiService {
 
   /// GET /api/plans/:planId/invites
   Future<List<dynamic>> getInvitesForPlan(String planId) async {
-    final res = await _getV1ThenLegacy('/api/plans/$planId/invites');
+    final res = await _client.get('/api/plans/$planId/invites');
     return (res['items'] as List<dynamic>?) ??
         (res['invites'] as List<dynamic>?) ??
         [];
@@ -618,7 +535,7 @@ class InnApiService {
 
   /// PATCH /api/plans/invites/:inviteId — respond (body: { "status": "accepted"|"declined" }).
   Future<void> respondToInvite(String inviteId, String status) async {
-    await _patchV1ThenLegacy(
+    await _client.patch(
       '/api/plans/invites/${Uri.encodeComponent(inviteId)}',
       body: {'status': status},
     );
@@ -626,12 +543,12 @@ class InnApiService {
 
   /// POST /api/plans/:planId/join-requests — create join request (requester from token).
   Future<void> createJoinRequest(String planId) async {
-    await _postV1ThenLegacy('/api/plans/$planId/join-requests');
+    await _client.post('/api/plans/$planId/join-requests');
   }
 
   /// GET /api/vendors/categories — list dynamic vendor categories
   Future<List<String>> getVendorCategories({bool bypassCache = false}) async {
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/vendors/categories',
       bypassCache: bypassCache,
     );
@@ -647,7 +564,7 @@ class InnApiService {
           .map((e) => Map<String, dynamic>.from(e))
           .toList(growable: false);
     }
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/vendors/categories',
       bypassCache: bypassCache,
     );
@@ -664,7 +581,7 @@ class InnApiService {
 
   /// GET /api/plans/:planId/join-requests
   Future<List<dynamic>> getJoinRequestsForPlan(String planId) async {
-    final res = await _getV1ThenLegacy('/api/plans/$planId/join-requests');
+    final res = await _client.get('/api/plans/$planId/join-requests');
     return (res['items'] as List<dynamic>?) ??
         (res['requests'] as List<dynamic>?) ??
         [];
@@ -672,13 +589,13 @@ class InnApiService {
 
   /// PATCH /api/plans/join-requests/:requestId — approve (body: { "status": "approved" }).
   Future<void> approveJoinRequest(String requestId) async {
-    await _client.patch(_v('/api/plans/join-requests/$requestId'),
+    await _client.patch('/api/plans/join-requests/$requestId',
         body: {'status': 'approved'});
   }
 
   /// PATCH /api/plans/join-requests/:requestId — reject (body: { "status": "rejected" }).
   Future<void> rejectJoinRequest(String requestId) async {
-    await _client.patch(_v('/api/plans/join-requests/$requestId'),
+    await _client.patch('/api/plans/join-requests/$requestId',
         body: {'status': 'rejected'});
   }
 
@@ -707,7 +624,7 @@ class InnApiService {
         now.difference(hit.fetchedAt) < _splitPaymentsGetTtl) {
       return Map<String, dynamic>.from(hit.data);
     }
-    final data = await _getV1ThenLegacy(
+    final data = await _client.get(
       '/api/split-payments/plans/${Uri.encodeComponent(planId)}',
     );
     _splitPaymentsGetCache[key] = _SplitPaymentsCacheEntry(
@@ -723,7 +640,7 @@ class InnApiService {
     required double totalAmount,
     required List<String> payerUserIds,
   }) async {
-    final res = await _postV1ThenLegacy(
+    final res = await _client.post(
       '/api/split-payments/plans/${Uri.encodeComponent(planId)}',
       body: {
         'totalAmount': totalAmount,
@@ -744,7 +661,7 @@ class InnApiService {
         now.difference(hit.fetchedAt) < _splitPaymentsGetTtl) {
       return Map<String, dynamic>.from(hit.data);
     }
-    final data = await _getV1ThenLegacy(
+    final data = await _client.get(
       '/api/split-payments/public-activities/${Uri.encodeComponent(listingId)}',
     );
     _splitPaymentsGetCache[key] = _SplitPaymentsCacheEntry(
@@ -760,7 +677,7 @@ class InnApiService {
     required double totalAmount,
     required List<String> payerUserIds,
   }) async {
-    final res = await _postV1ThenLegacy(
+    final res = await _client.post(
       '/api/split-payments/public-activities/${Uri.encodeComponent(listingId)}',
       body: {
         'totalAmount': totalAmount,
@@ -776,7 +693,7 @@ class InnApiService {
     String requestId, {
     required String status,
   }) async {
-    final res = await _patchV1ThenLegacy(
+    final res = await _client.patch(
       '/api/split-payments/requests/${Uri.encodeComponent(requestId)}',
       body: {'status': status},
     );
@@ -789,7 +706,7 @@ class InnApiService {
 
   /// POST /api/bookings — reserve a slot. Body: { "planActivityId": "uuid" }. Throws on 409 (already reserved).
   Future<Map<String, dynamic>> createBooking(String planActivityId) async {
-    return _postV1ThenLegacy(
+    return _client.post(
       '/api/bookings',
       body: {'planActivityId': planActivityId},
     );
@@ -797,7 +714,7 @@ class InnApiService {
 
   /// GET /api/bookings/:id — booking owner only (poll Paymob / payment status).
   Future<Map<String, dynamic>> getBooking(String bookingId) async {
-    return _getV1ThenLegacy('/api/bookings/${Uri.encodeComponent(bookingId)}');
+    return _client.get('/api/bookings/${Uri.encodeComponent(bookingId)}');
   }
 
   /// POST /api/bookings — direct vendor reservation (no plan). [paymentMethod] `cash` (default) or `card` (Paymob).
@@ -808,7 +725,7 @@ class InnApiService {
     String? scheduledEndIso,
     String paymentMethod = 'cash',
   }) async {
-    return _postV1ThenLegacy('/api/bookings', body: {
+    return _client.post('/api/bookings', body: {
       'vendorId': vendorId,
       'vendorOfferingId': vendorOfferingId,
       'scheduledStart': scheduledStartIso,
@@ -819,7 +736,7 @@ class InnApiService {
 
   /// PATCH /api/bookings/:id — user marks cash / in-person payment done for direct bookings only.
   Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
-    return _patchV1ThenLegacy(
+    return _client.patch(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {'markDirectPaymentPaid': true},
     );
@@ -827,7 +744,7 @@ class InnApiService {
 
   /// GET /api/bookings/:id/public-activity — host: join requests for this direct booking.
   Future<Map<String, dynamic>> getBookingPublicActivity(String bookingId) async {
-    return _getV1ThenLegacy(
+    return _client.get(
       '/api/bookings/${Uri.encodeComponent(bookingId)}/public-activity',
     );
   }
@@ -837,7 +754,7 @@ class InnApiService {
     required String bookingId,
     required bool isPublic,
   }) async {
-    return _patchV1ThenLegacy(
+    return _client.patch(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {
         'publicActivityVisibility': isPublic ? 'public' : 'private',
@@ -850,7 +767,7 @@ class InnApiService {
     String requestId,
     String status,
   ) async {
-    return _patchV1ThenLegacy(
+    return _client.patch(
       '/api/public-activities/join-requests/${Uri.encodeComponent(requestId)}',
       body: {'status': status},
     );
@@ -858,7 +775,7 @@ class InnApiService {
 
   /// PATCH /api/bookings/:id — cancel a reservation. Body: { "status": "cancelled" }. Only the user who booked can cancel.
   Future<Map<String, dynamic>> cancelBooking(String bookingId) async {
-    return _patchV1ThenLegacy(
+    return _client.patch(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
       body: {'status': 'cancelled'},
     );
@@ -866,13 +783,13 @@ class InnApiService {
 
   /// POST /api/bookings/:id/check-in — vendor marks guest checked in (sets checked_in_at).
   Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
-    return _postV1ThenLegacy('/api/bookings/$bookingId/check-in', body: {});
+    return _client.post('/api/bookings/$bookingId/check-in', body: {});
   }
 
   /// GET /api/users/me/bookings — current user's reservations.
   Future<List<dynamic>> getMyBookings() async {
     // Ratings can change immediately after submit; always bypass intermediaries cache.
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/users/me/bookings',
       bypassCache: true,
     );
@@ -882,7 +799,7 @@ class InnApiService {
   /// GET /api/vendors/me/bookings — current vendor's reservations.
   /// Backend must return all bookings where plan_activity.vendor_id = current user uid (the vendor).
   Future<List<dynamic>> getVendorBookings() async {
-    final res = await _getV1ThenLegacy('/api/vendors/me/bookings');
+    final res = await _client.get('/api/vendors/me/bookings');
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
@@ -891,7 +808,7 @@ class InnApiService {
     String? scheduledEnd,
     String? note,
   }) async {
-    return _client.post(_v('/api/vendors/me/external-slots'), body: {
+    return _client.post('/api/vendors/me/external-slots', body: {
       'scheduledStart': scheduledStart,
       if (scheduledEnd != null) 'scheduledEnd': scheduledEnd,
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
@@ -899,7 +816,7 @@ class InnApiService {
   }
 
   Future<void> deleteVendorExternalSlot(String externalSlotId) async {
-    await _client.delete(_v('/api/vendors/me/external-slots/$externalSlotId'));
+    await _client.delete('/api/vendors/me/external-slots/$externalSlotId');
   }
 
   static List<dynamic> _listFromResponse(Map<String, dynamic> res,
@@ -925,7 +842,7 @@ class InnApiService {
       return c == null ? null : Map<String, dynamic>.from(c);
     }
     try {
-      final data = await _getV1ThenLegacy('/api/questionnaire');
+      final data = await _client.get('/api/questionnaire');
       _cachedQuestionnaire = Map<String, dynamic>.from(data);
       _questionnaireCacheInitialized = true;
       return Map<String, dynamic>.from(_cachedQuestionnaire!);
@@ -943,7 +860,7 @@ class InnApiService {
 
   /// GET /api/friends/search?q=... — search users by name or username (substring match).
   Future<List<dynamic>> searchUsers(String query) async {
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/friends/search?q=${Uri.encodeComponent(query)}',
     );
     return (res['items'] as List<dynamic>?) ??
@@ -954,33 +871,33 @@ class InnApiService {
   /// POST /api/friends/requests — send request (body: { "toUserId": "..." }).
   /// Response may include `{ "becameFriends": true }` when the other user had already sent you a request.
   Future<Map<String, dynamic>> sendFriendRequest(String toUserId) async {
-    return _postV1ThenLegacy('/api/friends/requests', body: {'toUserId': toUserId});
+    return _client.post('/api/friends/requests', body: {'toUserId': toUserId});
   }
 
   /// POST /api/friends/requests/:requestId/accept
   Future<void> acceptFriendRequest(String requestId) async {
-    await _postV1ThenLegacy(
+    await _client.post(
       '/api/friends/requests/${Uri.encodeComponent(requestId)}/accept',
     );
   }
 
   /// DELETE /api/friends/requests/:requestId — cancel or decline.
   Future<void> cancelFriendRequest(String requestId) async {
-    await _deleteV1ThenLegacy(
+    await _client.delete(
       '/api/friends/requests/${Uri.encodeComponent(requestId)}',
     );
   }
 
   /// DELETE /api/friends/:otherUserId — remove friendship.
   Future<void> removeFriend(String otherUserId) async {
-    await _deleteV1ThenLegacy(
+    await _client.delete(
       '/api/friends/${Uri.encodeComponent(otherUserId)}',
     );
   }
 
   /// GET /api/friends/check?userId=:otherUserId — are we friends? Returns { "friends": true|false }.
   Future<bool> areFriends(String otherUserId) async {
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/friends/check?userId=${Uri.encodeComponent(otherUserId)}',
     );
     return res['friends'] as bool? ?? false;
@@ -988,7 +905,7 @@ class InnApiService {
 
   /// GET /api/friends — list friend user IDs or summaries.
   Future<List<dynamic>> getFriends() async {
-    final res = await _getV1ThenLegacy('/api/friends');
+    final res = await _client.get('/api/friends');
     return (res['items'] as List<dynamic>?) ??
         (res['friends'] as List<dynamic>?) ??
         [];
@@ -996,7 +913,7 @@ class InnApiService {
 
   /// GET /api/friends/requests/received
   Future<List<dynamic>> getReceivedRequests() async {
-    final res = await _getV1ThenLegacy('/api/friends/requests/received');
+    final res = await _client.get('/api/friends/requests/received');
     return (res['items'] as List<dynamic>?) ??
         (res['requests'] as List<dynamic>?) ??
         [];
@@ -1004,7 +921,7 @@ class InnApiService {
 
   /// GET /api/friends/requests/sent
   Future<List<dynamic>> getSentRequests() async {
-    final res = await _getV1ThenLegacy('/api/friends/requests/sent');
+    final res = await _client.get('/api/friends/requests/sent');
     return (res['items'] as List<dynamic>?) ??
         (res['requests'] as List<dynamic>?) ??
         [];
@@ -1016,7 +933,7 @@ class InnApiService {
     if (!bypassCache && _homeFeedCacheValid()) {
       return List<dynamic>.from(_cachedHomeFeed!.banners);
     }
-    final decoded = await _getJsonV1ThenLegacy(
+    final decoded = await _client.getJson(
       '/api/banners',
       bypassCache: bypassCache,
     );
@@ -1035,7 +952,7 @@ class InnApiService {
   /// GET /api/vendors/:id/offerings — list a vendor's offerings.
   Future<List<dynamic>> getVendorOfferings(String vendorId,
       {bool bypassCache = false}) async {
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/vendors/$vendorId/offerings',
       bypassCache: bypassCache,
     );
@@ -1055,7 +972,7 @@ class InnApiService {
 
   /// GET /api/public-activities — open future public activity listings.
   Future<List<Map<String, dynamic>>> listPublicActivities() async {
-    final res = await _getV1ThenLegacy('/api/public-activities');
+    final res = await _client.get('/api/public-activities');
     final raw = (res['items'] as List<dynamic>?) ?? [];
     return raw
         .whereType<Map>()
@@ -1068,7 +985,7 @@ class InnApiService {
     String listingId,
   ) async {
     try {
-      final res = await _getV1ThenLegacy(
+      final res = await _client.get(
         '/api/public-activities/${Uri.encodeComponent(listingId)}',
       );
       if (res.isEmpty) return null;
@@ -1085,7 +1002,7 @@ class InnApiService {
     String listingId,
   ) async {
     try {
-      final res = await _getV1ThenLegacy(
+      final res = await _client.get(
         '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests/me',
       );
       return Map<String, dynamic>.from(res);
@@ -1097,7 +1014,7 @@ class InnApiService {
 
   /// POST /api/public-activities/:listingId/join-requests — request to join a listing.
   Future<void> createPublicActivityJoinRequest(String listingId) async {
-    await _postV1ThenLegacy(
+    await _client.post(
       '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
       body: {},
     );
@@ -1119,7 +1036,7 @@ class InnApiService {
     String? hostedPlanId,
     required String bookingId,
   }) async {
-    await _postV1ThenLegacy(
+    await _client.post(
       '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings',
       body: {
         'stars': stars,
@@ -1141,7 +1058,7 @@ class InnApiService {
     required int stars,
     String? comment,
   }) async {
-    final res = await _postV1ThenLegacy(
+    final res = await _client.post(
       '/api/plans/${Uri.encodeComponent(planId)}/ratings',
       body: {
         'stars': stars,
@@ -1232,7 +1149,7 @@ class InnApiService {
     String? source,
     String? appPlatform,
   }) async {
-    await _postV1ThenLegacy('/api/feedback', body: {
+    await _client.post('/api/feedback', body: {
       'message': message,
       'category': category,
       if (source != null) 'source': source,
@@ -1260,7 +1177,7 @@ class InnApiService {
         .map((e) =>
             '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
         .join('&');
-    final res = await _getV1ThenLegacy('/api/notifications?$q');
+    final res = await _client.get('/api/notifications?$q');
     return InnNotificationsPage.fromJson(res);
   }
 
@@ -1269,7 +1186,7 @@ class InnApiService {
     required String afterCreatedAt,
     required String afterId,
   }) async {
-    final res = await _getV1ThenLegacy(
+    final res = await _client.get(
       '/api/notifications/sync?afterCreatedAt=${Uri.encodeQueryComponent(afterCreatedAt)}&afterId=${Uri.encodeQueryComponent(afterId)}',
     );
     final raw = res['items'];
@@ -1278,7 +1195,7 @@ class InnApiService {
   }
 
   Future<int> getNotificationsUnreadCount() async {
-    final res = await _getV1ThenLegacy('/api/notifications/unread-count');
+    final res = await _client.get('/api/notifications/unread-count');
     final u = res['unreadCount'];
     if (u is int) return u;
     if (u is num) return u.toInt();
@@ -1286,15 +1203,15 @@ class InnApiService {
   }
 
   Future<void> markNotificationRead(String id) async {
-    await _client.patch(_v('/api/notifications/${Uri.encodeComponent(id)}/read'));
+    await _client.patch('/api/notifications/${Uri.encodeComponent(id)}/read');
   }
 
   Future<void> markAllNotificationsRead() async {
-    await _client.patch(_v('/api/notifications/read-all'));
+    await _client.patch('/api/notifications/read-all');
   }
 
   Future<void> clearNotification(String id) async {
-    await _client.patch(_v('/api/notifications/${Uri.encodeComponent(id)}/clear'));
+    await _client.patch('/api/notifications/${Uri.encodeComponent(id)}/clear');
   }
 }
 

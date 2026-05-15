@@ -1,6 +1,9 @@
 # Optional: add .env here if you change it for device testing and don't want to commit your local IP
 # .env
 
+# Production API URL for Play builds (copy from dart_defines.production.json.example)
+dart_defines.production.json
+
 # Miscellaneous
 *.class
 *.log
