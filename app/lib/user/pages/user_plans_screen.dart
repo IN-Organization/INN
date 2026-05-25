@@ -1349,22 +1349,29 @@ class _HostedPlanTile extends StatelessWidget {
                   child: Row(
                     children: [
                       if (totalVendorRatingRows > 0 &&
-                          ratedVendorRows >= totalVendorRatingRows) ...[
-                        Icon(
-                          Icons.check_circle_rounded,
-                          color: innGreen,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Rated',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: innGreen,
+                          ratedVendorRows >= totalVendorRatingRows)
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'Rated',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: secondaryColor,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.star_rounded,
+                                color: Colors.amber.shade700,
+                                size: 22,
+                              ),
+                            ],
                           ),
-                        ),
-                      ] else ...[
+                        )
+                      else ...[
                         Text(
                           'Rate vendors',
                           style: TextStyle(

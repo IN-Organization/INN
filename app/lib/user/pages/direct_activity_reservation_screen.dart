@@ -14,24 +14,14 @@ import 'package:app/widgets/inn_settings_switch.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/host_flow_title_style.dart';
+import 'package:app/user/pages/host_flow_primary_button.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
+import 'package:app/user/widgets/checkout_payment_ui.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/user/widgets/ticket_pass_styles.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 
-/// Screen behind the pass — matches [HostedPlanDetailScreen] ticket tab.
-const Color _kDirectPassScreenBg = Color(0xFFFFFFFF);
-const Color _kDirectPassScreenBgDark = Color(0xFF121518);
-const Color _kDirectPassPaper = Color(0xFFFFFFFF);
-const Color _kDirectPassPaperDark = Color(0xFF1E2226);
-const Color _kDirectPassInk = Color(0xFF141414);
-const Color _kDirectPassInkOnDark = Color(0xFFE8EAED);
-const Color _kDirectPassMuted = Color(0xFF666666);
-const Color _kDirectPassMutedOnDark = Color(0xFF9AA0A6);
-const double _kDirectPassQrSize = 176;
-const double _kDirectPassLogoH = 34;
-const String _kDirectPassLogoAsset = 'assets/logo=black.svg';
-
-/// Multi-step flow: choose time → payment → ticket with QR.
+/// Flow: choose time → checkout (2 steps), then ticket with QR (not a step).
 ///
 /// When [ticketOnly] is true, opens directly on the ticket step (e.g. from My Bookings → Activities).
 class DirectActivityReservationScreen extends StatefulWidget {
@@ -101,9 +91,6 @@ class _DirectActivityReservationScreenState
   bool _hostPublicToggleBusy = false;
   final Set<String> _hostJoinActing = {};
 
-  static const double _kDirectTicketContentPaddingTop = 24;
-  static const double _kDirectTicketContentPaddingBottom = 24;
-
   final GlobalKey _directTicketClipColumnKey = GlobalKey();
   final GlobalKey _directTicketDividerKey = GlobalKey();
   double? _directTicketNotchCenterY;
@@ -119,7 +106,7 @@ class _DirectActivityReservationScreenState
             .localToGlobal(Offset(0, div.size.height / 2))
             .dy -
         col.localToGlobal(Offset.zero).dy;
-    final yClipper = _kDirectTicketContentPaddingTop + yInColumn;
+    final yClipper = TicketPassStyle.contentPaddingTop + yInColumn;
     if (_directTicketNotchCenterY == null ||
         (yClipper - _directTicketNotchCenterY!).abs() > 4) {
       setState(() => _directTicketNotchCenterY = yClipper);
@@ -625,7 +612,7 @@ class _DirectActivityReservationScreenState
       case 0:
         return 'Choose time';
       case 1:
-        return 'Payment';
+        return 'Checkout';
       default:
         return 'Your ticket';
     }
@@ -636,15 +623,15 @@ class _DirectActivityReservationScreenState
       case 0:
         return 'Pick a slot for your visit at ${_vendorTitle()}.';
       case 1:
-        return 'Confirm how you\'d like to pay for this reservation.';
+        return 'Choose how you\'d like to pay for this reservation.';
       default:
         return 'Show this QR or code at the venue if asked.';
     }
   }
 
-  /// Same dash stepper pattern as [HostPlanPrivateFlowScreen] private flow.
+  /// Two-step dash stepper: timing → checkout (ticket is shown after, not a step).
   Widget _directReservationDashStepper(bool isDark) {
-    const count = 3;
+    const count = 2;
     final active = _step.clamp(0, count - 1);
     final inactive = isDark ? const Color(0xFF3A3A3A) : Colors.grey.shade300;
     return Padding(
@@ -697,17 +684,14 @@ class _DirectActivityReservationScreenState
     final oi = _effectiveOfferingIndex();
     final selectedOffering = oi >= 0 ? offerings[oi] : null;
 
-    final ticketScreenBg =
-        isDark ? _kDirectPassScreenBgDark : _kDirectPassScreenBg;
-
     if (_step == 2) {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _measureDirectTicketNotch());
+      return _buildTicketScaffold(context, isDark, selectedOffering);
     }
 
     return Scaffold(
-      backgroundColor:
-          _step == 2 ? ticketScreenBg : theme.scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -725,47 +709,72 @@ class _DirectActivityReservationScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_step != 2) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _flowStepTitle(),
-                      style: hostFlowStepTitleStyle(textColor),
-                    ),
-                    const SizedBox(height: hostFlowTitleToSubtitleGap),
-                    Text(
-                      _flowStepSubtitle(),
-                      style: TextStyle(fontSize: 13, color: sub),
-                    ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _flowStepTitle(),
+                    style: hostFlowStepTitleStyle(textColor),
+                  ),
+                  const SizedBox(height: hostFlowTitleToSubtitleGap),
+                  Text(
+                    _flowStepSubtitle(),
+                    style: TextStyle(fontSize: 13, color: sub),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-            ],
+            ),
+            const SizedBox(height: 20),
             if (!widget.ticketOnly) ...[
               _directReservationDashStepper(isDark),
               const SizedBox(height: 20),
             ],
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: _step == 2 ? 16 : 24,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _step == 0
                     ? _buildTimeStep(
                         context, textColor, sub, hours, offerings, selectedOffering)
-                    : _step == 1
-                        ? _buildPaymentStep(
-                            context, textColor, sub, selectedOffering)
-                        : _buildTicketStep(
-                            context, selectedOffering),
+                    : _buildPaymentStep(
+                        context, textColor, sub, selectedOffering),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Same shell as [HostedPlanDetailScreen] ticket (bg, back, scroll, pass shadow).
+  Widget _buildTicketScaffold(
+    BuildContext context,
+    bool isDark,
+    Map<String, dynamic>? selectedOffering,
+  ) {
+    final topInset = MediaQuery.of(context).padding.top;
+    final tcMain = TicketPassStyle.ink(isDark);
+
+    return Scaffold(
+      backgroundColor: TicketPassStyle.screenBackground(isDark),
+      body: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _buildTicketStep(context, selectedOffering, topInset: topInset),
+          Positioned(
+            top: topInset,
+            left: 0,
+            child: IconButton(
+              icon: Icon(
+                Icons.chevron_left_rounded,
+                color: tcMain,
+                size: 40,
+              ),
+              onPressed: _onLeadingPressed,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -892,156 +901,16 @@ class _DirectActivityReservationScreenState
     );
   }
 
-  Widget _paymentMethodCard(
-    BuildContext context, {
-    required Color textColor,
-    required Color sub,
-    required bool isDark,
-    required bool selected,
-    /// When false (e.g. submitting), tappable options do not respond.
-    required bool enabled,
-    /// When true, option is read-only: dimmed, no tap, never shows selected styling.
-    bool dimmed = false,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    String? badge,
-    VoidCallback? onTap,
-  }) {
-    final borderSubtle = sub.withValues(alpha: isDark ? 0.35 : 0.28);
-    final idleSurface = Theme.of(context).cardColor;
-    final effectiveSelected = selected && !dimmed;
-    final canTap = !dimmed && enabled && onTap != null;
-
-    Widget card = AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          width: effectiveSelected ? 2 : 1,
-          color: effectiveSelected ? innGreen : borderSubtle,
-        ),
-        color: effectiveSelected
-            ? innGreen.withValues(alpha: isDark ? 0.16 : 0.09)
-            : idleSurface,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: canTap ? onTap : null,
-          splashColor: innGreen.withValues(alpha: 0.12),
-          highlightColor: innGreen.withValues(alpha: 0.06),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: effectiveSelected
-                        ? innGreen.withValues(alpha: 0.22)
-                        : sub.withValues(alpha: isDark ? 0.18 : 0.11),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 26,
-                    color: effectiveSelected
-                        ? innGreen
-                        : textColor.withValues(alpha: dimmed ? 0.45 : 0.9),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 16,
-                                letterSpacing: -0.2,
-                                color: textColor.withValues(alpha: dimmed ? 0.5 : 1.0),
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                          if (badge != null) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: sub.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                badge,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: sub,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.35,
-                          fontWeight: FontWeight.w400,
-                          color: sub.withValues(alpha: dimmed ? 0.55 : 1.0),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: effectiveSelected
-                      ? const Icon(
-                          Icons.check_circle_rounded,
-                          key: ValueKey<String>('on'),
-                          color: innGreen,
-                          size: 28,
-                        )
-                      : Icon(
-                          Icons.circle_outlined,
-                          key: const ValueKey('off'),
-                          color: sub.withValues(alpha: dimmed ? 0.22 : 0.45),
-                          size: 26,
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    if (dimmed) {
-      card = Opacity(
-        opacity: 0.52,
-        child: card,
-      );
+  double? _checkoutLinePriceEgp(Map<String, dynamic>? offering) {
+    if (offering != null) {
+      final p = offering['price'];
+      if (p is num && p > 0) return p.toDouble();
+      if (p is String) {
+        final parsed = double.tryParse(p);
+        if (parsed != null && parsed > 0) return parsed;
+      }
     }
-    return card;
+    return null;
   }
 
   Future<void> _onPaymentNext() async {
@@ -1119,151 +988,79 @@ class _DirectActivityReservationScreenState
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardOk = _canPayWithCardForOffering(selectedOffering);
+    final linePrice = _checkoutLinePriceEgp(selectedOffering);
+    final payButtonLabel = _payWithCard ? 'Pay with Card' : 'Pay Cash';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (selectedOffering != null) ...[
-                  Text(
-                    _offeringName(selectedOffering),
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: textColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (_slotSummary().isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _slotSummary(),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                        color: sub,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ] else if (_slotSummary().isNotEmpty)
-                  Text(
-                    _slotSummary(),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: sub,
-                      height: 1.3,
-                    ),
-                  ),
-                const SizedBox(height: 24),
-                Text(
-                  'Payment method',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Payment method',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
                 ),
-                const SizedBox(height: 12),
-                _paymentMethodCard(
-                  context,
-                  textColor: textColor,
-                  sub: sub,
-                  isDark: isDark,
-                  selected: !_payWithCard,
-                  enabled: !_submitting,
-                  icon: Icons.payments_rounded,
-                  title: 'Cash at venue',
-                  subtitle: 'Pay when you arrive — no card needed.',
-                  onTap: () {
-                    if (_submitting) return;
-                    HapticFeedback.lightImpact();
+              ),
+              const SizedBox(height: 12),
+              CheckoutPaymentMethods(
+                isDark: isDark,
+                textColor: textColor,
+                payWithCard: _payWithCard,
+                cardEnabled: cardOk && !_submitting,
+                cardDisabledSubtitle:
+                    'Not available — this activity has no listed price.',
+                onSelectCard: () {
+                  if (_submitting || !cardOk) return;
+                  checkoutSelectPayment(onSelected: () {
+                    setState(() => _payWithCard = true);
+                  });
+                },
+                onSelectCash: () {
+                  if (_submitting) return;
+                  checkoutSelectPayment(onSelected: () {
                     setState(() => _payWithCard = false);
-                  },
-                ),
-                const SizedBox(height: 12),
-                _paymentMethodCard(
-                  context,
+                  });
+                },
+              ),
+              const Spacer(),
+              if (linePrice != null)
+                CheckoutPriceSummary(
+                  totalLabel: 'Total',
+                  total: linePrice,
+                  isDark: isDark,
                   textColor: textColor,
                   sub: sub,
-                  isDark: isDark,
-                  selected: _payWithCard,
-                  enabled: !_submitting && cardOk,
-                  dimmed: !cardOk,
-                  icon: Icons.credit_card_rounded,
-                  title: 'Debit or credit card',
-                  subtitle: cardOk
-                      ? 'Pay in the app with Paymob before your visit.'
-                      : 'Not available — this activity has no listed price.',
-                  onTap: !cardOk
-                      ? null
-                      : () {
-                          if (_submitting) return;
-                          HapticFeedback.lightImpact();
-                          setState(() => _payWithCard = true);
-                        },
                 ),
-              ],
-            ),
+            ],
           ),
         ),
+        const SizedBox(height: 32),
         SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _submitting
-                        ? null
-                        : () {
-                            HapticFeedback.lightImpact();
-                            setState(() => _step = 0);
-                          },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      foregroundColor: textColor,
-                      side: BorderSide(color: sub.withValues(alpha: 0.5)),
-                    ),
-                    child: const Text(
-                      'Back',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed:
-                        _submitting ? null : () => _onPaymentNext(),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: innGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _submitting
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Next',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                  ),
-                ),
-              ],
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _submitting ? null : () => _onPaymentNext(),
+              style: hostFlowPrimaryElevatedStyle(),
+              child: _submitting
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(payButtonLabel),
             ),
           ),
         ),
+        const SizedBox(height: 16),
       ],
     );
   }
@@ -1305,7 +1102,7 @@ class _DirectActivityReservationScreenState
     if (payload.isEmpty) {
       return Icon(
         Icons.qr_code_2_rounded,
-        size: _kDirectPassQrSize,
+        size: TicketPassStyle.qrSize,
         color: isDark ? Colors.white : Colors.black87,
       );
     }
@@ -1313,7 +1110,7 @@ class _DirectActivityReservationScreenState
     return QrImageView(
       data: payload,
       version: QrVersions.auto,
-      size: _kDirectPassQrSize,
+      size: TicketPassStyle.qrSize,
       backgroundColor: Colors.transparent,
       eyeStyle: QrEyeStyle(
         eyeShape: QrEyeShape.square,
@@ -1328,36 +1125,40 @@ class _DirectActivityReservationScreenState
 
   Widget _buildTicketStep(
     BuildContext context,
-    Map<String, dynamic>? selectedOffering,
-  ) {
+    Map<String, dynamic>? selectedOffering, {
+    required double topInset,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tcMain = isDark ? _kDirectPassInkOnDark : _kDirectPassInk;
-    final tcSub = isDark ? _kDirectPassMutedOnDark : _kDirectPassMuted;
-    final ticketPaper = isDark ? _kDirectPassPaperDark : _kDirectPassPaper;
+    final tcMain = TicketPassStyle.ink(isDark);
+    final tcSub = TicketPassStyle.muted(isDark);
+    final ticketPaper = TicketPassStyle.paper(isDark);
+    final ticketDivider = TicketPassStyle.divider(isDark);
     final qrData = _ticketQrPayload ?? '';
     final bid = _effectiveBookingId;
     final showHostPanel = bid.isNotEmpty;
     final lineEgp = _ticketLinePriceEgp(selectedOffering);
 
-    final ticketCard = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: ClipPath(
-          clipper: _DirectTicketNotchClipper(
-            borderRadius: 22,
-            notchRadius: 14,
-            notchCenterYFromTop: _directTicketNotchCenterY ??
-                (_kDirectTicketContentPaddingTop + 200),
-          ),
-          child: Container(
-            color: ticketPaper,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                _kDirectTicketContentPaddingTop,
-                20,
-                _kDirectTicketContentPaddingBottom,
-              ),
+    final ticketCard = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: TicketPassStyle.passShadow(isDark),
+      ),
+      child: ClipPath(
+        clipper: _DirectTicketNotchClipper(
+          borderRadius: 22,
+          notchRadius: 14,
+          notchCenterYFromTop: _directTicketNotchCenterY ??
+              (TicketPassStyle.contentPaddingTop + 200),
+        ),
+        child: Container(
+          color: ticketPaper,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              TicketPassStyle.contentPaddingTop,
+              20,
+              TicketPassStyle.contentPaddingBottom,
+            ),
               child: Column(
                 key: _directTicketClipColumnKey,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1366,21 +1167,21 @@ class _DirectActivityReservationScreenState
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 SizedBox(
-                                  height: _kDirectPassLogoH,
+                                  height: TicketPassStyle.brandingLogoHeight,
                                   child: SvgPicture.asset(
-                                    _kDirectPassLogoAsset,
-                                    height: _kDirectPassLogoH,
+                                    TicketPassStyle.brandingLogoAsset,
+                                    height: TicketPassStyle.brandingLogoHeight,
                                     fit: BoxFit.contain,
                                     alignment: Alignment.centerLeft,
                                     colorFilter: isDark
                                         ? const ColorFilter.mode(
-                                            _kDirectPassInkOnDark,
+                                            TicketPassStyle.inkDark,
                                             BlendMode.srcIn,
                                           )
                                         : null,
                                     placeholderBuilder: (_) => Icon(
                                       Icons.local_activity_outlined,
-                                      size: _kDirectPassLogoH,
+                                      size: TicketPassStyle.brandingLogoHeight,
                                       color: tcMain,
                                     ),
                                   ),
@@ -1440,7 +1241,7 @@ class _DirectActivityReservationScreenState
                             SizedBox(
                               key: _directTicketDividerKey,
                               child: _DirectBookingDashedLine(
-                                color: tcSub.withValues(alpha: 0.45),
+                                color: ticketDivider,
                                 dashWidth: 5,
                                 height: 1.5,
                               ),
@@ -1489,15 +1290,20 @@ class _DirectActivityReservationScreenState
                               ),
                             ],
                           ],
-                ),
-              ),
             ),
           ),
         ),
+      ),
     );
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        TicketPassStyle.bodyTopPadding(topInset),
+        16,
+        0,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
