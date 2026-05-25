@@ -9,7 +9,7 @@ Use this in the **IN-Backend** repo (not in `INN/app`). The Flutter app talks to
 ## 1. Production deployment (HTTPS)
 
 - [ ] Deploy the Express API to a host with a **valid TLS certificate** (Railway, Render, Fly.io, AWS, Azure, VPS + nginx/Caddy, etc.).
-- [ ] Choose one **immutable production base URL**, e.g. `https://api.inhangouts.com` (no trailing slash).
+- [ ] Choose one **immutable production base URL**, e.g. `https://inn-api.onrender.com` (no trailing slash).
 - [ ] Point DNS (A/CNAME) to the host and confirm HTTPS works in a browser:
   - `GET https://api.YOUR-DOMAIN.com/health` → `200` and `{ "ok": true }` (or your health shape).
 - [ ] Run the server behind the reverse proxy on the port your platform expects (often internal `3000`, public `443`).

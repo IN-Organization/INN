@@ -101,6 +101,33 @@ class PlanFeedCard extends StatefulWidget {
   final VoidCallback? onReturnFromDetail;
   final bool openOnTap;
 
+  static const double _tightTitleFontSize = 16;
+  static const double _tightTitleLineHeight = 1.25;
+  static const double _tightDescFontSize = 13;
+  static const double _tightDescLineHeight = 1.35;
+  static const double _tightTextPaddingTop = 12;
+  static const double _tightTextPaddingBottom = 14;
+  static const double _tightTitleDescGap = 4;
+  static const double _tightCarouselBuffer = 6;
+
+  /// Carousel height for tight home cards (must match [_textBody] tight typography).
+  static double tightCarouselHeight(
+    double cardWidth, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final titleH =
+        textScaler.scale(_tightTitleFontSize * _tightTitleLineHeight);
+    final descH = textScaler
+        .scale(_tightDescFontSize * _tightDescLineHeight * 2);
+    return cardWidth * 9 / 16 +
+        _tightTextPaddingTop +
+        _tightTextPaddingBottom +
+        titleH +
+        _tightTitleDescGap +
+        descH +
+        _tightCarouselBuffer;
+  }
+
   const PlanFeedCard({
     super.key,
     this.user,
@@ -289,6 +316,129 @@ class _PlanFeedCardState extends State<PlanFeedCard>
     });
   }
 
+  /// Title + description only (no host row or participant avatars).
+  bool get _useTightLayout {
+    final noHost = widget.hostUsername == null;
+    final noAvatars = widget.mockParticipantImages == null ||
+        widget.mockParticipantImages!.isEmpty;
+    return noHost && noAvatars;
+  }
+
+  Widget _textBody(BuildContext context, bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.hostUsername != null) ...[
+          Row(
+            children: [
+              if (widget.isInOfficial)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    widget.hostImageUrl ?? 'assets/splash logo.png',
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              else
+                InnProfilePhoto(
+                  profilePhotoUrl: widget.hostImageUrl,
+                  radius: 16,
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.hostUsername!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? Colors.grey.shade400
+                        : Colors.grey.shade700,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        Text(
+          widget.title,
+          style: TextStyle(
+            fontSize: _useTightLayout ? PlanFeedCard._tightTitleFontSize : 16,
+            height: _useTightLayout ? PlanFeedCard._tightTitleLineHeight : null,
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        SizedBox(
+            height: _useTightLayout ? PlanFeedCard._tightTitleDescGap : 4),
+        Text(
+          widget.description,
+          style: TextStyle(
+            fontSize: _useTightLayout ? PlanFeedCard._tightDescFontSize : 13,
+            height: _useTightLayout ? PlanFeedCard._tightDescLineHeight : null,
+            color:
+                isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+
+  Widget _imageStack(bool isDark, Widget imageSection) {
+    return Stack(
+      children: [
+        imageSection,
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withOpacity(0.4),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (widget.isSoldOut)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withOpacity(0.6),
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'SOLD OUT',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -296,6 +446,14 @@ class _PlanFeedCardState extends State<PlanFeedCard>
     final cardW = MediaQuery.sizeOf(context).width * 0.75;
     final memW = (cardW * dpr).round().clamp(200, 1600);
     final memH = (memW * 9 / 16).round().clamp(120, 1200);
+    final imageSection = AspectRatio(
+      aspectRatio: 16 / 9,
+      child: PlanFeedImage(
+        imageUrl: widget.imageUrl,
+        memCacheWidth: memW,
+        memCacheHeight: memH,
+      ),
+    );
 
     return ScaleTransition(
       scale: _scaleAnimation,
@@ -315,162 +473,66 @@ class _PlanFeedCardState extends State<PlanFeedCard>
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final hasBoundedHeight = constraints.hasBoundedHeight &&
-                    constraints.maxHeight.isFinite;
-                final imageHeight = hasBoundedHeight
-                    ? (constraints.maxHeight * 0.52).clamp(120.0, 240.0)
-                    : null;
-                final imageSection = imageHeight != null
-                    ? SizedBox(
-                        height: imageHeight,
-                        width: double.infinity,
-                        child: PlanFeedImage(
-                          imageUrl: widget.imageUrl,
-                          memCacheWidth: memW,
-                          memCacheHeight: memH,
+            child: _useTightLayout
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _imageStack(isDark, imageSection),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          16,
+                          PlanFeedCard._tightTextPaddingTop,
+                          16,
+                          PlanFeedCard._tightTextPaddingBottom,
                         ),
-                      )
-                    : AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: PlanFeedImage(
-                          imageUrl: widget.imageUrl,
-                          memCacheWidth: memW,
-                          memCacheHeight: memH,
-                        ),
-                      );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Stack(
-                      children: [
-                        imageSection,
-                    Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withOpacity(0.4),
-                            ],
-                          ),
-                        ),
+                        child: _textBody(context, isDark),
                       ),
-                    ),
-                    if (widget.isSoldOut)
-                      Positioned.fill(
-                        child: Container(
-                          color: Colors.black.withOpacity(0.6),
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                borderRadius: BorderRadius.circular(8),
+                    ],
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final imageHeight = constraints.hasBoundedHeight &&
+                              constraints.maxHeight.isFinite
+                          ? (constraints.maxHeight * 0.52).clamp(120.0, 240.0)
+                          : null;
+                      final boundedImage = imageHeight != null
+                          ? SizedBox(
+                              height: imageHeight,
+                              width: double.infinity,
+                              child: PlanFeedImage(
+                                imageUrl: widget.imageUrl,
+                                memCacheWidth: memW,
+                                memCacheHeight: memH,
                               ),
-                              child: const Text(
-                                'SOLD OUT',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      ],
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (widget.hostUsername != null) ...[
-                              Row(
+                            )
+                          : imageSection;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _imageStack(isDark, boundedImage),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (widget.isInOfficial)
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(16),
-                                      child: Image.asset(
-                                        widget.hostImageUrl ??
-                                            'assets/splash logo.png',
-                                        width: 32,
-                                        height: 32,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    )
-                                  else
-                                    InnProfilePhoto(
-                                      profilePhotoUrl: widget.hostImageUrl,
-                                      radius: 16,
+                                  _textBody(context, isDark),
+                                  const Spacer(),
+                                  if (widget.hostUsername != null)
+                                    PlanFeedAvatarStack(
+                                      participantImages:
+                                          widget.mockParticipantImages ?? [],
+                                      isDark: isDark,
                                     ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          widget.hostUsername!,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? Colors.grey.shade400
-                                                : Colors.grey.shade700,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 10),
-                            ],
-                            Text(
-                              widget.title,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color:
-                                    Theme.of(context).textTheme.bodyLarge?.color,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              widget.description,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const Spacer(),
-                            if (widget.hostUsername != null)
-                              PlanFeedAvatarStack(
-                                participantImages:
-                                    widget.mockParticipantImages ?? [],
-                                isDark: isDark,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
           ),
         ),
       ),

@@ -25,7 +25,7 @@ import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
-import 'package:app/user/widgets/public_activities_strip.dart';
+import 'package:app/user/widgets/home_activities_vendors_section.dart';
 
 /// Split payment / rating intro popups: once per app **process** (cold start).
 /// Dismissed popups do not reappear until the app is fully terminated and relaunched
@@ -64,7 +64,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   bool _ratingScanInFlight = false;
   DateTime? _lastRatingScanAt;
 
-  /// Bumped on pull-to-refresh so [PublicActivitiesStrip] remounts and reloads listings.
+  /// Bumped on pull-to-refresh so [HomeActivitiesVendorsSection] remounts and reloads vendors.
   int _homeFeedRefreshGeneration = 0;
 
   bool _splitPaymentIntroShownThisSession = false;
@@ -753,6 +753,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
 
   Future<void> _refreshHomeFeed() async {
     InnApiService.invalidateHomeFeedCache();
+    InnApiService.invalidateVendorDirectoryCache();
     setState(() {
       _homeFeedRefreshGeneration++;
       _rebindHomeFeed(bypassCache: true);
@@ -1516,10 +1517,7 @@ class _HomeTab extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          const SizedBox(
-                            height: 325,
-                            child: InnCuratedPlansHorizontalSkeleton(),
-                          ),
+                          const InnCuratedPlansHorizontalSkeleton(),
                         ],
                       );
                     }
@@ -1573,25 +1571,27 @@ class _HomeTab extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        SizedBox(
-                          height: 325,
-                          child: plans.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 24),
-                                    child: Text(
-                                      'No IN plans yet.',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? Colors.grey.shade400
-                                            : Colors.grey.shade600,
-                                      ),
-                                    ),
+                        plans.isEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 24),
+                                child: Text(
+                                  'No IN plans yet.',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: isDark
+                                        ? Colors.grey.shade400
+                                        : Colors.grey.shade600,
                                   ),
-                                )
-                              : ListView.builder(
+                                ),
+                              )
+                            : SizedBox(
+                                height: PlanFeedCard.tightCarouselHeight(
+                                  screenWidth * 0.75,
+                                  textScaler:
+                                      MediaQuery.textScalerOf(context),
+                                ),
+                                child: ListView.builder(
                                   scrollDirection: Axis.horizontal,
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 24),
@@ -1636,17 +1636,19 @@ class _HomeTab extends StatelessWidget {
                                         planId != null && planId.isNotEmpty
                                             ? 'in_plan_$planId'
                                             : 'in_plan_$index';
+                                    final cardWidth =
+                                        MediaQuery.sizeOf(context).width *
+                                            0.75;
                                     return Padding(
                                       padding: EdgeInsets.only(
                                           right: index < plans.length - 1
                                               ? 16
                                               : 0),
-                                      child: SizedBox(
-                                        width: MediaQuery.of(context)
-                                                .size
-                                                .width *
-                                            0.75,
-                                        child: PlanFeedCard(
+                                      child: Align(
+                                        alignment: Alignment.topCenter,
+                                        child: SizedBox(
+                                          width: cardWidth,
+                                          child: PlanFeedCard(
                                           user: user,
                                           imageUrl: imageUrl,
                                           title: title,
@@ -1654,8 +1656,6 @@ class _HomeTab extends StatelessWidget {
                                           tags: tags,
                                           isSaved: false,
                                           heroTag: heroKey,
-                                          hostUsername: 'IN',
-                                          hostImageUrl: 'assets/splash logo.png',
                                           isInOfficial: true,
                                           curatedPlanId: planId != null &&
                                                   planId.isNotEmpty
@@ -1680,18 +1680,19 @@ class _HomeTab extends StatelessWidget {
                                                   planId.isEmpty
                                               ? capacity
                                               : null,
+                                          ),
                                         ),
                                       ),
                                     );
                                   },
                                 ),
-                        ),
+                              ),
                       ],
                     );
                   },
                 ),
                 const SizedBox(height: 32),
-                PublicActivitiesStrip(
+                HomeActivitiesVendorsSection(
                   key: ValueKey<int>(homeFeedRefreshGeneration),
                   user: user,
                 ),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:app/config/api_config.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/user/models/activities_vendor_filters.dart';
 
 /// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
 class InnHomeFeedData {
@@ -454,6 +455,212 @@ class InnApiService {
     if (!bypassCache) {
       _cachedVendorsDirectory =
           out.map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
+    }
+    return out;
+  }
+
+  /// True when `/api/vendors/all` is the legacy payload (no filter fields).
+  static bool directoryRowsNeedFilterEnrichment(
+    List<Map<String, dynamic>> rows,
+  ) {
+    if (rows.isEmpty) return false;
+    final sample = rows.first;
+    return !sample.containsKey('location') &&
+        !sample.containsKey('offeringPrices') &&
+        !sample.containsKey('offering_prices');
+  }
+
+  /// Activities directory with location, prices, and capacity for smart filters.
+  ///
+  /// Uses `/api/vendors/all` when the backend returns filter fields; otherwise
+  /// merges rows from per-category vendor lists (works on older deployed APIs).
+  Future<List<Map<String, dynamic>>> getActivitiesVendorDirectory({
+    bool bypassCache = false,
+  }) async {
+    if (!bypassCache && _cachedVendorsDirectory != null) {
+      final cached = _cachedVendorsDirectory!
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+      if (!directoryRowsNeedFilterEnrichment(cached)) {
+        return _backfillVendorOfferingPricesIfMissing(
+          cached,
+          bypassCache: false,
+        );
+      }
+    }
+
+    var directory = await getAllVendorsForDirectory(bypassCache: bypassCache);
+    if (directoryRowsNeedFilterEnrichment(directory)) {
+      final categories =
+          await getVendorCategoriesRaw(bypassCache: bypassCache);
+      directory = await _enrichVendorDirectoryForFilters(
+        directory,
+        categories,
+        bypassCache: bypassCache,
+      );
+    }
+    directory = await _backfillVendorOfferingPricesIfMissing(
+      directory,
+      bypassCache: bypassCache,
+    );
+    if (!bypassCache) {
+      _cachedVendorsDirectory = directory
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
+    return directory;
+  }
+
+  static bool _vendorRowNeedsOfferingPriceBackfill(Map<String, dynamic> row) {
+    if (vendorOfferingPrices(row).isNotEmpty) return false;
+    final min = row['priceRangeMin'] ?? row['price_range_min'];
+    final max = row['priceRangeMax'] ?? row['price_range_max'];
+    return min == null && max == null;
+  }
+
+  Future<List<Map<String, dynamic>>> _backfillVendorOfferingPricesIfMissing(
+    List<Map<String, dynamic>> directory, {
+    required bool bypassCache,
+  }) async {
+    final byId = <String, Map<String, dynamic>>{
+      for (final row in directory)
+        if ((row['id'] ?? '').toString().trim().isNotEmpty)
+          (row['id'] ?? '').toString(): Map<String, dynamic>.from(row),
+    };
+    final needIds = byId.entries
+        .where((e) => _vendorRowNeedsOfferingPriceBackfill(e.value))
+        .map((e) => e.key)
+        .toList();
+    if (needIds.isEmpty) return directory;
+
+    const batchSize = 8;
+    for (var i = 0; i < needIds.length; i += batchSize) {
+      final end = (i + batchSize < needIds.length) ? i + batchSize : needIds.length;
+      final batch = needIds.sublist(i, end);
+      await Future.wait(
+        batch.map((id) async {
+          try {
+            final items =
+                await getVendorOfferingsList(id, bypassCache: bypassCache);
+            if (items.isEmpty) return;
+            final row = byId[id];
+            if (row == null) return;
+            row['offerings'] = items;
+            final prices = vendorOfferingPrices(row);
+            if (prices.isNotEmpty) {
+              row['offeringPrices'] = prices;
+            }
+          } catch (_) {}
+        }),
+      );
+    }
+
+    return byId.values.toList(growable: false)
+      ..sort(
+        (a, b) => (a['businessName'] ?? a['name'] ?? '')
+            .toString()
+            .toLowerCase()
+            .compareTo(
+              (b['businessName'] ?? b['name'] ?? '').toString().toLowerCase(),
+            ),
+      );
+  }
+
+  Future<List<Map<String, dynamic>>> _enrichVendorDirectoryForFilters(
+    List<Map<String, dynamic>> directory,
+    List<Map<String, dynamic>> categories, {
+    required bool bypassCache,
+  }) async {
+    final byId = <String, Map<String, dynamic>>{
+      for (final row in directory)
+        if ((row['id'] ?? '').toString().trim().isNotEmpty)
+          (row['id'] ?? '').toString(): Map<String, dynamic>.from(row),
+    };
+
+    final categoryIds = categories
+        .map((c) => (c['id'] ?? '').toString().trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+
+    final responses = await Future.wait<Map<String, dynamic>>(
+      categoryIds.map((id) async {
+        try {
+          return await getVendorsByCategory(id, bypassCache: bypassCache);
+        } catch (_) {
+          return <String, dynamic>{};
+        }
+      }),
+    );
+
+    for (final res in responses) {
+      final items = res['items'] as List<dynamic>? ?? [];
+      for (final raw in items) {
+        if (raw is! Map) continue;
+        final rich = Map<String, dynamic>.from(raw);
+        final id = (rich['id'] ?? '').toString().trim();
+        if (id.isEmpty) continue;
+        byId[id] = _mergeVendorDirectoryFilterFields(byId[id], rich);
+      }
+    }
+
+    final out = byId.values.toList(growable: false)
+      ..sort(
+        (a, b) => (a['businessName'] ?? a['name'] ?? '')
+            .toString()
+            .toLowerCase()
+            .compareTo(
+              (b['businessName'] ?? b['name'] ?? '').toString().toLowerCase(),
+            ),
+      );
+    return out;
+  }
+
+  static Map<String, dynamic> _mergeVendorDirectoryFilterFields(
+    Map<String, dynamic>? base,
+    Map<String, dynamic> rich,
+  ) {
+    final out = Map<String, dynamic>.from(base ?? rich);
+    void copyIfPresent(String camel, String snake) {
+      if (rich[camel] != null) out[camel] = rich[camel];
+      if (rich[snake] != null) out[snake] = rich[snake];
+    }
+
+    copyIfPresent('location', 'location');
+    copyIfPresent('businessAddress', 'business_address');
+    copyIfPresent('coverPhotoUrl', 'cover_photo_url');
+    copyIfPresent('capacity', 'capacity');
+    copyIfPresent('priceRangeMin', 'price_range_min');
+    copyIfPresent('priceRangeMax', 'price_range_max');
+    copyIfPresent('offeringPrices', 'offering_prices');
+    copyIfPresent('activityCategories', 'activity_categories');
+    copyIfPresent('categoryName', 'category_name');
+
+    final offerings = rich['offerings'];
+    if (offerings is List && offerings.isNotEmpty) {
+      out['offerings'] = offerings;
+      final prices = <num>[];
+      for (final item in offerings) {
+        if (item is! Map) continue;
+        final raw = item['price'];
+        if (raw is num) {
+          prices.add(raw);
+        } else if (raw != null) {
+          final n = num.tryParse(raw.toString().replaceAll(',', ''));
+          if (n != null) prices.add(n);
+        }
+      }
+      if (prices.isNotEmpty) {
+        out['offeringPrices'] = prices;
+      }
+    } else {
+      final fromApi = rich['offeringPrices'] ?? rich['offering_prices'];
+      if (fromApi != null) {
+        out['offeringPrices'] = fromApi;
+      }
+    }
+
+    if (out['name'] == null && out['businessName'] != null) {
+      out['name'] = out['businessName'];
     }
     return out;
   }

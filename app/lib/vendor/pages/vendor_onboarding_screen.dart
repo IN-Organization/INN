@@ -78,6 +78,8 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
   String? _selectedLocation;
   final List<String?> _placePhotoUrls = [null, null, null];
   final List<bool> _placeUploading = [false, false, false];
+  String? _coverPhotoUrl;
+  bool _coverUploading = false;
   bool _isSaving = false;
 
   @override
@@ -89,6 +91,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
     _selectedPartnerCategory = widget.vendor.partnerCategory;
     _selectedLocation = widget.vendor.businessAddress;
     _locationLinkController.text = widget.vendor.locationLink ?? '';
+    _coverPhotoUrl = widget.vendor.coverPhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
     for (var i = 0; i < _placePhotoUrls.length && i < placeUrls.length; i++) {
       _placePhotoUrls[i] = placeUrls[i];
@@ -102,6 +105,22 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
     _capacityController.dispose();
     _locationLinkController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadCover() async {
+    if (_coverUploading) return;
+    setState(() => _coverUploading = true);
+    try {
+      final url = await _storageService.pickAndUploadCover(widget.vendor.uid);
+      if (mounted && url != null) setState(() => _coverPhotoUrl = url);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cover upload failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _coverUploading = false);
+    }
   }
 
   Future<void> _pickAndUploadPlace(int index) async {
@@ -176,6 +195,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
         partnerCategory: _selectedPartnerCategory,
         businessAddress: _selectedLocation,
         locationLink: _locationLinkController.text.trim(),
+        coverPhotoUrl: _coverPhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
       );
       final updated = widget.vendor.copyWith(
@@ -187,6 +207,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
         locationLink: _locationLinkController.text.trim().isEmpty
             ? null
             : _locationLinkController.text.trim(),
+        coverPhotoUrl: _coverPhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
       );
       if (mounted) {
@@ -320,6 +341,80 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                 if (v == null || v.trim().isEmpty) return 'Enter a description';
                 return null;
               },
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Text(
+                'Cover image',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Wide photo shown on the Activities browse card.',
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Material(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: _coverUploading ? null : _pickAndUploadCover,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: cs.outline.withOpacity(0.28),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: _coverPhotoUrl != null &&
+                              _coverPhotoUrl!.isNotEmpty
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                InnDataAwareImage(
+                                  imageUrl: _coverPhotoUrl!,
+                                  fit: BoxFit.cover,
+                                  placeholder: ColoredBox(
+                                    color: cs.surfaceContainerHighest,
+                                  ),
+                                  errorWidget: Icon(
+                                    Icons.image_outlined,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (_coverUploading)
+                                  ColoredBox(
+                                    color: Colors.black26,
+                                    child: const Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          : Center(
+                              child: _coverUploading
+                                  ? const CircularProgressIndicator()
+                                  : Icon(
+                                      Icons.add_photo_alternate_outlined,
+                                      size: 40,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 24),

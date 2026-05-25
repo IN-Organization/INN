@@ -43,9 +43,11 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   String? _selectedLocation;
   bool _isSaving = false;
   String? _profilePhotoUrl;
+  String? _coverPhotoUrl;
   final List<String?> _placePhotoUrls = [null, null, null];
   final List<bool> _placeUploading = [false, false, false];
   bool _profileUploading = false;
+  bool _coverUploading = false;
   bool _isReservable = false;
   int _reservationSlotMinutes = 60;
 
@@ -70,6 +72,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _defaultCapacityController.text =
         (widget.vendor.defaultCapacity ?? 50).toString();
     _profilePhotoUrl = widget.vendor.profilePhotoUrl;
+    _coverPhotoUrl = widget.vendor.coverPhotoUrl;
     final placeUrls = widget.vendor.placePhotoUrls ?? [];
     for (var i = 0; i < _placePhotoUrls.length && i < placeUrls.length; i++) {
       _placePhotoUrls[i] = placeUrls[i];
@@ -142,6 +145,38 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _defaultCapacityController.dispose();
     _locationLinkController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadCover() async {
+    if (_coverUploading) return;
+    setState(() => _coverUploading = true);
+    try {
+      final url = await _storageService.pickAndUploadCover(widget.vendor.uid);
+      if (mounted && url != null) setState(() => _coverPhotoUrl = url);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              vendorText(context, 'Cover image updated', 'تم تحديث صورة الغلاف'),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${vendorText(context, 'Upload failed', 'فشل الرفع')}: $e'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    }
+    if (mounted) setState(() => _coverUploading = false);
+  }
+
+  void _removeCoverPhoto() {
+    setState(() => _coverPhotoUrl = '');
   }
 
   Future<void> _pickAndUploadProfile() async {
@@ -285,6 +320,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         defaultCapacity: capacity,
         phoneNumber: _phoneController.text.trim(),
         profilePhotoUrl: _profilePhotoUrl,
+        coverPhotoUrl: _coverPhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
         isReservable: _isReservable,
@@ -308,6 +344,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
         defaultCapacity: capacity ?? widget.vendor.defaultCapacity,
         phoneNumber: _phoneController.text.trim(),
         profilePhotoUrl: _profilePhotoUrl,
+        coverPhotoUrl: _coverPhotoUrl,
         placePhotoUrls: placeUrls.isEmpty ? null : placeUrls,
         operatingHours: _operatingHours,
         isReservable: _isReservable,
@@ -434,6 +471,32 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                     (_profilePhotoUrl != null && _profilePhotoUrl!.isNotEmpty)
                         ? _removeProfilePhoto
                         : null,
+              ),
+              _sectionDivider(),
+              _sectionTitle(
+                vendorText(context, 'Cover image', 'صورة الغلاف'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                vendorText(
+                  context,
+                  'Shown on the Activities browse card (wide photo at the top).',
+                  'تظهر في بطاقة الأنشطة (الصورة العريضة في الأعلى).',
+                ),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey.shade600,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _CoverPhotoBannerPicker(
+                imageUrl: _coverPhotoUrl,
+                isLoading: _coverUploading,
+                onTap: _pickAndUploadCover,
+                onRemove: (_coverPhotoUrl != null && _coverPhotoUrl!.isNotEmpty)
+                    ? _removeCoverPhoto
+                    : null,
               ),
               _sectionDivider(),
               _sectionTitle(
@@ -990,6 +1053,113 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
             );
           }),
       ],
+    );
+  }
+}
+
+class _CoverPhotoBannerPicker extends StatelessWidget {
+  final String? imageUrl;
+  final bool isLoading;
+  final VoidCallback onTap;
+  final VoidCallback? onRemove;
+
+  const _CoverPhotoBannerPicker({
+    required this.imageUrl,
+    required this.isLoading,
+    required this.onTap,
+    this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: isLoading ? null : onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: hasImage
+                      ? InnDataAwareImage(
+                          imageUrl: imageUrl!,
+                          fit: BoxFit.cover,
+                          placeholder: ColoredBox(color: Colors.grey.shade100),
+                          errorWidget: _placeholder(),
+                        )
+                      : _placeholder(),
+                ),
+              ),
+            ),
+          ),
+          if (isLoading)
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (hasImage && onRemove != null)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: isLoading ? null : onRemove,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.65),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.2),
+                  ),
+                  child: const Icon(Icons.close, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _placeholder() {
+    return ColoredBox(
+      color: Colors.grey.shade100,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_photo_alternate_outlined,
+              size: 36, color: Colors.grey.shade500),
+          const SizedBox(height: 8),
+          Text(
+            'Add cover',
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
     );
   }
 }

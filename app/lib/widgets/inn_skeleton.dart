@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:app/user/widgets/plan_feed_card.dart';
 
 /// Shimmer palette for light/dark themes.
 class InnSkeletonPalette {
@@ -90,15 +91,19 @@ class InnHomeBannersSkeleton extends StatelessWidget {
   }
 }
 
-/// Home tab: horizontal IN plan cards (~325px tall).
+/// Home tab: horizontal IN plan cards (content-height, 16:9 image + title block).
 class InnCuratedPlansHorizontalSkeleton extends StatelessWidget {
   const InnCuratedPlansHorizontalSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final cardW = MediaQuery.sizeOf(context).width * 0.75;
+    final imageH = cardW * 9 / 16;
     return SizedBox(
-      height: 325,
+      height: PlanFeedCard.tightCarouselHeight(
+        cardW,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
       child: InnShimmer(
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -109,11 +114,12 @@ class InnCuratedPlansHorizontalSkeleton extends StatelessWidget {
             child: SizedBox(
               width: cardW,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   InnSkeletonBox(
                     width: cardW,
-                    height: 200,
+                    height: imageH,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   const SizedBox(height: 12),
@@ -124,25 +130,9 @@ class InnCuratedPlansHorizontalSkeleton extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   InnSkeletonBox(
-                    width: cardW * 0.55,
+                    width: cardW * 0.72,
                     height: 14,
                     borderRadius: BorderRadius.circular(6),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      InnSkeletonBox(
-                        width: 56,
-                        height: 24,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      const SizedBox(width: 8),
-                      InnSkeletonBox(
-                        width: 72,
-                        height: 24,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ],
                   ),
                 ],
               ),

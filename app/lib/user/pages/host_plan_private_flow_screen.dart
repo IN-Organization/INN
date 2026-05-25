@@ -15,6 +15,7 @@ import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/formatting/price_display.dart';
+import 'package:app/user/utils/plan_vendor_slots.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
@@ -317,8 +318,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
     Color sub,
   ) {
     final vendorUid = (vendor['uid'] ?? vendor['id'])?.toString();
-    final vendorIsReservable =
-        vendor['isReservable'] == true || vendor['is_reservable'] == true;
+    final vendorIsReservable = vendorAcceptsPlanSlotPick(vendor);
 
     HapticFeedback.selectionClick();
 
@@ -393,8 +393,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       final vendor = _selectedVendors[i];
       if (vendor == null) return false;
 
-      final vendorIsReservable =
-          vendor['isReservable'] == true || vendor['is_reservable'] == true;
+      final vendorIsReservable = vendorAcceptsPlanSlotPick(vendor);
       if (vendorIsReservable && !_selectedSlotStartByActivity.containsKey(i)) {
         return false;
       }
@@ -411,8 +410,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       final activity = entry.value;
       final vendor = _selectedVendors[index];
       if (vendor != null) {
-        final vendorIsReservable =
-            vendor['isReservable'] == true || vendor['is_reservable'] == true;
+        final vendorIsReservable = vendorAcceptsPlanSlotPick(vendor);
         final selectedStart = _selectedSlotStartByActivity[index];
         final selectedEnd = _selectedSlotEndByActivity[index];
 
@@ -725,8 +723,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
                                 selectedVendor?['id'])
                             ?.toString();
                         final vendorIsReservable =
-                            vendor['isReservable'] == true ||
-                                vendor['is_reservable'] == true;
+                            vendorAcceptsPlanSlotPick(vendor);
                         final isSelected = vendorUid != null &&
                             vendorUid == selectedUid &&
                             (!vendorIsReservable ||
@@ -1022,9 +1019,7 @@ class _HostPlanPrivateFlowScreenState extends State<HostPlanPrivateFlowScreen> {
       final selectedVendor = _selectedVendors[i];
       if (selectedVendor == null) continue;
 
-      final vendorIsReservable = selectedVendor['isReservable'] == true ||
-          selectedVendor['is_reservable'] == true;
-      if (!vendorIsReservable) continue;
+      if (!vendorAcceptsPlanSlotPick(selectedVendor)) continue;
 
       final slotStart = _selectedSlotStartByActivity[i];
       if (slotStart == null) continue;
