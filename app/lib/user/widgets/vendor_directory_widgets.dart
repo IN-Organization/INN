@@ -72,6 +72,16 @@ const double kActivitiesVendorLogoOverlap =
 const double kActivitiesVendorLogoGapBelow = 16;
 const double kActivitiesVendorImageBorderWidth = 1;
 
+/// Activities browse UI chrome (search field, vendor cards) — light theme.
+const Color kActivitiesBrowseChromeBgLight = Color(0xFFF2F2F2);
+
+Color activitiesBrowseChromeBackground(
+  BuildContext context, {
+  required bool isDark,
+}) {
+  return isDark ? innDarkSurface : kActivitiesBrowseChromeBgLight;
+}
+
 /// Grid cell width for the 2-column Activities vendor grid.
 double activitiesVendorGridCellWidth(BuildContext context) {
   final w = MediaQuery.sizeOf(context).width;
@@ -307,16 +317,12 @@ class _ActivitiesVendorGridSkeletonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final border = theme.brightness == Brightness.dark
-        ? const Color(0xFF343434)
-        : const Color(0xFFE5E7EB);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InnShimmer(
       child: Container(
         decoration: BoxDecoration(
-          color: theme.cardColor,
+          color: activitiesBrowseChromeBackground(context, isDark: isDark),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -452,9 +458,10 @@ class ActivitiesVendorGridCard extends StatelessWidget {
     final logoUrl = vendorDirectoryImageUrl(vendor);
     final priceLabel = formatVendorPriceLabelFromMap(vendor);
     final rating = vendorDirectoryAverageRating(vendor);
-    final cardBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final border =
-        isDark ? const Color(0xFF343434) : const Color(0xFFE5E7EB);
+    final cardBg =
+        activitiesBrowseChromeBackground(context, isDark: isDark);
+    final imageBorder =
+        isDark ? innDarkDivider(0.5) : const Color(0xFFE5E7EB);
 
     final hasLogo = logoUrl != null && logoUrl!.isNotEmpty;
     final hasPrice = priceLabel.isNotEmpty;
@@ -481,7 +488,6 @@ class ActivitiesVendorGridCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: border),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -494,13 +500,13 @@ class ActivitiesVendorGridCard extends StatelessWidget {
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(13),
                       ),
-                      borderColor: border,
+                      borderColor: imageBorder,
                       child: VendorDirectoryImage(
                         imageUrl: coverUrl,
                         isDark: isDark,
                         secondaryColor: secondaryColor,
                         placeholderColor:
-                            isDark ? const Color(0xFF2C2C2E) : innLightCard,
+                            isDark ? innDarkBackground : innLightCard,
                       ),
                     ),
                   ),
@@ -585,7 +591,7 @@ class ActivitiesVendorGridCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(
                           kActivitiesVendorLogoRadius,
                         ),
-                        borderColor: border,
+                        borderColor: imageBorder,
                         child: VendorDirectoryImage(
                           imageUrl: logoUrl,
                           isDark: isDark,

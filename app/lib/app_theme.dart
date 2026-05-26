@@ -7,10 +7,10 @@ const Color _lightScaffold = innLightBackground;
 const Color _lightCard = innLightCard;
 
 /// Dark shell: page background, bottom nav, and [ColorScheme.surface] baseline.
-const Color _darkScaffold = Color(0xFF0B1014);
+const Color _darkScaffold = innDarkBackground;
 
-/// Dark elevated surfaces (cards, dialogs, grouped chips).
-const Color _darkCard = Color(0xFF1C1E23);
+/// Dark elevated surfaces (cards, dialogs, search fields, grouped chips).
+const Color _darkCard = innDarkSurface;
 
 /// Dark bottom nav: unselected labels + default icon tint.
 const Color _darkNavUnselected = Color(0xFF828682);
@@ -58,6 +58,10 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
     ).copyWith(
       surface: _darkScaffold,
+      onSurface: const Color(0xFFE8EAED),
+      onSurfaceVariant: const Color(0xFF9AA0A6),
+      outline: innDarkDivider(0.5),
+      outlineVariant: innDarkDivider(0.5),
       surfaceContainerLowest: _darkScaffold,
       surfaceContainerLow: _darkCard,
       surfaceContainer: _darkCard,
@@ -70,8 +74,9 @@ abstract final class AppTheme {
       scaffoldBackground: _darkScaffold,
       card: _darkCard,
       dialogBg: _darkCard,
+      divider: innDarkDivider(0.5),
       bottomNavUnselected: _darkNavUnselected,
-      bottomNavigationBackground: null,
+      bottomNavigationBackground: _darkScaffold,
     );
   }
 
@@ -81,6 +86,7 @@ abstract final class AppTheme {
     required Color card,
     required Color dialogBg,
     required Color bottomNavUnselected,
+    Color? divider,
     Color? bottomNavigationBackground,
   }) {
     final bottomNavBg = bottomNavigationBackground ?? scaffoldBackground;
@@ -92,7 +98,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: scaffoldBackground,
       canvasColor: scaffoldBackground,
       cardColor: card,
-      dividerColor: colorScheme.outlineVariant,
+      dividerColor: divider ?? colorScheme.outlineVariant,
       appBarTheme: AppBarTheme(
         backgroundColor: scaffoldBackground,
         foregroundColor: colorScheme.onSurface,

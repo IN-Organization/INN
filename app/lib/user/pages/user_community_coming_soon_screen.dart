@@ -35,6 +35,7 @@ class _UserCommunityComingSoonScreenState
 
   List<Map<String, dynamic>> _vendors = [];
   List<Map<String, dynamic>> _publicActivities = [];
+  String? _publicActivitiesLoadError;
   List<String> _categoryOptions = [ActivitiesVendorFilters.allCategories];
   List<String> _neighborhoodOptions = [];
   bool _loading = true;
@@ -89,14 +90,19 @@ class _UserCommunityComingSoonScreenState
           .toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       List<Map<String, dynamic>> publicRows = [];
+      String? publicLoadError;
       try {
         publicRows = await _api.listPublicActivities();
-      } catch (_) {}
+      } catch (e) {
+        publicLoadError = e.toString();
+        debugPrint('[Activities] listPublicActivities failed: $e');
+      }
       final hoods = neighborhoodOptionsFromVendors(vendorRows);
       if (!mounted) return;
       setState(() {
         _vendors = vendorRows;
         _publicActivities = publicRows;
+        _publicActivitiesLoadError = publicLoadError;
         _categoryOptions = [ActivitiesVendorFilters.allCategories, ...names];
         _neighborhoodOptions = hoods;
         if (!_categoryOptions.contains(_filters.category)) {
@@ -411,6 +417,38 @@ class _UserCommunityComingSoonScreenState
                       );
                     },
                   ),
+                if (_publicActivitiesLoadError != null &&
+                    visiblePublic.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Public activities',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Couldn\'t load public activities.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: secondaryColor,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _load,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (visiblePublic.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Padding(
@@ -481,9 +519,9 @@ class _UserCommunityComingSoonScreenState
     final textColor = theme.textTheme.bodyLarge?.color ?? cs.onSurface;
     final secondaryColor =
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    const chromeBgLight = Color(0xFFF2F2F2);
     const searchPlaceholderLight = Color(0xFFA1A1A6);
-    final searchFieldBg = isDark ? theme.cardColor : chromeBgLight;
+    final searchFieldBg =
+        activitiesBrowseChromeBackground(context, isDark: isDark);
     final searchHintAndIconColor =
         isDark ? cs.onSurfaceVariant : searchPlaceholderLight;
 

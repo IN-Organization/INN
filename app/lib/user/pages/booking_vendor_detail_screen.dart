@@ -11,6 +11,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
+import 'package:app/user/widgets/vendor_public_activity_listing_tile.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
@@ -36,8 +37,13 @@ class BookingVendorSheetContext {
 class _VendorProfileLoad {
   final Map<String, dynamic> vendor;
   final AppUser? user;
+  final List<Map<String, dynamic>> publicActivitiesAtVenue;
 
-  const _VendorProfileLoad({required this.vendor, this.user});
+  const _VendorProfileLoad({
+    required this.vendor,
+    this.user,
+    this.publicActivitiesAtVenue = const [],
+  });
 }
 
 // ─── GET /api/vendors/:id + user map helpers ─────────────────────────
@@ -254,7 +260,9 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
   @override
   void reassemble() {
     super.reassemble();
-    _ensureProfileFuture();
+    // Hot reload does not re-run [initState]. Re-fetch so [_VendorProfileLoad]
+    // instances match the current class shape (e.g. after adding fields).
+    _profileFuture = _loadVendorProfile();
   }
 
   Future<_VendorProfileLoad?> _loadVendorProfile() async {
@@ -276,9 +284,17 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
       }
     }
     final user = await _friendService.getUserByUid(widget.vendorId);
+    List<Map<String, dynamic>> publicAtVenue = const [];
+    try {
+      publicAtVenue =
+          await _api.listPublicActivitiesForVendor(widget.vendorId);
+    } catch (e) {
+      debugPrint('[BookingVendorDetail] public activities: $e');
+    }
     return _VendorProfileLoad(
       vendor: vendor,
       user: user,
+      publicActivitiesAtVenue: publicAtVenue,
     );
   }
 
@@ -368,6 +384,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               final hoursMap =
                   _vOperatingHours(v) ?? defaultOperatingHours;
               final placePhotos = _vPlacePhotos(v);
+              final publicAtVenue = load.publicActivitiesAtVenue;
 
               main = Stack(
                 fit: StackFit.expand,
@@ -530,17 +547,6 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                   text: 'Availability',
                                   color: textColor,
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  ctx != null
-                                      ? 'Next 8 days · dimmed = reserved or already ended.'
-                                      : (!isReservable
-                                          ? 'This vendor is not open for direct reservations.'
-                                          : offerings.isEmpty
-                                              ? 'No bookable activities listed yet.'
-                                              : 'For reference only — tap Reserve to pick your time, pay, and get your ticket.'),
-                                  style: TextStyle(fontSize: 12, color: sub),
-                                ),
                                 const SizedBox(height: 16),
                                 VendorSlotCalendar(
                                   textColor: textColor,
@@ -549,6 +555,39 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                   slotMinutes: slotMin ?? 60,
                                   reserved: reserved,
                                 ),
+                                if (publicAtVenue.isNotEmpty) ...[
+                                  const SizedBox(height: 40),
+                                  VendorProfileSheetSectionTitle(
+                                    text: 'Public activities',
+                                    color: textColor,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ...publicAtVenue.map(
+                                    (listing) {
+                                      final listingId = _vStr(listing, [
+                                        'id',
+                                        'listingId',
+                                        'listing_id',
+                                      ]);
+                                      return Padding(
+                                        key: ValueKey(
+                                          listingId.isNotEmpty
+                                              ? listingId
+                                              : listing.hashCode,
+                                        ),
+                                        padding:
+                                            const EdgeInsets.only(bottom: 12),
+                                        child: VendorPublicActivityListingTile(
+                                          currentUser: widget.currentUser,
+                                          listing: listing,
+                                          isDark: isDark,
+                                          textColor: textColor,
+                                          secondaryColor: sub,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
                                 if (ctx != null) ...[
                                   const SizedBox(height: 22),
                                   VendorProfileSheetSectionTitle(

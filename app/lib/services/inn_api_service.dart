@@ -1187,6 +1187,34 @@ class InnApiService {
         .toList();
   }
 
+  /// GET /api/vendors/:vendorId/public-activities — open listings hosted at this venue.
+  Future<List<Map<String, dynamic>>> listPublicActivitiesForVendor(
+    String vendorId,
+  ) async {
+    final id = vendorId.trim();
+    if (id.isEmpty) return [];
+    try {
+      final res = await _client.get(
+        '/api/vendors/${Uri.encodeComponent(id)}/public-activities',
+      );
+      final raw = (res['items'] as List<dynamic>?) ?? [];
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      final all = await listPublicActivities();
+      return all
+          .where(
+            (row) =>
+                (row['vendorId'] ?? row['vendor_id'] ?? '').toString().trim() ==
+                id,
+          )
+          .toList();
+    }
+  }
+
   /// GET /api/public-activities/:id — one listing when the user may view it (host, joiner, split payer). 403/404 on failure.
   Future<Map<String, dynamic>?> getPublicActivityByIdForViewer(
     String listingId,

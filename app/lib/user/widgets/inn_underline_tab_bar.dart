@@ -20,7 +20,8 @@ double get _innTabLabelAreaHeight =>
     kInnTabBarTextToLineGap;
 
 Color innTabBarDividerColor({bool isDark = false}) {
-  return kInnTabBarDivider.withOpacity(isDark ? 0.45 : 0.3);
+  if (isDark) return innDarkDivider(0.5);
+  return kInnTabBarDivider.withOpacity(0.3);
 }
 
 /// Two-tab bar: teal label + underline on selected, gray label + light divider.

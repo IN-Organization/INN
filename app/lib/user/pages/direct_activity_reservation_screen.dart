@@ -838,11 +838,6 @@ class _DirectActivityReservationScreenState
             color: textColor,
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Dimmed slots are taken or have already started.',
-          style: TextStyle(fontSize: 12, color: sub),
-        ),
         const SizedBox(height: 12),
         Expanded(
           child: SingleChildScrollView(

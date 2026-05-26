@@ -852,7 +852,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           border: Border(
             top: BorderSide(
               color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF2B2B2B)
+                  ? innDarkDivider(0.5)
                   : Colors.grey.shade300,
               width: 1,
             ),

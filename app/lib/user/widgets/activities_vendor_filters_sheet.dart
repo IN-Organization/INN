@@ -192,7 +192,7 @@ class _ActivitiesVendorFiltersSheetState
                     foregroundColor: cs.onSurface,
                     side: BorderSide(
                       color: isDark
-                          ? const Color(0xFF343434)
+                          ? innDarkDivider(0.5)
                           : Colors.grey.shade300,
                     ),
                     shape: RoundedRectangleBorder(
