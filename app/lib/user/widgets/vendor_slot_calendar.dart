@@ -87,13 +87,11 @@ class _VendorSlotCalendarState extends State<VendorSlotCalendar> {
     return List.generate(8, (i) => today.add(Duration(days: i)));
   }
 
+  /// Slot already started (e.g. 4:00 PM at 4:01) — dim so users cannot book it.
   bool _labelInPast(DateTime day, String label) {
     final slotStart = slotStartFromLabel(day, label);
     if (slotStart == null) return false;
-    final sm = widget.slotMinutes <= 0 ? 60 : widget.slotMinutes;
-    final slotEnd = slotStart.add(Duration(minutes: sm));
-    final now = DateTime.now();
-    return !slotEnd.isAfter(now);
+    return !slotStart.isAfter(DateTime.now());
   }
 
   bool _labelBooked(DateTime day, String label) {

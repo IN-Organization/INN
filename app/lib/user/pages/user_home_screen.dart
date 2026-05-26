@@ -26,6 +26,7 @@ import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/home_activities_vendors_section.dart';
+import 'package:app/user/widgets/home_public_activities_section.dart';
 
 /// Split payment / rating intro popups: once per app **process** (cold start).
 /// Dismissed popups do not reappear until the app is fully terminated and relaunched
@@ -761,6 +762,39 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     await _homeFeedBundle;
   }
 
+  void _selectBottomNavTab(int index) {
+    final prev = _currentIndex;
+    setState(() {
+      _currentIndex = index;
+      _tabsEverOpened.add(index);
+      if (index == 1) {
+        _plansTab ??= UserPlansScreen(user: widget.user);
+      } else if (index == 2) {
+        _activitiesTab ??=
+            UserCommunityComingSoonScreen(user: widget.user);
+      } else if (index == 3) {
+        _profileTab ??= UserProfileScreen(
+          user: widget.user,
+          onProfilePhotoUrlChanged: (url) {
+            _bottomNavProfilePhotoOverride.value = url;
+          },
+        );
+      }
+    });
+    if (prev != index) {
+      PlanService.setMyHostedPlansTabVisible(index == 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (index == 0 && kInnFeatureIntroDesignValidationMode) {
+          unawaited(showSplitPaymentFeatureIntroPopup(context));
+        }
+        if (index == 2) {
+          unawaited(_maybeShowActivitiesRatingIntro());
+        }
+      });
+    }
+  }
+
   Widget _lazyTabShellBody() {
     final children = <Widget>[];
     if (_tabsEverOpened.contains(0)) {
@@ -772,6 +806,8 @@ class _UserHomeScreenState extends State<UserHomeScreen>
             homeFeedFuture: _homeFeedBundle,
             onRefreshHomeFeed: _refreshHomeFeed,
             homeFeedRefreshGeneration: _homeFeedRefreshGeneration,
+            onOpenPlansTab: () => _selectBottomNavTab(1),
+            onOpenActivitiesTab: () => _selectBottomNavTab(2),
           ),
         ),
       );
@@ -829,38 +865,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
           ),
           child: BottomNavigationBar(
             currentIndex: _currentIndex,
-            onTap: (index) {
-              final prev = _currentIndex;
-              setState(() {
-                _currentIndex = index;
-                _tabsEverOpened.add(index);
-                if (index == 1) {
-                  _plansTab ??= UserPlansScreen(user: widget.user);
-                } else if (index == 2) {
-                  _activitiesTab ??=
-                      UserCommunityComingSoonScreen(user: widget.user);
-                } else if (index == 3) {
-                  _profileTab ??= UserProfileScreen(
-                    user: widget.user,
-                    onProfilePhotoUrlChanged: (url) {
-                      _bottomNavProfilePhotoOverride.value = url;
-                    },
-                  );
-                }
-              });
-              if (prev != index) {
-                PlanService.setMyHostedPlansTabVisible(index == 1);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  if (index == 0 && kInnFeatureIntroDesignValidationMode) {
-                    unawaited(showSplitPaymentFeatureIntroPopup(context));
-                  }
-                  if (index == 2) {
-                    unawaited(_maybeShowActivitiesRatingIntro());
-                  }
-                });
-              }
-            },
+            onTap: _selectBottomNavTab,
             type: BottomNavigationBarType.fixed,
             selectedItemColor: innGreen,
             unselectedItemColor: inactiveNav,
@@ -930,7 +935,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                         const ColorFilter.mode(innGreen, BlendMode.srcIn),
                   ),
                 ),
-                label: 'My Bookings',
+                label: 'Plans',
               ),
               BottomNavigationBarItem(
                 icon: Padding(
@@ -1362,13 +1367,59 @@ class _HomeTab extends StatelessWidget {
   final Future<InnHomeFeedData> homeFeedFuture;
   final Future<void> Function() onRefreshHomeFeed;
   final int homeFeedRefreshGeneration;
+  final VoidCallback onOpenPlansTab;
+  final VoidCallback onOpenActivitiesTab;
 
   const _HomeTab({
     required this.user,
     required this.homeFeedFuture,
     required this.onRefreshHomeFeed,
     required this.homeFeedRefreshGeneration,
+    required this.onOpenPlansTab,
+    required this.onOpenActivitiesTab,
   });
+
+  Widget _plansSectionHeader(BuildContext context) {
+    final textColor = Theme.of(context).textTheme.bodyLarge?.color;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Plans',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+          GestureDetector(
+            onTap: onOpenPlansTab,
+            behavior: HitTestBehavior.opaque,
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'More',
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: innGreen,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: innGreen,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   static String _notificationCountText(int count) {
     if (count > 9) {
@@ -1495,25 +1546,22 @@ class _HomeTab extends StatelessWidget {
                         children: [
                           const InnHomeBannersSkeleton(),
                           const SizedBox(height: 52),
+                          _plansSectionHeader(context),
+                          const InnCuratedPlansHorizontalSkeleton(),
+                          const SizedBox(height: 32),
                           Padding(
                             padding:
                                 const EdgeInsets.symmetric(horizontal: 24),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'IN Plans',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    color: Theme.of(context)
-                                        .textTheme
-                                        .bodyLarge
-                                        ?.color,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                              ],
+                            child: Text(
+                              'Public activities',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.color,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -1550,33 +1598,13 @@ class _HomeTab extends StatelessWidget {
                             screenWidth: screenWidth,
                           ),
                         const SizedBox(height: 52),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'IN Plans',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodyLarge
-                                      ?.color,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
+                        _plansSectionHeader(context),
                         plans.isEmpty
                             ? Padding(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 24),
                                 child: Text(
-                                  'No IN plans yet.',
+                                  'No plans yet.',
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: isDark
@@ -1687,14 +1715,18 @@ class _HomeTab extends StatelessWidget {
                                   },
                                 ),
                               ),
+                        HomePublicActivitiesSection(
+                          key: ValueKey<int>(homeFeedRefreshGeneration),
+                          user: user,
+                        ),
                       ],
                     );
                   },
                 ),
-                const SizedBox(height: 32),
                 HomeActivitiesVendorsSection(
                   key: ValueKey<int>(homeFeedRefreshGeneration),
                   user: user,
+                  onSeeMore: onOpenActivitiesTab,
                 ),
               ],
             ),

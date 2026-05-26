@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
@@ -7,8 +8,13 @@ import 'package:app/user/widgets/vendor_directory_widgets.dart';
 /// Home tab: Activities section with the full vendor directory (same data as Activities tab).
 class HomeActivitiesVendorsSection extends StatefulWidget {
   final AppUser user;
+  final VoidCallback? onSeeMore;
 
-  const HomeActivitiesVendorsSection({super.key, required this.user});
+  const HomeActivitiesVendorsSection({
+    super.key,
+    required this.user,
+    this.onSeeMore,
+  });
 
   @override
   State<HomeActivitiesVendorsSection> createState() =>
@@ -65,8 +71,8 @@ class _HomeActivitiesVendorsSectionState
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Activities',
@@ -76,19 +82,34 @@ class _HomeActivitiesVendorsSectionState
                   color: textColor,
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                'Browse all vendors and book directly.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: secondaryColor,
+              if (widget.onSeeMore != null)
+                GestureDetector(
+                  onTap: widget.onSeeMore,
+                  behavior: HitTestBehavior.opaque,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'More',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: innGreen,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: innGreen,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
         if (_loading && _vendors.isEmpty)
-          const VendorDirectoryGridSkeleton(height: 360)
+          const HomeActivitiesVendorStripSkeleton()
         else if (_error != null && _vendors.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -120,31 +141,12 @@ class _HomeActivitiesVendorsSectionState
             ),
           )
         else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 0.64,
-              ),
-              itemCount: _vendors.length,
-              itemBuilder: (context, index) {
-                final v = _vendors[index];
-                return VendorDirectoryCell(
-                  currentUser: widget.user,
-                  vendorUid: vendorDirectoryUid(v),
-                  name: vendorDirectoryDisplayName(v),
-                  imageUrl: vendorDirectoryImageUrl(v),
-                  isDark: isDark,
-                  textColor: textColor ?? theme.colorScheme.onSurface,
-                  secondaryColor: secondaryColor,
-                );
-              },
-            ),
+          HomeActivitiesVendorStrip(
+            currentUser: widget.user,
+            vendors: _vendors,
+            isDark: isDark,
+            textColor: textColor ?? theme.colorScheme.onSurface,
+            secondaryColor: secondaryColor,
           ),
       ],
     );

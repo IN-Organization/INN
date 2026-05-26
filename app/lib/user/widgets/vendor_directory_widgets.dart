@@ -106,6 +106,173 @@ double activitiesVendorGridChildAspectRatio(double cellWidth) {
   return cellWidth / (coverH + footerH + layoutSlack);
 }
 
+/// Home Activities strip: same width as the 2-column Activities browse grid.
+double homeActivitiesStripCardWidth(BuildContext context) {
+  return activitiesVendorGridCellWidth(context);
+}
+
+/// Fixed row height for [HomeActivitiesVendorStrip] horizontal lists.
+double homeActivitiesStripRowHeight(double cardWidth) {
+  const layoutSlack = 3.0;
+  final coverH = cardWidth / kActivitiesVendorCoverAspectRatio;
+  final footerH = activitiesVendorGridFooterHeight(
+    hasLogo: true,
+    hasPrice: true,
+  );
+  return coverH + footerH + layoutSlack;
+}
+
+const double kHomeActivitiesStripRowGap = 12;
+
+/// Column count for paired home strip (two cards per column, one scroll).
+int homeActivitiesStripColumnCount(int vendorCount) {
+  if (vendorCount <= 0) return 0;
+  return (vendorCount + 1) ~/ 2;
+}
+
+/// Home tab: two rows of [ActivitiesVendorGridCard] in one horizontal scroll.
+class HomeActivitiesVendorStrip extends StatelessWidget {
+  final AppUser currentUser;
+  final List<Map<String, dynamic>> vendors;
+  final bool isDark;
+  final Color textColor;
+  final Color secondaryColor;
+
+  const HomeActivitiesVendorStrip({
+    super.key,
+    required this.currentUser,
+    required this.vendors,
+    required this.isDark,
+    required this.textColor,
+    required this.secondaryColor,
+  });
+
+  Widget _card({
+    required Map<String, dynamic> vendor,
+    required double cardWidth,
+    required double rowHeight,
+  }) {
+    return SizedBox(
+      width: cardWidth,
+      height: rowHeight,
+      child: ActivitiesVendorGridCard(
+        currentUser: currentUser,
+        vendor: vendor,
+        isDark: isDark,
+        textColor: textColor,
+        secondaryColor: secondaryColor,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (vendors.isEmpty) return const SizedBox.shrink();
+
+    final cardWidth = homeActivitiesStripCardWidth(context);
+    final rowHeight = homeActivitiesStripRowHeight(cardWidth);
+    final twoRows = vendors.length > 1;
+    final stripHeight =
+        twoRows ? rowHeight * 2 + kHomeActivitiesStripRowGap : rowHeight;
+    final columnCount = homeActivitiesStripColumnCount(vendors.length);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: stripHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: columnCount,
+            separatorBuilder: (_, __) =>
+                const SizedBox(width: kActivitiesVendorGridCrossAxisSpacing),
+            itemBuilder: (context, col) {
+              final topIndex = col * 2;
+              final bottomIndex = topIndex + 1;
+              return SizedBox(
+                width: cardWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _card(
+                      vendor: vendors[topIndex],
+                      cardWidth: cardWidth,
+                      rowHeight: rowHeight,
+                    ),
+                    if (twoRows) ...[
+                      const SizedBox(height: kHomeActivitiesStripRowGap),
+                      if (bottomIndex < vendors.length)
+                        _card(
+                          vendor: vendors[bottomIndex],
+                          cardWidth: cardWidth,
+                          rowHeight: rowHeight,
+                        )
+                      else
+                        SizedBox(width: cardWidth, height: rowHeight),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// Placeholder for [HomeActivitiesVendorStrip] while vendors load.
+class HomeActivitiesVendorStripSkeleton extends StatelessWidget {
+  const HomeActivitiesVendorStripSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cardWidth = homeActivitiesStripCardWidth(context);
+    final rowHeight = homeActivitiesStripRowHeight(cardWidth);
+    final stripHeight = rowHeight * 2 + kHomeActivitiesStripRowGap;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: stripHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: 3,
+            separatorBuilder: (_, __) =>
+                const SizedBox(width: kActivitiesVendorGridCrossAxisSpacing),
+            itemBuilder: (_, __) {
+              return SizedBox(
+                width: cardWidth,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: cardWidth,
+                      height: rowHeight,
+                      child: const _ActivitiesVendorGridSkeletonTile(),
+                    ),
+                    const SizedBox(height: kHomeActivitiesStripRowGap),
+                    SizedBox(
+                      width: cardWidth,
+                      height: rowHeight,
+                      child: const _ActivitiesVendorGridSkeletonTile(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
 /// 2-column activity cards placeholder (Activities tab).
 class ActivitiesVendorGridSkeleton extends StatelessWidget {
   final double height;

@@ -761,7 +761,13 @@ class _DirectActivityReservationScreenState
       body: Stack(
         clipBehavior: Clip.none,
         children: [
-          _buildTicketStep(context, selectedOffering, topInset: topInset),
+          Positioned.fill(
+            child: _buildTicketStep(
+              context,
+              selectedOffering,
+              topInset: topInset,
+            ),
+          ),
           Positioned(
             top: topInset,
             left: 0,
@@ -834,7 +840,7 @@ class _DirectActivityReservationScreenState
         ),
         const SizedBox(height: 6),
         Text(
-          'Dimmed slots are taken or in the past.',
+          'Dimmed slots are taken or have already started.',
           style: TextStyle(fontSize: 12, color: sub),
         ),
         const SizedBox(height: 12),
@@ -1296,57 +1302,74 @@ class _DirectActivityReservationScreenState
       ),
     );
 
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        TicketPassStyle.bodyTopPadding(topInset),
-        16,
-        0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ticketCard,
-              if (showHostPanel) ...[
-                const SizedBox(height: 20),
-                _buildHostPublicPanel(
-                  context: context,
-                  isDark: isDark,
-                  tcMain: tcMain,
-                  tcSub: tcSub,
-                ),
-              ],
-              // Closing control only after finishing reserve flow — not on ticket opened from My Bookings.
-              if (!widget.ticketOnly)
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: 16,
-                    bottom: 16 + MediaQuery.of(context).padding.bottom,
-                  ),
-                  child: FilledButton(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _finish();
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: innGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text(
-                      'Done',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-            ],
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final screenH = MediaQuery.sizeOf(context).height;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              TicketPassStyle.bodyTopPadding(topInset),
+              16,
+              16,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: ticketCard,
+              ),
+            ),
           ),
         ),
-      ),
+        if (showHostPanel || !widget.ticketOnly)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: screenH * 0.5),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + bottomInset),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showHostPanel)
+                        _buildHostPublicPanel(
+                          context: context,
+                          isDark: isDark,
+                          tcMain: tcMain,
+                          tcSub: tcSub,
+                        ),
+                      // Closing control only after finishing reserve flow — not on ticket opened from My Bookings.
+                      if (!widget.ticketOnly) ...[
+                        if (showHostPanel) const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            _finish();
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: innGreen,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                          child: const Text(
+                            'Done',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1359,9 +1382,7 @@ class _DirectActivityReservationScreenState
     final surface = isDark ? const Color(0xFF1E2226) : Colors.white;
 
     // Same max width as the activity pass above (parent [ConstrainedBox] max 440); no extra horizontal inset.
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Material(
+    return Material(
         color: surface,
         borderRadius: BorderRadius.circular(22),
         child: Padding(
@@ -1625,7 +1646,6 @@ class _DirectActivityReservationScreenState
             ],
           ),
         ),
-      ),
     );
   }
 }

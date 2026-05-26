@@ -107,7 +107,7 @@ class PlanFeedCard extends StatefulWidget {
   static const double _tightDescLineHeight = 1.35;
   static const double _tightTextPaddingTop = 12;
   static const double _tightTextPaddingBottom = 14;
-  static const double _tightTitleDescGap = 4;
+  static const double _titleDescGap = 10;
   static const double _tightCarouselBuffer = 6;
 
   /// Carousel height for tight home cards (must match [_textBody] tight typography).
@@ -123,7 +123,7 @@ class PlanFeedCard extends StatefulWidget {
         _tightTextPaddingTop +
         _tightTextPaddingBottom +
         titleH +
-        _tightTitleDescGap +
+        _titleDescGap +
         descH +
         _tightCarouselBuffer;
   }
@@ -375,8 +375,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        SizedBox(
-            height: _useTightLayout ? PlanFeedCard._tightTitleDescGap : 4),
+        const SizedBox(height: PlanFeedCard._titleDescGap),
         Text(
           widget.description,
           style: TextStyle(

@@ -11,13 +11,13 @@ import 'package:app/user/pages/create_plan_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
-import 'package:app/user/pages/my_reservations_screen.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
+import 'package:app/user/widgets/curated_in_plans_list.dart';
 
 /// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
 const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
 
-/// My Bookings → Plans tab: same 108×108 tile image as Activities cards ([MyBookingsListView]).
+/// Plans tab → My plans: hosted plan tiles (108×108 image).
 const String _kHostedPlanTileImageAsset = 'assets/hosted plan.png';
 
 Widget _myPlansHostedStatusBadge(String status) {
@@ -763,7 +763,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
               child: Row(
                 children: [
                   Text(
-                    'My Bookings',
+                    'Plans',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -848,7 +848,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                   labelPadding: EdgeInsets.zero,
                   tabs: const [
                     Tab(text: 'Plans'),
-                    Tab(text: 'Activities'),
+                    Tab(text: 'My plans'),
                   ],
                 ),
               ),
@@ -859,6 +859,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
               child: TabBarView(
                 controller: tabs,
                 children: [
+                  CuratedInPlansListView(user: widget.user),
                   RefreshIndicator(
                     color: innGreen,
                     onRefresh: () async {
@@ -892,7 +893,7 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
-                                          'Couldn\'t load plans.',
+                                          'Couldn\'t load your plans.',
                                           style: TextStyle(
                                             fontSize: 14,
                                             color: secondaryColor,
@@ -941,10 +942,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
                         );
                       },
                     ),
-                  ),
-                  MyBookingsListView(
-                    user: widget.user,
-                    onlyDirectVendorBookings: true,
                   ),
                 ],
               ),
