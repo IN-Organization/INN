@@ -260,8 +260,16 @@ class InnApiService {
   }
 
   /// POST /api/users — create user (call after Firebase signup; body has uid from token or passed).
-  Future<Map<String, dynamic>> createUser(Map<String, dynamic> body) async {
-    return _client.post('/api/users', body: body);
+  /// [adminProvisioningKey] required when body userType is admin and backend ADMIN_KEY is set.
+  Future<Map<String, dynamic>> createUser(
+    Map<String, dynamic> body, {
+    String? adminProvisioningKey,
+  }) async {
+    final headers = adminProvisioningKey != null &&
+            adminProvisioningKey.trim().isNotEmpty
+        ? {'X-Admin-Key': adminProvisioningKey.trim()}
+        : null;
+    return _client.post('/api/users', body: body, headers: headers);
   }
 
   /// PATCH /api/users/:uid — update user profile (name, phoneNumber, etc.)

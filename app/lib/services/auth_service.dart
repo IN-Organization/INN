@@ -291,6 +291,7 @@ class AuthService {
     required String username,
     required String phoneNumber,
     String userType = 'user',
+    String? adminProvisioningKey,
   }) async {
     final UserCredential userCredential;
     try {
@@ -316,7 +317,10 @@ class AuthService {
       createdAt: DateTime.now(),
       isVerified: false,
     );
-    await _api.createUser(_userToApiMap(appUser));
+    await _api.createUser(
+      _userToApiMap(appUser),
+      adminProvisioningKey: adminProvisioningKey,
+    );
     return appUser;
   }
 
@@ -430,7 +434,10 @@ class AuthService {
     await _googleSignIn.signOut();
   }
 
-  Future<AppUser> signInWithGoogle({String userType = 'user'}) async {
+  Future<AppUser> signInWithGoogle({
+    String userType = 'user',
+    String? adminProvisioningKey,
+  }) async {
     final googleUser = await _googleSignIn.signIn();
     if (googleUser == null) throw Exception('Google sign-in cancelled');
 
@@ -470,7 +477,10 @@ class AuthService {
     if (firebaseIdToken != null && firebaseIdToken.isNotEmpty) {
       body['firebaseIdToken'] = firebaseIdToken;
     }
-    await _api.createUser(body);
+    await _api.createUser(
+      body,
+      adminProvisioningKey: adminProvisioningKey,
+    );
     return appUser;
   }
 
@@ -479,7 +489,10 @@ class AuthService {
     if (!isValid) {
       throw Exception('Invalid or expired admin key. Access denied.');
     }
-    return signInWithGoogle(userType: 'admin');
+    return signInWithGoogle(
+      userType: 'admin',
+      adminProvisioningKey: adminKey,
+    );
   }
 
   Future<void> resetPassword({required String email}) async {
@@ -634,6 +647,7 @@ class AuthService {
       username: username,
       phoneNumber: phoneNumber,
       userType: 'admin',
+      adminProvisioningKey: adminKey,
     );
   }
 

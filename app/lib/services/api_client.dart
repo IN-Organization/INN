@@ -229,14 +229,17 @@ class ApiClient {
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String>? headers,
   }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API POST $uri');
+    final requestHeaders = _headers(token);
+    if (headers != null) requestHeaders.addAll(headers);
     final response = await _sharedClient
         .post(
           uri,
-          headers: _headers(token),
+          headers: requestHeaders,
           body: body != null ? jsonEncode(body) : null,
         )
         .timeout(_timeout, onTimeout: () {
