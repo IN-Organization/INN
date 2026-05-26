@@ -249,6 +249,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                   textColor: tcMain,
                   sub: tcSub,
                   activityScheduleLine: timeLine.isNotEmpty ? timeLine : null,
+                  showScheduleIcon: false,
                 ),
                 const SizedBox(height: 24),
                 Text(

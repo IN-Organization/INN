@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/api_client.dart' show ApiException;
 
 class PlanService {
@@ -60,19 +61,49 @@ class PlanService {
   }
 
   Future<HostedPlan?> getHostedPlan(String id) async {
+    return getHostedPlanWithOffline(id).then((r) => r.plan);
+  }
+
+  /// Network fetch with optional same-day offline fallback / persistence.
+  Future<({HostedPlan? plan, bool fromOffline})> getHostedPlanWithOffline(
+    String id,
+  ) async {
+    HostedPlan? cached;
+    try {
+      cached = await PlanOfflineCache.loadHostedPlan(id);
+      if (cached != null && !PlanOfflineCache.isHostedPlanEventDay(cached)) {
+        cached = null;
+      }
+    } catch (_) {
+      cached = null;
+    }
+
     try {
       final raw = await _api.getPlan(id);
       final root = Map<String, dynamic>.from(raw);
-      // Backend may wrap plan in "data" or "plan" (any Map subtype from JSON).
       final nested = root['data'] ?? root['plan'];
       final Map<String, dynamic> data = nested is Map
           ? Map<String, dynamic>.from(nested)
           : root;
       final idStr = data['id']?.toString() ?? id;
-      return HostedPlan.fromMap(idStr, data);
+      final plan = HostedPlan.fromMap(idStr, data);
+      if (plan != null) {
+        if (PlanOfflineCache.isHostedPlanEventDay(plan)) {
+          final vendors = await PlanOfflineCache.vendorsForHostedPlan(plan);
+          await PlanOfflineCache.saveHostedPlan(plan, vendorsById: vendors);
+        }
+        return (plan: plan, fromOffline: false);
+      }
+      if (cached != null) {
+        return (plan: cached, fromOffline: true);
+      }
+      return (plan: null, fromOffline: false);
     } catch (e, st) {
       debugPrint('[PlanService] getHostedPlan: $e\n$st');
-      return null;
+      if (cached != null) {
+        return (plan: cached, fromOffline: true);
+      }
+      return (plan: null, fromOffline: false);
     }
   }
 
@@ -126,8 +157,21 @@ class PlanService {
   }
 
   /// Current user's reservations (GET /api/users/me/bookings).
-  Future<List<dynamic>> getMyBookings() async {
-    return _api.getMyBookings();
+  Future<List<dynamic>> getMyBookings({bool preferOfflineFirst = false}) async {
+    if (preferOfflineFirst) {
+      final stale = await PlanOfflineCache.loadMyBookings();
+      if (stale.isNotEmpty) {
+        unawaited(
+          getMyBookings().then((fresh) async {
+            await PlanOfflineCache.saveMyBookings(fresh);
+          }).catchError((Object _) {}),
+        );
+        return stale;
+      }
+    }
+    final fresh = await _api.getMyBookings();
+    await PlanOfflineCache.saveMyBookings(fresh);
+    return fresh;
   }
 
   /// Current vendor's reservations (GET /api/vendors/me/bookings).

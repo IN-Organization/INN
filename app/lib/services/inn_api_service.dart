@@ -675,6 +675,14 @@ class InnApiService {
     _vendorByIdMemoFutures.clear();
   }
 
+  /// Preload vendor profile for offline ticket rows ([PlanOfflineCache]).
+  static void seedVendorByIdMemo(String id, Map<String, dynamic> vendor) {
+    final key = id.trim();
+    if (key.isEmpty) return;
+    _vendorByIdMemoFutures[key] =
+        Future<Map<String, dynamic>?>.value(Map<String, dynamic>.from(vendor));
+  }
+
   /// GET /api/vendors/:id — fetch a single vendor's public profile.
   Future<Map<String, dynamic>?> getVendorById(String id,
       {bool bypassCache = false}) async {
@@ -1178,8 +1186,13 @@ class InnApiService {
   }
 
   /// GET /api/public-activities — open future public activity listings.
-  Future<List<Map<String, dynamic>>> listPublicActivities() async {
-    final res = await _client.get('/api/public-activities');
+  Future<List<Map<String, dynamic>>> listPublicActivities({
+    bool bypassCache = false,
+  }) async {
+    final res = await _client.get(
+      '/api/public-activities',
+      bypassCache: bypassCache,
+    );
     final raw = (res['items'] as List<dynamic>?) ?? [];
     return raw
         .whereType<Map>()
@@ -1189,13 +1202,15 @@ class InnApiService {
 
   /// GET /api/vendors/:vendorId/public-activities — open listings hosted at this venue.
   Future<List<Map<String, dynamic>>> listPublicActivitiesForVendor(
-    String vendorId,
-  ) async {
+    String vendorId, {
+    bool bypassCache = false,
+  }) async {
     final id = vendorId.trim();
     if (id.isEmpty) return [];
     try {
       final res = await _client.get(
         '/api/vendors/${Uri.encodeComponent(id)}/public-activities',
+        bypassCache: bypassCache,
       );
       final raw = (res['items'] as List<dynamic>?) ?? [];
       return raw
@@ -1204,7 +1219,7 @@ class InnApiService {
           .toList();
     } on ApiException catch (e) {
       if (e.statusCode != 404) rethrow;
-      final all = await listPublicActivities();
+      final all = await listPublicActivities(bypassCache: bypassCache);
       return all
           .where(
             (row) =>

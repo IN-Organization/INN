@@ -25,6 +25,8 @@ class PlanVendorRow extends StatelessWidget {
   final Color sub;
   /// When set (non-empty, not "—"), shown under location next to the logo.
   final String? activityScheduleLine;
+  /// When false, schedule line is text-only (no clock icon).
+  final bool showScheduleIcon;
   /// When false, hides average rating on the pass (e.g. QR ticket screens).
   final bool showVendorRating;
 
@@ -36,6 +38,7 @@ class PlanVendorRow extends StatelessWidget {
     required this.textColor,
     required this.sub,
     this.activityScheduleLine,
+    this.showScheduleIcon = true,
     this.showVendorRating = true,
   });
 
@@ -195,31 +198,48 @@ class PlanVendorRow extends StatelessWidget {
                   ],
                   if (showSchedule) ...[
                     const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            Icons.schedule_rounded,
-                            size: 12,
-                            color: vendorCheckInComplete ? sub.withValues(alpha: 0.65) : sub,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            schedule,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: vendorCheckInComplete ? sub.withValues(alpha: 0.65) : sub,
+                    if (showScheduleIcon)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(
+                              Icons.schedule_rounded,
+                              size: 12,
+                              color: vendorCheckInComplete
+                                  ? sub.withValues(alpha: 0.65)
+                                  : sub,
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              schedule,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: vendorCheckInComplete
+                                    ? sub.withValues(alpha: 0.65)
+                                    : sub,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        schedule,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: vendorCheckInComplete
+                              ? sub.withValues(alpha: 0.65)
+                              : sub,
                         ),
-                      ],
-                    ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                   if (showRating) ...[
                     const SizedBox(height: 4),

@@ -9,7 +9,6 @@ import 'package:app/models/public_activity_participant.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
 import 'package:app/user/widgets/public_activity_joined_footer.dart';
-import 'package:app/widgets/inn_profile_photo.dart';
 
 /// Plan-feed-style card for a public activity listing (horizontal carousel).
 ///
@@ -46,6 +45,44 @@ class PublicActivityFeedCard extends StatelessWidget {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return int.tryParse(v?.toString() ?? '') ?? 0;
+  }
+
+  /// Height for the home/activities horizontal carousel.
+  ///
+  /// The card itself sizes to its content (min-content). In the carousel we
+  /// want a "tight" fixed height so we don't get extra whitespace below the
+  /// cards (which makes section-to-section spacing look inconsistent).
+  static double tightCarouselHeight({
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    // Must stay in sync with the layout constants used in [build].
+    const thumbH = _thumbnailHeight; // 90
+    const bodyTopPad = (_vendorLogoSize / 2) + 18; // (64/2)+18=50
+    const footerTopGap = 20.0;
+    const footerBottomPad = 20.0;
+    const joinedFooterH = 28.0; // _PublicActivityJoinedFooter avatar height
+
+    // Title: maxLines=2, style fontSize=16, no explicit `height`.
+    // Use a slightly inflated line-height to avoid clipping under font scaling.
+    const titleFontSize = 16.0;
+    const titleLineHeight = 1.2;
+    final titleH = textScaler.scale(titleFontSize * titleLineHeight) * 2;
+
+    // Description: maxLines=2, style fontSize=13, height=1.25.
+    const descFontSize = 13.0;
+    const descLineHeight = 1.25;
+    const descGap = 4.0; // SizedBox(height: 4) between title and description.
+    final descH =
+        textScaler.scale(descFontSize * descLineHeight) * 2;
+
+    return thumbH +
+        bodyTopPad +
+        titleH +
+        descGap +
+        descH +
+        footerTopGap +
+        joinedFooterH +
+        footerBottomPad;
   }
 
   @override

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
@@ -81,7 +84,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
   @override
   void initState() {
     super.initState();
-    _future = PlanService().getMyBookings();
+    _future = PlanService().getMyBookings(preferOfflineFirst: true);
     PlanService.activityBookingsRevision
         .addListener(_onActivityBookingsRevision);
   }
@@ -95,7 +98,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
 
   void _reload() {
     setState(() {
-      _future = PlanService().getMyBookings();
+      _future = PlanService().getMyBookings(preferOfflineFirst: true);
     });
   }
 
@@ -328,16 +331,27 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required String? vendorPhotoFallback,
     double? linePriceEgp,
     bool paymentRecorded = false,
+    String? scheduledStartIso,
+    String? scheduledEndIso,
   }) async {
+    final bid = bookingId.trim();
+    DirectTicketOfflineBundle? cached =
+        await PlanOfflineCache.loadDirectTicket(bid);
     Map<String, dynamic> vmap;
-    try {
-      final raw =
-          await InnApiService().getVendorById(vendorId, bypassCache: true);
-      vmap = raw != null && raw.isNotEmpty
-          ? Map<String, dynamic>.from(raw)
-          : <String, dynamic>{};
-    } catch (_) {
-      vmap = <String, dynamic>{};
+    if (cached != null &&
+        cached.vendor.isNotEmpty &&
+        PlanOfflineCache.isBookingEventDay(cached.toBookingShape())) {
+      vmap = Map<String, dynamic>.from(cached.vendor);
+    } else {
+      try {
+        final raw =
+            await InnApiService().getVendorById(vendorId, bypassCache: true);
+        vmap = raw != null && raw.isNotEmpty
+            ? Map<String, dynamic>.from(raw)
+            : <String, dynamic>{};
+      } catch (_) {
+        vmap = <String, dynamic>{};
+      }
     }
     if (vmap.isEmpty) {
       final n = (vendorNameFallback ?? '').trim();
@@ -356,12 +370,32 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
         'business_name': activityName,
       };
     }
-    final code = (confirmationCode ?? '').trim();
-    final bid = bookingId.trim();
-    final qr = code.isNotEmpty
-        ? 'INN_DIRECT:$code'
-        : (bid.isNotEmpty ? 'INN_DIRECT_BOOKING:$bid' : '');
+    final code = (confirmationCode ?? cached?.confirmationCode ?? '').trim();
+    final qr = (cached?.qrPayload ?? '').trim().isNotEmpty
+        ? cached!.qrPayload.trim()
+        : (code.isNotEmpty
+            ? 'INN_DIRECT:$code'
+            : (bid.isNotEmpty ? 'INN_DIRECT_BOOKING:$bid' : ''));
     if (!context.mounted) return;
+    if (bid.isNotEmpty && qr.isNotEmpty) {
+      unawaited(
+        PlanOfflineCache.saveDirectTicket(
+          DirectTicketOfflineBundle(
+            bookingId: bid,
+            vendorId: vendorId,
+            vendor: vmap,
+            confirmationCode: code.isNotEmpty ? code : null,
+            qrPayload: qr,
+            visitSummary: dateTimeStr,
+            activityName: activityName,
+            linePriceEgp: linePriceEgp,
+            paymentRecorded: paymentRecorded,
+            scheduledStart: scheduledStartIso,
+            scheduledEnd: scheduledEndIso,
+          ),
+        ),
+      );
+    }
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => DirectActivityReservationScreen(
@@ -410,6 +444,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
 
     /// When false and unrated, the rating strip is hidden (activity still in the future / in progress).
     required bool tripEnded,
+    String? scheduledStartIso,
+    String? scheduledEndIso,
   }) {
     final vendorTitle = (vendorName ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
@@ -449,6 +485,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
           vendorPhotoFallback: vendorProfilePhotoUrl,
           linePriceEgp: linePriceEgp,
           paymentRecorded: paymentRecorded,
+          scheduledStartIso: scheduledStartIso,
+          scheduledEndIso: scheduledEndIso,
         );
         return;
       }
@@ -922,6 +960,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
             final isStandaloneActivity = planId.isEmpty;
             final start = map['scheduledStart'] ?? map['scheduled_start'];
             final end = map['scheduledEnd'] ?? map['scheduled_end'];
+            final startIso = start?.toString().trim();
+            final endIso = end?.toString().trim();
             final dateTimeStr = _formatBookingDateTime(start, end);
             // Prefer booking.vendor_id; backend also coalesces plan_activities.vendor_id for older rows.
             final vendorId = [
@@ -999,6 +1039,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                 ratingStars: ratingStars,
                 canRateBooking: canRateBooking,
                 isUnrated: isUnrated,
+                scheduledStartIso:
+                    startIso != null && startIso.isNotEmpty ? startIso : null,
+                scheduledEndIso: endIso != null && endIso.isNotEmpty ? endIso : null,
                 onRatePressed: isUnrated
                     ? () {
                         if (!canRateBooking) {
@@ -1054,7 +1097,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       color: innGreen,
       onRefresh: () async {
         setState(() {
-          _future = PlanService().getMyBookings();
+          _future = PlanService().getMyBookings(preferOfflineFirst: true);
         });
         await _future;
       },

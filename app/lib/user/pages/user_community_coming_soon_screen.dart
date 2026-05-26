@@ -92,7 +92,7 @@ class _UserCommunityComingSoonScreenState
       List<Map<String, dynamic>> publicRows = [];
       String? publicLoadError;
       try {
-        publicRows = await _api.listPublicActivities();
+        publicRows = await _api.listPublicActivities(bypassCache: true);
       } catch (e) {
         publicLoadError = e.toString();
         debugPrint('[Activities] listPublicActivities failed: $e');

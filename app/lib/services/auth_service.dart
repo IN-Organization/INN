@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
@@ -420,6 +421,7 @@ class AuthService {
     FriendService.invalidateFriendsListCache();
     InnApiService.invalidateHomeFeedCache();
     await InnApiService.clearPersistedHomeFeed();
+    await PlanOfflineCache.clearAll();
     InnApiService.invalidateVendorDirectoryCache();
     InnApiService.invalidateQuestionnaireCache();
     InnApiService.clearVendorByIdMemo();

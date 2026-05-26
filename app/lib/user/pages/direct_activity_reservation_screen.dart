@@ -9,6 +9,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/widgets/inn_settings_switch.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
@@ -132,9 +133,36 @@ class _DirectActivityReservationScreenState
             ? 'INN_DIRECT:$c'
             : (id.isNotEmpty ? 'INN_DIRECT_BOOKING:$id' : '');
       }
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadHostPublicActivity();
+        _persistOfflineTicket();
+      });
     }
+  }
+
+  Future<void> _persistOfflineTicket({
+    String? scheduledStartIso,
+    String? scheduledEndIso,
+  }) async {
+    final bid = _effectiveBookingId;
+    if (bid.isEmpty) return;
+    final qr = (_ticketQrPayload ?? '').trim();
+    if (qr.isEmpty) return;
+    await PlanOfflineCache.saveDirectTicket(
+      DirectTicketOfflineBundle(
+        bookingId: bid,
+        vendorId: widget.vendorId,
+        vendor: Map<String, dynamic>.from(widget.vendor),
+        confirmationCode: _confirmationCode,
+        qrPayload: qr,
+        visitSummary: widget.ticketVisitSummary,
+        activityName: widget.ticketActivityName,
+        linePriceEgp: widget.ticketLinePriceEgp,
+        paymentRecorded: widget.ticketPaymentRecorded,
+        scheduledStart: scheduledStartIso,
+        scheduledEnd: scheduledEndIso,
+      ),
+    );
   }
 
   String get _effectiveBookingId =>
@@ -163,6 +191,7 @@ class _DirectActivityReservationScreenState
         }
         _hostPublicLoading = false;
       });
+      await _persistOfflineTicket();
     } catch (_) {
       if (mounted) setState(() => _hostPublicLoading = false);
     }
@@ -534,8 +563,10 @@ class _DirectActivityReservationScreenState
         _directTicketNotchCenterY = null;
         _step = 2;
       });
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadHostPublicActivity();
+        _persistOfflineTicket();
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -585,8 +616,13 @@ class _DirectActivityReservationScreenState
         _directTicketNotchCenterY = null;
         _step = 2;
       });
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadHostPublicActivity();
+        _persistOfflineTicket(
+          scheduledStartIso: start.toUtc().toIso8601String(),
+          scheduledEndIso: end.toUtc().toIso8601String(),
+        );
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);

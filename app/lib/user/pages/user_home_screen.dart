@@ -1382,7 +1382,7 @@ class _HomeTab extends StatelessWidget {
   Widget _plansSectionHeader(BuildContext context) {
     final textColor = Theme.of(context).textTheme.bodyLarge?.color;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -1545,13 +1545,13 @@ class _HomeTab extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const InnHomeBannersSkeleton(),
-                          const SizedBox(height: 52),
+                          const SizedBox(height: 38),
                           _plansSectionHeader(context),
                           const InnCuratedPlansHorizontalSkeleton(),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 36),
                           Padding(
                             padding:
-                                const EdgeInsets.symmetric(horizontal: 24),
+                                const EdgeInsets.fromLTRB(24, 0, 24, 20),
                             child: Text(
                               'Public activities',
                               style: TextStyle(
@@ -1564,7 +1564,6 @@ class _HomeTab extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
                           const InnCuratedPlansHorizontalSkeleton(),
                         ],
                       );
@@ -1597,7 +1596,7 @@ class _HomeTab extends StatelessWidget {
                             banners: banners,
                             screenWidth: screenWidth,
                           ),
-                        const SizedBox(height: 52),
+                        const SizedBox(height: 38),
                         _plansSectionHeader(context),
                         plans.isEmpty
                             ? Padding(

@@ -36,7 +36,8 @@ class _HomePublicActivitiesSectionState
       });
     }
     try {
-      final rows = await InnApiService().listPublicActivities();
+      final rows =
+          await InnApiService().listPublicActivities(bypassCache: true);
       if (!mounted) return;
       setState(() {
         _listings = rows;
@@ -57,16 +58,12 @@ class _HomePublicActivitiesSectionState
     final theme = Theme.of(context);
     final textColor = theme.textTheme.bodyLarge?.color;
 
-    if (!_loading && _error == null && _listings.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 32),
+        const SizedBox(height: 36),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
           child: Text(
             'Public activities',
             style: TextStyle(
@@ -103,12 +100,25 @@ class _HomePublicActivitiesSectionState
               ],
             ),
           )
+        else if (_listings.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              'No public activities right now. Check back later or host one from a booking.',
+              style: TextStyle(
+                fontSize: 14,
+                color: textColor?.withValues(alpha: 0.7),
+              ),
+            ),
+          )
         else
           SizedBox(
-            height: 300,
+            height: PublicActivityFeedCard.tightCarouselHeight(
+              textScaler: MediaQuery.textScalerOf(context),
+            ),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
               itemCount: _listings.length,
               separatorBuilder: (_, __) => const SizedBox(width: 16),
               itemBuilder: (context, index) {

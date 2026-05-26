@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/api_client.dart' show ApiException;
@@ -207,6 +208,8 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
   Object? _loadError;
   bool _loading = true;
   bool _planLoadInFlight = false;
+  /// Showing a same-day copy saved on device (may be stale; QR still valid).
+  bool _offlineCopy = false;
   /// Set after every successful plan GET; avoids duplicate silent refresh on
   /// [AppLifecycleState.resumed] (e.g. hot reload / quick task switcher).
   DateTime? _lastPlanFetchedAt;
@@ -282,20 +285,33 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
     if (_planLoadInFlight) return;
     _planLoadInFlight = true;
     if (!silent && mounted) {
+      final cached = await PlanOfflineCache.loadHostedPlan(widget.hostedPlanId);
+      final useCache = cached != null &&
+          PlanOfflineCache.isHostedPlanEventDay(cached);
       setState(() {
-        _loading = true;
+        _loading = !useCache;
         _loadError = null;
+        if (useCache) {
+          _plan = cached;
+          _offlineCopy = true;
+        }
       });
+      if (useCache) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _measureTicketNotch());
+      }
     }
     try {
-      final p = await _planService.getHostedPlan(widget.hostedPlanId);
+      final result =
+          await _planService.getHostedPlanWithOffline(widget.hostedPlanId);
       if (!mounted) return;
+      final p = result.plan;
       final shouldRemeasureTicket = !silent && p != null;
       setState(() {
         if (p != null || !silent) {
           _plan = p;
           _loadError = p == null ? 'missing' : null;
-          // Silent polls: keep notch Y stable (no layout reset / rebuild storm).
+          _offlineCopy = result.fromOffline;
           if (!silent) _ticketNotchCenterY = null;
         }
         _loading = false;
@@ -310,6 +326,10 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
       }
     } catch (e) {
       if (!mounted) return;
+      if (_plan != null && _offlineCopy) {
+        setState(() => _loading = false);
+        return;
+      }
       setState(() {
         if (!silent) _loadError = e;
         _loading = false;
@@ -474,7 +494,47 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: Container(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_offlineCopy) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE8F5F0),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.offline_pin_rounded,
+                            size: 18,
+                            color: innGreen.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Saved on this device for today. Pull down to refresh when you have signal.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.3,
+                                color: tcSub,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               boxShadow: [
@@ -926,6 +986,8 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                 ),
               ),
             ),
+              ),
+            ],
           ),
         ),
       ),

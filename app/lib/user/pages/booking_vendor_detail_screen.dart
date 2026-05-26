@@ -286,8 +286,10 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
     final user = await _friendService.getUserByUid(widget.vendorId);
     List<Map<String, dynamic>> publicAtVenue = const [];
     try {
-      publicAtVenue =
-          await _api.listPublicActivitiesForVendor(widget.vendorId);
+      publicAtVenue = await _api.listPublicActivitiesForVendor(
+        widget.vendorId,
+        bypassCache: true,
+      );
     } catch (e) {
       debugPrint('[BookingVendorDetail] public activities: $e');
     }
