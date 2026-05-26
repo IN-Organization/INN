@@ -6,6 +6,9 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
+/// Vertical gap between plan cards on the Plans tab.
+const double kCuratedInPlansListVerticalGap = 24;
+
 /// Vertical list of curated IN plans (same cards as home carousel).
 class CuratedInPlansListView extends StatefulWidget {
   final AppUser user;
@@ -123,7 +126,8 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
             ),
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
             itemCount: plans.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            separatorBuilder: (_, __) =>
+                const SizedBox(height: kCuratedInPlansListVerticalGap),
             itemBuilder: (context, index) {
               final p = Map<String, dynamic>.from(plans[index] as Map);
               return curatedInPlanFeedCard(
@@ -205,7 +209,9 @@ class InnCuratedPlansVerticalSkeleton extends StatelessWidget {
     return Column(
       children: List.generate(3, (i) {
         return Padding(
-          padding: EdgeInsets.only(bottom: i < 2 ? 16 : 0),
+          padding: EdgeInsets.only(
+            bottom: i < 2 ? kCuratedInPlansListVerticalGap : 0,
+          ),
           child: InnShimmer(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

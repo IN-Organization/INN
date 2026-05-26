@@ -61,6 +61,7 @@ bool vendorDirectoryMatchesCategory(Map<String, dynamic> v, String filter) {
 const double kActivitiesVendorCoverAspectRatio = 1.5;
 const double kActivitiesVendorGridPaddingH = 32;
 const double kActivitiesVendorGridCrossAxisSpacing = 12;
+const double kActivitiesVendorGridMainAxisSpacing = 24;
 const double kActivitiesVendorNameToPriceGap = 7;
 const double kActivitiesVendorLogoSize = 56;
 const double kActivitiesVendorLogoRadius = 10;
@@ -291,7 +292,7 @@ class ActivitiesVendorGridSkeleton extends StatelessWidget {
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
-          mainAxisSpacing: 12,
+          mainAxisSpacing: kActivitiesVendorGridMainAxisSpacing,
           childAspectRatio: aspectRatio,
         ),
         itemCount: 6,

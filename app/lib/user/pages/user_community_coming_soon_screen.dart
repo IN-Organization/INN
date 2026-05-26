@@ -7,6 +7,7 @@ import 'package:app/user/models/activities_vendor_filters.dart';
 import 'package:app/user/widgets/activities_vendor_filters_sheet.dart';
 import 'package:app/user/pages/my_reservations_screen.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
+import 'package:app/user/widgets/inn_underline_tab_bar.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
 /// Activities tab: vendor directory (no plans / public-plan feed).
@@ -186,61 +187,6 @@ class _UserCommunityComingSoonScreenState
     if (result != null && mounted) {
       setState(() => _filters = result);
     }
-  }
-
-  Widget _buildActivitiesTabBar({
-    required TabController tabs,
-    required bool isDark,
-    required Color secondaryColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: TabBar(
-          controller: tabs,
-          indicator: BoxDecoration(
-            color: isDark
-                ? Theme.of(context).colorScheme.surface
-                : Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicatorWeight: 0,
-          dividerColor: Colors.transparent,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: WidgetStateProperty.all(Colors.transparent),
-          labelColor: innGreen,
-          unselectedLabelColor: secondaryColor,
-          labelStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-          labelPadding: EdgeInsets.zero,
-          tabs: const [
-            Tab(text: 'Activities'),
-            Tab(text: 'My activities'),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildBrowseTab({
@@ -449,7 +395,7 @@ class _UserCommunityComingSoonScreenState
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
-                      mainAxisSpacing: 12,
+                      mainAxisSpacing: kActivitiesVendorGridMainAxisSpacing,
                       childAspectRatio: activitiesVendorGridChildAspectRatio(
                         activitiesVendorGridCellWidth(context),
                       ),
@@ -564,12 +510,12 @@ class _UserCommunityComingSoonScreenState
               ),
             ),
             const SizedBox(height: 24),
-            _buildActivitiesTabBar(
-              tabs: tabs,
+            InnUnderlineTabBar(
+              controller: tabs,
               isDark: isDark,
-              secondaryColor: secondaryColor,
+              tabLabels: const ['Activities', 'My activities'],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Expanded(
               child: TabBarView(
                 controller: tabs,

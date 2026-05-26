@@ -7,12 +7,11 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/inn_api_service.dart';
-import 'package:app/user/pages/create_plan_screen.dart';
-import 'package:app/widgets/hosting_blocked_dialog.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
 import 'package:app/user/widgets/curated_in_plans_list.dart';
+import 'package:app/user/widgets/inn_underline_tab_bar.dart';
 
 /// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
 const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
@@ -139,9 +138,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     _bookingsTabController ??= TabController(length: 2, vsync: this);
   }
 
-  ({bool canHostNew, String? blockingPlanId})? _cachedHostingStatus;
-  DateTime? _cachedHostingStatusAt;
-  static const Duration _hostingStatusTtl = Duration(seconds: 45);
   final Map<String, int> _localSubmittedVendorRatings = <String, int>{};
   List<Map<String, dynamic>> _myBookingsForRatings =
       const <Map<String, dynamic>>[];
@@ -670,76 +666,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
     );
   }
 
-  Future<void> _openCreatePlan() async {
-    HapticFeedback.lightImpact();
-    final now = DateTime.now();
-    final cached = _cachedHostingStatus;
-    final cachedAt = _cachedHostingStatusAt;
-    if (cached != null &&
-        cachedAt != null &&
-        now.difference(cachedAt) < _hostingStatusTtl) {
-      if (!mounted) return;
-      if (!cached.canHostNew && cached.blockingPlanId != null) {
-        await showHostingBlockedDialog(
-          context,
-          user: widget.user,
-          blockingPlanId: cached.blockingPlanId!,
-        );
-        return;
-      }
-      if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => CreatePlanScreen(
-            user: widget.user,
-            onPlanCreated: (_) {
-              PlanService.refreshMyHostedPlansSession();
-            },
-          ),
-        ),
-      );
-      return;
-    }
-    try {
-      final status = await _planService.getHostingStatus(widget.user.uid);
-      if (!mounted) return;
-      _cachedHostingStatus = (
-        canHostNew: status.canHostNew,
-        blockingPlanId: status.blockingPlanId,
-      );
-      _cachedHostingStatusAt = DateTime.now();
-      if (!status.canHostNew && status.blockingPlanId != null) {
-        await showHostingBlockedDialog(
-          context,
-          user: widget.user,
-          blockingPlanId: status.blockingPlanId!,
-        );
-        return;
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not verify hosting status: $e'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-      return;
-    }
-    if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => CreatePlanScreen(
-          user: widget.user,
-          onPlanCreated: (_) {
-            PlanService.refreshMyHostedPlansSession();
-          },
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     _ensureBookingsTabController();
@@ -760,100 +686,22 @@ class _UserPlansScreenState extends State<UserPlansScreen>
             // Header
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Text(
-                    'Plans',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _openCreatePlan,
-                    icon: const Icon(Icons.add_rounded,
-                        size: 18, color: innGreen),
-                    label: const Text(
-                      'New Plan',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: innGreen,
-                      ),
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: innGreen,
-                      iconColor: innGreen,
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      surfaceTintColor: Colors.transparent,
-                      elevation: 0,
-                      overlayColor: innGreen.withOpacity(0.12),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ],
+              child: Text(
+                'Plans',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
               ),
             ),
             const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF2C2C2E)
-                      : const Color(0xFFF2F2F7),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: TabBar(
-                  controller: tabs,
-                  indicator: BoxDecoration(
-                    color: isDark
-                        ? Theme.of(context).colorScheme.surface
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.06),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                  ),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorWeight: 0,
-                  dividerColor: Colors.transparent,
-                  splashFactory: NoSplash.splashFactory,
-                  overlayColor: WidgetStateProperty.all(Colors.transparent),
-                  labelColor: innGreen,
-                  unselectedLabelColor: secondaryColor,
-                  labelStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  labelPadding: EdgeInsets.zero,
-                  tabs: const [
-                    Tab(text: 'Plans'),
-                    Tab(text: 'My plans'),
-                  ],
-                ),
-              ),
+            InnUnderlineTabBar(
+              controller: tabs,
+              isDark: isDark,
+              tabLabels: const ['Plans', 'My plans'],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             // Tab content
             Expanded(
               child: TabBarView(
@@ -983,35 +831,13 @@ class _UserPlansScreenState extends State<UserPlansScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'Plans you host appear here after you finish hosting setup and pay at checkout (cash).',
+              'Plans you host will appear here.',
               style: TextStyle(
                 fontSize: 14,
                 color: secondaryColor,
                 height: 1.5,
               ),
               textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            GestureDetector(
-              onTap: _openCreatePlan,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: innGreen,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Text(
-                  'Create Your First Plan',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
             ),
           ],
         ),
