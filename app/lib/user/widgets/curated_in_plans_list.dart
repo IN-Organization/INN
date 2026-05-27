@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 /// Vertical gap between plan cards on the Plans tab.
 const double kCuratedInPlansListVerticalGap = 24;
+
+/// Horizontal inset for search and plan cards (chips row bleeds full width).
+const double kCuratedInPlansListHorizontalPadding = 24;
+
+/// Space below category filter chips.
+const double kCuratedInPlansListBelowChipsGap = 24;
 
 /// Vertical list of curated IN plans (same cards as home carousel).
 class CuratedInPlansListView extends StatefulWidget {
@@ -20,7 +28,7 @@ class CuratedInPlansListView extends StatefulWidget {
 }
 
 class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
-  late Future<InnHomeFeedData> _feedFuture;
+  late Future<List<dynamic>> _plansFuture;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedCategory = 'All';
@@ -28,7 +36,7 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
   @override
   void initState() {
     super.initState();
-    _feedFuture = InnApiService().loadHomeFeed();
+    _plansFuture = InnApiService().getCuratedPlans();
   }
 
   @override
@@ -38,14 +46,13 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
   }
 
   Future<void> _refresh() async {
-    InnApiService.invalidateHomeFeedCache();
     setState(() {
-      _feedFuture = InnApiService().loadHomeFeed(bypassCache: true);
+      _plansFuture = InnApiService().getCuratedPlans(bypassCache: true);
     });
-    await _feedFuture;
+    await _plansFuture;
   }
 
-  List<String> _categoryOptions(List<dynamic> plans) {
+  List<String> _categoryOptionsFromPlans(List<dynamic> plans) {
     final out = <String>{'All'};
     for (final item in plans) {
       if (item is! Map) continue;
@@ -102,8 +109,8 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
     return RefreshIndicator(
       color: innGreen,
       onRefresh: _refresh,
-      child: FutureBuilder<InnHomeFeedData>(
-        future: _feedFuture,
+      child: FutureBuilder<List<dynamic>>(
+        future: _plansFuture,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting &&
               !snap.hasData) {
@@ -151,8 +158,8 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
               ],
             );
           }
-          final plans = snap.data?.curated ?? [];
-          final categories = _categoryOptions(plans);
+          final plans = snap.data ?? const <dynamic>[];
+          final categories = _categoryOptionsFromPlans(plans);
           if (!categories.contains(_selectedCategory)) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -196,9 +203,13 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+            padding: const EdgeInsets.only(top: 4, bottom: 24),
             children: [
-              Container(
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kCuratedInPlansListHorizontalPadding,
+                ),
+                child: Container(
                 height: 44,
                 decoration: BoxDecoration(
                   color: isDark ? innDarkSurface : const Color(0xFFF2F2F2),
@@ -208,15 +219,45 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
                   controller: _searchController,
                   onChanged: (v) => setState(() => _searchQuery = v),
                   textAlignVertical: TextAlignVertical.center,
+                  // Makes the internal padding math consistent when we clamp the
+                  // container to a fixed height (44px).
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.0,
+                    color: secondaryColor,
+                  ),
+                  // Reduce default MaterialTextField vertical padding.
                   decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     hintText: 'Search plans',
                     hintStyle: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       color: secondaryColor,
+                      height: 1.0,
                     ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: secondaryColor,
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 45,
+                      minHeight: 44,
+                    ),
+                    prefixIcon: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 12,
+                        top: 13,
+                        bottom: 13,
+                      ),
+                      child: SvgPicture.asset(
+                        'assets/fi-rr-search.svg',
+                        width: 9,
+                        height: 9,
+                        colorFilter: ColorFilter.mode(
+                          secondaryColor,
+                          BlendMode.srcIn,
+                        ),
+                      ),
                     ),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
@@ -236,11 +277,15 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
                   ),
                 ),
               ),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 height: 40,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kCuratedInPlansListHorizontalPadding,
+                  ),
                   itemCount: categories.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
@@ -272,7 +317,7 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
                   },
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: kCuratedInPlansListBelowChipsGap),
               if (visible.isEmpty)
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height * 0.35,
@@ -289,6 +334,8 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
                   final p = visible[index];
                   return Padding(
                     padding: EdgeInsets.only(
+                      left: kCuratedInPlansListHorizontalPadding,
+                      right: kCuratedInPlansListHorizontalPadding,
                       bottom: index < visible.length - 1
                           ? kCuratedInPlansListVerticalGap
                           : 0,
@@ -370,7 +417,7 @@ class InnCuratedPlansVerticalSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardW = MediaQuery.sizeOf(context).width - 48;
-    final imageH = cardW * 9 / 16;
+    final imageH = PlanCoverLayout.feedCoverDisplayHeight(cardW);
     return Column(
       children: List.generate(3, (i) {
         return Padding(
@@ -378,27 +425,10 @@ class InnCuratedPlansVerticalSkeleton extends StatelessWidget {
             bottom: i < 2 ? kCuratedInPlansListVerticalGap : 0,
           ),
           child: InnShimmer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InnSkeletonBox(
-                  width: cardW,
-                  height: imageH,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                const SizedBox(height: 12),
-                InnSkeletonBox(
-                  width: cardW * 0.88,
-                  height: 16,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                const SizedBox(height: 8),
-                InnSkeletonBox(
-                  width: cardW * 0.72,
-                  height: 14,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ],
+            child: InnSkeletonBox(
+              width: cardW,
+              height: imageH,
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         );

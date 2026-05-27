@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 
 /// Shimmer palette for light/dark themes.
@@ -91,14 +92,14 @@ class InnHomeBannersSkeleton extends StatelessWidget {
   }
 }
 
-/// Home tab: horizontal IN plan cards (content-height, 16:9 image + title block).
+/// Home tab: horizontal IN plan cards (image + overlay title).
 class InnCuratedPlansHorizontalSkeleton extends StatelessWidget {
   const InnCuratedPlansHorizontalSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final cardW = MediaQuery.sizeOf(context).width * 0.75;
-    final imageH = cardW * 9 / 16;
+    final imageH = PlanCoverLayout.feedCoverDisplayHeight(cardW);
     return SizedBox(
       height: PlanFeedCard.tightCarouselHeight(
         cardW,
@@ -111,31 +112,10 @@ class InnCuratedPlansHorizontalSkeleton extends StatelessWidget {
           itemCount: 2,
           itemBuilder: (_, i) => Padding(
             padding: EdgeInsets.only(right: i == 0 ? 16 : 0),
-            child: SizedBox(
+            child: InnSkeletonBox(
               width: cardW,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InnSkeletonBox(
-                    width: cardW,
-                    height: imageH,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  const SizedBox(height: 12),
-                  InnSkeletonBox(
-                    width: cardW * 0.88,
-                    height: 16,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  const SizedBox(height: 8),
-                  InnSkeletonBox(
-                    width: cardW * 0.72,
-                    height: 14,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ],
-              ),
+              height: imageH,
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         ),

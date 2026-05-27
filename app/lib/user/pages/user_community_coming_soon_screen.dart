@@ -8,6 +8,8 @@ import 'package:app/user/widgets/activities_vendor_filters_sheet.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
+const double _kActivitiesHorizontalPadding = 24;
+
 /// Activities tab: vendor directory (no plans / public-plan feed).
 class UserCommunityComingSoonScreen extends StatefulWidget {
   final AppUser user;
@@ -187,7 +189,8 @@ class _UserCommunityComingSoonScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding:
+              const EdgeInsets.symmetric(horizontal: _kActivitiesHorizontalPadding),
           child: Row(
             children: [
               Expanded(
@@ -208,6 +211,7 @@ class _UserCommunityComingSoonScreenState
                     ),
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
+                      isDense: true,
                       filled: true,
                       fillColor: Colors.transparent,
                       hintText: 'Search...',
@@ -216,29 +220,25 @@ class _UserCommunityComingSoonScreenState
                         fontSize: 15,
                         height: 1.0,
                       ),
-                      prefixIcon: SizedBox(
-                        height: 44,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const SizedBox(width: 14),
-                            SvgPicture.asset(
-                              'assets/search.svg',
-                              width: 18,
-                              height: 18,
-                              colorFilter: ColorFilter.mode(
-                                searchHintAndIconColor,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
+                      prefixIcon: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 12,
+                          top: 13,
+                          bottom: 13,
+                        ),
+                        child: SvgPicture.asset(
+                          'assets/fi-rr-search.svg',
+                          width: 9,
+                          height: 9,
+                          colorFilter: ColorFilter.mode(
+                            searchHintAndIconColor,
+                            BlendMode.srcIn,
+                          ),
                         ),
                       ),
                       prefixIconConstraints: const BoxConstraints(
-                        minWidth: 42,
-                        maxWidth: 42,
+                        minWidth: 45,
+                        maxWidth: 45,
                         minHeight: 44,
                         maxHeight: 44,
                       ),
@@ -258,7 +258,10 @@ class _UserCommunityComingSoonScreenState
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      contentPadding: const EdgeInsets.only(right: 4),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
                   ),
                 ),
@@ -376,7 +379,12 @@ class _UserCommunityComingSoonScreenState
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      _kActivitiesHorizontalPadding,
+                      4,
+                      _kActivitiesHorizontalPadding,
+                      0,
+                    ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
@@ -399,7 +407,12 @@ class _UserCommunityComingSoonScreenState
                 if (visiblePublic.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                    padding: const EdgeInsets.fromLTRB(
+                      _kActivitiesHorizontalPadding,
+                      12,
+                      _kActivitiesHorizontalPadding,
+                      24,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -426,7 +439,12 @@ class _UserCommunityComingSoonScreenState
                     height: 300,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(
+                        _kActivitiesHorizontalPadding,
+                        0,
+                        _kActivitiesHorizontalPadding,
+                        16,
+                      ),
                       itemCount: visiblePublic.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 16),
                       itemBuilder: (context, index) {
@@ -481,7 +499,8 @@ class _UserCommunityComingSoonScreenState
           children: [
             const SizedBox(height: 35),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: _kActivitiesHorizontalPadding),
               child: Text(
                 'Activities',
                 style: TextStyle(

@@ -9,6 +9,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
+import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
 class PlanDetailScreen extends StatefulWidget {
@@ -118,11 +119,24 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   late final List<_Activity> _activities;
   late List<String> _tabLabels;
 
-  // New: vendors fetched per activity slot, keyed by vendorCategoryId
-  // Map<vendorCategoryId, List<vendor map>>
-  final Map<String, List<Map<String, dynamic>>> _vendorsByCategory = {};
-  // Whether we are still loading vendors (so we can show a spinner)
+  // Vendors selected per activity slot (dashboard multi-select), keyed by tab index.
+  final Map<int, List<Map<String, dynamic>>> _vendorsByActivityIndex = {};
   bool _isLoadingVendors = false;
+
+  List<String> _vendorIdsFromActivityMap(Map<String, dynamic> m) {
+    final raw = m['vendorIds'] ?? m['vendor_ids'];
+    if (raw is List) {
+      return raw
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    final single = m['vendorId'] ?? m['vendor_id'];
+    if (single != null && single.toString().trim().isNotEmpty) {
+      return [single.toString().trim()];
+    }
+    return [];
+  }
 
   @override
   void initState() {
@@ -143,57 +157,103 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
 
     _tabController = TabController(length: _tabLabels.length, vsync: this);
-    // Start fetching vendors for each activity slot that has a vendorCategoryId
     _fetchVendorsForActivities();
   }
 
-  /// For each activity in the plan that carries a vendorCategoryId, fetch all
-  /// matching vendors from the backend and store them in _vendorsByCategory.
+  /// Load vendors explicitly selected for each activity slot in the owner dashboard.
   Future<void> _fetchVendorsForActivities() async {
-    if (widget.activityMaps == null || widget.activityMaps!.isEmpty) return;
+    final maps = widget.activityMaps;
+    if (maps == null || maps.isEmpty) return;
 
-    // Collect unique category IDs to avoid duplicate requests
-    final categoryIds = <String>{};
-    for (final m in widget.activityMaps!) {
-      final catId = m['vendorCategoryId'] as String?;
-      if (catId != null && catId.isNotEmpty) {
-        categoryIds.add(catId);
+    var hasAnyVendorIds = false;
+    var hasLegacyCategoryOnly = false;
+    for (final m in maps) {
+      if (_vendorIdsFromActivityMap(m).isNotEmpty) {
+        hasAnyVendorIds = true;
+        break;
+      }
+      final catId = m['vendorCategoryId'] as String? ??
+          m['vendor_category_id'] as String?;
+      if (catId != null && catId.toString().trim().isNotEmpty) {
+        hasLegacyCategoryOnly = true;
       }
     }
-    if (categoryIds.isEmpty) return;
+    if (!hasAnyVendorIds && !hasLegacyCategoryOnly) return;
 
     if (mounted) setState(() => _isLoadingVendors = true);
 
     final api = InnApiService();
-    await Future.wait(categoryIds.map((catId) async {
+    List<Map<String, dynamic>> directory = [];
+    try {
+      directory = await api.getAllVendorsForDirectory();
+    } catch (_) {}
+
+    final byId = <String, Map<String, dynamic>>{};
+    for (final v in directory) {
+      final id = (v['id'] ?? '').toString();
+      if (id.isNotEmpty) byId[id] = v;
+    }
+
+    for (var i = 0; i < maps.length; i++) {
+      final ids = _vendorIdsFromActivityMap(maps[i]);
+      if (ids.isNotEmpty) {
+        final fromCache = InnApiService.vendorsFromDirectoryForIds(ids);
+        final vendors = <Map<String, dynamic>>[];
+        if (fromCache != null && fromCache.length == ids.length) {
+          vendors.addAll(fromCache);
+        } else {
+          for (final id in ids) {
+            final hit = byId[id];
+            if (hit != null) {
+              vendors.add(Map<String, dynamic>.from(hit));
+            } else {
+              try {
+                final v = await api.getVendorByIdMemo(id);
+                if (v != null) vendors.add(v);
+              } catch (_) {}
+            }
+          }
+        }
+        if (mounted) {
+          setState(() {
+            _vendorsByActivityIndex[i] = vendors;
+          });
+        }
+        continue;
+      }
+
+      // Legacy plans: activity still tied to a vendor category (pre multi-select).
+      final catId = maps[i]['vendorCategoryId'] as String? ??
+          maps[i]['vendor_category_id'] as String?;
+      if (catId == null || catId.toString().trim().isEmpty) continue;
+      final catKey = catId.toString().trim();
       try {
-        final fromDir = InnApiService.vendorsFromDirectoryForCategoryId(catId);
+        final fromDir = InnApiService.vendorsFromDirectoryForCategoryId(catKey);
         if (fromDir != null) {
           if (mounted) {
             setState(() {
-              _vendorsByCategory[catId] = fromDir;
+              _vendorsByActivityIndex[i] = fromDir;
             });
           }
-          return;
+          continue;
         }
-        final res = await api.getVendorsByCategory(catId);
+        final res = await api.getVendorsByCategory(catKey);
         final items = (res['items'] as List<dynamic>?) ?? [];
         final vendors =
             items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         if (mounted) {
           setState(() {
-            _vendorsByCategory[catId] = vendors;
+            _vendorsByActivityIndex[i] = vendors;
           });
         }
       } catch (_) {
-        // On failure, leave the category empty — fall back to static display
         if (mounted) {
           setState(() {
-            _vendorsByCategory.putIfAbsent(catId, () => []);
+            _vendorsByActivityIndex[i] = [];
           });
         }
       }
-    }));
+    }
 
     if (mounted) setState(() => _isLoadingVendors = false);
   }
@@ -202,10 +262,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     var max = 0;
     final maps = widget.activityMaps;
     if (maps == null || maps.isEmpty) return max;
-    for (final m in maps) {
-      final catId = m['vendorCategoryId'] as String?;
-      if (catId == null || catId.isEmpty) continue;
-      final count = _vendorsByCategory[catId]?.length ?? 0;
+    for (var i = 0; i < maps.length; i++) {
+      final count = _vendorsByActivityIndex[i]?.length ??
+          _vendorIdsFromActivityMap(maps[i]).length;
       if (count > max) max = count;
     }
     return max;
@@ -324,7 +383,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final secondaryColor = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final screenWidth = MediaQuery.of(context).size.width;
-    const imageHeight = 240.0;
+    const imageHeight = PlanCoverLayout.detailCoverHeight;
 
     // Plan cover = plan thumbnail (from API)
     final planImages = widget.imageUrl.isNotEmpty
@@ -366,7 +425,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                       bottom: 0,
                       left: 0,
                       right: 0,
-                      height: 180,
+                      height: PlanCoverLayout.detailGradientHeight,
                       child: Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -464,57 +523,63 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               ],
                             ),
                             const SizedBox(height: 10),
-                            // Title
-                            Text(
-                              widget.title,
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                height: 1.2,
-                              ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    widget.title,
+                                    style: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                if ((widget.capacity ?? 0) > 0) ...[
+                                  const SizedBox(width: 12),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.people_outline_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Up to ${widget.capacity}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                             ),
-                            const SizedBox(height: 12),
-                            // Location and Capacity
-                            if ((widget.location ?? '').isNotEmpty ||
-                                (widget.capacity ?? 0) > 0)
+                            if ((widget.location ?? '').isNotEmpty) ...[
+                              const SizedBox(height: 12),
                               Row(
                                 children: [
-                                  if ((widget.location ?? '').isNotEmpty) ...[
-                                    const Icon(
-                                      Icons.location_on_outlined,
-                                      size: 16,
+                                  const Icon(
+                                    Icons.location_on_outlined,
+                                    size: 16,
+                                    color: Colors.white70,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    widget.location!,
+                                    style: const TextStyle(
+                                      fontSize: 13,
                                       color: Colors.white70,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      widget.location!,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ],
-                                  if ((widget.location ?? '').isNotEmpty &&
-                                      (widget.capacity ?? 0) > 0)
-                                    const SizedBox(width: 16),
-                                  if ((widget.capacity ?? 0) > 0) ...[
-                                    const Icon(
-                                      Icons.people_outline_rounded,
-                                      size: 16,
-                                      color: Colors.white70,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Up to ${widget.capacity}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ],
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -551,9 +616,21 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                       right: 14,
                       child: Row(
                         children: [
-                          _CircleButton(
-                            icon: Icons.chevron_left_rounded,
-                            onTap: () => Navigator.of(context).pop(),
+                          IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                           ),
                         ],
                       ),
@@ -582,23 +659,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                       children: [
                         const SizedBox(height: 44),
 
-                        // Plan Description title
-                        Text(
-                          'Plan Description',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: secondaryColor,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Description
                         Text(
                           widget.description,
                           style: TextStyle(
                             fontSize: 14,
-                            color: secondaryColor,
+                            color: isDark ? Colors.white : Colors.black,
                             height: 1.55,
                           ),
                         ),
@@ -701,16 +766,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               ,
                         ],
 
-                        const SizedBox(height: 18),
-
-                        // Divider
-                        Divider(
-                          color: isDark
-                              ? const Color(0xFF2B2B2B)
-                              : Colors.grey.shade200,
-                          height: 1,
-                        ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 40),
 
                         // ── Activities with Tabbed Navigation ──
                         Text(
@@ -810,24 +866,25 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
     final activity = _activities[activityIndex];
 
-    // Find the original activity map to get the vendorCategoryId
-    String? vendorCategoryId;
-    if (widget.activityMaps != null &&
-        activityIndex < widget.activityMaps!.length) {
-      vendorCategoryId =
-          widget.activityMaps![activityIndex]['vendorCategoryId'] as String?;
-    }
+    final vendorIds = widget.activityMaps != null &&
+            activityIndex < widget.activityMaps!.length
+        ? _vendorIdsFromActivityMap(widget.activityMaps![activityIndex])
+        : <String>[];
 
-    // Collect vendors for this specific activity
-    final vendors = <Map<String, dynamic>>[];
-    if (vendorCategoryId != null && vendorCategoryId.isNotEmpty) {
-      final v = _vendorsByCategory[vendorCategoryId];
-      if (v != null) vendors.addAll(v);
-    }
+    final vendors = _vendorsByActivityIndex[activityIndex] ?? <Map<String, dynamic>>[];
 
-    // If we have a category ID but are still loading, show spinner
-    if (vendorCategoryId != null &&
-        vendorCategoryId.isNotEmpty &&
+    final hasLegacyCategory = widget.activityMaps != null &&
+            activityIndex < widget.activityMaps!.length
+        ? ((widget.activityMaps![activityIndex]['vendorCategoryId'] ??
+                    widget.activityMaps![activityIndex]['vendor_category_id'])
+                ?.toString()
+                .trim()
+                .isNotEmpty ??
+            false)
+        : false;
+    final expectsVendors = vendorIds.isNotEmpty || hasLegacyCategory;
+
+    if (expectsVendors &&
         _isLoadingVendors &&
         vendors.isEmpty) {
       return ActivitiesVendorGridSkeleton(
@@ -893,10 +950,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
 
     // If vendors were fetched but none found (empty list), show a friendly message
-    if (vendorCategoryId != null &&
-        vendorCategoryId.isNotEmpty &&
+    if (expectsVendors &&
         !_isLoadingVendors &&
-        _vendorsByCategory.containsKey(vendorCategoryId)) {
+        vendors.isEmpty) {
       return _buildNoVendorsEmptyState(
           activity.name, isDark, textColor, secondaryColor);
     }
@@ -1654,32 +1710,3 @@ class _CoverImage extends StatelessWidget {
   }
 }
 
-class _CircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _CircleButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          color: Colors.grey.shade800,
-          size: 26,
-        ),
-      ),
-    );
-  }
-}

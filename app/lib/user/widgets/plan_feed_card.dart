@@ -8,6 +8,7 @@ import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/curated_plan_detail_host.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
 /// Image for plan/banner feeds (network, asset path, or data URL).
@@ -101,31 +102,18 @@ class PlanFeedCard extends StatefulWidget {
   final VoidCallback? onReturnFromDetail;
   final bool openOnTap;
 
-  static const double _tightTitleFontSize = 16;
-  static const double _tightTitleLineHeight = 1.25;
+  /// Title on home / curated overlay cards (image + fade only).
+  static const double _overlayTitleFontSize = 22;
   static const double _tightDescFontSize = 13;
   static const double _tightDescLineHeight = 1.35;
-  static const double _tightTextPaddingTop = 12;
-  static const double _tightTextPaddingBottom = 14;
   static const double _titleDescGap = 10;
-  static const double _tightCarouselBuffer = 6;
 
-  /// Carousel height for tight home cards (must match [_textBody] tight typography).
+  /// Carousel height for overlay plan cards (image area only).
   static double tightCarouselHeight(
     double cardWidth, {
     TextScaler textScaler = TextScaler.noScaling,
   }) {
-    final titleH =
-        textScaler.scale(_tightTitleFontSize * _tightTitleLineHeight);
-    final descH = textScaler
-        .scale(_tightDescFontSize * _tightDescLineHeight * 2);
-    return cardWidth * 9 / 16 +
-        _tightTextPaddingTop +
-        _tightTextPaddingBottom +
-        titleH +
-        _titleDescGap +
-        descH +
-        _tightCarouselBuffer;
+    return PlanCoverLayout.feedCoverDisplayHeight(cardWidth);
   }
 
   const PlanFeedCard({
@@ -367,8 +355,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
         Text(
           widget.title,
           style: TextStyle(
-            fontSize: _useTightLayout ? PlanFeedCard._tightTitleFontSize : 16,
-            height: _useTightLayout ? PlanFeedCard._tightTitleLineHeight : null,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
             color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
@@ -379,8 +366,8 @@ class _PlanFeedCardState extends State<PlanFeedCard>
         Text(
           widget.description,
           style: TextStyle(
-            fontSize: _useTightLayout ? PlanFeedCard._tightDescFontSize : 13,
-            height: _useTightLayout ? PlanFeedCard._tightDescLineHeight : null,
+            fontSize: PlanFeedCard._tightDescFontSize,
+            height: PlanFeedCard._tightDescLineHeight,
             color:
                 isDark ? Colors.grey.shade400 : Colors.grey.shade600,
           ),
@@ -388,6 +375,95 @@ class _PlanFeedCardState extends State<PlanFeedCard>
           overflow: TextOverflow.ellipsis,
         ),
       ],
+    );
+  }
+
+  /// Home / curated list: image with bottom fade, title, and description.
+  Widget _overlayImageCard(bool isDark, Widget imageSection) {
+    final description = widget.description.trim();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        imageSection,
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withOpacity(0.35),
+                  Colors.black.withOpacity(0.9),
+                ],
+                stops: const [0.4, 0.68, 1.0],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 18,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.title,
+                style: const TextStyle(
+                  fontSize: PlanFeedCard._overlayTitleFontSize,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  height: 1.2,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: PlanFeedCard._tightDescFontSize,
+                    height: PlanFeedCard._tightDescLineHeight,
+                    color: Colors.white.withOpacity(0.85),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (widget.isSoldOut) _soldOutOverlay(),
+      ],
+    );
+  }
+
+  Widget _soldOutOverlay() {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withOpacity(0.6),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.red,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'SOLD OUT',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -409,32 +485,41 @@ class _PlanFeedCardState extends State<PlanFeedCard>
             ),
           ),
         ),
-        if (widget.isSoldOut)
-          Positioned.fill(
-            child: Container(
-              color: Colors.black.withOpacity(0.6),
-              child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'SOLD OUT',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        if (widget.isSoldOut) _soldOutOverlay(),
       ],
+    );
+  }
+
+  Widget _buildCoverImage(double width, double dpr) {
+    final fullH = PlanCoverLayout.imageHeightForWidth(width);
+    final displayH = PlanCoverLayout.feedCoverDisplayHeight(width);
+    final mem = PlanCoverLayout.memCacheSize(width, dpr);
+    final image = PlanFeedImage(
+      imageUrl: widget.imageUrl,
+      memCacheWidth: mem.width,
+      memCacheHeight: mem.height,
+    );
+
+    if (displayH >= fullH - 1) {
+      return AspectRatio(
+        aspectRatio: PlanCoverLayout.aspectRatio,
+        child: image,
+      );
+    }
+
+    return SizedBox(
+      width: width,
+      height: displayH,
+      child: ClipRect(
+        child: Align(
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: width,
+            height: fullH,
+            child: image,
+          ),
+        ),
+      ),
     );
   }
 
@@ -442,17 +527,6 @@ class _PlanFeedCardState extends State<PlanFeedCard>
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final cardW = MediaQuery.sizeOf(context).width * 0.75;
-    final memW = (cardW * dpr).round().clamp(200, 1600);
-    final memH = (memW * 9 / 16).round().clamp(120, 1200);
-    final imageSection = AspectRatio(
-      aspectRatio: 16 / 9,
-      child: PlanFeedImage(
-        imageUrl: widget.imageUrl,
-        memCacheWidth: memW,
-        memCacheHeight: memH,
-      ),
-    );
 
     return ScaleTransition(
       scale: _scaleAnimation,
@@ -460,7 +534,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
         onTap: (widget.isSoldOut || !widget.openOnTap) ? null : _onCardTap,
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: _useTightLayout ? Colors.transparent : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -472,44 +546,19 @@ class _PlanFeedCardState extends State<PlanFeedCard>
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: _useTightLayout
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _imageStack(isDark, imageSection),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          16,
-                          PlanFeedCard._tightTextPaddingTop,
-                          16,
-                          PlanFeedCard._tightTextPaddingBottom,
-                        ),
-                        child: _textBody(context, isDark),
-                      ),
-                    ],
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final imageHeight = constraints.hasBoundedHeight &&
-                              constraints.maxHeight.isFinite
-                          ? (constraints.maxHeight * 0.52).clamp(120.0, 240.0)
-                          : null;
-                      final boundedImage = imageHeight != null
-                          ? SizedBox(
-                              height: imageHeight,
-                              width: double.infinity,
-                              child: PlanFeedImage(
-                                imageUrl: widget.imageUrl,
-                                memCacheWidth: memW,
-                                memCacheHeight: memH,
-                              ),
-                            )
-                          : imageSection;
-                      return Column(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth.isFinite &&
+                        constraints.maxWidth > 0
+                    ? constraints.maxWidth
+                    : MediaQuery.sizeOf(context).width;
+                final cover = _buildCoverImage(w, dpr);
+                return _useTightLayout
+                    ? _overlayImageCard(isDark, cover)
+                    : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _imageStack(isDark, boundedImage),
+                          _imageStack(isDark, cover),
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -530,8 +579,8 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                           ),
                         ],
                       );
-                    },
-                  ),
+              },
+            ),
           ),
         ),
       ),

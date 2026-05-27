@@ -193,6 +193,7 @@ class InnApiService {
   /// [invalidateVendorDirectoryCache].
   static List<Map<String, dynamic>>? _cachedVendorsDirectory;
   static List<Map<String, dynamic>>? _cachedVendorCategoriesRaw;
+  static List<Map<String, dynamic>>? _cachedPlanCategoriesRaw;
 
   static bool get hasCachedVendorDirectoryData =>
       _cachedVendorsDirectory != null && _cachedVendorCategoriesRaw != null;
@@ -200,6 +201,10 @@ class InnApiService {
   static void invalidateVendorDirectoryCache() {
     _cachedVendorsDirectory = null;
     _cachedVendorCategoriesRaw = null;
+  }
+
+  static void invalidatePlanCategoriesCache() {
+    _cachedPlanCategoriesRaw = null;
   }
 
   /// When [hasCachedVendorDirectoryData], resolves [vendorCategoryId] to a category name
@@ -235,6 +240,27 @@ class InnApiService {
         }
       }
       if (match) out.add(Map<String, dynamic>.from(v));
+    }
+    return out;
+  }
+
+  /// Resolve explicit vendor ids (plan activity slots) from the cached directory.
+  /// Returns null when the directory cache is empty (caller should load vendors).
+  static List<Map<String, dynamic>>? vendorsFromDirectoryForIds(
+    List<String> vendorIds,
+  ) {
+    if (_cachedVendorsDirectory == null) return null;
+    final ids = vendorIds.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (ids.isEmpty) return [];
+    final byId = <String, Map<String, dynamic>>{};
+    for (final v in _cachedVendorsDirectory!) {
+      final id = (v['id'] ?? '').toString();
+      if (id.isNotEmpty) byId[id] = v;
+    }
+    final out = <Map<String, dynamic>>[];
+    for (final id in ids) {
+      final hit = byId[id];
+      if (hit != null) out.add(Map<String, dynamic>.from(hit));
     }
     return out;
   }
@@ -800,6 +826,44 @@ class InnApiService {
           out.map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
     }
     return out;
+  }
+
+  /// GET /api/admin/categories — plan categories managed from dashboard.
+  ///
+  /// Returns empty when this endpoint is not accessible for current role so
+  /// callers can fallback safely.
+  Future<List<Map<String, dynamic>>> getPlanCategoriesRaw({
+    bool bypassCache = false,
+  }) async {
+    if (!bypassCache && _cachedPlanCategoriesRaw != null) {
+      return _cachedPlanCategoriesRaw!
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
+    try {
+      final res = await _client.get(
+        '/api/admin/categories',
+        bypassCache: bypassCache,
+      );
+      final items = (res['items'] as List<dynamic>?) ??
+          (res['categories'] as List<dynamic>?) ??
+          const <dynamic>[];
+      final out = items
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+      if (!bypassCache) {
+        _cachedPlanCategoriesRaw = out
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(growable: false);
+      }
+      return out;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) {
+        return const <Map<String, dynamic>>[];
+      }
+      rethrow;
+    }
   }
 
   /// GET /api/plans/:planId/join-requests

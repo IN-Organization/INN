@@ -3,6 +3,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
+import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 
 /// Fetches full curated plan via `GET /api/plans/:id` after tap (home list is summary-only).
@@ -37,7 +38,7 @@ class _CuratedPlanDetailHostState extends State<CuratedPlanDetailHost> {
 
   @override
   Widget build(BuildContext context) {
-    const imageHeight = 240.0;
+    const imageHeight = PlanCoverLayout.detailCoverHeight;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return FutureBuilder<Map<String, dynamic>>(
