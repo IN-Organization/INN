@@ -15,6 +15,7 @@ class PlanService {
   static final ValueNotifier<int> activityBookingsRevision = ValueNotifier<int>(0);
 
   static void notifyActivityBookingsChanged() {
+    unawaited(PlanOfflineCache.clearMyBookings());
     activityBookingsRevision.value++;
   }
 
@@ -109,7 +110,9 @@ class PlanService {
 
   /// Reserve a slot (POST /api/bookings). Throws on 409 = slot already reserved.
   Future<Map<String, dynamic>> createBooking(String planActivityId) async {
-    return _api.createBooking(planActivityId);
+    final res = await _api.createBooking(planActivityId);
+    notifyActivityBookingsChanged();
+    return res;
   }
 
   /// Single-vendor activity reservation (no plan). Throws on 409 if slot taken.
@@ -120,13 +123,15 @@ class PlanService {
     String? scheduledEndIso,
     String paymentMethod = 'cash',
   }) async {
-    return _api.createDirectVendorBooking(
+    final res = await _api.createDirectVendorBooking(
       vendorId: vendorId,
       vendorOfferingId: vendorOfferingId,
       scheduledStartIso: scheduledStartIso,
       scheduledEndIso: scheduledEndIso,
       paymentMethod: paymentMethod,
     );
+    notifyActivityBookingsChanged();
+    return res;
   }
 
   Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {

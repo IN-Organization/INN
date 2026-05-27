@@ -7,6 +7,8 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/my_reservations_screen.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 
+const String _kActiveTicketsEntryImageAsset = 'assets/active-tickets.png';
+
 class ActiveTicketsEntryCard extends StatefulWidget {
   final AppUser user;
   final Color textColor;
@@ -30,10 +32,24 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
   void initState() {
     super.initState();
     _countFuture = _loadActiveCount();
+    PlanService.activityBookingsRevision.addListener(_onBookingsRevision);
+  }
+
+  @override
+  void dispose() {
+    PlanService.activityBookingsRevision.removeListener(_onBookingsRevision);
+    super.dispose();
+  }
+
+  void _onBookingsRevision() {
+    if (!mounted) return;
+    setState(() {
+      _countFuture = _loadActiveCount();
+    });
   }
 
   Future<int> _loadActiveCount() async {
-    final rows = await PlanService().getMyBookings(preferOfflineFirst: true);
+    final rows = await PlanService().getMyBookings(preferOfflineFirst: false);
     final count = rows
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
@@ -109,13 +125,11 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 40),
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: MyBookingsListView(
-                        user: widget.user,
-                        onlyActiveTickets: true,
-                        embedded: true,
-                      ),
+                    child: MyBookingsListView(
+                      key: ValueKey<int>(activeCount),
+                      user: widget.user,
+                      onlyActiveTickets: true,
+                      embedded: true,
                     ),
                   ),
                 ),
@@ -133,26 +147,55 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final imageGlow = isDark
+        ? Colors.white.withOpacity(0.16)
+        : Colors.black.withOpacity(0.08);
+
     return Material(
       color: Theme.of(context).cardColor,
       borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.none,
       child: InkWell(
         onTap: _openBottomSheet,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: innGreen.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.confirmation_number_outlined,
-                  color: innGreen,
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: imageGlow,
+                        blurRadius: 3,
+                        spreadRadius: 0,
+                        offset: const Offset(0, -1),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      _kActiveTicketsEntryImageAsset,
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 56,
+                        height: 56,
+                        color: innGreen.withOpacity(0.12),
+                        child: const Icon(
+                          Icons.confirmation_number_outlined,
+                          color: innGreen,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -193,6 +236,94 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Home tab: shows active tickets card only when the user has upcoming bookings.
+class HomeActiveTicketsSection extends StatefulWidget {
+  final AppUser user;
+  final Color textColor;
+  final Color secondaryTextColor;
+  final int refreshGeneration;
+
+  const HomeActiveTicketsSection({
+    super.key,
+    required this.user,
+    required this.textColor,
+    required this.secondaryTextColor,
+    this.refreshGeneration = 0,
+  });
+
+  @override
+  State<HomeActiveTicketsSection> createState() =>
+      _HomeActiveTicketsSectionState();
+}
+
+class _HomeActiveTicketsSectionState extends State<HomeActiveTicketsSection> {
+  late Future<int> _countFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _countFuture = _loadActiveCount();
+    PlanService.activityBookingsRevision.addListener(_onBookingsRevision);
+  }
+
+  @override
+  void dispose() {
+    PlanService.activityBookingsRevision.removeListener(_onBookingsRevision);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeActiveTicketsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshGeneration != widget.refreshGeneration) {
+      _reloadCount();
+    }
+  }
+
+  void _onBookingsRevision() => _reloadCount();
+
+  void _reloadCount() {
+    if (!mounted) return;
+    setState(() {
+      _countFuture = _loadActiveCount();
+    });
+  }
+
+  Future<int> _loadActiveCount() async {
+    final rows = await PlanService().getMyBookings(preferOfflineFirst: false);
+    return rows
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where(isActiveTicketBookingMap)
+        .length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<int>(
+      future: _countFuture,
+      builder: (context, snap) {
+        final count = snap.data ?? 0;
+        if (count <= 0) return const SizedBox(height: 40);
+        return Column(
+          children: [
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: ActiveTicketsEntryCard(
+                user: widget.user,
+                textColor: widget.textColor,
+                secondaryTextColor: widget.secondaryTextColor,
+              ),
+            ),
+            const SizedBox(height: 28),
+          ],
+        );
+      },
     );
   }
 }

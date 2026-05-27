@@ -1422,21 +1422,6 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _activeTicketsCard(
-    BuildContext context, {
-    required Color textColor,
-    required Color secondaryTextColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: ActiveTicketsEntryCard(
-        user: user,
-        textColor: textColor,
-        secondaryTextColor: secondaryTextColor,
-      ),
-    );
-  }
-
   static String _notificationCountText(int count) {
     if (count > 9) {
       return '+9';
@@ -1599,13 +1584,12 @@ class _HomeTab extends StatelessWidget {
                             banners: banners,
                             screenWidth: screenWidth,
                           ),
-                        const SizedBox(height: 24),
-                        _activeTicketsCard(
-                          context,
+                        HomeActiveTicketsSection(
+                          user: user,
                           textColor: textColor,
                           secondaryTextColor: secondaryTextColor,
+                          refreshGeneration: homeFeedRefreshGeneration,
                         ),
-                        const SizedBox(height: 28),
                         _plansSectionHeader(context),
                         plans.isEmpty
                             ? Padding(

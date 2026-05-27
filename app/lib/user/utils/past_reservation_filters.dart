@@ -25,7 +25,9 @@ bool isPastFinishedActivityBooking(Map<String, dynamic> map) {
 bool isCancelledActivityBooking(Map<String, dynamic> map) {
   final state =
       (map['state'] ?? map['bookingState'] ?? '').toString().toLowerCase();
-  return state == 'cancelled';
+  final bookingStatus =
+      (map['bookingStatus'] ?? map['booking_status'] ?? '').toString().toLowerCase();
+  return state == 'cancelled' || bookingStatus == 'cancelled';
 }
 
 bool isAwaitingActivityBookingPayment(Map<String, dynamic> map) {
@@ -56,9 +58,12 @@ bool isActiveTicketBookingMap(Map<String, dynamic> map) {
       (map['state'] ?? map['bookingState'] ?? '').toString().toLowerCase();
   if (state == 'completed') return false;
 
-  final tripEndAt =
-      parsePastReservationLocalTime(map['tripEndAt'] ?? map['trip_end_at']);
-  if (tripEndAt != null && DateTime.now().isAfter(tripEndAt)) return false;
+  final bookingStatus =
+      (map['bookingStatus'] ?? map['booking_status'] ?? '').toString().toLowerCase();
+  if (bookingStatus == 'completed') return false;
+
+  // Same end-time basis as past bookings (trip end, or start + fallback window).
+  if (isPastFinishedActivityBooking(map)) return false;
   return true;
 }
 

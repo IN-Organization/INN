@@ -553,8 +553,13 @@ class _PlanFeedCardState extends State<PlanFeedCard>
                     ? constraints.maxWidth
                     : MediaQuery.sizeOf(context).width;
                 final cover = _buildCoverImage(w, dpr);
+                final overlayH = PlanCoverLayout.feedCoverDisplayHeight(w);
                 return _useTightLayout
-                    ? _overlayImageCard(isDark, cover)
+                    ? SizedBox(
+                        width: w,
+                        height: overlayH,
+                        child: _overlayImageCard(isDark, cover),
+                      )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

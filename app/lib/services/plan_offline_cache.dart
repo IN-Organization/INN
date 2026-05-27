@@ -233,6 +233,17 @@ class PlanOfflineCache {
     }
   }
 
+  static Future<void> clearMyBookings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kMyBookings);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[PlanOfflineCache] clearMyBookings: $e');
+      }
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> loadMyBookings() async {
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -10,6 +10,7 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
+import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
@@ -17,6 +18,9 @@ import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
+
+/// Same plan thumbnail as profile past tickets and My Plans tab.
+const String _kActivePlanTicketImageAsset = 'assets/hosted plan.png';
 
 /// Lists the current user's reservations (GET /api/users/me/bookings).
 class MyReservationsScreen extends StatelessWidget {
@@ -88,10 +92,18 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     if (mounted) _reload();
   }
 
+  /// Active tickets need a live list; offline cache can lag behind a new reservation.
+  bool get _preferOfflineBookings =>
+      !widget.onlyActiveTickets && !widget.embedded;
+
+  Future<List<dynamic>> _loadBookings() {
+    return PlanService().getMyBookings(preferOfflineFirst: _preferOfflineBookings);
+  }
+
   @override
   void initState() {
     super.initState();
-    _future = PlanService().getMyBookings(preferOfflineFirst: true);
+    _future = _loadBookings();
     PlanService.activityBookingsRevision
         .addListener(_onActivityBookingsRevision);
   }
@@ -105,7 +117,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
 
   void _reload() {
     setState(() {
-      _future = PlanService().getMyBookings(preferOfflineFirst: true);
+      _future = _loadBookings();
     });
   }
 
@@ -444,9 +456,50 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     final vendorTitle = (vendorName ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
     final photoUrl = (vendorProfilePhotoUrl ?? '').trim();
+    final showPlanTicketChrome = widget.onlyActiveTickets &&
+        !isStandaloneActivity &&
+        planId.isNotEmpty;
 
     void onOpen() {
       HapticFeedback.lightImpact();
+      // Active tickets: open the QR pass (plan ticket or direct activity ticket).
+      if (widget.onlyActiveTickets) {
+        if (planId.isNotEmpty) {
+          Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute<void>(
+              builder: (_) => HostedPlanDetailScreen(
+                user: widget.user,
+                hostedPlanId: planId,
+              ),
+            ),
+          );
+          return;
+        }
+        if (vendorId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No vendor is linked to this booking yet.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        _openDirectActivityTicket(
+          context,
+          vendorId: vendorId,
+          bookingId: bookingRowId,
+          confirmationCode: bookingConfirmationCode,
+          dateTimeStr: dateTimeStr,
+          activityName: activityName,
+          vendorNameFallback: vendorName,
+          vendorPhotoFallback: vendorProfilePhotoUrl,
+          linePriceEgp: linePriceEgp,
+          paymentRecorded: paymentRecorded,
+          scheduledStartIso: scheduledStartIso,
+          scheduledEndIso: scheduledEndIso,
+        );
+        return;
+      }
       if (planId.isNotEmpty) {
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -588,17 +641,28 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                     height: 108,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: photoUrl.isEmpty
-                          ? const ColoredBox(color: innGreen)
-                          : CachedNetworkImage(
-                              imageUrl: photoUrl,
+                      child: showPlanTicketChrome
+                          ? Image.asset(
+                              _kActivePlanTicketImageAsset,
+                              width: 108,
+                              height: 108,
                               fit: BoxFit.cover,
-                              fadeInDuration: const Duration(milliseconds: 150),
-                              placeholder: (_, __) =>
+                              gaplessPlayback: true,
+                              errorBuilder: (_, __, ___) =>
                                   const ColoredBox(color: innGreen),
-                              errorWidget: (_, __, ___) =>
-                                  const ColoredBox(color: innGreen),
-                            ),
+                            )
+                          : photoUrl.isEmpty
+                              ? const ColoredBox(color: innGreen)
+                              : CachedNetworkImage(
+                                  imageUrl: photoUrl,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration:
+                                      const Duration(milliseconds: 150),
+                                  placeholder: (_, __) =>
+                                      const ColoredBox(color: innGreen),
+                                  errorWidget: (_, __, ___) =>
+                                      const ColoredBox(color: innGreen),
+                                ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -610,11 +674,13 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            hasVendorTitle
-                                ? vendorTitle
-                                : (isStandaloneActivity
-                                    ? activityName
-                                    : planTitle),
+                            showPlanTicketChrome
+                                ? planTitle
+                                : (hasVendorTitle
+                                    ? vendorTitle
+                                    : (isStandaloneActivity
+                                        ? activityName
+                                        : planTitle)),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -624,7 +690,28 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 10),
-                          if (hasVendorTitle) ...[
+                          if (showPlanTicketChrome) ...[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Icon(Icons.schedule_rounded,
+                                    size: 14, color: sub),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    dateTimeStr,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: sub,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ] else if (hasVendorTitle) ...[
                             Text(
                               activityName,
                               style: TextStyle(
@@ -917,6 +1004,54 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
               !activeOnly &&
               rawItems.isNotEmpty &&
               rawItems.any((e) => !_isDirectVendorBooking(e));
+          final compactEmpty = embedded && activeOnly;
+          final emptyTitle = activeOnly
+              ? 'No active tickets'
+              : pastOnly
+                  ? 'No past activity tickets'
+                  : directOnly
+                      ? (hadPlanRows
+                          ? 'No activity bookings here'
+                          : 'No activity bookings yet')
+                      : 'No reservations yet';
+          final emptySubtitle = activeOnly
+              ? 'Your reserved upcoming plan and activity tickets will appear here.'
+              : pastOnly
+                  ? 'Finished activity bookings will show up here after your visit time.'
+                  : directOnly
+                      ? (hadPlanRows
+                          ? 'Plan reservations stay under the Plans tab.'
+                          : 'Open Activities from the home flow, pick a vendor, and tap Reserve to book a time.')
+                      : 'Reserve from a public plan or book an activity from the Activities tab.';
+
+          if (compactEmpty) {
+            return ListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              children: [
+                Icon(Icons.confirmation_number_outlined,
+                    size: 40, color: sub.withOpacity(0.7)),
+                const SizedBox(height: 12),
+                Text(
+                  emptyTitle,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  emptySubtitle,
+                  style: TextStyle(fontSize: 13, color: sub, height: 1.35),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            );
+          }
+
           return ListView(
             shrinkWrap: embedded,
             physics: embedded
@@ -936,15 +1071,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                             size: 64, color: sub.withOpacity(0.6)),
                         const SizedBox(height: 16),
                         Text(
-                          activeOnly
-                              ? 'No active tickets'
-                              : pastOnly
-                              ? 'No past activity tickets'
-                              : directOnly
-                                  ? (hadPlanRows
-                                      ? 'No activity bookings here'
-                                      : 'No activity bookings yet')
-                                  : 'No reservations yet',
+                          emptyTitle,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -954,15 +1081,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          activeOnly
-                              ? 'Your reserved upcoming plan and activity tickets will appear here.'
-                              : pastOnly
-                              ? 'Finished activity bookings will show up here after your visit time.'
-                              : directOnly
-                                  ? (hadPlanRows
-                                      ? 'Plan reservations stay under the Plans tab.'
-                                      : 'Open Activities from the home flow, pick a vendor, and tap Reserve to book a time.')
-                                  : 'Reserve from a public plan or book an activity from the Activities tab.',
+                          emptySubtitle,
                           style: TextStyle(fontSize: 14, color: sub),
                           textAlign: TextAlign.center,
                         ),
