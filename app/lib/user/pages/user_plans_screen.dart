@@ -11,7 +11,6 @@ import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
 import 'package:app/user/widgets/curated_in_plans_list.dart';
-import 'package:app/user/widgets/inn_underline_tab_bar.dart';
 
 /// Same completed / published / cancelled styling as [HostedPlanDetailScreen] Activities badge.
 const Color _kHostedPlanCompletedGreen = Color(0xFF01A669);
@@ -127,16 +126,9 @@ class UserPlansScreen extends StatefulWidget {
 }
 
 class _UserPlansScreenState extends State<UserPlansScreen>
-    with SingleTickerProviderStateMixin {
+{
   final PlanService _planService = PlanService();
   final ScrollController _plansScrollController = ScrollController();
-
-  /// Nullable so hot reload can recover: [initState] is not re-run, but [reassemble] is.
-  TabController? _bookingsTabController;
-
-  void _ensureBookingsTabController() {
-    _bookingsTabController ??= TabController(length: 2, vsync: this);
-  }
 
   final Map<String, int> _localSubmittedVendorRatings = <String, int>{};
   List<Map<String, dynamic>> _myBookingsForRatings =
@@ -145,20 +137,12 @@ class _UserPlansScreenState extends State<UserPlansScreen>
   @override
   void initState() {
     super.initState();
-    _ensureBookingsTabController();
     _plansScrollController.addListener(_onPlansScrollNearEnd);
     unawaited(_loadMyBookingsForRatings());
   }
 
   @override
-  void reassemble() {
-    super.reassemble();
-    _ensureBookingsTabController();
-  }
-
-  @override
   void dispose() {
-    _bookingsTabController?.dispose();
     _plansScrollController.removeListener(_onPlansScrollNearEnd);
     _plansScrollController.dispose();
     super.dispose();
@@ -668,8 +652,6 @@ class _UserPlansScreenState extends State<UserPlansScreen>
 
   @override
   Widget build(BuildContext context) {
-    _ensureBookingsTabController();
-    final tabs = _bookingsTabController!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
@@ -696,103 +678,8 @@ class _UserPlansScreenState extends State<UserPlansScreen>
               ),
             ),
             const SizedBox(height: 24),
-            InnUnderlineTabBar(
-              controller: tabs,
-              isDark: isDark,
-              tabLabels: const ['Plans', 'My plans'],
-            ),
-            const SizedBox(height: 24),
-            // Tab content
             Expanded(
-              child: TabBarView(
-                controller: tabs,
-                children: [
-                  CuratedInPlansListView(user: widget.user),
-                  RefreshIndicator(
-                    color: innGreen,
-                    onRefresh: () async {
-                      await PlanService.refreshMyHostedPlansSession();
-                      await _loadMyBookingsForRatings();
-                    },
-                    child: StreamBuilder<List<HostedPlan>>(
-                      stream: PlanService.myHostedPlansSessionStream,
-                      initialData: PlanService.myHostedPlansSessionCache,
-                      builder: (context, snap) {
-                        final isLoading =
-                            snap.connectionState == ConnectionState.waiting &&
-                                !snap.hasData;
-                        if (isLoading) {
-                          return const InnMyPlansListSkeleton();
-                        }
-                        if (snap.hasError) {
-                          debugPrint('[MyPlans] stream error: ${snap.error}');
-                          return ListView(
-                            primary: false,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            children: [
-                              SizedBox(
-                                height:
-                                    MediaQuery.of(context).size.height * 0.4,
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 32),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Couldn\'t load your plans.',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: secondaryColor,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: 16),
-                                        TextButton.icon(
-                                          onPressed: () async {
-                                            await PlanService
-                                                .refreshMyHostedPlansSession();
-                                          },
-                                          icon:
-                                              const Icon(Icons.refresh_rounded),
-                                          label: const Text('Try again'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        final hosted = snap.data ?? [];
-                        final hasAny = hosted.isNotEmpty;
-                        if (!hasAny) {
-                          return SingleChildScrollView(
-                            primary: false,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight:
-                                    MediaQuery.of(context).size.height - 260,
-                              ),
-                              child: _buildEmptyState(
-                                  isDark, textColor, secondaryColor),
-                            ),
-                          );
-                        }
-                        return _buildPlansList(
-                          isDark,
-                          textColor,
-                          secondaryColor,
-                          hostedPlans: hosted,
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              child: CuratedInPlansListView(user: widget.user),
             ),
           ],
         ),

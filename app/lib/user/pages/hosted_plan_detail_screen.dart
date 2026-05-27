@@ -17,6 +17,7 @@ import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 import 'package:app/formatting/price_display.dart'
     show hostedPlanTotalEgp, hostedPlanTotalPriceLabel;
+import 'package:app/debug/agent_debug_log.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 /// Activities with vendor check-in complete are shown last; order otherwise preserved.
@@ -1003,7 +1004,20 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
   String? _hostedTicketQrPayload(HostedPlan plan) {
     final c = plan.checkInCode?.trim();
     if (c == null || c.isEmpty) return null;
-    return 'inn:checkin:$c';
+    final payload = 'inn:checkin:$c';
+    // #region agent log
+    agentDebugLog(
+      'hosted_plan_detail_screen.dart:_hostedTicketQrPayload',
+      'plan_qr_built',
+      {
+        'hasCheckInCode': true,
+        'payloadHint': agentDebugCodeHint(payload),
+        'planId': plan.id,
+      },
+      hypothesisId: 'H1',
+    );
+    // #endregion
+    return payload;
   }
 
   Widget _hostedTicketQrWidget(HostedPlan plan, bool isDark) {

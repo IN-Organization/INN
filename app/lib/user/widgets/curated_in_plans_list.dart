@@ -21,11 +21,20 @@ class CuratedInPlansListView extends StatefulWidget {
 
 class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
   late Future<InnHomeFeedData> _feedFuture;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedCategory = 'All';
 
   @override
   void initState() {
     super.initState();
     _feedFuture = InnApiService().loadHomeFeed();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -34,6 +43,54 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
       _feedFuture = InnApiService().loadHomeFeed(bypassCache: true);
     });
     await _feedFuture;
+  }
+
+  List<String> _categoryOptions(List<dynamic> plans) {
+    final out = <String>{'All'};
+    for (final item in plans) {
+      if (item is! Map) continue;
+      final p = Map<String, dynamic>.from(item);
+      final tags = (p['tags'] as List<dynamic>?)
+              ?.map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty) ??
+          const Iterable<String>.empty();
+      out.addAll(tags);
+      final category = (p['category'] ?? p['category_name'] ?? '')
+          .toString()
+          .trim();
+      if (category.isNotEmpty) out.add(category);
+    }
+    return out.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  bool _matchesSearch(Map<String, dynamic> p, String q) {
+    if (q.isEmpty) return true;
+    final title = (p['title'] ?? '').toString().toLowerCase();
+    final desc = (p['description'] ?? '').toString().toLowerCase();
+    final tags = (p['tags'] as List<dynamic>?)
+            ?.map((e) => e.toString().toLowerCase())
+            .join(' ') ??
+        '';
+    final category = (p['category'] ?? p['category_name'] ?? '')
+        .toString()
+        .toLowerCase();
+    return title.contains(q) ||
+        desc.contains(q) ||
+        tags.contains(q) ||
+        category.contains(q);
+  }
+
+  bool _matchesCategory(Map<String, dynamic> p, String category) {
+    if (category == 'All') return true;
+    final lc = category.toLowerCase();
+    final tags = (p['tags'] as List<dynamic>?) ?? const <dynamic>[];
+    for (final t in tags) {
+      if (t.toString().toLowerCase() == lc) return true;
+    }
+    final cat = (p['category'] ?? p['category_name'] ?? '')
+        .toString()
+        .toLowerCase();
+    return cat == lc;
   }
 
   @override
@@ -95,6 +152,21 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
             );
           }
           final plans = snap.data?.curated ?? [];
+          final categories = _categoryOptions(plans);
+          if (!categories.contains(_selectedCategory)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              setState(() => _selectedCategory = 'All');
+            });
+          }
+          final query = _searchQuery.trim().toLowerCase();
+          final visible = plans
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((p) => _matchesSearch(p, query))
+              .where((p) => _matchesCategory(p, _selectedCategory))
+              .toList();
+
           if (plans.isEmpty) {
             return ListView(
               primary: false,
@@ -119,25 +191,118 @@ class _CuratedInPlansListViewState extends State<CuratedInPlansListView> {
               ],
             );
           }
-          return ListView.separated(
+          return ListView(
             primary: false,
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-            itemCount: plans.length,
-            separatorBuilder: (_, __) =>
-                const SizedBox(height: kCuratedInPlansListVerticalGap),
-            itemBuilder: (context, index) {
-              final p = Map<String, dynamic>.from(plans[index] as Map);
-              return curatedInPlanFeedCard(
-                context: context,
-                user: widget.user,
-                plan: p,
-                index: index,
-                heroPrefix: 'plans_tab_in_plan',
-              );
-            },
+            children: [
+              Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isDark ? innDarkSurface : const Color(0xFFF2F2F2),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: InputDecoration(
+                    hintText: 'Search plans',
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      color: secondaryColor,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: secondaryColor,
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.clear_rounded,
+                              color: secondaryColor,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final label = categories[index];
+                    final selected = _selectedCategory == label;
+                    return FilterChip(
+                      label: Text(label),
+                      selected: selected,
+                      onSelected: (_) =>
+                          setState(() => _selectedCategory = label),
+                      showCheckmark: false,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: selected ? Colors.white : secondaryColor,
+                      ),
+                      selectedColor: innGreen,
+                      backgroundColor:
+                          selected ? innGreen : (isDark ? innDarkSurface : const Color(0xFFF2F2F2)),
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(29),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (visible.isEmpty)
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.35,
+                  child: Center(
+                    child: Text(
+                      'No plans match your search or filters.',
+                      style: TextStyle(fontSize: 14, color: secondaryColor),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                ...List.generate(visible.length, (index) {
+                  final p = visible[index];
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index < visible.length - 1
+                          ? kCuratedInPlansListVerticalGap
+                          : 0,
+                    ),
+                    child: curatedInPlanFeedCard(
+                      context: context,
+                      user: widget.user,
+                      plan: p,
+                      index: index,
+                      heroPrefix: 'plans_tab_in_plan',
+                    ),
+                  );
+                }),
+            ],
           );
         },
       ),

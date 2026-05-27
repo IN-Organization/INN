@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/models/operating_hours.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -12,7 +11,6 @@ import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/widgets/vendor_public_activity_listing_tile.dart';
-import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
 import 'package:app/widgets/vendor_profile_cover_header.dart';
@@ -135,29 +133,6 @@ List<Map<String, dynamic>> _vOfferings(Map<String, dynamic> m) {
     if (e is Map) out.add(Map<String, dynamic>.from(e));
   }
   return out;
-}
-
-List<Map<String, dynamic>> _vReservedSlots(Map<String, dynamic> m) {
-  final raw = m['reservedSlots'] ?? m['reserved_slots'];
-  if (raw is! List) return [];
-  final out = <Map<String, dynamic>>[];
-  for (final e in raw) {
-    if (e is Map) out.add(Map<String, dynamic>.from(e));
-  }
-  return out;
-}
-
-Map<String, DayHours>? _vOperatingHours(Map<String, dynamic> m) {
-  final oh = m['operatingHours'] ?? m['operating_hours'];
-  if (oh is! Map) return null;
-  final out = <String, DayHours>{};
-  for (final e in oh.entries) {
-    final val = e.value;
-    out[e.key.toString()] = DayHours.fromMap(
-      val is Map<String, dynamic> ? val : null,
-    );
-  }
-  return out.isEmpty ? null : out;
 }
 
 String _offeringIdFromMap(Map<String, dynamic> o) {
@@ -362,7 +337,6 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                   address.isNotEmpty ? address : activityLoc;
               final desc = _vStr(v, ['description']);
               final capacity = _vInt(v, ['capacity', 'defaultCapacity', 'default_capacity']);
-              final slotMin = _vInt(v, ['reservationSlotMinutes', 'reservation_slot_minutes']);
               final categories = _vActivityCategories(v);
               final ratingCount = _vInt(v, ['ratingCount', 'rating_count']) ?? 0;
               final averageRating =
@@ -382,9 +356,6 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                     _footerOfferingTitle(offerings, null, displayName);
                 footerPriceLine = _footerOfferingPriceLine(offerings);
               }
-              final reserved = _vReservedSlots(v);
-              final hoursMap =
-                  _vOperatingHours(v) ?? defaultOperatingHours;
               final placePhotos = _vPlacePhotos(v);
               final publicAtVenue = load.publicActivitiesAtVenue;
 
@@ -545,20 +516,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                 ],
                                 if (desc.isNotEmpty || placePhotos.isNotEmpty)
                                   const SizedBox(height: 40),
-                                VendorProfileSheetSectionTitle(
-                                  text: 'Availability',
-                                  color: textColor,
-                                ),
-                                const SizedBox(height: 16),
-                                VendorSlotCalendar(
-                                  textColor: textColor,
-                                  sub: sub,
-                                  operatingHours: hoursMap,
-                                  slotMinutes: slotMin ?? 60,
-                                  reserved: reserved,
-                                ),
                                 if (publicAtVenue.isNotEmpty) ...[
-                                  const SizedBox(height: 40),
                                   VendorProfileSheetSectionTitle(
                                     text: 'Public activities',
                                     color: textColor,
@@ -589,6 +547,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                       );
                                     },
                                   ),
+                                  const SizedBox(height: 40),
                                 ],
                                 if (ctx != null) ...[
                                   const SizedBox(height: 22),

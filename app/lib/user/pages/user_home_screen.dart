@@ -21,6 +21,7 @@ import 'package:app/user/pages/user_profile_screen.dart';
 import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
+import 'package:app/user/widgets/active_tickets_entry_card.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_feature_announcement_dialog.dart';
@@ -1421,6 +1422,21 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
+  Widget _activeTicketsCard(
+    BuildContext context, {
+    required Color textColor,
+    required Color secondaryTextColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ActiveTicketsEntryCard(
+        user: user,
+        textColor: textColor,
+        secondaryTextColor: secondaryTextColor,
+      ),
+    );
+  }
+
   static String _notificationCountText(int count) {
     if (count > 9) {
       return '+9';
@@ -1432,6 +1448,10 @@ class _HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryTextColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
 
     return Scaffold(
       primary: false,
@@ -1548,23 +1568,6 @@ class _HomeTab extends StatelessWidget {
                           const SizedBox(height: 38),
                           _plansSectionHeader(context),
                           const InnCuratedPlansHorizontalSkeleton(),
-                          const SizedBox(height: 36),
-                          Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                            child: Text(
-                              'Public activities',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.color,
-                              ),
-                            ),
-                          ),
-                          const InnCuratedPlansHorizontalSkeleton(),
                         ],
                       );
                     }
@@ -1596,7 +1599,13 @@ class _HomeTab extends StatelessWidget {
                             banners: banners,
                             screenWidth: screenWidth,
                           ),
-                        const SizedBox(height: 38),
+                        const SizedBox(height: 24),
+                        _activeTicketsCard(
+                          context,
+                          textColor: textColor,
+                          secondaryTextColor: secondaryTextColor,
+                        ),
+                        const SizedBox(height: 28),
                         _plansSectionHeader(context),
                         plans.isEmpty
                             ? Padding(

@@ -413,22 +413,34 @@ class _ActivitiesFramedImage extends StatelessWidget {
 }
 
 class ActivitiesVendorGridCard extends StatelessWidget {
-  final AppUser currentUser;
+  final AppUser? currentUser;
   final Map<String, dynamic> vendor;
   final bool isDark;
   final Color textColor;
   final Color secondaryColor;
+  final VoidCallback? onTap;
 
   const ActivitiesVendorGridCard({
     super.key,
-    required this.currentUser,
+    this.currentUser,
     required this.vendor,
     required this.isDark,
     required this.textColor,
     required this.secondaryColor,
+    this.onTap,
   });
 
-  void _openVendor(BuildContext context) {
+  void _handleTap(BuildContext context) {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
+    final user = currentUser;
+    if (user == null) return;
+    _openVendor(context, user);
+  }
+
+  void _openVendor(BuildContext context, AppUser user) {
     final vendorUid = vendorDirectoryUid(vendor);
     if (vendorUid.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -443,7 +455,7 @@ class ActivitiesVendorGridCard extends StatelessWidget {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => BookingVendorDetailScreen(
-          currentUser: currentUser,
+          currentUser: user,
           vendorId: vendorUid,
           bookingContext: null,
         ),
@@ -482,7 +494,7 @@ class ActivitiesVendorGridCard extends StatelessWidget {
         return Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () => _openVendor(context),
+            onTap: () => _handleTap(context),
             borderRadius: BorderRadius.circular(14),
             child: Container(
               decoration: BoxDecoration(

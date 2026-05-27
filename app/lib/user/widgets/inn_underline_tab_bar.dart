@@ -29,12 +29,14 @@ class InnUnderlineTabBar extends StatelessWidget {
   final TabController controller;
   final List<String> tabLabels;
   final bool isDark;
+  final EdgeInsetsGeometry padding;
 
   const InnUnderlineTabBar({
     super.key,
     required this.controller,
     required this.tabLabels,
     this.isDark = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 24),
   });
 
   @override
@@ -43,7 +45,7 @@ class InnUnderlineTabBar extends StatelessWidget {
         isDark ? Colors.grey.shade400 : const Color(0xFF9E9E9E);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: padding,
       child: TabBar(
         controller: controller,
         tabAlignment: TabAlignment.fill,

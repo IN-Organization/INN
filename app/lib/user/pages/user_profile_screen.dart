@@ -7,6 +7,8 @@ import 'package:app/services/storage_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
 import 'package:app/user/pages/profile/friends_list_screen.dart';
+import 'package:app/user/widgets/active_tickets_entry_card.dart';
+import 'package:app/user/widgets/profile_past_reservations_section.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -41,6 +43,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _profilePhotoPickBusy = false;
   List<String> _friendUids = [];
   bool _loadingFriends = true;
+  final GlobalKey<ProfilePastReservationsSectionState> _pastReservationsKey =
+      GlobalKey<ProfilePastReservationsSectionState>();
 
   @override
   void initState() {
@@ -79,6 +83,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
     await _loadFriendsStrip();
+    await _pastReservationsKey.currentState?.reload();
   }
 
   @override
@@ -221,6 +226,30 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                 const SizedBox(height: 24),
 
+                // ── Active tickets quick access ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Your active tickets',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ActiveTicketsEntryCard(
+                    user: _displayUser,
+                    textColor: textColor,
+                    secondaryTextColor: secondaryTextColor,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
                 // ── Friends Section ──
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -282,6 +311,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               ),
                             )
                           : ListView.separated(
+                              primary: false,
                               scrollDirection: Axis.horizontal,
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 24),
@@ -348,6 +378,30 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               },
                             ),
                 ),
+
+                const SizedBox(height: 28),
+
+                // ── Past reservations ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    'Past tickets',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ProfilePastReservationsSection(
+                    key: _pastReservationsKey,
+                    user: _displayUser,
+                  ),
+                ),
+                const SizedBox(height: 32),
               ],
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
+import 'package:app/debug/agent_debug_log.dart';
 
 /// Normalizes QR text or manual entry to `plans.check_in_code` (e.g. `INN-A1B2C3D4E5`).
 String? normalizeCheckInScanInput(String? raw) {
@@ -87,6 +88,20 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
 
   Future<void> _handleRaw(String? raw) async {
     final code = normalizeCheckInScanInput(raw);
+    // #region agent log
+    agentDebugLog(
+      'vendor_check_in_scan_screen.dart:_handleRaw',
+      'scan_or_manual_input',
+      {
+        'rawHint': agentDebugCodeHint(raw),
+        'normalizedHint': agentDebugCodeHint(code),
+        'rawHasInnDirect': (raw ?? '').toUpperCase().contains('INN_DIRECT'),
+        'rawHasInnCheckin': (raw ?? '').toLowerCase().contains('inn:checkin:'),
+        'normalizedNull': code == null,
+      },
+      hypothesisId: 'H2',
+    );
+    // #endregion
     if (code == null || code.isEmpty) return;
 
     final now = DateTime.now();
@@ -104,6 +119,21 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
     try {
       await HapticFeedback.mediumImpact();
       final res = await _api.getVendorHostedPlanByCheckInCode(code);
+      // #region agent log
+      agentDebugLog(
+        'vendor_check_in_scan_screen.dart:_handleRaw',
+        'lookup_success',
+        {
+          'normalizedHint': agentDebugCodeHint(code),
+          'planId': (res['plan'] is Map
+                  ? (res['plan'] as Map)['id']
+                  : null)
+              ?.toString(),
+          'activitiesCount': (res['activities'] as List?)?.length ?? 0,
+        },
+        hypothesisId: 'H1',
+      );
+      // #endregion
       if (!mounted) return;
       final plan = res['plan'];
       final activities = res['activities'];
@@ -124,6 +154,19 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
         ),
       );
     } catch (e) {
+      // #region agent log
+      agentDebugLog(
+        'vendor_check_in_scan_screen.dart:_handleRaw',
+        'lookup_failed',
+        {
+          'normalizedHint': agentDebugCodeHint(code),
+          'errorType': e.runtimeType.toString(),
+          'statusCode': e is ApiException ? e.statusCode : null,
+          'code': e is ApiException ? e.code : null,
+        },
+        hypothesisId: 'H3',
+      );
+      // #endregion
       if (!mounted) return;
       final msg = e is ApiException
           ? e.toUserMessage()

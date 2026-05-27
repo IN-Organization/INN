@@ -5,9 +5,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/models/activities_vendor_filters.dart';
 import 'package:app/user/widgets/activities_vendor_filters_sheet.dart';
-import 'package:app/user/pages/my_reservations_screen.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
-import 'package:app/user/widgets/inn_underline_tab_bar.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
 /// Activities tab: vendor directory (no plans / public-plan feed).
@@ -22,20 +20,12 @@ class UserCommunityComingSoonScreen extends StatefulWidget {
 }
 
 class _UserCommunityComingSoonScreenState
-    extends State<UserCommunityComingSoonScreen>
-    with SingleTickerProviderStateMixin {
+    extends State<UserCommunityComingSoonScreen> {
   final TextEditingController _searchController = TextEditingController();
   final InnApiService _api = InnApiService();
 
-  TabController? _tabController;
-
-  void _ensureTabController() {
-    _tabController ??= TabController(length: 2, vsync: this);
-  }
-
   List<Map<String, dynamic>> _vendors = [];
   List<Map<String, dynamic>> _publicActivities = [];
-  String? _publicActivitiesLoadError;
   List<String> _categoryOptions = [ActivitiesVendorFilters.allCategories];
   List<String> _neighborhoodOptions = [];
   bool _loading = true;
@@ -47,19 +37,11 @@ class _UserCommunityComingSoonScreenState
   @override
   void initState() {
     super.initState();
-    _ensureTabController();
     _load();
   }
 
   @override
-  void reassemble() {
-    super.reassemble();
-    _ensureTabController();
-  }
-
-  @override
   void dispose() {
-    _tabController?.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -90,11 +72,9 @@ class _UserCommunityComingSoonScreenState
           .toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       List<Map<String, dynamic>> publicRows = [];
-      String? publicLoadError;
       try {
         publicRows = await _api.listPublicActivities(bypassCache: true);
       } catch (e) {
-        publicLoadError = e.toString();
         debugPrint('[Activities] listPublicActivities failed: $e');
       }
       final hoods = neighborhoodOptionsFromVendors(vendorRows);
@@ -102,7 +82,6 @@ class _UserCommunityComingSoonScreenState
       setState(() {
         _vendors = vendorRows;
         _publicActivities = publicRows;
-        _publicActivitiesLoadError = publicLoadError;
         _categoryOptions = [ActivitiesVendorFilters.allCategories, ...names];
         _neighborhoodOptions = hoods;
         if (!_categoryOptions.contains(_filters.category)) {
@@ -417,38 +396,6 @@ class _UserCommunityComingSoonScreenState
                       );
                     },
                   ),
-                if (_publicActivitiesLoadError != null &&
-                    visiblePublic.isEmpty) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Public activities',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Couldn\'t load public activities.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: secondaryColor,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _load,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 if (visiblePublic.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Padding(
@@ -510,9 +457,6 @@ class _UserCommunityComingSoonScreenState
 
   @override
   Widget build(BuildContext context) {
-    _ensureTabController();
-    final tabs = _tabController!;
-
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -548,30 +492,15 @@ class _UserCommunityComingSoonScreenState
               ),
             ),
             const SizedBox(height: 24),
-            InnUnderlineTabBar(
-              controller: tabs,
-              isDark: isDark,
-              tabLabels: const ['Activities', 'My activities'],
-            ),
-            const SizedBox(height: 24),
             Expanded(
-              child: TabBarView(
-                controller: tabs,
-                children: [
-                  _buildBrowseTab(
-                    textColor: textColor,
-                    secondaryColor: secondaryColor,
-                    isDark: isDark,
-                    searchFieldBg: searchFieldBg,
-                    searchHintAndIconColor: searchHintAndIconColor,
-                    visible: visible,
-                    visiblePublic: visiblePublic,
-                  ),
-                  MyBookingsListView(
-                    user: widget.user,
-                    onlyDirectVendorBookings: true,
-                  ),
-                ],
+              child: _buildBrowseTab(
+                textColor: textColor,
+                secondaryColor: secondaryColor,
+                isDark: isDark,
+                searchFieldBg: searchFieldBg,
+                searchHintAndIconColor: searchHintAndIconColor,
+                visible: visible,
+                visiblePublic: visiblePublic,
               ),
             ),
           ],

@@ -3,14 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/formatting/price_display.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
-import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
 class PlanDetailScreen extends StatefulWidget {
   final String imageUrl;
@@ -197,6 +196,44 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }));
 
     if (mounted) setState(() => _isLoadingVendors = false);
+  }
+
+  int _maxVendorCountForTabs() {
+    var max = 0;
+    final maps = widget.activityMaps;
+    if (maps == null || maps.isEmpty) return max;
+    for (final m in maps) {
+      final catId = m['vendorCategoryId'] as String?;
+      if (catId == null || catId.isEmpty) continue;
+      final count = _vendorsByCategory[catId]?.length ?? 0;
+      if (count > max) max = count;
+    }
+    return max;
+  }
+
+  double _planActivityTabContentWidth(BuildContext context) {
+    final screenW = MediaQuery.sizeOf(context).width;
+    final horizontalPad = screenW > 600 ? 32.0 : 22.0;
+    return screenW - horizontalPad * 2;
+  }
+
+  double _planActivityTabCellWidth(BuildContext context) {
+    final contentW = _planActivityTabContentWidth(context);
+    return (contentW - kActivitiesVendorGridCrossAxisSpacing) / 2;
+  }
+
+  /// Height for the activity tab panel — fits the 2-column vendor grid like Activities.
+  double _activityTabAreaHeight(BuildContext context) {
+    const fallback = 400.0;
+    final maxVendors = _maxVendorCountForTabs();
+    if (maxVendors == 0) return fallback;
+    final cellW = _planActivityTabCellWidth(context);
+    final cardH = cellW / activitiesVendorGridChildAspectRatio(cellW);
+    final rows = (maxVendors / 2).ceil();
+    final gridH = rows * cardH +
+        (rows > 1 ? (rows - 1) * kActivitiesVendorGridMainAxisSpacing : 0) +
+        16;
+    return gridH.clamp(280.0, 560.0);
   }
 
   /// Resolve category from API. Prefer type/category/name (admin-set). Fallback: infer from description/location.
@@ -726,7 +763,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
                         // Tab Content with smooth transition
                         SizedBox(
-                          height: 400,
+                          height: _activityTabAreaHeight(context),
                           child: TabBarView(
                             controller: _tabController,
                             children: List.generate(
@@ -793,22 +830,26 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         vendorCategoryId.isNotEmpty &&
         _isLoadingVendors &&
         vendors.isEmpty) {
-      return const InnVendorListSkeleton(count: 4);
+      return ActivitiesVendorGridSkeleton(
+        height: _activityTabAreaHeight(context),
+      );
     }
 
-    // If vendors were fetched and found, show vendor cards
+    // If vendors were fetched and found, show Activities browse cards
     if (vendors.isNotEmpty) {
-      return ListView.separated(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      final cellW = _planActivityTabCellWidth(context);
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
+          mainAxisSpacing: kActivitiesVendorGridMainAxisSpacing,
+          childAspectRatio: activitiesVendorGridChildAspectRatio(cellW),
+        ),
         itemCount: vendors.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final vendor = vendors[index];
-          final placeName = (vendor['businessName'] ??
-                  vendor['business_name'] ??
-                  vendor['name'] ??
-                  activity.name)
-              .toString();
+          final placeName = vendorDirectoryDisplayName(vendor);
           final placeLocation = (vendor['location'] ??
                   vendor['venueLocation'] ??
                   activity.location)
@@ -823,26 +864,29 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                   vendor['cover_photo_url'] ??
                   activity.imageUrl)
               .toString();
-          return _VendorCard(
+          return ActivitiesVendorGridCard(
+            currentUser: widget.user,
             vendor: vendor,
             isDark: isDark,
             textColor: textColor,
             secondaryColor: secondaryColor,
-            onTap: () => _showActivityBottomSheet(
-              context,
-              _Activity(
-                name: placeName,
-                category: activity.category,
-                time: activity.time,
-                endTime: activity.endTime,
-                location: placeLocation,
-                description: placeDescription,
-                imageUrl: profileImage,
-              ),
-              isDark,
-              textColor,
-              secondaryColor,
-            ),
+            onTap: widget.user == null
+                ? () => _showActivityBottomSheet(
+                      context,
+                      _Activity(
+                        name: placeName,
+                        category: activity.category,
+                        time: activity.time,
+                        endTime: activity.endTime,
+                        location: placeLocation,
+                        description: placeDescription,
+                        imageUrl: profileImage,
+                      ),
+                      isDark,
+                      textColor,
+                      secondaryColor,
+                    )
+                : null,
           );
         },
       );
@@ -1412,122 +1456,6 @@ class _Activity {
     required this.imageUrl,
     List<String>? imageUrls,
   }) : _imageUrls = imageUrls;
-}
-
-// ─── Vendor Card (for Tab View, fetching live vendor info) ───
-
-class _VendorCard extends StatelessWidget {
-  final Map<String, dynamic> vendor;
-  final bool isDark;
-  final Color textColor;
-  final Color secondaryColor;
-  final VoidCallback onTap;
-
-  const _VendorCard({
-    required this.vendor,
-    required this.isDark,
-    required this.textColor,
-    required this.secondaryColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = Theme.of(context).cardColor;
-    final name = vendor['businessName'] ?? vendor['name'] ?? 'Vendor';
-    final location = vendor['location'] ?? vendor['venueLocation'] ?? '';
-    final imageUrl = vendor['profilePhotoUrl'] ??
-        vendor['logoUrl'] ??
-        vendor['coverPhotoUrl'] ??
-        '';
-    final priceStr = formatVendorPriceLabelFromMap(vendor);
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Thumbnail
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 80,
-                  height: 80,
-                  child: _networkOrDataImage(imageUrl, width: 80, height: 80),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Content
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Vendor Name
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    // Location
-                    if (location.isNotEmpty) ...[
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 12,
-                            color: secondaryColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              location,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: secondaryColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    // Price
-                    if (priceStr.isNotEmpty)
-                      Text(
-                        priceStr,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: innGreen,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // ─── Activity Vendor Card (for Tab View) ───

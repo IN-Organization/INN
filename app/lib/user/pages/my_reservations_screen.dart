@@ -15,6 +15,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
 
 /// Lists the current user's reservations (GET /api/users/me/bookings).
@@ -61,11 +62,18 @@ class MyBookingsListView extends StatefulWidget {
   /// When true, only rows without a plan (direct vendor / activity bookings), not plan slots.
   final bool onlyDirectVendorBookings;
 
+  /// When true, only finished activity windows (past trip end).
+  final bool onlyPastFinished;
+  /// When true, only upcoming/active reserved tickets.
+  final bool onlyActiveTickets;
+
   const MyBookingsListView({
     super.key,
     required this.user,
     this.embedded = false,
     this.onlyDirectVendorBookings = false,
+    this.onlyPastFinished = false,
+    this.onlyActiveTickets = false,
   });
 
   @override
@@ -74,7 +82,6 @@ class MyBookingsListView extends StatefulWidget {
 
 class _MyBookingsListViewState extends State<MyBookingsListView> {
   late Future<List<dynamic>> _future;
-  static const Duration _kFallbackTripDuration = Duration(hours: 3);
   final Map<String, int> _localSubmittedRatings = <String, int>{};
 
   void _onActivityBookingsRevision() {
@@ -262,22 +269,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     }
   }
 
-  DateTime? _parseLocalTime(dynamic raw) {
-    final s = raw?.toString().trim() ?? '';
-    if (s.isEmpty) return null;
-    return DateTime.tryParse(s)?.toLocal();
-  }
-
   /// Activity window considered finished — same basis as when we show the rating UI.
-  bool _hasTripEnded(Map<String, dynamic> map) {
-    final tripEndAt = _parseLocalTime(map['tripEndAt'] ?? map['trip_end_at']);
-    final scheduledStart =
-        _parseLocalTime(map['scheduledStart'] ?? map['scheduled_start']);
-    final effectiveEnd =
-        tripEndAt ?? scheduledStart?.add(_kFallbackTripDuration);
-    if (effectiveEnd == null) return false;
-    return DateTime.now().isAfter(effectiveEnd);
-  }
+  bool _hasTripEnded(Map<String, dynamic> map) =>
+      isPastFinishedActivityBooking(map);
 
   /// Returns true when the trip has ended and no rating has been submitted
   /// (checking both the backend-returned stars and any locally-submitted rating
@@ -473,7 +467,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
         );
         return;
       }
-      if (widget.onlyDirectVendorBookings) {
+      if (widget.onlyDirectVendorBookings || widget.onlyPastFinished) {
         _openDirectActivityTicket(
           context,
           vendorId: vendorId,
@@ -502,7 +496,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     }
 
     return Material(
-      color: Theme.of(context).cardColor,
+      color: isDark ? Theme.of(context).cardColor : Colors.white,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -796,9 +790,17 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
   /// Direct vendor bookings have no `planId`; plan activity reservations always do.
   static bool _isDirectVendorBooking(dynamic raw) {
     if (raw is! Map) return false;
-    final m = Map<String, dynamic>.from(raw);
-    final pid = (m['planId'] ?? m['plan_id'] ?? '').toString().trim();
-    return pid.isEmpty;
+    return isDirectVendorBookingMap(Map<String, dynamic>.from(raw));
+  }
+
+  static bool _matchesPastFinishedFilter(Map<String, dynamic> map) {
+    if (isCancelledActivityBooking(map)) return false;
+    if (isAwaitingActivityBookingPayment(map)) return false;
+    return isPastFinishedActivityBooking(map);
+  }
+
+  static bool _matchesActiveTicketFilter(Map<String, dynamic> map) {
+    return isActiveTicketBookingMap(map);
   }
 
   static String? _firstNonEmptyStr(Map<String, dynamic> m, List<String> keys) {
@@ -819,6 +821,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final embedded = widget.embedded;
     final directOnly = widget.onlyDirectVendorBookings;
+    final pastOnly = widget.onlyPastFinished;
+    final activeOnly = widget.onlyActiveTickets;
 
     final listBody = FutureBuilder<List<dynamic>>(
       future: _future,
@@ -864,11 +868,53 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
         }
         final raw = snap.data;
         final rawItems = raw is List ? List<dynamic>.from(raw) : <dynamic>[];
-        final items = directOnly
+        var items = directOnly
             ? rawItems.where(_isDirectVendorBooking).toList()
             : rawItems;
+        if (pastOnly) {
+          items = items
+              .where((e) =>
+                  e is Map &&
+                  _matchesPastFinishedFilter(Map<String, dynamic>.from(e)))
+              .toList();
+          items.sort((a, b) {
+            final ta = pastActivityBookingSortTime(
+              Map<String, dynamic>.from(a as Map),
+            );
+            final tb = pastActivityBookingSortTime(
+              Map<String, dynamic>.from(b as Map),
+            );
+            if (ta == null && tb == null) return 0;
+            if (ta == null) return 1;
+            if (tb == null) return -1;
+            return tb.compareTo(ta);
+          });
+        }
+        if (activeOnly) {
+          items = items
+              .where((e) =>
+                  e is Map &&
+                  _matchesActiveTicketFilter(Map<String, dynamic>.from(e)))
+              .toList();
+          items.sort((a, b) {
+            final ma = Map<String, dynamic>.from(a as Map);
+            final mb = Map<String, dynamic>.from(b as Map);
+            final ta =
+                parsePastReservationLocalTime(ma['scheduledStart'] ?? ma['scheduled_start']) ??
+                parsePastReservationLocalTime(ma['tripEndAt'] ?? ma['trip_end_at']);
+            final tb =
+                parsePastReservationLocalTime(mb['scheduledStart'] ?? mb['scheduled_start']) ??
+                parsePastReservationLocalTime(mb['tripEndAt'] ?? mb['trip_end_at']);
+            if (ta == null && tb == null) return 0;
+            if (ta == null) return 1;
+            if (tb == null) return -1;
+            return ta.compareTo(tb);
+          });
+        }
         if (items.isEmpty) {
           final hadPlanRows = directOnly &&
+              !pastOnly &&
+              !activeOnly &&
               rawItems.isNotEmpty &&
               rawItems.any((e) => !_isDirectVendorBooking(e));
           return ListView(
@@ -890,11 +936,15 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                             size: 64, color: sub.withOpacity(0.6)),
                         const SizedBox(height: 16),
                         Text(
-                          directOnly
-                              ? (hadPlanRows
-                                  ? 'No activity bookings here'
-                                  : 'No activity bookings yet')
-                              : 'No reservations yet',
+                          activeOnly
+                              ? 'No active tickets'
+                              : pastOnly
+                              ? 'No past activity tickets'
+                              : directOnly
+                                  ? (hadPlanRows
+                                      ? 'No activity bookings here'
+                                      : 'No activity bookings yet')
+                                  : 'No reservations yet',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -904,11 +954,15 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          directOnly
-                              ? (hadPlanRows
-                                  ? 'Plan reservations stay under the Plans tab.'
-                                  : 'Open Activities from the home flow, pick a vendor, and tap Reserve to book a time.')
-                              : 'Reserve from a public plan or book an activity from the Activities tab.',
+                          activeOnly
+                              ? 'Your reserved upcoming plan and activity tickets will appear here.'
+                              : pastOnly
+                              ? 'Finished activity bookings will show up here after your visit time.'
+                              : directOnly
+                                  ? (hadPlanRows
+                                      ? 'Plan reservations stay under the Plans tab.'
+                                      : 'Open Activities from the home flow, pick a vendor, and tap Reserve to book a time.')
+                                  : 'Reserve from a public plan or book an activity from the Activities tab.',
                           style: TextStyle(fontSize: 14, color: sub),
                           textAlign: TextAlign.center,
                         ),

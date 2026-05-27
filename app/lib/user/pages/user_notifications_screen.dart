@@ -5,6 +5,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/services/friend_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
 import 'package:app/user/notifications_local_store.dart';
@@ -21,6 +22,7 @@ class UserNotificationsScreen extends StatefulWidget {
 
 class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
   final InnApiService _api = InnApiService();
+  final FriendService _friendService = FriendService();
   final ScrollController _scrollController = ScrollController();
 
   List<Map<String, dynamic>> _rows = [];
@@ -248,6 +250,152 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
     }
   }
 
+  String? _friendRequestProfilePhotoUrl(NotificationItem notification) {
+    if (notification.type != NotificationType.friendRequest) return null;
+    final meta = notification.metadata;
+    if (meta == null) return null;
+    for (final key in const [
+      'requesterProfilePhotoUrl',
+      'requester_profile_photo_url',
+      'senderProfilePhotoUrl',
+      'sender_profile_photo_url',
+      'profilePhotoUrl',
+      'profile_photo_url',
+      'photoUrl',
+      'photo_url',
+      'avatarUrl',
+      'avatar_url',
+    ]) {
+      final raw = meta[key];
+      final url = raw?.toString().trim() ?? '';
+      if (url.isNotEmpty && url != 'null') return url;
+    }
+    return null;
+  }
+
+  String? _friendRequestRequesterUid(
+    NotificationItem notification,
+    Map<String, dynamic> row,
+  ) {
+    if (notification.type != NotificationType.friendRequest) return null;
+    final meta = notification.metadata;
+    final candidates = <dynamic>[
+      meta?['requesterUid'],
+      meta?['requester_uid'],
+      meta?['senderUid'],
+      meta?['sender_uid'],
+      meta?['fromUserId'],
+      meta?['from_user_id'],
+      meta?['senderId'],
+      meta?['sender_id'],
+      row['requesterUid'],
+      row['requester_uid'],
+      row['senderUid'],
+      row['sender_uid'],
+      row['fromUserId'],
+      row['from_user_id'],
+      row['senderId'],
+      row['sender_id'],
+    ];
+    for (final raw in candidates) {
+      final uid = raw?.toString().trim() ?? '';
+      if (uid.isNotEmpty && uid != 'null') return uid;
+    }
+    return null;
+  }
+
+  Widget _notificationLeading(
+    NotificationItem notification,
+    Map<String, dynamic> row,
+  ) {
+    final iconColor = _getNotificationColor(notification.type);
+    final fallback = Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: iconColor.withOpacity(0.1),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        _getNotificationIcon(notification.type),
+        color: iconColor,
+        size: 22,
+      ),
+    );
+
+    if (notification.type != NotificationType.friendRequest) return fallback;
+
+    final directUrl = _friendRequestProfilePhotoUrl(notification);
+    if (directUrl != null) {
+      return ClipOval(
+        child: Image.network(
+          directUrl,
+          width: 44,
+          height: 44,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      );
+    }
+
+    final requesterUid = _friendRequestRequesterUid(notification, row);
+    if (requesterUid == null || requesterUid.isEmpty) return fallback;
+
+    return FutureBuilder<AppUser?>(
+      future: _friendService.getUserByUidMemo(requesterUid),
+      builder: (context, snap) {
+        final url = snap.data?.profilePhotoUrl?.trim() ?? '';
+        if (url.isEmpty) return fallback;
+        return ClipOval(
+          child: Image.network(
+            url,
+            width: 44,
+            height: 44,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+          ),
+        );
+      },
+    );
+  }
+
+  DateTime _startOfDay(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  String _sectionLabelForTimestamp(DateTime timestamp) {
+    final now = DateTime.now();
+    final todayStart = _startOfDay(now);
+    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
+    final sevenDaysStart = todayStart.subtract(const Duration(days: 7));
+    final thirtyDaysStart = todayStart.subtract(const Duration(days: 30));
+    final tsDay = _startOfDay(timestamp);
+
+    if (!tsDay.isBefore(todayStart)) return 'Today';
+    if (tsDay == yesterdayStart) return 'Yesterday';
+    if (tsDay.isAfter(sevenDaysStart) && tsDay.isBefore(yesterdayStart)) {
+      return 'Last 7 days';
+    }
+    if (tsDay.isAfter(thirtyDaysStart) && tsDay.isBefore(sevenDaysStart)) {
+      return 'Last 30 days';
+    }
+    // Keep older notifications visible under the oldest bucket.
+    return 'Last 30 days';
+  }
+
+  List<_NotificationListEntry> _buildSectionedEntries() {
+    final entries = <_NotificationListEntry>[];
+    String? lastSection;
+    for (final row in _rows) {
+      final notification = NotificationItem.fromApi(row);
+      final section = _sectionLabelForTimestamp(notification.timestamp);
+      if (section != lastSection) {
+        entries.add(_NotificationListEntry.header(section));
+        lastSection = section;
+      }
+      entries.add(_NotificationListEntry.item(row));
+    }
+    return entries;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -344,37 +492,49 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                     )
                   : RefreshIndicator(
                       onRefresh: _refreshFromNetwork,
-                      child: ListView.separated(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: _rows.length + (_loadingMore ? 1 : 0),
-                        separatorBuilder: (context, index) {
-                          final lastSep = index >= _rows.length - 1;
-                          if (lastSep) return const SizedBox.shrink();
-                          return Divider(
-                            height: 1,
-                            color: isDark
-                                ? const Color(0xFF2B2B2B)
-                                : Colors.grey.shade200,
-                          );
-                        },
-                        itemBuilder: (context, index) {
-                          if (index >= _rows.length) {
-                            return const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                ),
-                              ),
-                            );
-                          }
-                          final row = _rows[index];
-                          final notification = NotificationItem.fromApi(row);
-                          return Dismissible(
+                      child: Builder(
+                        builder: (context) {
+                          final entries = _buildSectionedEntries();
+                          return ListView.builder(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount: entries.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (context, index) {
+                              if (index >= entries.length) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(16),
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    ),
+                                  ),
+                                );
+                              }
+                              final entry = entries[index];
+                              if (entry.isHeader) {
+                                return Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                                  child: Text(
+                                    entry.header!,
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark ? Colors.white : Colors.black,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final row = entry.row!;
+                              final notification = NotificationItem.fromApi(row);
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: Dismissible(
                             key: Key(notification.id),
                             direction: DismissDirection.endToStart,
                             confirmDismiss: (_) async {
@@ -496,9 +656,11 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                 }
                               },
                               child: Container(
-                                color: notification.isRead
-                                    ? Colors.transparent
-                                    : innGreen.withOpacity(0.05),
+                                decoration: BoxDecoration(
+                                  color: notification.isRead
+                                      ? Colors.transparent
+                                      : innGreen.withOpacity(0.05),
+                                ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 20,
                                   vertical: 16,
@@ -506,22 +668,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: _getNotificationColor(
-                                                notification.type)
-                                            .withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(
-                                        _getNotificationIcon(notification.type),
-                                        color: _getNotificationColor(
-                                            notification.type),
-                                        size: 22,
-                                      ),
-                                    ),
+                                    _notificationLeading(notification, row),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
@@ -581,12 +728,25 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                 ),
                               ),
                             ),
+                          ),
+                              );
+                            },
                           );
                         },
                       ),
                     ),
     );
   }
+}
+
+class _NotificationListEntry {
+  final String? header;
+  final Map<String, dynamic>? row;
+
+  const _NotificationListEntry.header(this.header) : row = null;
+  const _NotificationListEntry.item(this.row) : header = null;
+
+  bool get isHeader => header != null;
 }
 
 NotificationType _notificationTypeFromApi(String? raw) {

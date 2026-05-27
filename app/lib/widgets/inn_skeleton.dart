@@ -647,50 +647,71 @@ class InnQuestionnaireLoadSkeleton extends StatelessWidget {
 
 /// My reservations list.
 class InnMyReservationsListSkeleton extends StatelessWidget {
-  const InnMyReservationsListSkeleton({super.key});
+  /// When true, sizes to content for use inside a parent [ScrollView].
+  final bool embedded;
+
+  const InnMyReservationsListSkeleton({super.key, this.embedded = false});
+
+  static Widget _reservationTile(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: InnSkeletonPalette.boneColor(context),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          InnSkeletonBox(
+            width: 56,
+            height: 56,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InnSkeletonBox(
+                  width: double.infinity,
+                  height: 16,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                const SizedBox(height: 8),
+                InnSkeletonBox(
+                  width: 140,
+                  height: 13,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (embedded) {
+      return InnShimmer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _reservationTile(context),
+            ],
+          ],
+        ),
+      );
+    }
+
     return InnShimmer(
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
         itemCount: 5,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (_, __) => Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: InnSkeletonPalette.boneColor(context),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              InnSkeletonBox(
-                width: 56,
-                height: 56,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InnSkeletonBox(
-                      width: double.infinity,
-                      height: 16,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    const SizedBox(height: 8),
-                    InnSkeletonBox(
-                      width: 140,
-                      height: 13,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        itemBuilder: (context, _) => _reservationTile(context),
       ),
     );
   }
