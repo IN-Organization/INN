@@ -12,7 +12,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
-import 'package:app/user/widgets/plan_chat_widget.dart';
 import 'package:app/user/widgets/split_payment_section.dart';
 import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
@@ -980,23 +979,6 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                         textColor: tcMain,
                         subColor: tcSub,
                         reserveReferenceEgp: hostedPlanTotalEgp(plan),
-                      ),
-                      const SizedBox(height: 24),
-                      Divider(
-                        height: 1,
-                        thickness: 0.5,
-                        color: ticketDivider,
-                      ),
-                      const SizedBox(height: 24),
-                      PlanChatWidget(
-                        key: ValueKey(
-                          'plan-chat:${widget.hostedPlanId}:${_pendingInviteForMe?.id ?? _localInviteeStatusOverride ?? 'none'}',
-                        ),
-                        planId: widget.hostedPlanId,
-                        currentUser: widget.user,
-                        textColor: tcMain,
-                        subColor: tcSub,
-                        isDark: isDark,
                       ),
                       SizedBox(
                           height: MediaQuery.of(context).padding.bottom + 32),
