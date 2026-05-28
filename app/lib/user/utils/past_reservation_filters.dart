@@ -48,6 +48,17 @@ bool isAwaitingActivityBookingPayment(Map<String, dynamic> map) {
       unifiedState == 'payment_pending';
 }
 
+/// Active ticket row from GET /api/users/me/active-tickets (booking, joined plan, or public activity).
+bool isActiveTicketEntry(Map<String, dynamic> map) {
+  final kind =
+      (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking').toString().trim();
+  if (kind == 'joined_plan' || kind == 'public_activity') {
+    if (isCancelledActivityBooking(map)) return false;
+    return !isPastFinishedActivityBooking(map);
+  }
+  return isActiveTicketBookingMap(map);
+}
+
 /// Active reservation/ticket for quick access.
 /// Excludes cancelled, unpaid holds, completed, and definitely ended rows.
 bool isActiveTicketBookingMap(Map<String, dynamic> map) {

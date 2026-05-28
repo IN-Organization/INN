@@ -5,6 +5,7 @@ import 'package:app/models/plan_models.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/api_client.dart' show ApiException;
+import 'package:app/user/utils/past_reservation_filters.dart';
 
 class PlanService {
   final InnApiService _api = InnApiService();
@@ -159,6 +160,23 @@ class PlanService {
   /// Vendor marks a booking checked in (POST /api/bookings/:id/check-in).
   Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
     return _api.vendorMarkBookingCheckedIn(bookingId);
+  }
+
+  /// Upcoming active tickets: own bookings, accepted invites, accepted public activities.
+  Future<List<dynamic>> getMyActiveTickets() async {
+    try {
+      return await _api.getMyActiveTickets();
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        final rows = await getMyBookings(preferOfflineFirst: false);
+        return rows
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .where(isActiveTicketEntry)
+            .toList(growable: false);
+      }
+      rethrow;
+    }
   }
 
   /// Current user's reservations (GET /api/users/me/bookings).
@@ -365,6 +383,9 @@ class PlanService {
 
   Future<void> respondToInvite(String inviteId, String status) async {
     await _api.respondToInvite(inviteId, status);
+    if (status.toLowerCase() == 'accepted') {
+      notifyActivityBookingsChanged();
+    }
   }
 
   /// Pending private invite for [uid], if any (from GET /api/plans/:id/invites).

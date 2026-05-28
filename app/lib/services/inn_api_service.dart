@@ -1083,6 +1083,15 @@ class InnApiService {
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
+  /// GET /api/users/me/active-tickets — bookings + accepted plan joins + accepted public activities.
+  Future<List<dynamic>> getMyActiveTickets() async {
+    final res = await _client.get(
+      '/api/users/me/active-tickets',
+      bypassCache: true,
+    );
+    return _listFromResponse(res, keys: ['items', 'data']);
+  }
+
   /// GET /api/vendors/me/bookings — current vendor's reservations.
   /// Backend must return all bookings where plan_activity.vendor_id = current user uid (the vendor).
   Future<List<dynamic>> getVendorBookings() async {

@@ -1465,6 +1465,22 @@ class _HomeTab extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                       ),
                       const Spacer(),
+                      // Messages — placeholder until inbox flow is defined.
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: 'Messages',
+                        onPressed: () {},
+                        icon: Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 24,
+                          color: Theme.of(context).brightness ==
+                                  Brightness.dark
+                              ? Colors.white
+                              : Colors.black,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
                       // Notification Icon with Badge
                       Consumer<UserNotificationProvider>(
                         builder: (context, notif, _) {

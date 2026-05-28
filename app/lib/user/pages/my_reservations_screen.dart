@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
+import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
 
 /// Same plan thumbnail as profile past tickets and My Plans tab.
 const String _kActivePlanTicketImageAsset = 'assets/hosted plan.png';
@@ -97,6 +98,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       !widget.onlyActiveTickets && !widget.embedded;
 
   Future<List<dynamic>> _loadBookings() {
+    if (widget.onlyActiveTickets) {
+      return PlanService().getMyActiveTickets();
+    }
     return PlanService().getMyBookings(preferOfflineFirst: _preferOfflineBookings);
   }
 
@@ -452,6 +456,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     required bool tripEnded,
     String? scheduledStartIso,
     String? scheduledEndIso,
+    String ticketKind = 'booking',
+    Map<String, dynamic>? activeTicketRow,
   }) {
     final vendorTitle = (vendorName ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
@@ -464,6 +470,14 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       HapticFeedback.lightImpact();
       // Active tickets: open the QR pass (plan ticket or direct activity ticket).
       if (widget.onlyActiveTickets) {
+        if (ticketKind == 'public_activity' && activeTicketRow != null) {
+          showPublicActivityTicketBottomSheet(
+            context: context,
+            user: widget.user,
+            listing: listingMapFromActiveTicketRow(activeTicketRow),
+          );
+          return;
+        }
         if (planId.isNotEmpty) {
           Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute<void>(
@@ -887,7 +901,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
   }
 
   static bool _matchesActiveTicketFilter(Map<String, dynamic> map) {
-    return isActiveTicketBookingMap(map);
+    return isActiveTicketEntry(map);
   }
 
   static String? _firstNonEmptyStr(Map<String, dynamic> m, List<String> keys) {
@@ -1015,7 +1029,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                           : 'No activity bookings yet')
                       : 'No reservations yet';
           final emptySubtitle = activeOnly
-              ? 'Your reserved upcoming plan and activity tickets will appear here.'
+              ? 'Your bookings, accepted plan invites, and approved public activities will appear here.'
               : pastOnly
                   ? 'Finished activity bookings will show up here after your visit time.'
                   : directOnly
@@ -1184,6 +1198,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
             final awaitingCardPayment =
                 isStandaloneActivity && _isAwaitingCardPayment(map);
             final tripEnded = _hasTripEnded(map);
+            final ticketKind = (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking')
+                .toString()
+                .trim();
             final bookingCtx = BookingVendorSheetContext(
               planId: planId.isNotEmpty ? planId : null,
               planTitle: isStandaloneActivity ? '' : planTitle,
@@ -1256,6 +1273,8 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
                         )
                     : null,
                 tripEnded: tripEnded,
+                ticketKind: ticketKind,
+                activeTicketRow: widget.onlyActiveTickets ? map : null,
               ),
             );
           },

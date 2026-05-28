@@ -6,10 +6,14 @@ import 'package:app/models/public_activity_participant.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/pages/public_activity_chat_screen.dart';
+import 'package:app/services/plan_service.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
 import 'package:app/user/widgets/split_payment_section.dart';
 import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/widgets/auth_widgets.dart';
+import 'package:app/widgets/inn_settings_switch.dart';
 
 /// Detail for a row from [InnApiService.listPublicActivities].
 class PublicActivityDetailScreen extends StatefulWidget {
@@ -34,6 +38,11 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   bool _joinStateLoading = true;
   /// `pending` | `accepted` | `rejected`, or null if none / still loading initial state.
   String? _myJoinRequestStatus;
+  bool _hostJoinLoading = false;
+  List<Map<String, dynamic>> _hostJoinRequests = const [];
+  final Set<String> _hostJoinActing = <String>{};
+  bool _listingIsPublic = false;
+  bool _publicToggleBusy = false;
 
   String _str(List<String> keys) {
     final m = widget.listing;
@@ -57,6 +66,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   String get _vendorId => _str(['vendorId', 'vendor_id']);
 
   String get _hostUserId => _str(['hostUserId', 'host_user_id']);
+  String get _bookingId => _str(['bookingId', 'booking_id']);
 
   bool get _isHost =>
       _hostUserId.isNotEmpty
@@ -66,9 +76,80 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   @override
   void initState() {
     super.initState();
+    _listingIsPublic = _str(['status']).toLowerCase() == 'open';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadMyJoinRequestStatus();
+      _loadHostJoinRequests();
     });
+  }
+
+  Future<void> _onListingPublicToggle(bool value) async {
+    final bid = _bookingId;
+    if (bid.isEmpty || _publicToggleBusy) return;
+    setState(() => _publicToggleBusy = true);
+    try {
+      await _api.patchBookingPublicActivityVisibility(
+        bookingId: bid,
+        isPublic: value,
+      );
+      if (!mounted) return;
+      setState(() {
+        _listingIsPublic = value;
+        _publicToggleBusy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _publicToggleBusy = false);
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    }
+  }
+
+  Future<void> _loadHostJoinRequests() async {
+    if (!_isHost) return;
+    final id = _listingId;
+    if (id.isEmpty || !mounted) return;
+    setState(() => _hostJoinLoading = true);
+    try {
+      final row = await _api.getPublicActivityByIdForViewer(id);
+      final raw = row?['joinRequests'];
+      var requests = raw is List
+          ? raw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false)
+          : const <Map<String, dynamic>>[];
+      if (requests.isEmpty) {
+        final bookingId = _str(['bookingId', 'booking_id']);
+        if (bookingId.isNotEmpty) {
+          try {
+            final byBooking = await _api.getBookingPublicActivity(bookingId);
+            final rawBooking = byBooking['joinRequests'];
+            requests = rawBooking is List
+                ? rawBooking
+                    .whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList(growable: false)
+                : requests;
+          } catch (_) {
+            // Keep the primary endpoint result; fallback is best-effort.
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _hostJoinRequests = requests;
+        _hostJoinLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hostJoinLoading = false;
+        _hostJoinRequests = const [];
+      });
+    }
   }
 
   Future<void> _loadMyJoinRequestStatus() async {
@@ -89,11 +170,17 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       final st = row == null
           ? null
           : (row['status'] ?? '').toString().trim().toLowerCase();
+      final wasAccepted = _myJoinRequestStatus == 'accepted' ||
+          _myJoinRequestStatus == 'approved';
+      final nowAccepted = st == 'accepted' || st == 'approved';
       setState(() {
         _joinStateLoading = false;
         _myJoinRequestStatus =
             (st == null || st.isEmpty) ? null : st;
       });
+      if (!wasAccepted && nowAccepted) {
+        PlanService.notifyActivityBookingsChanged();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -131,13 +218,15 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     try {
       await _api.createPublicActivityJoinRequest(id);
       if (!mounted) return;
+      setState(() {
+        _myJoinRequestStatus = 'pending';
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Request sent. The host will review it.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       final msg = e is ApiException ? e.toUserMessage() : e.toString();
@@ -149,10 +238,76 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     }
   }
 
+  static String _joinReqStr(Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final o = m[k];
+      if (o == null) continue;
+      final s = o.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
+
+  Future<void> _onHostJoinDecision(String requestId, String status) async {
+    final rid = requestId.trim();
+    if (rid.isEmpty || _hostJoinActing.contains(rid)) return;
+    setState(() => _hostJoinActing.add(rid));
+    try {
+      await _api.patchPublicActivityJoinRequest(rid, status);
+      if (!mounted) return;
+      if (status == 'accepted') {
+        PlanService.notifyActivityBookingsChanged();
+      }
+      await _loadHostJoinRequests();
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    } finally {
+      if (mounted) setState(() => _hostJoinActing.remove(rid));
+    }
+  }
+
+  bool get _canOpenChat =>
+      _isHost ||
+      _myJoinRequestStatus == 'accepted' ||
+      _myJoinRequestStatus == 'approved';
+
+  Future<void> _openChatScreen() async {
+    if (!_canOpenChat) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You can access chat after request approval.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final id = _listingId;
+    if (id.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicActivityChatScreen(
+          user: widget.user,
+          listingId: id,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openTicketBottomSheet() async {
+    await showPublicActivityTicketBottomSheet(
+      context: context,
+      user: widget.user,
+      listing: widget.listing,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final title = _str(['title']);
     final start = _parseDt(['scheduledStart', 'scheduled_start']);
@@ -221,7 +376,45 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                       style: barTitleStyle,
                     ),
                   ),
-                  const SizedBox(width: 56),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                        tooltip: 'Activity chat',
+                        onPressed: _openChatScreen,
+                        icon: Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 20,
+                          color: _canOpenChat
+                              ? appBarIconColor
+                              : appBarIconColor.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                        tooltip: 'Ticket',
+                        onPressed: _openTicketBottomSheet,
+                        icon: Icon(
+                          Icons.confirmation_number_outlined,
+                          size: 20,
+                          color: _bookingId.isNotEmpty
+                              ? appBarIconColor
+                              : appBarIconColor.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -234,7 +427,12 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                8,
+                24,
+                24 + (isHost && _bookingId.isNotEmpty ? 120 : 0),
+              ),
               children: [
                 Text(
                   title.isNotEmpty ? title : 'Activity',
@@ -294,6 +492,132 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                       );
                     },
                   ),
+                if (isHost) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Join requests',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: tcMain,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_hostJoinLoading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: CircularProgressIndicator(color: innGreen),
+                      ),
+                    )
+                  else if (_hostJoinRequests.isEmpty)
+                    Text(
+                      'No join requests yet.',
+                      style: theme.textTheme.bodyMedium?.copyWith(color: tcSub),
+                    )
+                  else
+                    ..._hostJoinRequests.map((r) {
+                      final requestId = _joinReqStr(r, ['id']);
+                      final pending =
+                          _joinReqStr(r, ['status']).toLowerCase() == 'pending';
+                      final approved = _joinReqStr(r, ['status']).toLowerCase() == 'accepted' ||
+                          _joinReqStr(r, ['status']).toLowerCase() == 'approved';
+                      final acting = _hostJoinActing.contains(requestId);
+                      final name = _joinReqStr(r, [
+                        'requesterFullName',
+                        'requester_full_name',
+                        'requesterUsername',
+                        'requester_username',
+                      ]);
+                      final username = _joinReqStr(r, [
+                        'requesterUsername',
+                        'requester_username',
+                      ]);
+                      final photo = _joinReqStr(r, [
+                        'requesterProfilePhotoUrl',
+                        'requester_profile_photo_url',
+                      ]);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E2226) : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 22,
+                                backgroundColor: innGreen.withValues(alpha: 0.2),
+                                backgroundImage:
+                                    photo.isNotEmpty ? NetworkImage(photo) : null,
+                                child: photo.isEmpty
+                                    ? const Icon(Icons.person, color: innGreen)
+                                    : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name.isNotEmpty ? name : 'Member',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: tcMain,
+                                      ),
+                                    ),
+                                    if (username.isNotEmpty)
+                                      Text(
+                                        username,
+                                        style: TextStyle(fontSize: 12, color: tcSub),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (pending) ...[
+                                IconButton(
+                                  onPressed: acting
+                                      ? null
+                                      : () => _onHostJoinDecision(
+                                            requestId,
+                                            'accepted',
+                                          ),
+                                  icon: const Icon(
+                                    Icons.check_rounded,
+                                    color: innGreen,
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: acting
+                                      ? null
+                                      : () => _onHostJoinDecision(
+                                            requestId,
+                                            'rejected',
+                                          ),
+                                  icon: Icon(
+                                    Icons.close_rounded,
+                                    color: tcSub,
+                                  ),
+                                ),
+                              ] else
+                                Text(
+                                  approved ? 'Approved' : 'Rejected',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: approved ? innGreen : tcSub,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                ],
                 if (listingIdForKeys.isNotEmpty &&
                     (isHost ||
                         _myJoinRequestStatus == 'accepted' ||
@@ -311,17 +635,53 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
               ],
             ),
           ),
-          if (isHost)
+          if (isHost && _bookingId.isNotEmpty)
             SafeArea(
               top: false,
               minimum: EdgeInsets.zero,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                child: Text(
-                  'This is your public listing.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                child: Material(
+                  color: isDark ? const Color(0xFF1E2226) : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Show in public activities',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: tcMain,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _listingIsPublic
+                                    ? 'Listed in public activities. Turn off to stop new join requests.'
+                                    : 'Turn on to let others find this activity and send join requests.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: tcSub,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        InnSettingsSwitch(
+                          value: _listingIsPublic,
+                          onChanged: _publicToggleBusy
+                              ? null
+                              : _onListingPublicToggle,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

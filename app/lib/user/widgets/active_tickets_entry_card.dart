@@ -49,13 +49,12 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
   }
 
   Future<int> _loadActiveCount() async {
-    final rows = await PlanService().getMyBookings(preferOfflineFirst: false);
-    final count = rows
+    final rows = await PlanService().getMyActiveTickets();
+    return rows
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
-        .where(isActiveTicketBookingMap)
+        .where(isActiveTicketEntry)
         .length;
-    return count;
   }
 
   Future<void> _openBottomSheet() async {
@@ -294,11 +293,11 @@ class _HomeActiveTicketsSectionState extends State<HomeActiveTicketsSection> {
   }
 
   Future<int> _loadActiveCount() async {
-    final rows = await PlanService().getMyBookings(preferOfflineFirst: false);
+    final rows = await PlanService().getMyActiveTickets();
     return rows
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
-        .where(isActiveTicketBookingMap)
+        .where(isActiveTicketEntry)
         .length;
   }
 

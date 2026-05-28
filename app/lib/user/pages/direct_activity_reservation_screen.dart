@@ -50,6 +50,19 @@ class DirectActivityReservationScreen extends StatefulWidget {
   /// When true, pass label is "Total paid" (e.g. `direct_payment_paid_at` set); else "Ticket total" if only price known.
   final bool ticketPaymentRecorded;
 
+  /// When [ticketOnly], set to false for joiners viewing a host booking ticket (hides public-activity controls).
+  /// When null, ownership is resolved via GET /bookings/:id/public-activity.
+  final bool? isBookingOwner;
+
+  /// Seeds the public-activity switch before the host API loads (e.g. listing status `open`).
+  final bool? initialPublicActivityOpen;
+
+  /// Ticket-only: render pass inside a parent bottom sheet (no scaffold/back button).
+  final bool embedInBottomSheet;
+
+  /// Hides host public-activity toggle (e.g. ticket opened from public activity detail).
+  final bool hideHostPublicPanel;
+
   const DirectActivityReservationScreen({
     super.key,
     required this.user,
@@ -63,6 +76,10 @@ class DirectActivityReservationScreen extends StatefulWidget {
     this.ticketActivityName,
     this.ticketLinePriceEgp,
     this.ticketPaymentRecorded = false,
+    this.isBookingOwner,
+    this.initialPublicActivityOpen,
+    this.embedInBottomSheet = false,
+    this.hideHostPublicPanel = false,
   });
 
   @override
@@ -87,6 +104,8 @@ class _DirectActivityReservationScreenState
   final FriendService _friendService = FriendService();
   bool _hostPublicLoading = false;
   bool _isPublicActivity = false;
+  /// True after host public-activity API succeeds (booking owner only).
+  bool _canManagePublicActivity = false;
   List<Map<String, dynamic>> _hostJoinRequests = [];
   bool _hostPublicToggleBusy = false;
   final Set<String> _hostJoinActing = {};
@@ -132,8 +151,16 @@ class _DirectActivityReservationScreenState
             ? 'INN_DIRECT:$c'
             : (id.isNotEmpty ? 'INN_DIRECT_BOOKING:$id' : '');
       }
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      if (widget.initialPublicActivityOpen != null) {
+        _isPublicActivity = widget.initialPublicActivityOpen!;
+      }
+      if (widget.isBookingOwner == true) {
+        _canManagePublicActivity = true;
+      }
+      if (widget.isBookingOwner != false) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _loadHostPublicActivity());
+      }
     }
   }
 
@@ -143,6 +170,7 @@ class _DirectActivityReservationScreenState
   Future<void> _loadHostPublicActivity() async {
     final bid = _effectiveBookingId;
     if (bid.isEmpty || !mounted) return;
+    if (widget.isBookingOwner == false) return;
     setState(() => _hostPublicLoading = true);
     try {
       final res = await _api.getBookingPublicActivity(bid);
@@ -153,6 +181,7 @@ class _DirectActivityReservationScreenState
           '';
       if (!mounted) return;
       setState(() {
+        _canManagePublicActivity = true;
         _isPublicActivity = res['isPublic'] == true;
         _hostJoinRequests = jr
             .map((e) => Map<String, dynamic>.from(e as Map))
@@ -163,9 +192,26 @@ class _DirectActivityReservationScreenState
         }
         _hostPublicLoading = false;
       });
-    } catch (_) {
-      if (mounted) setState(() => _hostPublicLoading = false);
+    } catch (e) {
+      if (!mounted) return;
+      final forbidden = e is ApiException &&
+          (e.statusCode == 403 ||
+              e.code == 'FORBIDDEN' ||
+              e.toUserMessage().toLowerCase().contains('forbidden'));
+      setState(() {
+        if (forbidden) _canManagePublicActivity = false;
+        _hostPublicLoading = false;
+      });
     }
+  }
+
+  bool _showHostPublicControls(String bookingId) {
+    if (widget.hideHostPublicPanel) return false;
+    if (bookingId.isEmpty) return false;
+    if (!widget.ticketOnly) return true;
+    if (widget.isBookingOwner == false) return false;
+    if (widget.isBookingOwner == true) return true;
+    return _canManagePublicActivity;
   }
 
   Future<void> _onHostPublicToggle(bool value) async {
@@ -687,6 +733,17 @@ class _DirectActivityReservationScreenState
     if (_step == 2) {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _measureDirectTicketNotch());
+      if (widget.embedInBottomSheet) {
+        return ColoredBox(
+          color: TicketPassStyle.screenBackground(isDark),
+          child: _buildTicketStep(
+            context,
+            selectedOffering,
+            topInset: 0,
+            embeddedInBottomSheet: true,
+          ),
+        );
+      }
       return _buildTicketScaffold(context, isDark, selectedOffering);
     }
 
@@ -1127,6 +1184,7 @@ class _DirectActivityReservationScreenState
     BuildContext context,
     Map<String, dynamic>? selectedOffering, {
     required double topInset,
+    bool embeddedInBottomSheet = false,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tcMain = TicketPassStyle.ink(isDark);
@@ -1135,7 +1193,7 @@ class _DirectActivityReservationScreenState
     final ticketDivider = TicketPassStyle.divider(isDark);
     final qrData = _ticketQrPayload ?? '';
     final bid = _effectiveBookingId;
-    final showHostPanel = bid.isNotEmpty;
+    final showHostPanel = _showHostPublicControls(bid);
     final lineEgp = _ticketLinePriceEgp(selectedOffering);
 
     final ticketCard = Container(
@@ -1296,6 +1354,58 @@ class _DirectActivityReservationScreenState
       ),
     );
 
+    final ticketBody = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ticketCard,
+            if (showHostPanel) ...[
+              const SizedBox(height: 20),
+              _buildHostPublicPanel(
+                context: context,
+                isDark: isDark,
+                tcMain: tcMain,
+                tcSub: tcSub,
+              ),
+            ],
+            // Closing control only after finishing reserve flow — not on ticket opened from My Bookings.
+            if (!widget.ticketOnly)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: 16,
+                  bottom: 16 + MediaQuery.of(context).padding.bottom,
+                ),
+                child: FilledButton(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _finish();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: innGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: const Text(
+                    'Done',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (embeddedInBottomSheet) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: ticketBody,
+      );
+    }
+
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
@@ -1304,49 +1414,7 @@ class _DirectActivityReservationScreenState
         16,
         0,
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ticketCard,
-              if (showHostPanel) ...[
-                const SizedBox(height: 20),
-                _buildHostPublicPanel(
-                  context: context,
-                  isDark: isDark,
-                  tcMain: tcMain,
-                  tcSub: tcSub,
-                ),
-              ],
-              // Closing control only after finishing reserve flow — not on ticket opened from My Bookings.
-              if (!widget.ticketOnly)
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: 16,
-                    bottom: 16 + MediaQuery.of(context).padding.bottom,
-                  ),
-                  child: FilledButton(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _finish();
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: innGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text(
-                      'Done',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+      child: ticketBody,
     );
   }
 
@@ -1400,7 +1468,7 @@ class _DirectActivityReservationScreenState
                             const SizedBox(height: 4),
                             Text(
                               _isPublicActivity
-                                  ? 'Let others join your activity.'
+                                  ? 'Listed in public activities. Turn off to stop new join requests.'
                                   : 'This visit is not listed publicly. Turn on below to let others find it and send join requests.',
                               style: TextStyle(
                                 fontSize: 13,
