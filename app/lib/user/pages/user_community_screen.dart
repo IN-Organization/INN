@@ -257,11 +257,16 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // This route uses a fixed light canvas (product ask): white bg + dark ink.
-    const scaffoldBg = Colors.white;
-    const ink = Color(0xFF141414);
-    const inkMuted = Color(0xFF6B7280);
-    const textColor = ink;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final inkMuted =
+        isDark ? Colors.grey.shade400 : const Color(0xFF6B7280);
+    final searchFieldBg =
+        isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F2F6);
+    final searchHintColor =
+        isDark ? Colors.grey.shade500 : Colors.grey.shade400;
     final baseUsers =
         FriendService.normalizeFriendSearchQuery(_searchController.text)
                 .isEmpty
@@ -319,7 +324,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
               Container(
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F2F6),
+                  color: searchFieldBg,
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: TextField(
@@ -329,12 +334,12 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                   decoration: InputDecoration(
                     hintText: 'Search by name or username',
                     hintStyle: TextStyle(
-                      color: Colors.grey.shade400,
+                      color: searchHintColor,
                       fontSize: 15,
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: Colors.grey.shade400,
+                      color: searchHintColor,
                       size: 20,
                     ),
                     border: InputBorder.none,
@@ -377,7 +382,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _UserTile(
                       user: person,
-                      isDark: false,
+                      isDark: isDark,
                       textColor: textColor,
                       onProfileTap: () => _openSuggestedProfile(person),
                       trailing: Row(
@@ -418,8 +423,10 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black
-                                        .withValues(alpha: 0.06),
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.1)
+                                        : Colors.black
+                                            .withValues(alpha: 0.06),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
@@ -427,7 +434,9 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.grey.shade600,
+                                      color: isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade600,
                                     ),
                                   ),
                                 ),
@@ -473,8 +482,11 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                             child: Icon(
                               Icons.close_rounded,
                               size: 17,
-                              color: Colors.grey.shade700
-                                  .withValues(alpha: 0.55),
+                              color: isDark
+                                  ? Colors.grey.shade500
+                                      .withValues(alpha: 0.65)
+                                  : Colors.grey.shade700
+                                      .withValues(alpha: 0.55),
                             ),
                           ),
                         ],

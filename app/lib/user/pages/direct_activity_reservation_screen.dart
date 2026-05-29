@@ -20,8 +20,9 @@ import 'package:app/user/widgets/checkout_payment_ui.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
+import 'package:app/user/pages/public_activity_detail_screen.dart';
 
-/// Flow: choose time → checkout (2 steps), then ticket with QR (not a step).
+/// Flow: choose time → checkout → public activity host screen (ticket via app bar).
 ///
 /// When [ticketOnly] is true, opens directly on the ticket step (e.g. from My Bookings → Activities).
 class DirectActivityReservationScreen extends StatefulWidget {
@@ -109,6 +110,10 @@ class _DirectActivityReservationScreenState
   List<Map<String, dynamic>> _hostJoinRequests = [];
   bool _hostPublicToggleBusy = false;
   final Set<String> _hostJoinActing = {};
+  final TextEditingController _publicPostTitleController =
+      TextEditingController();
+  String? _publicListingId;
+  bool _publicPostSaveBusy = false;
 
   final GlobalKey _directTicketClipColumnKey = GlobalKey();
   final GlobalKey _directTicketDividerKey = GlobalKey();
@@ -164,8 +169,66 @@ class _DirectActivityReservationScreenState
     }
   }
 
+  @override
+  void dispose() {
+    _publicPostTitleController.dispose();
+    super.dispose();
+  }
+
   String get _effectiveBookingId =>
       (_bookingId ?? widget.initialBookingId ?? '').trim();
+
+  String _defaultPublicPostTitle() {
+    final ticketName = widget.ticketActivityName?.trim() ?? '';
+    if (ticketName.isNotEmpty) return ticketName;
+    final oi = _selectedOfferingIndex;
+    final offerings = _offerings;
+    if (oi != null && oi >= 0 && oi < offerings.length) {
+      return _activityTitleForOffering(offerings[oi]);
+    }
+    return _vendorTitle();
+  }
+
+  String _resolvedPublicPostTitle() {
+    final custom = _publicPostTitleController.text.trim();
+    if (custom.isNotEmpty) return custom;
+    return _defaultPublicPostTitle();
+  }
+
+  void _syncPublicPostTitleFromListing(Map<String, dynamic>? listingRow) {
+    if (listingRow == null) return;
+    _publicListingId = (listingRow['id'] ?? '').toString().trim();
+    final storedTitle = (listingRow['title'] ?? '').toString().trim();
+    if (storedTitle.isNotEmpty) {
+      _publicPostTitleController.text = storedTitle;
+      return;
+    }
+    if (_publicPostTitleController.text.trim().isEmpty) {
+      _publicPostTitleController.text = _defaultPublicPostTitle();
+    }
+  }
+
+  Future<void> _savePublicPostTitle() async {
+    final listingId = _publicListingId?.trim() ?? '';
+    if (!_isPublicActivity || listingId.isEmpty || _publicPostSaveBusy) return;
+    final title = _resolvedPublicPostTitle();
+    if (title.isEmpty) return;
+    setState(() => _publicPostSaveBusy = true);
+    try {
+      await _api.patchPublicActivityListingTitle(
+        listingId: listingId,
+        title: title,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    } finally {
+      if (mounted) setState(() => _publicPostSaveBusy = false);
+    }
+  }
 
   Future<void> _loadHostPublicActivity() async {
     final bid = _effectiveBookingId;
@@ -180,12 +243,20 @@ class _DirectActivityReservationScreenState
               .trim() ??
           '';
       if (!mounted) return;
+      final listingRow = res['listing'];
       setState(() {
         _canManagePublicActivity = true;
         _isPublicActivity = res['isPublic'] == true;
         _hostJoinRequests = jr
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList(growable: false);
+        if (listingRow is Map) {
+          _syncPublicPostTitleFromListing(
+            Map<String, dynamic>.from(listingRow),
+          );
+        } else if (_publicPostTitleController.text.trim().isEmpty) {
+          _publicPostTitleController.text = _defaultPublicPostTitle();
+        }
         if (codeFromApi.isNotEmpty) {
           _confirmationCode = codeFromApi;
           _ticketQrPayload = 'INN_DIRECT:$codeFromApi';
@@ -219,11 +290,19 @@ class _DirectActivityReservationScreenState
     if (bid.isEmpty || _hostPublicToggleBusy) return;
     setState(() => _hostPublicToggleBusy = true);
     try {
-      await _api.patchBookingPublicActivityVisibility(
+      final title = _resolvedPublicPostTitle();
+      final res = await _api.patchBookingPublicActivityVisibility(
         bookingId: bid,
         isPublic: value,
+        title: value ? title : null,
       );
       if (!mounted) return;
+      final listingRow = res['listing'];
+      if (listingRow is Map) {
+        _syncPublicPostTitleFromListing(
+          Map<String, dynamic>.from(listingRow),
+        );
+      }
       await _loadHostPublicActivity();
     } catch (e) {
       if (!mounted) return;
@@ -571,17 +650,12 @@ class _DirectActivityReservationScreenState
           .toString()
           .trim();
       if (id.isEmpty) throw Exception('No booking id returned');
-      final qr =
-          code.isNotEmpty ? 'INN_DIRECT:$code' : 'INN_DIRECT_BOOKING:$id';
-      setState(() {
-        _bookingId = id;
-        _confirmationCode = code.isNotEmpty ? code : null;
-        _ticketQrPayload = qr;
-        _directTicketNotchCenterY = null;
-        _step = 2;
-      });
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      await _completeReservationAndOpenActivityDetail(
+        bookingId: id,
+        start: start,
+        end: end,
+        offering: offering,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -621,18 +695,13 @@ class _DirectActivityReservationScreenState
           .trim();
       if (id.isEmpty) throw Exception('No booking id returned');
       if (!mounted) return;
-      final qr =
-          code.isNotEmpty ? 'INN_DIRECT:$code' : 'INN_DIRECT_BOOKING:$id';
-      setState(() {
-        _submitting = false;
-        _bookingId = id;
-        _confirmationCode = code.isNotEmpty ? code : null;
-        _ticketQrPayload = qr;
-        _directTicketNotchCenterY = null;
-        _step = 2;
-      });
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _loadHostPublicActivity());
+      setState(() => _submitting = false);
+      await _completeReservationAndOpenActivityDetail(
+        bookingId: id,
+        start: start,
+        end: end,
+        offering: offering,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -641,6 +710,96 @@ class _DirectActivityReservationScreenState
         SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
       );
     }
+  }
+
+  String _activityTitleForOffering(Map<String, dynamic>? offering) {
+    final name = offering?['name']?.toString().trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return _vendorTitle();
+  }
+
+  Future<Map<String, dynamic>> _buildHostListingMap({
+    required String bookingId,
+    required DateTime start,
+    required DateTime end,
+    Map<String, dynamic>? offering,
+  }) async {
+    final vendor = widget.vendor;
+    final businessName = (vendor['businessName'] ?? vendor['business_name'] ?? '')
+        .toString()
+        .trim();
+    final vendorPhoto = (vendor['profile_photo_url'] ??
+            vendor['profilePhotoUrl'] ??
+            vendor['cover_photo_url'] ??
+            '')
+        .toString()
+        .trim();
+    var map = <String, dynamic>{
+      'bookingId': bookingId,
+      'booking_id': bookingId,
+      'vendorId': widget.vendorId,
+      'vendor_id': widget.vendorId,
+      'hostUserId': widget.user.uid,
+      'host_user_id': widget.user.uid,
+      'title': _resolvedPublicPostTitle(),
+      'scheduledStart': start.toUtc().toIso8601String(),
+      'scheduled_start': start.toUtc().toIso8601String(),
+      'scheduledEnd': end.toUtc().toIso8601String(),
+      'scheduled_end': end.toUtc().toIso8601String(),
+      'status': 'closed',
+      if (businessName.isNotEmpty) ...{
+        'vendorBusinessName': businessName,
+        'vendor_business_name': businessName,
+      },
+      if (vendorPhoto.isNotEmpty) ...{
+        'vendorProfilePhotoUrl': vendorPhoto,
+        'vendor_profile_photo_url': vendorPhoto,
+      },
+    };
+    try {
+      final res = await _api.getBookingPublicActivity(bookingId);
+      final isPublic = res['isPublic'] == true;
+      map['status'] = isPublic ? 'open' : 'closed';
+      final listingRow = res['listing'];
+      if (listingRow is Map) {
+        map = {
+          ...map,
+          ...Map<String, dynamic>.from(listingRow),
+          'bookingId': bookingId,
+          'booking_id': bookingId,
+          'hostUserId': widget.user.uid,
+          'host_user_id': widget.user.uid,
+        };
+      }
+    } catch (_) {
+      // Host detail still works from booking + vendor fields.
+    }
+    return map;
+  }
+
+  Future<void> _completeReservationAndOpenActivityDetail({
+    required String bookingId,
+    required DateTime start,
+    required DateTime end,
+    Map<String, dynamic>? offering,
+  }) async {
+    PlanService.notifyActivityBookingsChanged();
+    if (!mounted) return;
+    final listing = await _buildHostListingMap(
+      bookingId: bookingId,
+      start: start,
+      end: end,
+      offering: offering,
+    );
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicActivityDetailScreen(
+          user: widget.user,
+          listing: listing,
+        ),
+      ),
+    );
   }
 
   void _finish() {
@@ -1491,6 +1650,43 @@ class _DirectActivityReservationScreenState
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Activity post',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: tcMain,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _publicPostTitleController,
+                  enabled: !_hostPublicToggleBusy && !_publicPostSaveBusy,
+                  maxLines: 2,
+                  minLines: 1,
+                  style: TextStyle(fontSize: 15, color: tcMain, height: 1.35),
+                  decoration: InputDecoration(
+                    hintText: _defaultPublicPostTitle(),
+                    helperText:
+                        'Defaults to the offering name. Edit to write your own post.',
+                    helperMaxLines: 2,
+                    filled: true,
+                    fillColor: isDark
+                        ? const Color(0xFF14181C)
+                        : const Color(0xFFF3F4F6),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  onEditingComplete: _savePublicPostTitle,
+                  onTapOutside: (_) => _savePublicPostTitle(),
                 ),
                 if (_hostJoinRequests.isNotEmpty) ...[
                   const SizedBox(height: 20),

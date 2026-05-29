@@ -30,6 +30,12 @@ class PlanHostingRules {
     return day.isBefore(today);
   }
 
+  static DateTime? _lastActivityAtUtc(HostedPlan plan) {
+    final raw = plan.lastActivityAt;
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
   /// `completed` / `cancelled`, or published but past last activity instant / plan date.
   static bool isHostedPlanFinished(HostedPlan plan, {DateTime? now}) {
     final n = now?.toUtc() ?? DateTime.now().toUtc();
@@ -37,7 +43,8 @@ class PlanHostingRules {
     if (st == 'completed' || st == 'cancelled') return true;
     if (st != 'published') return true;
 
-    final maxEnd = _maxActivityEndUtc(plan);
+    // Summary list responses omit nested activities; use lastActivityAt from API.
+    final maxEnd = _maxActivityEndUtc(plan) ?? _lastActivityAtUtc(plan);
     if (maxEnd != null && !maxEnd.isAfter(n)) return true;
     if (maxEnd == null && _planScheduledDatePassed(plan, n)) return true;
     return false;

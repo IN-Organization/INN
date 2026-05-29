@@ -48,12 +48,29 @@ dynamic _pickApiDetails(Map<String, dynamic> body) {
   return body['details'] ?? body['detail'];
 }
 
+Map<String, dynamic> _tryParseJsonObject(String raw) {
+  if (raw.isEmpty) return <String, dynamic>{};
+  try {
+    final decoded = jsonDecode(raw);
+    return _apiAsMap(decoded);
+  } catch (_) {
+    return <String, dynamic>{};
+  }
+}
+
 /// Parses canonical envelope (`{ ok, data, meta }`) with legacy fallback support.
 ApiSuccess<dynamic> parseApiResponse(http.Response res) {
   final status = res.statusCode;
-  final body = res.body.isEmpty ? <String, dynamic>{} : _apiAsMap(jsonDecode(res.body));
+  final body = _tryParseJsonObject(res.body);
 
   if (status >= 200 && status < 300) {
+    if (body.isEmpty && res.body.trim().isNotEmpty) {
+      throw ApiException(
+        statusCode: status,
+        code: 'INVALID_JSON',
+        message: 'Invalid JSON response',
+      );
+    }
     if (body['ok'] == true && body.containsKey('data')) {
       final dynamic metaRaw = body['meta'];
       final meta = metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null;
@@ -62,10 +79,15 @@ ApiSuccess<dynamic> parseApiResponse(http.Response res) {
     return ApiSuccess<dynamic>(data: body);
   }
 
+  final apiMessage = _pickApiMessage(body);
   throw ApiException(
     statusCode: status,
     code: _pickApiCode(status, body),
-    message: _pickApiMessage(body),
+    message: apiMessage.isNotEmpty
+        ? apiMessage
+        : (status >= 500
+            ? 'Server error ($status). Please try again shortly.'
+            : 'Request failed'),
     details: _pickApiDetails(body),
   );
 }
@@ -129,6 +151,18 @@ class ApiClient {
     }
   }
 
+  static String _shortError(Object e) {
+    if (e is ApiException) {
+      final msg = e.message.trim();
+      if (msg.length > 160) {
+        return 'ApiException(${e.statusCode}, ${e.code}): ${msg.substring(0, 160)}…';
+      }
+      return 'ApiException(${e.statusCode}, ${e.code}): $msg';
+    }
+    final s = e.toString();
+    return s.length > 200 ? '${s.substring(0, 200)}…' : s;
+  }
+
   static bool _isRetriable(Object e) {
     if (e is TimeoutException) return true;
     if (e is ApiException) {
@@ -168,7 +202,7 @@ class ApiClient {
         if (!retriable || last) {
           if (kDebugMode && retriable && last) {
             debugPrint(
-              'IN API $method $uri failed after $_maxAttempts attempts: $e',
+              'IN API $method $uri failed after $_maxAttempts attempts: ${_shortError(e)}',
             );
           }
           rethrow;
@@ -177,7 +211,7 @@ class ApiClient {
             .clamp(400, 5000);
         if (kDebugMode) {
           debugPrint(
-            'IN API $method $uri attempt ${attempt + 1}/$_maxAttempts: $e — retry in ${delayMs}ms',
+            'IN API $method $uri attempt ${attempt + 1}/$_maxAttempts: ${_shortError(e)} — retry in ${delayMs}ms',
           );
         }
         await Future<void>.delayed(Duration(milliseconds: delayMs));
@@ -312,7 +346,9 @@ class ApiClient {
       throw ApiException(
         statusCode: response.statusCode,
         code: 'INVALID_JSON',
-        message: 'Invalid JSON: ${response.body}',
+        message: response.statusCode >= 500
+            ? 'Server error (${response.statusCode}). Please try again shortly.'
+            : 'Invalid response (${response.statusCode})',
       );
     }
   }

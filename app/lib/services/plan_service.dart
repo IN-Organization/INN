@@ -15,8 +15,26 @@ class PlanService {
   /// Bumped after a direct activity booking so screens listing activity bookings reload.
   static final ValueNotifier<int> activityBookingsRevision = ValueNotifier<int>(0);
 
+  static const Duration _activeTicketsCacheTtl = Duration(seconds: 45);
+  static List<dynamic>? _activeTicketsCache;
+  static DateTime? _activeTicketsCachedAt;
+  static Future<List<dynamic>>? _activeTicketsInFlight;
+  static int? _activeTicketCountCache;
+  static DateTime? _activeTicketCountCachedAt;
+  static Future<int>? _activeTicketCountInFlight;
+
+  static void _invalidateActiveTicketsCache() {
+    _activeTicketsCache = null;
+    _activeTicketsCachedAt = null;
+    _activeTicketsInFlight = null;
+    _activeTicketCountCache = null;
+    _activeTicketCountCachedAt = null;
+    _activeTicketCountInFlight = null;
+  }
+
   static void notifyActivityBookingsChanged() {
     unawaited(PlanOfflineCache.clearMyBookings());
+    _invalidateActiveTicketsCache();
     activityBookingsRevision.value++;
   }
 
@@ -136,7 +154,9 @@ class PlanService {
   }
 
   Future<Map<String, dynamic>> markDirectBookingPaymentPaid(String bookingId) async {
-    return _api.markDirectBookingPaymentPaid(bookingId);
+    final res = await _api.markDirectBookingPaymentPaid(bookingId);
+    notifyActivityBookingsChanged();
+    return res;
   }
 
   /// Call after hosting checkout (cash) so the plan appears under My Plans.
@@ -162,39 +182,230 @@ class PlanService {
     return _api.vendorMarkBookingCheckedIn(bookingId);
   }
 
-  /// Upcoming active tickets: own bookings, accepted invites, accepted public activities.
-  Future<List<dynamic>> getMyActiveTickets() async {
+  /// Lightweight count for home visibility (GET /api/users/me/active-tickets/count).
+  Future<int> getMyActiveTicketCount({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _activeTicketCountCache != null &&
+        _activeTicketCountCachedAt != null &&
+        DateTime.now().difference(_activeTicketCountCachedAt!) <
+            _activeTicketsCacheTtl) {
+      return _activeTicketCountCache!;
+    }
+    if (!forceRefresh && _activeTicketCountInFlight != null) {
+      return _activeTicketCountInFlight!;
+    }
+
+    _activeTicketCountInFlight = _fetchMyActiveTicketCount().whenComplete(() {
+      _activeTicketCountInFlight = null;
+    });
+    return _activeTicketCountInFlight!;
+  }
+
+  Future<int> _fetchMyActiveTicketCount() async {
     try {
-      return await _api.getMyActiveTickets();
+      final count = await _api.getMyActiveTicketCount();
+      _activeTicketCountCache = count;
+      _activeTicketCountCachedAt = DateTime.now();
+      return count;
     } on ApiException catch (e) {
-      if (e.statusCode == 404) {
-        final rows = await getMyBookings(preferOfflineFirst: false);
-        return rows
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .where(isActiveTicketEntry)
-            .toList(growable: false);
+      if (_shouldFallbackActiveTickets(e)) {
+        final rows = await _activeTicketsFromBookingsOnly();
+        final count = rows.length;
+        _activeTicketCountCache = count;
+        _activeTicketCountCachedAt = DateTime.now();
+        return count;
       }
       rethrow;
     }
   }
 
+  /// Upcoming active tickets: own bookings, accepted invites, accepted public activities.
+  Future<List<dynamic>> getMyActiveTickets({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _activeTicketsCache != null &&
+        _activeTicketsCachedAt != null &&
+        DateTime.now().difference(_activeTicketsCachedAt!) <
+            _activeTicketsCacheTtl) {
+      return List<dynamic>.from(_activeTicketsCache!);
+    }
+    if (!forceRefresh && _activeTicketsInFlight != null) {
+      return _activeTicketsInFlight!;
+    }
+
+    _activeTicketsInFlight = _fetchMyActiveTickets().whenComplete(() {
+      _activeTicketsInFlight = null;
+    });
+    return _activeTicketsInFlight!;
+  }
+
+  Future<List<dynamic>> _fetchMyActiveTickets() async {
+    try {
+      final rows = await _api.getMyActiveTickets(summary: true);
+      _activeTicketsCache = rows;
+      _activeTicketsCachedAt = DateTime.now();
+      _activeTicketCountCache = rows.length;
+      _activeTicketCountCachedAt = DateTime.now();
+      return rows;
+    } on ApiException catch (e) {
+      if (_shouldFallbackActiveTickets(e)) {
+        final rows = await _activeTicketsFromBookingsOnly();
+        _activeTicketsCache = rows;
+        _activeTicketsCachedAt = DateTime.now();
+        _activeTicketCountCache = rows.length;
+        _activeTicketCountCachedAt = DateTime.now();
+        return rows;
+      }
+      rethrow;
+    }
+  }
+
+  /// Finished direct bookings + past public-activity join tickets.
+  Future<List<dynamic>> getMyPastTickets() async {
+    try {
+      return await _api.getMyPastTickets();
+    } on ApiException catch (e) {
+      if (_shouldFallbackActiveTickets(e)) return [];
+      rethrow;
+    }
+  }
+
+  /// Tickets tab: one round trip when backend supports it; parallel fallback otherwise.
+  Future<
+      ({
+        List<HostedPlan> hosted,
+        List<HostedPlan> joined,
+        List<dynamic> pastTickets,
+        List<dynamic> activeTickets,
+        int failedSources,
+      })> loadTicketsFeedForUser(String uid) async {
+    try {
+      final feed = await _api.getMyTicketsFeed();
+      return _parseTicketsFeedMap(feed, uid);
+    } on ApiException catch (e) {
+      if (!_shouldFallbackTicketsFeed(e)) rethrow;
+    }
+
+    var failedSources = 0;
+    List<HostedPlan> hosted = const [];
+    List<HostedPlan> joined = const [];
+    List<dynamic> pastTickets = const [];
+    List<dynamic> activeTickets = const [];
+
+    await Future.wait([
+      refreshHostedPlansForUser(uid).then((v) => hosted = v).catchError((_) {
+        failedSources++;
+        return <HostedPlan>[];
+      }),
+      refreshJoinedPlansForUser(uid).then((v) => joined = v).catchError((_) {
+        failedSources++;
+        return <HostedPlan>[];
+      }),
+      getMyPastTickets().then((v) => pastTickets = v).catchError((_) {
+        failedSources++;
+        return <dynamic>[];
+      }),
+      getMyActiveTickets(forceRefresh: true).then((v) => activeTickets = v).catchError((_) {
+        failedSources++;
+        return <dynamic>[];
+      }),
+    ]);
+
+    return (
+      hosted: hosted,
+      joined: joined,
+      pastTickets: pastTickets,
+      activeTickets: activeTickets,
+      failedSources: failedSources,
+    );
+  }
+
+  ({
+    List<HostedPlan> hosted,
+    List<HostedPlan> joined,
+    List<dynamic> pastTickets,
+    List<dynamic> activeTickets,
+    int failedSources,
+  }) _parseTicketsFeedMap(Map<String, dynamic> feed, String uid) {
+    List<HostedPlan> plansFrom(dynamic raw) {
+      if (raw is! List) return const [];
+      final out = <HostedPlan>[];
+      for (final e in raw) {
+        if (e is! Map) continue;
+        try {
+          final map = Map<String, dynamic>.from(e);
+          final id = map['id']?.toString() ?? '';
+          out.add(HostedPlan.fromMap(id, map));
+        } catch (err, st) {
+          debugPrint('[PlanService] skip bad plan in tickets feed: $err\n$st');
+        }
+      }
+      return out.where((p) => p.status != 'cancelled').toList();
+    }
+
+    List<dynamic> listFrom(dynamic raw) =>
+        raw is List ? List<dynamic>.from(raw) : const [];
+
+    return (
+      hosted: plansFrom(feed['hostedPlans'] ?? feed['hosted_plans']),
+      joined: plansFrom(feed['joinedPlans'] ?? feed['joined_plans']),
+      pastTickets: listFrom(feed['pastTickets'] ?? feed['past_tickets']),
+      activeTickets: listFrom(feed['activeTickets'] ?? feed['active_tickets']),
+      failedSources: 0,
+    );
+  }
+
+  bool _shouldFallbackTicketsFeed(ApiException e) {
+    if (e.statusCode == 404) return true;
+    if (e.code == 'INVALID_JSON') return true;
+    if (e.statusCode == 0) return true;
+    if (e.statusCode >= 500 && e.statusCode < 600) return true;
+    return e.statusCode == 502 ||
+        e.statusCode == 503 ||
+        e.statusCode == 504 ||
+        e.statusCode == 408;
+  }
+
+  bool _shouldFallbackActiveTickets(ApiException e) =>
+      _shouldFallbackTicketsFeed(e);
+
+  Future<List<dynamic>> _activeTicketsFromBookingsOnly() async {
+    try {
+      final rows = await getMyBookings(preferOfflineFirst: false);
+      return rows
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .where(isActiveTicketEntry)
+          .toList(growable: false);
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// Current user's reservations (GET /api/users/me/bookings).
   Future<List<dynamic>> getMyBookings({bool preferOfflineFirst = false}) async {
-    if (preferOfflineFirst) {
-      final stale = await PlanOfflineCache.loadMyBookings();
-      if (stale.isNotEmpty) {
-        unawaited(
-          getMyBookings().then((fresh) async {
-            await PlanOfflineCache.saveMyBookings(fresh);
-          }).catchError((Object _) {}),
-        );
+    final stale = await PlanOfflineCache.loadMyBookings();
+    if (preferOfflineFirst && stale.isNotEmpty) {
+      unawaited(
+        _refreshMyBookingsCache().catchError((Object _) {}),
+      );
+      return stale;
+    }
+    try {
+      final fresh = await _api.getMyBookings();
+      await PlanOfflineCache.saveMyBookings(fresh);
+      return fresh;
+    } on ApiException catch (e) {
+      if (_shouldFallbackActiveTickets(e) && stale.isNotEmpty) {
         return stale;
       }
+      if (_shouldFallbackActiveTickets(e)) return [];
+      rethrow;
     }
+  }
+
+  Future<void> _refreshMyBookingsCache() async {
     final fresh = await _api.getMyBookings();
     await PlanOfflineCache.saveMyBookings(fresh);
-    return fresh;
   }
 
   /// Current vendor's reservations (GET /api/vendors/me/bookings).
@@ -268,11 +479,26 @@ class PlanService {
   }
 
   /// Plans the user joined via accepted private invite (GET /api/plans/joined).
+  /// Paginates so older past tickets are not dropped by the default page size.
   Future<List<HostedPlan>> refreshJoinedPlansForUser(String uid) async {
-    final res = await _api.getJoinedPlans(limit: 100, offset: 0);
-    final list = _plansFromResponse(res);
-    return list.where((p) => p.status != 'cancelled').toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final all = <HostedPlan>[];
+    var offset = 0;
+    const limit = 100;
+    while (true) {
+      final res = await _api.getJoinedPlans(limit: limit, offset: offset);
+      final list = _plansFromResponse(res);
+      all.addAll(list.where((p) => p.status != 'cancelled'));
+      if (res['hasMore'] != true) break;
+      final rawNext = res['nextOffset'];
+      offset = rawNext is int
+          ? rawNext
+          : rawNext is num
+              ? rawNext.toInt()
+              : offset + list.length;
+      if (list.isEmpty) break;
+    }
+    all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return all;
   }
 
   /// Plans for user. First emit is immediate, then polls every [_pollInterval].

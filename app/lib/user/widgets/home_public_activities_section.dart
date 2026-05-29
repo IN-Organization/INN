@@ -70,7 +70,7 @@ class _HomePublicActivitiesSectionState
             itemCount: _listings.length,
             separatorBuilder: (_, __) => const SizedBox(width: 16),
             itemBuilder: (context, index) {
-              final cardWidth = MediaQuery.sizeOf(context).width * 0.75;
+              final cardWidth = PublicActivityFeedCard.feedCardWidth(context);
               return Align(
                 alignment: Alignment.topCenter,
                 child: SizedBox(

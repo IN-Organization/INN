@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:app/app_colors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/auth_service.dart';
@@ -10,6 +9,7 @@ import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
 import 'package:app/user/pages/profile/join_requests_screen.dart';
+import 'package:app/user/pages/user_favorite_plans_screen.dart';
 import 'package:app/widgets/inn_feedback_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -164,7 +164,7 @@ class SettingsScreen extends StatelessWidget {
     const logoutColor = Color(0xFFE53935);
 
     return ProfileScaffold(
-      title: 'Settings',
+      title: 'Settings & Activity',
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       disableScroll: false,
       child: Column(
@@ -228,26 +228,14 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _SettingsTile(
-            iconAsset: 'assets/stats.svg',
-            label: 'IN Pro',
+            iconAsset: 'assets/favorites.svg',
+            label: 'Favorites',
+            onTap: () => _push(context, UserFavoritePlansScreen(user: user)),
             textColor: textColor,
             iconColor: defaultIconColor,
-            isEnabled: false,
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: innGreen,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'Soon',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
           ),
           const SizedBox(height: 28),
           _SettingsTile(

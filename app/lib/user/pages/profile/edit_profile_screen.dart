@@ -5,6 +5,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/storage_service.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -21,7 +22,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _usernameController;
   final _formKey = GlobalKey<FormState>();
   final _authService = AuthService();
+  final _storageService = StorageService();
   bool _saving = false;
+  bool _photoUploading = false;
+  bool _photoPickBusy = false;
+  String? _profilePhotoOverride;
 
   @override
   void initState() {
@@ -37,10 +42,61 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
+  String? get _profilePhotoToShow {
+    final o = _profilePhotoOverride?.trim();
+    if (o != null && o.isNotEmpty) return o;
+    final u = widget.user.profilePhotoUrl?.trim();
+    if (u != null && u.isNotEmpty) return u;
+    return null;
+  }
+
   String _normalizeUsername(String raw) {
     var s = raw.trim();
     if (s.startsWith('@')) s = s.substring(1);
     return s.trim();
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    if (_photoPickBusy || _photoUploading) return;
+    _photoPickBusy = true;
+    setState(() => _photoUploading = true);
+    try {
+      final url =
+          await _storageService.pickAndUploadUserProfile(widget.user.uid);
+      if (!mounted) return;
+      if (url == null) {
+        setState(() => _photoUploading = false);
+        return;
+      }
+      await _authService.updateUserProfile(
+        uid: widget.user.uid,
+        profilePhotoUrl: url,
+      );
+      if (!mounted) return;
+      FriendService.invalidateUserProfileCache(widget.user.uid);
+      setState(() {
+        _profilePhotoOverride = url;
+        _photoUploading = false;
+      });
+      HapticFeedback.lightImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile photo updated'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _photoUploading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update photo: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      _photoPickBusy = false;
+    }
   }
 
   Future<void> _save() async {
@@ -105,81 +161,180 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final cardBg = Theme.of(context).cardColor;
     final hintColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
 
     return ProfileScaffold(
       title: 'Edit Profile',
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: innGreen),
-                )
-              : const Text(
-                  'Save',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: innGreen,
-                  ),
+      disableScroll: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Column(
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 104,
+                                height: 104,
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color:
+                                      isDark ? Colors.transparent : innGreen,
+                                ),
+                                child: ClipOval(
+                                  child: _profilePhotoToShow != null
+                                      ? Image.network(
+                                          _profilePhotoToShow!,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Image.asset(
+                                            'assets/no profile.jpg',
+                                            fit: BoxFit.cover,
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          'assets/no profile.jpg',
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
+                              ),
+                              if (_photoUploading)
+                                Positioned.fill(
+                                  child: ClipOval(
+                                    child: Container(
+                                      color: Colors.black26,
+                                      alignment: Alignment.center,
+                                      child: const SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          GestureDetector(
+                            onTap: _photoUploading ? null : _pickProfilePhoto,
+                            child: Text(
+                              'Edit profile image',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: _photoUploading
+                                    ? hintColor
+                                    : innGreen,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        children: [
+                          _EditField(
+                            label: 'Full name',
+                            controller: _nameController,
+                            hint: 'Your display name',
+                            hintColor: hintColor,
+                            textColor: textColor,
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Name is required'
+                                : null,
+                          ),
+                          const SizedBox(height: 20),
+                          _EditField(
+                            label: 'Username',
+                            controller: _usernameController,
+                            hint: 'username',
+                            hintColor: hintColor,
+                            textColor: textColor,
+                            validator: (v) {
+                              if (v == null || _normalizeUsername(v).isEmpty) {
+                                return 'Username is required';
+                              }
+                              if (v.contains(' ')) {
+                                return 'No spaces allowed';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 20),
+                          _ReadOnlyEmailField(
+                            email: widget.user.email,
+                            hintColor: hintColor,
+                            textColor: textColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-        ),
-      ],
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  _EditField(
-                    label: 'Full name',
-                    controller: _nameController,
-                    hint: 'Your display name',
-                    hintColor: hintColor,
-                    textColor: textColor,
-                    icon: Icons.person_rounded,
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Name is required' : null,
-                  ),
-                  const SizedBox(height: 20),
-                  _EditField(
-                    label: 'Username',
-                    controller: _usernameController,
-                    hint: 'username',
-                    hintColor: hintColor,
-                    textColor: textColor,
-                    icon: Icons.alternate_email_rounded,
-                    validator: (v) {
-                      if (v == null || _normalizeUsername(v).isEmpty) {
-                        return 'Username is required';
-                      }
-                      if (v.contains(' ')) return 'No spaces allowed';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  _ReadOnlyEmailField(
-                    email: widget.user.email,
-                    hintColor: hintColor,
-                    textColor: textColor,
-                  ),
-                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: innGreen,
+                disabledBackgroundColor: innGreen.withOpacity(0.45),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: _saving
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Save',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -213,27 +368,19 @@ class _ReadOnlyEmailField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
             color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade50,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Row(
-            children: [
-              Icon(Icons.email_rounded, size: 20, color: innGreen),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  display,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: textColor,
-                  ),
-                ),
-              ),
-              Icon(Icons.lock_outline_rounded, size: 18, color: hintColor),
-            ],
+          child: Text(
+            display,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: textColor,
+            ),
           ),
         ),
         Padding(
@@ -254,8 +401,6 @@ class _EditField extends StatelessWidget {
   final String hint;
   final Color hintColor;
   final Color textColor;
-  final IconData icon;
-  final String? prefix;
   final String? Function(String?)? validator;
 
   const _EditField({
@@ -264,8 +409,6 @@ class _EditField extends StatelessWidget {
     required this.hint,
     required this.hintColor,
     required this.textColor,
-    required this.icon,
-    this.prefix,
     this.validator,
   });
 
@@ -286,12 +429,17 @@ class _EditField extends StatelessWidget {
         TextFormField(
           controller: controller,
           validator: validator,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: textColor),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: textColor,
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: hintColor, fontWeight: FontWeight.w400),
-            prefixIcon: Icon(icon, size: 20, color: innGreen),
-            prefixText: prefix,
+            hintStyle: TextStyle(
+              color: hintColor,
+              fontWeight: FontWeight.w400,
+            ),
             filled: true,
             fillColor: Theme.of(context).brightness == Brightness.dark
                 ? Colors.white.withOpacity(0.05)
@@ -300,7 +448,10 @@ class _EditField extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide.none,
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
           ),
         ),
       ],

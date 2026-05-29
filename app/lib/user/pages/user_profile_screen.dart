@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/services/auth_service.dart';
 import 'package:app/services/friend_service.dart';
-import 'package:app/services/storage_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
 import 'package:app/user/pages/profile/friends_list_screen.dart';
-import 'package:app/user/widgets/active_tickets_entry_card.dart';
-import 'package:app/user/widgets/profile_past_reservations_section.dart';
+import 'package:app/user/widgets/profile_public_listings_section.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -28,46 +26,42 @@ class UserProfileScreen extends StatefulWidget {
 }
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
+  static const double _kSectionGap = 32;
+  static const double _kTitleContentGap = 16;
+
   final FriendService _friendService = FriendService();
-  final AuthService _authService = AuthService();
-  final StorageService _storageService = StorageService();
 
   AppUser? _userOverride;
 
   AppUser get _displayUser => _userOverride ?? widget.user;
 
   int _friendsCount = 0;
-  String? _profilePhotoOverride;
-  bool _profileUploading = false;
-  /// Blocks a second picker open before the first [setState] runs (rapid double-tap).
-  bool _profilePhotoPickBusy = false;
-  List<String> _friendUids = [];
   bool _loadingFriends = true;
-  final GlobalKey<ProfilePastReservationsSectionState> _pastReservationsKey =
-      GlobalKey<ProfilePastReservationsSectionState>();
+  final GlobalKey<ProfilePublicListingsSectionState> _publicListingsKey =
+      GlobalKey<ProfilePublicListingsSectionState>();
 
   @override
   void initState() {
     super.initState();
     final cached = FriendService.cachedFriendIds;
     if (cached != null) {
-      _friendUids = cached;
       _friendsCount = cached.length;
       _loadingFriends = false;
     }
-    _loadFriendsStrip();
+    _loadFriendsCount();
   }
 
-  Future<void> _loadFriendsStrip() async {
-    if (FriendService.cachedFriendIds == null && mounted) {
+  Future<void> _loadFriendsCount({bool forceRefresh = false}) async {
+    if (!forceRefresh && FriendService.cachedFriendIds == null && mounted) {
       setState(() => _loadingFriends = true);
     }
     try {
-      final uids = await _friendService.getFriends();
+      final count = await _friendService.getFriendsCount(
+        forceRefresh: forceRefresh,
+      );
       if (mounted) {
         setState(() {
-          _friendUids = uids;
-          _friendsCount = uids.length;
+          _friendsCount = count;
           _loadingFriends = false;
         });
       }
@@ -80,10 +74,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  Future<void> _openFriendsList() async {
+    HapticFeedback.lightImpact();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FriendsListScreen(user: _displayUser),
+      ),
+    );
+    if (mounted) await _loadFriendsCount();
+  }
+
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
-    await _loadFriendsStrip();
-    await _pastReservationsKey.currentState?.reload();
+    await _loadFriendsCount(forceRefresh: true);
+    if (mounted) {
+      await _publicListingsKey.currentState?.reload();
+    }
   }
 
   @override
@@ -104,53 +110,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return count.toString();
   }
 
-  String? get _profilePhotoToShow {
-    final o = _profilePhotoOverride;
-    if (o != null && o.isNotEmpty) return o;
-    final u = _displayUser.profilePhotoUrl;
-    if (u != null && u.isNotEmpty) return u;
-    return null;
+  /// Instagram-style handle in the profile app bar (username preferred).
+  String get _profileTopBarTitle {
+    final handle = _displayUser.username.trim();
+    if (handle.isNotEmpty) return handle;
+    return _displayUser.name.trim();
   }
 
-  Future<void> _pickUserProfilePhoto() async {
-    if (_profilePhotoPickBusy || _profileUploading) return;
-    _profilePhotoPickBusy = true;
-    setState(() => _profileUploading = true);
-    try {
-      final url =
-          await _storageService.pickAndUploadUserProfile(_displayUser.uid);
-      if (!mounted) return;
-      if (url == null) {
-        if (mounted) setState(() => _profileUploading = false);
-        return;
+  Future<void> _openSettings() async {
+    HapticFeedback.lightImpact();
+    final updated = await Navigator.of(context).push<AppUser?>(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(user: _displayUser),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _userOverride = updated);
+      final p = updated.profilePhotoUrl?.trim();
+      if (p != null && p.isNotEmpty) {
+        widget.onProfilePhotoUrlChanged?.call(p);
       }
-      await _authService.updateUserProfile(
-        uid: _displayUser.uid,
-        profilePhotoUrl: url,
-      );
-      if (!mounted) return;
-      setState(() {
-        _profilePhotoOverride = url;
-        _profileUploading = false;
-      });
-      widget.onProfilePhotoUrlChanged?.call(url);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile photo updated')),
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() => _profileUploading = false);
-        final msg = '$e'.contains('permission-denied') ||
-                '$e'.contains('object-not-found')
-            ? 'Upload failed. Allow Storage write for users/{yourId}/ in Firebase rules.'
-            : 'Could not update photo: $e';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
-        );
-      }
-    } finally {
-      _profilePhotoPickBusy = false;
     }
+  }
+
+  String? get _profilePhotoToShow {
+    final u = _displayUser.profilePhotoUrl?.trim();
+    if (u != null && u.isNotEmpty) return u;
+    return null;
   }
 
   @override
@@ -175,232 +161,69 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 35),
+                const SizedBox(height: 8),
 
-                // ── Top bar: title + settings icon ──
+                // ── Top bar: QR (placeholder) · username · menu ──
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Profile',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            // QR profile — coming soon.
+                          },
+                          icon: Icon(
+                            Icons.qr_code_2_rounded,
+                            size: 26,
+                            color: textColor,
+                          ),
+                          tooltip: 'QR code',
                         ),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () async {
-                          HapticFeedback.lightImpact();
-                          final updated =
-                              await Navigator.of(context).push<AppUser?>(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  SettingsScreen(user: _displayUser),
+                        Expanded(
+                          child: Text(
+                            _profileTopBarTitle,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                              letterSpacing: -0.2,
                             ),
-                          );
-                          if (updated != null && mounted) {
-                            setState(() => _userOverride = updated);
-                            final p = updated.profilePhotoUrl?.trim();
-                            if (p != null && p.isNotEmpty) {
-                              widget.onProfilePhotoUrlChanged?.call(p);
-                            }
-                          }
-                        },
-                        child: Icon(
-                          Icons.more_vert_rounded,
-                          size: 26,
-                          color: secondaryTextColor,
+                          ),
                         ),
-                      ),
-                    ],
+                        IconButton(
+                          onPressed: _openSettings,
+                          icon: Icon(
+                            Icons.menu_rounded,
+                            size: 26,
+                            color: textColor,
+                          ),
+                          tooltip: 'Settings & Activity',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 
-                const SizedBox(height: 28),
+                const SizedBox(height: _kSectionGap),
 
                 // ── Profile header (no card panel) ──
                 _buildProfileHeader(isDark, textColor, secondaryTextColor),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: _kSectionGap),
 
-                // ── Active tickets quick access ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Your active tickets',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: ActiveTicketsEntryCard(
-                    user: _displayUser,
-                    textColor: textColor,
-                    secondaryTextColor: secondaryTextColor,
-                  ),
+                ProfilePublicListingsSection(
+                  key: _publicListingsKey,
+                  user: _displayUser,
+                  sectionGap: _kSectionGap,
+                  titleContentGap: _kTitleContentGap,
                 ),
 
-                const SizedBox(height: 28),
-
-                // ── Friends Section ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Friends',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: textColor),
-                      ),
-                      GestureDetector(
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  FriendsListScreen(user: _displayUser),
-                            ),
-                          );
-                          if (mounted) await _loadFriendsStrip();
-                        },
-                        child: const Text(
-                          'See all',
-                          style: TextStyle(
-                              fontSize: 15,
-                              color: innGreen,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                SizedBox(
-                  height: 110,
-                  child: _loadingFriends && _friendUids.isEmpty
-                      ? const Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: innGreen,
-                            ),
-                          ),
-                        )
-                      : _friendUids.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No friends yet',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: secondaryTextColor,
-                                ),
-                              ),
-                            )
-                          : ListView.separated(
-                              primary: false,
-                              scrollDirection: Axis.horizontal,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 24),
-                              itemCount: _friendUids.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(width: 28),
-                              itemBuilder: (context, index) {
-                                final uid = _friendUids[index];
-                                return FutureBuilder<AppUser?>(
-                                  future: _friendService.getUserByUidMemo(uid),
-                                  builder: (context, userSnap) {
-                                    final friend = userSnap.data;
-                                    if (friend == null) {
-                                      return const SizedBox(
-                                        width: 76,
-                                        height: 76,
-                                      );
-                                    }
-                                    return Column(
-                                      children: [
-                                        SizedBox(
-                                          width: 76,
-                                          height: 76,
-                                          child: ClipOval(
-                                            child: (friend.profilePhotoUrl !=
-                                                        null &&
-                                                    friend.profilePhotoUrl!
-                                                        .isNotEmpty)
-                                                ? Image.network(
-                                                    friend.profilePhotoUrl!,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder:
-                                                        (_, __, ___) =>
-                                                            Image.asset(
-                                                      'assets/no profile.jpg',
-                                                      fit: BoxFit.cover,
-                                                    ),
-                                                  )
-                                                : Image.asset(
-                                                    'assets/no profile.jpg',
-                                                    fit: BoxFit.cover,
-                                                  ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        SizedBox(
-                                          width: 76,
-                                          child: Text(
-                                            friend.name,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                              color: textColor,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                ),
-
-                const SizedBox(height: 28),
-
-                // ── Past reservations ──
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Past tickets',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: ProfilePastReservationsSection(
-                    key: _pastReservationsKey,
-                    user: _displayUser,
-                  ),
-                ),
                 const SizedBox(height: 32),
               ],
             ),
@@ -417,84 +240,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         children: [
-          // ── Avatar with camera icon at bottom-left ──
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
+          Container(
+            width: 104,
+            height: 104,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDark ? Colors.transparent : innGreen,
+            ),
+            child: ClipOval(
+              child: InnProfilePhoto(
+                profilePhotoUrl: _profilePhotoToShow,
+                cacheNamespace: 'profile:${_displayUser.uid}',
                 width: 104,
                 height: 104,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark ? Colors.transparent : innGreen,
-                ),
-                child: ClipOval(
-                  child: _profilePhotoToShow != null
-                      ? Image.network(
-                          _profilePhotoToShow!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            'assets/no profile.jpg',
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : Image.asset(
-                          'assets/no profile.jpg',
-                          fit: BoxFit.cover,
-                        ),
-                ),
               ),
-              if (_profileUploading)
-                Positioned.fill(
-                  child: ClipOval(
-                    child: Container(
-                      color: Colors.black26,
-                      alignment: Alignment.center,
-                      child: const SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              // Camera button – bottom-left
-              Positioned(
-                bottom: 0,
-                left: 0,
-                child: GestureDetector(
-                  onTap: _profileUploading
-                      ? null
-                      : () {
-                          HapticFeedback.lightImpact();
-                          _pickUserProfilePhoto();
-                        },
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF3A3A3A)
-                            : Colors.grey.shade200,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.camera_alt_rounded,
-                      size: 18,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
 
           const SizedBox(height: 20),
@@ -525,34 +286,38 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ],
                 ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                _displayUser.username,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: secondaryTextColor,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
               const SizedBox(height: 8),
-              RichText(
-                text: TextSpan(
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                  children: [
-                    TextSpan(text: _formatCount(_friendsCount)),
-                    TextSpan(
-                      text: ' friends',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: secondaryTextColor,
+              GestureDetector(
+                onTap: _openFriendsList,
+                behavior: HitTestBehavior.opaque,
+                child: _loadingFriends
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: secondaryTextColor,
+                        ),
+                      )
+                    : RichText(
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                          ),
+                          children: [
+                            TextSpan(text: _formatCount(_friendsCount)),
+                            TextSpan(
+                              text: ' friends',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w500,
+                                color: secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),

@@ -126,6 +126,19 @@ class FriendService {
     }
   }
 
+  /// Friend count for profile header. Uses cached list length when available;
+  /// otherwise hits the lightweight count endpoint (not the full friends list).
+  Future<int> getFriendsCount({bool forceRefresh = false}) async {
+    if (!forceRefresh && _friendIdsCache != null) {
+      return _friendIdsCache!.length;
+    }
+    try {
+      return await _api.getFriendsCount();
+    } catch (_) {
+      return _friendIdsCache?.length ?? 0;
+    }
+  }
+
   /// One-shot fetch of friend UIDs. Overlapping calls share one HTTP request.
   /// Uses [_friendIdsCache] so leaving Profile and returning does not call the API again
   /// until [invalidateFriendsListCache] or pull-to-refresh.

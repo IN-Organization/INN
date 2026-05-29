@@ -6,14 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/app_fonts.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/ticket_pass_styles.dart';
 
 /// Grayscale matrix (luminance) for completed vendor row image.
-const List<double> kPlanVendorCompletedGreyscaleMatrix = <double>[
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0, 0, 0, 1, 0,
-];
+const List<double> kPlanVendorCompletedGreyscaleMatrix =
+    TicketPassStyle.finishedThumbnailGreyscaleMatrix;
 
 /// Same layout as the hosted plan ticket vendor block: 52×52 logo, name, place line,
 /// optional schedule line, and directions pill ([HostedPlanDetailScreen] legacy `_ChosenVendorRow`).

@@ -15,6 +15,8 @@ import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
+import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
+import 'package:app/user/widgets/ticket_pass_styles.dart';
 
 /// Past direct-activity or plan-slot booking card (profile feed + reservations list).
 class PastReservationBookingTile extends StatefulWidget {
@@ -26,6 +28,7 @@ class PastReservationBookingTile extends StatefulWidget {
 
   final int? localRatingOverride;
   final ValueChanged<int>? onRatingSubmitted;
+  final bool isActive;
 
   const PastReservationBookingTile({
     super.key,
@@ -34,6 +37,7 @@ class PastReservationBookingTile extends StatefulWidget {
     this.openActivityAsTicket = false,
     this.localRatingOverride,
     this.onRatingSubmitted,
+    this.isActive = false,
   });
 
   @override
@@ -70,14 +74,7 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
     final startDt = startDtRaw?.toLocal();
     if (startDt == null) return start.toString();
     final dateStr = DateFormat('d MMM yyyy').format(startDt);
-    final timeStr = DateFormat('HH:mm').format(startDt);
-    if (end != null) {
-      final endDtRaw = end is String ? DateTime.tryParse(end) : null;
-      final endDt = endDtRaw?.toLocal();
-      if (endDt != null) {
-        return '$dateStr, $timeStr – ${DateFormat('HH:mm').format(endDt)}';
-      }
-    }
+    final timeStr = DateFormat('h:mm a').format(startDt);
     return '$dateStr, $timeStr';
   }
 
@@ -262,6 +259,25 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
         map['directPaymentPaidAt'] ?? map['direct_payment_paid_at'];
     final paymentRecorded = paidAt != null;
     final tripEnded = isPastFinishedActivityBooking(map);
+    final bookingState =
+        (map['state'] ?? map['bookingState'] ?? '').toString().toLowerCase();
+    final bookingStatus =
+        (map['bookingStatus'] ?? map['booking_status'] ?? '')
+            .toString()
+            .toLowerCase();
+    final isCompleted =
+        bookingState == 'completed' || bookingStatus == 'completed';
+    final scheduleLine = () {
+      if (widget.isActive) {
+        return dateTimeStr == '—' ? 'Active' : '$dateTimeStr · Active';
+      }
+      if (isCompleted) {
+        return dateTimeStr == '—'
+            ? 'Completed'
+            : '$dateTimeStr · Completed';
+      }
+      return dateTimeStr == '—' ? 'Finished' : '$dateTimeStr · Finished';
+    }();
 
     final vendorTitle = (vendorNameStr ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
@@ -269,6 +285,17 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
 
     void onOpen() {
       HapticFeedback.lightImpact();
+      final ticketKind = (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking')
+          .toString()
+          .trim();
+      if (widget.openActivityAsTicket && ticketKind == 'public_activity') {
+        showPublicActivityTicketBottomSheet(
+          context: context,
+          user: widget.user,
+          listing: listingMapFromActiveTicketRow(map),
+        );
+        return;
+      }
       if (planId.isNotEmpty) {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -342,17 +369,21 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
                     height: 108,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: photoUrl.isEmpty
-                          ? const ColoredBox(color: innGreen)
-                          : CachedNetworkImage(
-                              imageUrl: photoUrl,
-                              fit: BoxFit.cover,
-                              fadeInDuration: const Duration(milliseconds: 150),
-                              placeholder: (_, __) =>
-                                  const ColoredBox(color: innGreen),
-                              errorWidget: (_, __, ___) =>
-                                  const ColoredBox(color: innGreen),
-                            ),
+                      child: TicketPassStyle.finishedThumbnail(
+                        finished: !widget.isActive,
+                        child: photoUrl.isEmpty
+                            ? const ColoredBox(color: innGreen)
+                            : CachedNetworkImage(
+                                imageUrl: photoUrl,
+                                fit: BoxFit.cover,
+                                fadeInDuration:
+                                    const Duration(milliseconds: 150),
+                                placeholder: (_, __) =>
+                                    const ColoredBox(color: innGreen),
+                                errorWidget: (_, __, ___) =>
+                                    const ColoredBox(color: innGreen),
+                              ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -362,11 +393,7 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          hasVendorTitle
-                              ? vendorTitle
-                              : (isStandaloneActivity
-                                  ? activityName
-                                  : planTitle),
+                          activityName,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -375,35 +402,10 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 10),
                         if (hasVendorTitle) ...[
-                          Text(
-                            activityName,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: sub,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Icon(Icons.schedule_rounded,
-                                  size: 14, color: sub),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  dateTimeStr,
-                                  style: TextStyle(fontSize: 12, color: sub),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else if (isStandaloneActivity) ...[
                           Text(
-                            dateTimeStr,
+                            vendorTitle,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -412,32 +414,31 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ] else ...[
-                          Text(
-                            activityName,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: sub,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        ] else if (!isStandaloneActivity &&
+                            planTitle.isNotEmpty) ...[
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Icon(Icons.schedule_rounded,
-                                  size: 14, color: sub),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  dateTimeStr,
-                                  style: TextStyle(fontSize: 12, color: sub),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            planTitle,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: sub,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
+                        const SizedBox(height: 10),
+                        Text(
+                          scheduleLine,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: widget.isActive ? innGreen : sub,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),

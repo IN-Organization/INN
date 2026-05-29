@@ -1040,12 +1040,29 @@ class InnApiService {
   Future<Map<String, dynamic>> patchBookingPublicActivityVisibility({
     required String bookingId,
     required bool isPublic,
+    String? title,
   }) async {
+    final body = <String, dynamic>{
+      'publicActivityVisibility': isPublic ? 'public' : 'private',
+    };
+    final trimmedTitle = title?.trim();
+    if (trimmedTitle != null && trimmedTitle.isNotEmpty) {
+      body['title'] = trimmedTitle;
+    }
     return _client.patch(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
-      body: {
-        'publicActivityVisibility': isPublic ? 'public' : 'private',
-      },
+      body: body,
+    );
+  }
+
+  /// PATCH /api/public-activities/:id — host updates the public post title.
+  Future<Map<String, dynamic>> patchPublicActivityListingTitle({
+    required String listingId,
+    required String title,
+  }) async {
+    return _client.patch(
+      '/api/public-activities/${Uri.encodeComponent(listingId)}',
+      body: {'title': title.trim()},
     );
   }
 
@@ -1083,10 +1100,42 @@ class InnApiService {
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
   }
 
-  /// GET /api/users/me/active-tickets — bookings + accepted plan joins + accepted public activities.
-  Future<List<dynamic>> getMyActiveTickets() async {
+  /// GET /api/users/me/active-tickets/count — lightweight count for home card visibility.
+  Future<int> getMyActiveTicketCount() async {
     final res = await _client.get(
-      '/api/users/me/active-tickets',
+      '/api/users/me/active-tickets/count',
+      bypassCache: true,
+    );
+    final raw = res['count'] ?? res['data']?['count'];
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
+  /// GET /api/users/me/active-tickets — bookings + accepted plan joins + accepted public activities.
+  Future<List<dynamic>> getMyActiveTickets({bool summary = true}) async {
+    final path = summary
+        ? '/api/users/me/active-tickets?fields=summary'
+        : '/api/users/me/active-tickets';
+    final res = await _client.get(
+      path,
+      bypassCache: true,
+    );
+    return _listFromResponse(res, keys: ['items', 'data']);
+  }
+
+  /// GET /api/users/me/tickets-feed — parallel tickets tab payload.
+  Future<Map<String, dynamic>> getMyTicketsFeed() async {
+    final res = await _client.get(
+      '/api/users/me/tickets-feed',
+      bypassCache: true,
+    );
+    return res;
+  }
+
+  /// GET /api/users/me/past-tickets — finished direct bookings + past public-activity joins.
+  Future<List<dynamic>> getMyPastTickets() async {
+    final res = await _client.get(
+      '/api/users/me/past-tickets',
       bypassCache: true,
     );
     return _listFromResponse(res, keys: ['items', 'data']);
@@ -1207,6 +1256,15 @@ class InnApiService {
         [];
   }
 
+  /// GET /api/friends/count — friend count only (profile header).
+  Future<int> getFriendsCount() async {
+    final res = await _client.get('/api/friends/count');
+    final raw = res['count'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
   /// GET /api/friends/requests/received
   Future<List<dynamic>> getReceivedRequests() async {
     final res = await _client.get('/api/friends/requests/received');
@@ -1279,6 +1337,90 @@ class InnApiService {
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+  }
+
+  /// GET /api/public-activities/mine — current user's active open public listings (host).
+  ///
+  /// Falls back to filtering [listPublicActivities] when `/mine` is missing or the
+  /// API is temporarily unavailable (502/503).
+  Future<List<Map<String, dynamic>>> listMyPublicActivities({
+    required String hostUserId,
+    bool bypassCache = true,
+    bool summary = true,
+  }) async {
+    final uid = hostUserId.trim();
+    if (uid.isEmpty) return [];
+
+    try {
+      final path = summary
+          ? '/api/public-activities/mine?fields=summary'
+          : '/api/public-activities/mine';
+      final res = await _client.get(
+        path,
+        bypassCache: bypassCache,
+      );
+      return _publicActivityItemsFromMap(res);
+    } on ApiException catch (e) {
+      if (_shouldFallbackMyPublicActivities(e)) {
+        return _filterPublicActivitiesForHost(
+          uid,
+          bypassCache: bypassCache,
+        );
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  bool _shouldFallbackMyPublicActivities(ApiException e) {
+    if (e.statusCode == 404) return true;
+    if (e.code == 'INVALID_JSON') return true;
+    return e.statusCode == 502 ||
+        e.statusCode == 503 ||
+        e.statusCode == 504 ||
+        e.statusCode == 408;
+  }
+
+  List<Map<String, dynamic>> _publicActivityItemsFromMap(
+    Map<String, dynamic> res,
+  ) {
+    final raw = res['items'] as List<dynamic>?;
+    if (raw != null) {
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    // Misrouted GET /:id returns a single listing object (not a feed).
+    final id = res['id']?.toString().trim() ?? '';
+    if (id.isNotEmpty && id.toLowerCase() != 'mine') {
+      return [Map<String, dynamic>.from(res)];
+    }
+    return [];
+  }
+
+  Future<List<Map<String, dynamic>>> _filterPublicActivitiesForHost(
+    String hostUserId, {
+    required bool bypassCache,
+  }) async {
+    try {
+      final all = await listPublicActivities(bypassCache: bypassCache);
+      return all
+          .where((l) => _publicListingHostUid(l) == hostUserId)
+          .toList(growable: false);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static String _publicListingHostUid(Map<String, dynamic> listing) {
+    final host = listing['hostUserId'] ?? listing['host_user_id'];
+    if (host != null && host.toString().trim().isNotEmpty) {
+      return host.toString().trim();
+    }
+    final bookingUser = listing['bookingUserId'] ?? listing['booking_user_id'];
+    return bookingUser?.toString().trim() ?? '';
   }
 
   /// GET /api/vendors/:vendorId/public-activities — open listings hosted at this venue.

@@ -203,8 +203,6 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
 
     return ProfileScaffold(
       title: 'Friends',
-      backgroundColor:
-          isDark ? null : Colors.white,
       gapBelowTitle: 34,
       disableScroll: true,
       actions: [
@@ -449,7 +447,9 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w400,
-                    color: const Color(0xFF5F6064).withValues(alpha: 0.5),
+                    color: isDark
+                        ? Colors.grey.shade500
+                        : const Color(0xFF5F6064).withValues(alpha: 0.5),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

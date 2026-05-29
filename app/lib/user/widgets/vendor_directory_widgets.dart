@@ -79,7 +79,8 @@ Color activitiesBrowseChromeBackground(
   BuildContext context, {
   required bool isDark,
 }) {
-  return isDark ? innDarkSurface : kActivitiesBrowseChromeBgLight;
+  if (isDark) return Theme.of(context).cardColor;
+  return kActivitiesBrowseChromeBgLight;
 }
 
 /// Grid cell width for the 2-column Activities vendor grid.

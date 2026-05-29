@@ -177,6 +177,7 @@ class _UserCommunityComingSoonScreenState
   }
 
   Widget _buildBrowseTab({
+    required BuildContext context,
     required Color textColor,
     required Color secondaryColor,
     required bool isDark,
@@ -185,6 +186,11 @@ class _UserCommunityComingSoonScreenState
     required List<Map<String, dynamic>> visible,
     required List<Map<String, dynamic>> visiblePublic,
   }) {
+    final publicActivityCardWidth = PublicActivityFeedCard.feedCardWidth(
+      context,
+      horizontalPadding: _kActivitiesHorizontalPadding,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -436,7 +442,9 @@ class _UserCommunityComingSoonScreenState
                     ),
                   ),
                   SizedBox(
-                    height: 300,
+                    height: PublicActivityFeedCard.tightCarouselHeight(
+                      textScaler: MediaQuery.textScalerOf(context),
+                    ),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(
@@ -448,12 +456,10 @@ class _UserCommunityComingSoonScreenState
                       itemCount: visiblePublic.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 16),
                       itemBuilder: (context, index) {
-                        final cardWidth =
-                            MediaQuery.sizeOf(context).width * 0.75;
                         return Align(
                           alignment: Alignment.topCenter,
                           child: SizedBox(
-                            width: cardWidth,
+                            width: publicActivityCardWidth,
                             child: PublicActivityFeedCard(
                               listing: visiblePublic[index],
                               currentUser: widget.user,
@@ -513,6 +519,7 @@ class _UserCommunityComingSoonScreenState
             const SizedBox(height: 24),
             Expanded(
               child: _buildBrowseTab(
+                context: context,
                 textColor: textColor,
                 secondaryColor: secondaryColor,
                 isDark: isDark,

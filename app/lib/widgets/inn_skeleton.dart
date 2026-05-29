@@ -178,6 +178,8 @@ class InnUserListSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InnShimmer(
       child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
         itemCount: itemCount,
         separatorBuilder: (_, __) => const SizedBox(height: 10),

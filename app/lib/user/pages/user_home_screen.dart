@@ -18,6 +18,7 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/user/pages/user_plans_screen.dart';
 import 'package:app/user/pages/user_profile_screen.dart';
+import 'package:app/user/pages/user_tickets_screen.dart';
 import 'package:app/user/pages/user_community_coming_soon_screen.dart';
 import 'package:app/user/pages/user_notifications_screen.dart';
 import 'package:app/user/user_notification_provider.dart';
@@ -51,10 +52,11 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       'inn_vendor_rating_skipped_v1';
   int _currentIndex = 0;
 
-  /// Lazily build tab bodies so opening the app does not mount Activities/Profile/Plans.
+  /// Lazily build tab bodies so opening the app does not mount other tabs.
   final Set<int> _tabsEverOpened = {0};
   Widget? _plansTab;
   Widget? _activitiesTab;
+  Widget? _ticketsTab;
   Widget? _profileTab;
 
   /// Single bundle: one HTTP round-trip via [InnApiService.loadHomeFeed] (or cache).
@@ -75,6 +77,21 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   static const double _navIconPaddingTop = 8;
   static const double _navIconPaddingBottom = 8;
   static const double _profileNavAvatarSize = 30;
+
+  Widget _ticketsNavIcon({required bool active, required Color inactiveNav}) {
+    final color = active ? innGreen : inactiveNav;
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: _navIconPaddingTop,
+        bottom: _navIconPaddingBottom,
+      ),
+      child: Icon(
+        Icons.confirmation_number_outlined,
+        size: 24,
+        color: color,
+      ),
+    );
+  }
 
   Widget _profileNavIcon({required bool active}) {
     final color = active ? innGreen : Colors.grey;
@@ -774,6 +791,8 @@ class _UserHomeScreenState extends State<UserHomeScreen>
         _activitiesTab ??=
             UserCommunityComingSoonScreen(user: widget.user);
       } else if (index == 3) {
+        _ticketsTab ??= UserTicketsScreen(user: widget.user);
+      } else if (index == 4) {
         _profileTab ??= UserProfileScreen(
           user: widget.user,
           onProfilePhotoUrlChanged: (url) {
@@ -829,10 +848,18 @@ class _UserHomeScreenState extends State<UserHomeScreen>
         ),
       );
     }
-    if (_profileTab != null) {
+    if (_ticketsTab != null) {
       children.add(
         Offstage(
           offstage: _currentIndex != 3,
+          child: _ticketsTab!,
+        ),
+      );
+    }
+    if (_profileTab != null) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 4,
           child: _profileTab!,
         ),
       );
@@ -966,6 +993,12 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                   ),
                 ),
                 label: 'Activities',
+              ),
+              BottomNavigationBarItem(
+                icon: _ticketsNavIcon(active: false, inactiveNav: inactiveNav),
+                activeIcon:
+                    _ticketsNavIcon(active: true, inactiveNav: inactiveNav),
+                label: 'Tickets',
               ),
               BottomNavigationBarItem(
                 icon: _profileNavIcon(active: false),
@@ -1465,22 +1498,6 @@ class _HomeTab extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                       ),
                       const Spacer(),
-                      // Messages — placeholder until inbox flow is defined.
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: 'Messages',
-                        onPressed: () {},
-                        icon: Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 24,
-                          color: Theme.of(context).brightness ==
-                                  Brightness.dark
-                              ? Colors.white
-                              : Colors.black,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
                       // Notification Icon with Badge
                       Consumer<UserNotificationProvider>(
                         builder: (context, notif, _) {

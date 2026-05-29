@@ -4,6 +4,26 @@ import 'package:flutter/material.dart';
 class TicketPassStyle {
   TicketPassStyle._();
 
+  /// Grayscale matrix (luminance) for finished ticket thumbnails.
+  static const List<double> finishedThumbnailGreyscaleMatrix = <double>[
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
+
+  static Widget finishedThumbnail({
+    required Widget child,
+    required bool finished,
+    double opacity = 0.55,
+  }) {
+    if (!finished) return child;
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(finishedThumbnailGreyscaleMatrix),
+      child: Opacity(opacity: opacity, child: child),
+    );
+  }
+
   /// Page behind the white notched pass (light).
   static const Color screenBgLight = Color(0xFFFFFFFF);
   static const Color screenBgDark = Color(0xFF121518);

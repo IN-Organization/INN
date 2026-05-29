@@ -72,6 +72,9 @@ class MyBookingsListView extends StatefulWidget {
   /// When true, only upcoming/active reserved tickets.
   final bool onlyActiveTickets;
 
+  /// Preloaded active tickets (avoids duplicate fetch from home bottom sheet).
+  final List<Map<String, dynamic>>? initialActiveTickets;
+
   const MyBookingsListView({
     super.key,
     required this.user,
@@ -79,6 +82,7 @@ class MyBookingsListView extends StatefulWidget {
     this.onlyDirectVendorBookings = false,
     this.onlyPastFinished = false,
     this.onlyActiveTickets = false,
+    this.initialActiveTickets,
   });
 
   @override
@@ -97,9 +101,9 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
   bool get _preferOfflineBookings =>
       !widget.onlyActiveTickets && !widget.embedded;
 
-  Future<List<dynamic>> _loadBookings() {
+  Future<List<dynamic>> _loadBookings({bool forceRefresh = false}) {
     if (widget.onlyActiveTickets) {
-      return PlanService().getMyActiveTickets();
+      return PlanService().getMyActiveTickets(forceRefresh: forceRefresh);
     }
     return PlanService().getMyBookings(preferOfflineFirst: _preferOfflineBookings);
   }
@@ -107,7 +111,11 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
   @override
   void initState() {
     super.initState();
-    _future = _loadBookings();
+    if (widget.onlyActiveTickets && widget.initialActiveTickets != null) {
+      _future = Future.value(widget.initialActiveTickets);
+    } else {
+      _future = _loadBookings();
+    }
     PlanService.activityBookingsRevision
         .addListener(_onActivityBookingsRevision);
   }
@@ -121,7 +129,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
 
   void _reload() {
     setState(() {
-      _future = _loadBookings();
+      _future = _loadBookings(forceRefresh: widget.onlyActiveTickets);
     });
   }
 
@@ -1289,7 +1297,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       color: innGreen,
       onRefresh: () async {
         setState(() {
-          _future = PlanService().getMyBookings(preferOfflineFirst: true);
+          _future = _loadBookings(forceRefresh: widget.onlyActiveTickets);
         });
         await _future;
       },

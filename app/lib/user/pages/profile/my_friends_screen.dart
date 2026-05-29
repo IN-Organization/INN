@@ -132,12 +132,16 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
         duration: const Duration(milliseconds: 200),
         margin: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
+          color: isSelected
+              ? (isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : Colors.white)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(21),
-          boxShadow: isSelected
+          boxShadow: isSelected && !isDark
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -149,8 +153,8 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
           label,
           style: TextStyle(
             color: isSelected
-                ? Colors.black
-                : (isDark ? Colors.grey : Colors.grey.shade600),
+                ? (isDark ? Colors.white : Colors.black)
+                : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             fontSize: 15,
           ),
@@ -286,33 +290,41 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   }
 
   Widget _buildSearchBar(bool isDark) {
+    final textColor =
+        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+    final fieldBg = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : const Color(0xFFF1F2F6);
+    final hintColor =
+        isDark ? Colors.grey.shade500 : const Color(0xFF5F6064);
+
     return Padding(
-      padding:
-          const EdgeInsets.only(bottom: 24), // Add 24px space below search bar
+      padding: const EdgeInsets.only(bottom: 24),
       child: Container(
-        height: 38, // Set search bar height to 38px
+        height: 38,
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F2F6), // Set color to #F1F2F6
+          color: fieldBg,
           borderRadius: BorderRadius.circular(27),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            )
-          ],
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  )
+                ],
         ),
         child: TextField(
           controller: _searchController,
           onChanged: _onSearchChanged,
-          decoration: const InputDecoration(
+          style: TextStyle(fontSize: 16, color: textColor),
+          decoration: InputDecoration(
             hintText: 'Search by name or username',
-            hintStyle: TextStyle(color: Color(0xFF5F6064), fontSize: 16),
-            prefixIcon:
-                Icon(Icons.search_rounded, color: Color(0xFF5F6064)),
+            hintStyle: TextStyle(color: hintColor, fontSize: 16),
+            prefixIcon: Icon(Icons.search_rounded, color: hintColor),
             border: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(
-                vertical: 4), // Reduce content padding
+            contentPadding: const EdgeInsets.symmetric(vertical: 4),
           ),
         ),
       ),

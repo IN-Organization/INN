@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'dart:async';
 
 import 'package:app/app_colors.dart';
 import 'package:app/models/plan_models.dart';
@@ -10,13 +11,14 @@ import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/past_reservation_booking_tile.dart';
+import 'package:app/user/widgets/ticket_pass_styles.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
 const String _kPastPlanTileImageAsset = 'assets/hosted plan.png';
 
 enum PastTicketFilter { all, plans, activities }
 
-/// Past plan + activity tickets on the profile, newest first.
+/// Active + past plan and activity tickets on the Tickets tab.
 class ProfilePastReservationsSection extends StatefulWidget {
   final AppUser user;
 
@@ -35,11 +37,28 @@ class ProfilePastReservationsSectionState
   bool _loading = true;
   bool _loadError = false;
   PastTicketFilter _filter = PastTicketFilter.all;
+  Timer? _reloadDebounce;
 
   @override
   void initState() {
     super.initState();
+    PlanService.activityBookingsRevision.addListener(_onBookingsRevision);
     reload();
+  }
+
+  @override
+  void dispose() {
+    _reloadDebounce?.cancel();
+    PlanService.activityBookingsRevision.removeListener(_onBookingsRevision);
+    super.dispose();
+  }
+
+  void _onBookingsRevision() {
+    if (!mounted) return;
+    _reloadDebounce?.cancel();
+    _reloadDebounce = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) reload();
+    });
   }
 
   List<PastReservationFeedEntry> get _visibleFeed {
@@ -60,34 +79,41 @@ class ProfilePastReservationsSectionState
         _loadError = false;
       });
     }
+
+    List<HostedPlan> hosted = const [];
+    List<HostedPlan> joined = const [];
+    List<dynamic> pastTickets = const [];
+    List<dynamic> activeTickets = const [];
+    var failedSources = 0;
+
     try {
-      final results = await Future.wait([
-        _planService.refreshHostedPlansForUser(widget.user.uid),
-        _planService.refreshJoinedPlansForUser(widget.user.uid),
-        _planService.getMyBookings(preferOfflineFirst: true),
-      ]);
-      final byId = <String, HostedPlan>{};
-      for (final p in [...results[0], ...results[1]]) {
-        if (!isPastFinishedPlanTicket(p)) continue;
-        byId[p.id] = p;
-      }
-      final feed = buildPastReservationFeed(
-        plans: byId.values.toList(),
-        rawBookings: results[2],
-      );
-      if (mounted) {
-        setState(() {
-          _feed = feed;
-          _loading = false;
-        });
-      }
+      final feed = await _planService.loadTicketsFeedForUser(widget.user.uid);
+      hosted = feed.hosted;
+      joined = feed.joined;
+      pastTickets = feed.pastTickets;
+      activeTickets = feed.activeTickets;
+      failedSources = feed.failedSources;
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _loadError = true;
-        });
-      }
+      failedSources = 4;
+    }
+
+    final byId = <String, HostedPlan>{};
+    for (final p in [...hosted, ...joined]) {
+      byId[p.id] = p;
+    }
+    final feed = buildTicketsFeed(
+      plans: byId.values.toList(),
+      rawBookings: pastTickets,
+      supplementalActivityRows: pastTickets,
+      activeTicketRows: activeTickets,
+    );
+
+    if (mounted) {
+      setState(() {
+        _feed = feed;
+        _loading = false;
+        _loadError = feed.isEmpty && failedSources >= 4;
+      });
     }
   }
 
@@ -147,6 +173,7 @@ class ProfilePastReservationsSectionState
       return ProfilePastPlanTicketTile(
         plan: plan,
         user: widget.user,
+        isActive: entry.isActive == true,
       );
     }
     final map = entry.booking;
@@ -157,6 +184,7 @@ class ProfilePastReservationsSectionState
       user: widget.user,
       booking: map,
       openActivityAsTicket: true,
+      isActive: entry.isActive == true,
       localRatingOverride: _localSubmittedRatings[bid],
       onRatingSubmitted: (stars) => _onActivityRated(bid, stars),
     );
@@ -244,11 +272,13 @@ class _PastTicketsFilterChip extends StatelessWidget {
 class ProfilePastPlanTicketTile extends StatelessWidget {
   final HostedPlan plan;
   final AppUser user;
+  final bool isActive;
 
   const ProfilePastPlanTicketTile({
     super.key,
     required this.plan,
     required this.user,
+    this.isActive = false,
   });
 
   String? _completionDateLine() {
@@ -293,6 +323,24 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
     final activityCount = plan.activityCount ?? t.activities.length;
     final completionDate = _completionDateLine();
     final isCompleted = plan.status.toLowerCase().trim() == 'completed';
+    final scheduleLine = () {
+      if (isActive) {
+        final d = parsePastReservationLocalTime(plan.scheduledDate) ??
+            activePlanTicketSortTime(plan);
+        if (d != null) {
+          return '${DateFormat('d MMM yyyy').format(d)} · Active';
+        }
+        return 'Active';
+      }
+      if (isCompleted) {
+        return completionDate != null
+            ? '$completionDate · Completed'
+            : 'Completed';
+      }
+      return completionDate != null
+          ? '$completionDate · Finished'
+          : 'Finished';
+    }();
 
     return Material(
       color: Theme.of(context).cardColor,
@@ -310,14 +358,17 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
                 height: 108,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    _kPastPlanTileImageAsset,
-                    width: 108,
-                    height: 108,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, __, ___) =>
-                        const ColoredBox(color: innGreen),
+                  child: TicketPassStyle.finishedThumbnail(
+                    finished: !isActive,
+                    child: Image.asset(
+                      _kPastPlanTileImageAsset,
+                      width: 108,
+                      height: 108,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) =>
+                          const ColoredBox(color: innGreen),
+                    ),
                   ),
                 ),
               ),
@@ -365,17 +416,11 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      isCompleted
-                          ? (completionDate != null
-                              ? '$completionDate · Completed'
-                              : 'Completed')
-                          : (completionDate != null
-                              ? '$completionDate · Finished'
-                              : 'Finished'),
+                      scheduleLine,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: secondaryColor,
+                        color: isActive ? innGreen : secondaryColor,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -418,17 +463,18 @@ class _ProfilePastReservationsEmpty extends StatelessWidget {
     final String subtitle;
     switch (filter) {
       case PastTicketFilter.plans:
-        title = 'No past plan tickets';
-        subtitle = 'Finished plans you hosted or joined will show here.';
+        title = 'No plan tickets';
+        subtitle = 'Active and finished plans you host or join will show here.';
         break;
       case PastTicketFilter.activities:
-        title = 'No past activity tickets';
-        subtitle = 'Finished activity bookings will show here.';
+        title = 'No activity tickets';
+        subtitle = 'Upcoming and finished activity bookings will show here.';
         break;
       case PastTicketFilter.all:
       case null:
-        title = 'No past tickets yet';
-        subtitle = 'Finished plans and activities will appear here.';
+        title = 'No tickets yet';
+        subtitle =
+            'Your active and finished plans and activities will appear here.';
         break;
     }
 
@@ -475,7 +521,7 @@ class _ProfilePastReservationsError extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Could not load past reservations.',
+            'Could not load tickets.',
             style: TextStyle(color: sub, fontSize: 14),
             textAlign: TextAlign.center,
           ),

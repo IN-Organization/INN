@@ -9,16 +9,28 @@ import 'package:app/user/utils/past_reservation_filters.dart';
 
 const String _kActiveTicketsEntryImageAsset = 'assets/active-tickets.png';
 
+List<Map<String, dynamic>> _activeTicketMapsFromRaw(List<dynamic> raw) {
+  return raw
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .where(isActiveTicketEntry)
+      .toList(growable: false);
+}
+
 class ActiveTicketsEntryCard extends StatefulWidget {
   final AppUser user;
   final Color textColor;
   final Color secondaryTextColor;
+
+  /// When set (e.g. from [HomeActiveTicketsSection]), skips duplicate API fetches.
+  final List<Map<String, dynamic>>? prefetchedTickets;
 
   const ActiveTicketsEntryCard({
     super.key,
     required this.user,
     required this.textColor,
     required this.secondaryTextColor,
+    this.prefetchedTickets,
   });
 
   @override
@@ -27,12 +39,24 @@ class ActiveTicketsEntryCard extends StatefulWidget {
 
 class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
   late Future<int> _countFuture;
+  List<Map<String, dynamic>>? _tickets;
 
   @override
   void initState() {
     super.initState();
-    _countFuture = _loadActiveCount();
+    _tickets = widget.prefetchedTickets;
+    _countFuture = _resolveCountFuture();
     PlanService.activityBookingsRevision.addListener(_onBookingsRevision);
+  }
+
+  @override
+  void didUpdateWidget(covariant ActiveTicketsEntryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prefetchedTickets != widget.prefetchedTickets &&
+        widget.prefetchedTickets != null) {
+      _tickets = widget.prefetchedTickets;
+      _countFuture = Future.value(_activeCountFrom(_tickets!));
+    }
   }
 
   @override
@@ -41,26 +65,55 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
     super.dispose();
   }
 
+  int _activeCountFrom(List<Map<String, dynamic>> rows) =>
+      rows.where(isActiveTicketEntry).length;
+
+  Future<int> _resolveCountFuture() {
+    if (_tickets != null) {
+      return Future.value(_activeCountFrom(_tickets!));
+    }
+    return _loadActiveCount();
+  }
+
   void _onBookingsRevision() {
     if (!mounted) return;
     setState(() {
-      _countFuture = _loadActiveCount();
+      _tickets = null;
+      _countFuture = PlanService()
+          .getMyActiveTicketCount(forceRefresh: true)
+          .catchError((_) => 0);
     });
   }
 
   Future<int> _loadActiveCount() async {
-    final rows = await PlanService().getMyActiveTickets();
-    return rows
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .where(isActiveTicketEntry)
-        .length;
+    try {
+      return await PlanService().getMyActiveTicketCount();
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTickets() async {
+    if (_tickets != null && _tickets!.isNotEmpty) {
+      return _tickets!;
+    }
+    try {
+      final rows = await PlanService().getMyActiveTickets();
+      final maps = _activeTicketMapsFromRaw(rows);
+      _tickets = maps;
+      return maps;
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<void> _openBottomSheet() async {
     HapticFeedback.lightImpact();
-    final activeCount = await _loadActiveCount();
+    final tickets = await _loadTickets();
     if (!mounted) return;
+    final activeCount = tickets.length;
+    if (activeCount == 0) return;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -74,7 +127,8 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
         final textColor =
             Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
         final sub = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-        final handleColor = isDark ? Colors.grey.shade700 : Colors.grey.shade300;
+        final handleColor =
+            isDark ? Colors.grey.shade700 : Colors.grey.shade300;
         final heightFactor = (0.34 + activeCount * 0.16).clamp(0.46, 0.82);
         return FractionallySizedBox(
           heightFactor: heightFactor,
@@ -119,7 +173,10 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
                     ],
                   ),
                 ),
-                Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFEAEAEA)),
+                Divider(
+                  height: 1,
+                  color: isDark ? Colors.white10 : const Color(0xFFEAEAEA),
+                ),
                 const SizedBox(height: 24),
                 Expanded(
                   child: Padding(
@@ -129,6 +186,7 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
                       user: widget.user,
                       onlyActiveTickets: true,
                       embedded: true,
+                      initialActiveTickets: tickets,
                     ),
                   ),
                 ),
@@ -138,10 +196,6 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
         );
       },
     );
-    if (!mounted) return;
-    setState(() {
-      _countFuture = _loadActiveCount();
-    });
   }
 
   @override
@@ -260,12 +314,14 @@ class HomeActiveTicketsSection extends StatefulWidget {
 }
 
 class _HomeActiveTicketsSectionState extends State<HomeActiveTicketsSection> {
-  late Future<int> _countFuture;
+  bool _loading = true;
+  int _count = 0;
+  List<Map<String, dynamic>>? _tickets;
 
   @override
   void initState() {
     super.initState();
-    _countFuture = _loadActiveCount();
+    _load();
     PlanService.activityBookingsRevision.addListener(_onBookingsRevision);
   }
 
@@ -279,50 +335,67 @@ class _HomeActiveTicketsSectionState extends State<HomeActiveTicketsSection> {
   void didUpdateWidget(covariant HomeActiveTicketsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshGeneration != widget.refreshGeneration) {
-      _reloadCount();
+      _load(forceRefresh: true);
     }
   }
 
-  void _onBookingsRevision() => _reloadCount();
+  void _onBookingsRevision() => _load(forceRefresh: true);
 
-  void _reloadCount() {
-    if (!mounted) return;
-    setState(() {
-      _countFuture = _loadActiveCount();
-    });
-  }
+  Future<void> _load({bool forceRefresh = false}) async {
+    if (mounted) setState(() => _loading = true);
+    try {
+      final count = await PlanService()
+          .getMyActiveTicketCount(forceRefresh: forceRefresh);
+      if (count <= 0) {
+        if (mounted) {
+          setState(() {
+            _count = 0;
+            _tickets = null;
+            _loading = false;
+          });
+        }
+        return;
+      }
 
-  Future<int> _loadActiveCount() async {
-    final rows = await PlanService().getMyActiveTickets();
-    return rows
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .where(isActiveTicketEntry)
-        .length;
+      final rows =
+          await PlanService().getMyActiveTickets(forceRefresh: forceRefresh);
+      final tickets = _activeTicketMapsFromRaw(rows);
+      if (mounted) {
+        setState(() {
+          _count = tickets.length;
+          _tickets = tickets;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _count = 0;
+          _tickets = null;
+          _loading = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<int>(
-      future: _countFuture,
-      builder: (context, snap) {
-        final count = snap.data ?? 0;
-        if (count <= 0) return const SizedBox(height: 40);
-        return Column(
-          children: [
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: ActiveTicketsEntryCard(
-                user: widget.user,
-                textColor: widget.textColor,
-                secondaryTextColor: widget.secondaryTextColor,
-              ),
-            ),
-            const SizedBox(height: 28),
-          ],
-        );
-      },
+    if (_loading) return const SizedBox(height: 40);
+    if (_count <= 0) return const SizedBox(height: 40);
+    return Column(
+      children: [
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ActiveTicketsEntryCard(
+            user: widget.user,
+            textColor: widget.textColor,
+            secondaryTextColor: widget.secondaryTextColor,
+            prefetchedTickets: _tickets,
+          ),
+        ),
+        const SizedBox(height: 28),
+      ],
     );
   }
 }
