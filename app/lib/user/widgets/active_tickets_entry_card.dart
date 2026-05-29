@@ -10,11 +10,12 @@ import 'package:app/user/utils/past_reservation_filters.dart';
 const String _kActiveTicketsEntryImageAsset = 'assets/active-tickets.png';
 
 List<Map<String, dynamic>> _activeTicketMapsFromRaw(List<dynamic> raw) {
-  return raw
-      .whereType<Map>()
-      .map((e) => Map<String, dynamic>.from(e))
-      .where(isActiveTicketEntry)
-      .toList(growable: false);
+  return dedupeActiveTicketRows(
+    raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where(isActiveTicketEntry),
+  );
 }
 
 class ActiveTicketsEntryCard extends StatefulWidget {

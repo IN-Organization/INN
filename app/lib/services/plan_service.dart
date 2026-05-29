@@ -240,7 +240,10 @@ class PlanService {
 
   Future<List<dynamic>> _fetchMyActiveTickets() async {
     try {
-      final rows = await _api.getMyActiveTickets(summary: true);
+      final raw = await _api.getMyActiveTickets(summary: true);
+      final rows = dedupeActiveTicketRows(
+        raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+      );
       _activeTicketsCache = rows;
       _activeTicketsCachedAt = DateTime.now();
       _activeTicketCountCache = rows.length;
@@ -371,11 +374,12 @@ class PlanService {
   Future<List<dynamic>> _activeTicketsFromBookingsOnly() async {
     try {
       final rows = await getMyBookings(preferOfflineFirst: false);
-      return rows
-          .whereType<Map>()
-          .map((m) => Map<String, dynamic>.from(m))
-          .where(isActiveTicketEntry)
-          .toList(growable: false);
+      return dedupeActiveTicketRows(
+        rows
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .where(isActiveTicketEntry),
+      );
     } catch (_) {
       return [];
     }

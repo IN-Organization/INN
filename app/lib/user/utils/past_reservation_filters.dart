@@ -114,11 +114,63 @@ DateTime? activeActivityBookingSortTime(Map<String, dynamic> map) {
 }
 
 List<Map<String, dynamic>> activeActivityTicketsFromRaw(List<dynamic> raw) {
-  return raw
+  final filtered = raw
       .whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e))
       .where(isActiveTicketEntry)
       .toList();
+  return dedupeActiveTicketRows(filtered);
+}
+
+String _activeTicketKind(Map<String, dynamic> map) =>
+    (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking').toString().trim();
+
+String _activeTicketPlanId(Map<String, dynamic> map) =>
+    (map['planId'] ?? map['plan_id'] ?? '').toString().trim();
+
+/// One ticket per plan on home + active-tickets API (matches Tickets tab plan tiles).
+List<Map<String, dynamic>> dedupeActiveTicketRows(
+  Iterable<Map<String, dynamic>> rows,
+) {
+  final joinedPlanIds = <String>{};
+  final seenPlanBookingPlanIds = <String>{};
+  final preferred = <Map<String, dynamic>>[];
+  final bookings = <Map<String, dynamic>>[];
+
+  for (final map in rows) {
+    final kind = _activeTicketKind(map);
+    if (kind == 'joined_plan') {
+      final planId = _activeTicketPlanId(map);
+      if (planId.isNotEmpty && joinedPlanIds.contains(planId)) continue;
+      if (planId.isNotEmpty) joinedPlanIds.add(planId);
+      preferred.add(map);
+    } else if (kind == 'public_activity') {
+      preferred.add(map);
+    } else if (kind == 'booking') {
+      bookings.add(map);
+    }
+  }
+
+  for (final map in bookings) {
+    final planId = _activeTicketPlanId(map);
+    if (planId.isNotEmpty) {
+      if (joinedPlanIds.contains(planId)) continue;
+      if (seenPlanBookingPlanIds.contains(planId)) continue;
+      seenPlanBookingPlanIds.add(planId);
+    }
+    preferred.add(map);
+  }
+
+  preferred.sort((a, b) {
+    final ta = activeActivityBookingSortTime(a);
+    final tb = activeActivityBookingSortTime(b);
+    if (ta == null && tb == null) return 0;
+    if (ta == null) return 1;
+    if (tb == null) return -1;
+    return ta.compareTo(tb);
+  });
+
+  return preferred;
 }
 
 DateTime? pastActivityBookingSortTime(Map<String, dynamic> map) {
