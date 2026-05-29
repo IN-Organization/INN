@@ -10,7 +10,6 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
-import 'package:app/user/utils/public_activity_display_title.dart';
 import 'package:app/user/widgets/public_activity_joined_footer.dart';
 
 /// Public activity listing card for horizontal carousels (joined row, title, vendor, join).
@@ -20,9 +19,6 @@ class PublicActivityFeedCard extends StatefulWidget {
 
   /// Joined-people row height (avatars); text column may be taller — see [headerRowHeight].
   static const double _joinedAvatarSize = 28;
-
-  static const double _joinedTopPad = 10;
-  static const double _joinedSectionBottomGap = 20;
 
   static const double _bodyTopPad = 16;
   static const double _titleToDateGap = 4;
@@ -106,6 +102,8 @@ class PublicActivityFeedCard extends StatefulWidget {
     TextScaler textScaler = TextScaler.noScaling,
     bool includeJoinButton = true,
   }) {
+    const joinedTopPad = 10.0;
+    const joinedBottomPad = 10.0;
     const footerBottomPad = 12.0;
     const joinButtonTopGap = 8.0;
     const joinButtonHeight = 32.0;
@@ -124,9 +122,9 @@ class PublicActivityFeedCard extends StatefulWidget {
         ? joinButtonTopGap + joinButtonHeight + joinButtonBottomPad
         : footerBottomPad;
 
-    return _joinedTopPad +
+    return joinedTopPad +
         headerRowH +
-        _joinedSectionBottomGap +
+        joinedBottomPad +
         offeringTitleH +
         _titleToDateGap +
         dateLineH +
@@ -156,6 +154,8 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
     final title = PublicActivityFeedCard._str(listing, ['title']).trim();
     final vendor = PublicActivityFeedCard._str(listing,
         ['vendorBusinessName', 'vendor_business_name']).trim();
+    final offering =
+        PublicActivityFeedCard._str(listing, ['offeringName', 'offering_name']).trim();
     final cover = PublicActivityFeedCard._str(listing,
         ['vendorCoverPhotoUrl', 'vendor_cover_photo_url']).trim();
     final profile = PublicActivityFeedCard._str(listing,
@@ -168,7 +168,9 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
     DateTime? start;
     if (startRaw is String) start = DateTime.tryParse(startRaw)?.toLocal();
 
-    final headline = PublicActivityDisplayTitle.fromListing(listing);
+    final headline = offering.isNotEmpty
+        ? offering
+        : (title.isNotEmpty ? title : 'Activity');
 
     final joinedCount = PublicActivityFeedCard._joinedCount(listing);
     final listingKey =
@@ -211,7 +213,8 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
 
     const bodyLeftPad = 16.0;
     const footerBottomPad = 12.0;
-    const joinedTopPad = PublicActivityFeedCard._joinedTopPad;
+    const joinedTopPad = 10.0;
+    const joinedBottomPad = 10.0;
     final isHost = PublicActivityFeedCard.isListingHost(listing, currentUser);
     final hostUserId =
         PublicActivityFeedCard._str(listing, ['hostUserId', 'host_user_id']);
@@ -241,12 +244,7 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
             children: [
               if (showHeader)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    16,
-                    joinedTopPad,
-                    8,
-                    PublicActivityFeedCard._joinedSectionBottomGap,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, joinedTopPad, 8, joinedBottomPad),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [

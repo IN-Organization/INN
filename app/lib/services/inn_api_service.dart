@@ -1040,29 +1040,12 @@ class InnApiService {
   Future<Map<String, dynamic>> patchBookingPublicActivityVisibility({
     required String bookingId,
     required bool isPublic,
-    String? title,
   }) async {
-    final body = <String, dynamic>{
-      'publicActivityVisibility': isPublic ? 'public' : 'private',
-    };
-    final trimmedTitle = title?.trim();
-    if (trimmedTitle != null && trimmedTitle.isNotEmpty) {
-      body['title'] = trimmedTitle;
-    }
     return _client.patch(
       '/api/bookings/${Uri.encodeComponent(bookingId)}',
-      body: body,
-    );
-  }
-
-  /// PATCH /api/public-activities/:id — host updates the public post title.
-  Future<Map<String, dynamic>> patchPublicActivityListingTitle({
-    required String listingId,
-    required String title,
-  }) async {
-    return _client.patch(
-      '/api/public-activities/${Uri.encodeComponent(listingId)}',
-      body: {'title': title.trim()},
+      body: {
+        'publicActivityVisibility': isPublic ? 'public' : 'private',
+      },
     );
   }
 

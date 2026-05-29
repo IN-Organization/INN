@@ -7,7 +7,6 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/public_activity_chat_screen.dart';
-import 'package:app/user/utils/public_activity_display_title.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
@@ -45,8 +44,6 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   final Set<String> _hostJoinActing = <String>{};
   bool _listingIsPublic = false;
   bool _publicToggleBusy = false;
-  late final TextEditingController _postTitleController;
-  bool _postTitleSaveBusy = false;
 
   String _str(List<String> keys) {
     final m = _listing;
@@ -82,56 +79,10 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     super.initState();
     _listing = Map<String, dynamic>.from(widget.listing);
     _listingIsPublic = _str(['status']).toLowerCase() == 'open';
-    _postTitleController = TextEditingController(
-      text: PublicActivityDisplayTitle.fromListing(_listing),
-    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadMyJoinRequestStatus();
       _loadHostJoinRequests();
     });
-  }
-
-  @override
-  void dispose() {
-    _postTitleController.dispose();
-    super.dispose();
-  }
-
-  String _resolvedPostTitle() {
-    final custom = _postTitleController.text.trim();
-    if (custom.isNotEmpty) return custom;
-    return PublicActivityDisplayTitle.offeringDefault(_listing);
-  }
-
-  Future<void> _savePostTitle() async {
-    final listingId = _listingId;
-    if (listingId.isEmpty || _postTitleSaveBusy) return;
-    final title = _resolvedPostTitle();
-    if (title.isEmpty) return;
-    setState(() => _postTitleSaveBusy = true);
-    try {
-      if (_listingIsPublic) {
-        final updated = await _api.patchPublicActivityListingTitle(
-          listingId: listingId,
-          title: title,
-        );
-        if (!mounted) return;
-        setState(() {
-          _listing['title'] = updated['title'] ?? title;
-        });
-      } else {
-        setState(() => _listing['title'] = title);
-      }
-      PlanService.notifyActivityBookingsChanged();
-    } catch (e) {
-      if (!mounted) return;
-      final msg = e is ApiException ? e.toUserMessage() : e.toString();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
-      );
-    } finally {
-      if (mounted) setState(() => _postTitleSaveBusy = false);
-    }
   }
 
   Future<bool> _confirmListingPublicToggle(bool turningOn) async {
@@ -184,13 +135,11 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       final res = await _api.patchBookingPublicActivityVisibility(
         bookingId: bid,
         isPublic: value,
-        title: value ? _resolvedPostTitle() : null,
       );
       if (!mounted) return;
       setState(() {
         _listingIsPublic = value;
         _listing['status'] = value ? 'open' : 'closed';
-        _listing['title'] = _resolvedPostTitle();
         final listingRow = res['listing'];
         if (listingRow is Map) {
           _listing.addAll(Map<String, dynamic>.from(listingRow));
@@ -415,7 +364,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final displayTitle = PublicActivityDisplayTitle.fromListing(_listing);
+    final title = _str(['title']);
     final start = _parseDt(['scheduledStart', 'scheduled_start']);
     final end = _parseDt(['scheduledEnd', 'scheduled_end']);
     final fmt = DateFormat('EEE, MMM d · h:mm a');
@@ -540,35 +489,12 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                 24 + (isHost && _bookingId.isNotEmpty ? 120 : 0),
               ),
               children: [
-                if (isHost && _bookingId.isNotEmpty)
-                  TextField(
-                    controller: _postTitleController,
-                    enabled: !_postTitleSaveBusy && !_publicToggleBusy,
-                    maxLines: 3,
-                    minLines: 1,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Activity post',
-                      hintText: PublicActivityDisplayTitle.offeringDefault(_listing),
-                      helperText:
-                          'Offering name is the default. Edit this to show your own post.',
-                      helperMaxLines: 2,
-                      border: InputBorder.none,
-                      filled: false,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    onEditingComplete: _savePostTitle,
-                    onTapOutside: (_) => _savePostTitle(),
-                  )
-                else
-                  Text(
-                    displayTitle,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                Text(
+                  title.isNotEmpty ? title : 'Activity',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
+                ),
                 const SizedBox(height: 24),
                 PlanVendorRow(
                   vendorId: _vendorId,
