@@ -12,14 +12,19 @@ Map<String, dynamic> _apiAsMap(dynamic v) {
   return <String, dynamic>{};
 }
 
-String _pickApiMessage(Map<String, dynamic> body) {
+String _pickApiMessage(Map<String, dynamic> body, {required int status}) {
   final err = body['error'];
   if (err is Map && err['message'] is String) {
     return err['message'] as String;
   }
-  return (body['message'] as String?) ??
-      (err is String ? err : null) ??
-      'Request failed';
+  final direct = (body['message'] as String?) ??
+      (err is String ? err : null);
+  if (direct != null && direct.isNotEmpty) return direct;
+  if (status == 503) {
+    return 'The API is temporarily unavailable (often Render cold start on the free tier). '
+        'Wait 30–60 seconds and pull to refresh.';
+  }
+  return 'Request failed';
 }
 
 String _pickApiCode(int status, Map<String, dynamic> body) {
@@ -37,6 +42,8 @@ String _pickApiCode(int status, Map<String, dynamic> body) {
       return 'NOT_FOUND';
     case 409:
       return 'CONFLICT';
+    case 503:
+      return 'SERVICE_UNAVAILABLE';
     default:
       return 'INTERNAL_ERROR';
   }
@@ -79,7 +86,7 @@ ApiSuccess<dynamic> parseApiResponse(http.Response res) {
     return ApiSuccess<dynamic>(data: body);
   }
 
-  final apiMessage = _pickApiMessage(body);
+  final apiMessage = _pickApiMessage(body, status: status);
   throw ApiException(
     statusCode: status,
     code: _pickApiCode(status, body),
@@ -108,6 +115,16 @@ class ApiClient {
   static String get _baseUrl => kInnApiBaseUrl;
 
   static final http.Client _sharedClient = http.Client();
+
+  /// Hits `/health` (no auth) to wake a sleeping Render free-tier instance before auth-heavy calls.
+  static Future<void> warmupBackend() async {
+    try {
+      final uri = Uri.parse('$_baseUrl/health');
+      await _sharedClient
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {}
+  }
 
   static const Duration _timeout = Duration(seconds: 45);
   /// Idempotent GETs: fewer retries limits duplicate DB reads under flaky networks.
@@ -207,8 +224,11 @@ class ApiClient {
           }
           rethrow;
         }
-        final delayMs = (_baseRetryDelay.inMilliseconds * (1 << attempt))
-            .clamp(400, 5000);
+        final is503 = e is ApiException && e.statusCode == 503;
+        final baseMs =
+            is503 ? 2000 : _baseRetryDelay.inMilliseconds;
+        final delayMs = (baseMs * (1 << attempt))
+            .clamp(is503 ? 2000 : 400, is503 ? 8000 : 5000);
         if (kDebugMode) {
           debugPrint(
             'IN API $method $uri attempt ${attempt + 1}/$_maxAttempts: ${_shortError(e)} — retry in ${delayMs}ms',

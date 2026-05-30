@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/utils/public_activity_listing_utils.dart';
@@ -128,6 +129,7 @@ class ProfilePublicListingsSectionState
       });
     }
     try {
+      await ApiClient.warmupBackend();
       final api = InnApiService();
       final hostId = _hostUserId;
       if (hostId.isEmpty) {
@@ -164,12 +166,28 @@ class ProfilePublicListingsSectionState
         );
         joinedIds = InnApiService.joinedPublicListingIds(joined);
       } else {
-        rows = await api.listPublicActivitiesForHost(
-          hostUserId: hostId,
-          bypassCache: true,
-          summary: false,
-          includeAll: true,
+        final results = await Future.wait([
+          api.listPublicActivitiesForHost(
+            hostUserId: hostId,
+            bypassCache: true,
+            summary: false,
+            includeAll: true,
+          ),
+          api.listPublicActivitiesJoinedForUser(
+            userId: hostId,
+            bypassCache: true,
+            summary: false,
+            includeAll: true,
+          ),
+        ]);
+        final hosted = results[0];
+        final joined = results[1];
+        rows = InnApiService.mergeProfilePublicActivities(
+          hosted: hosted,
+          joined: joined,
         );
+        // Join-button state is viewer-specific; only track joined ids on own profile.
+        joinedIds = {};
       }
       if (!mounted) return;
       setState(() {
@@ -228,7 +246,8 @@ class ProfilePublicListingsSectionState
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: _ProfilePublicListingsMessage(
-              message: 'Could not load public activities.',
+              message:
+                  'Could not load public activities. If the server was sleeping, wait a moment and try again.',
               secondaryColor: secondaryColor,
               actionLabel: 'Try again',
               onAction: reload,

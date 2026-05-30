@@ -1441,10 +1441,7 @@ class InnApiService {
       );
       items = _publicActivityItemsFromMap(res);
     } on ApiException catch (e) {
-      if (e.statusCode == 404 ||
-          e.statusCode == 502 ||
-          e.statusCode == 503 ||
-          e.statusCode == 504) {
+      if (e.statusCode == 404) {
         usedFallback = true;
       } else {
         return [];
@@ -1592,6 +1589,44 @@ class InnApiService {
     return [];
   }
 
+  /// GET /api/public-activities/joined/:uid — another user's accepted join listings (friends only).
+  Future<List<Map<String, dynamic>>> listPublicActivitiesJoinedForUser({
+    required String userId,
+    bool bypassCache = true,
+    bool summary = false,
+    bool includeAll = true,
+  }) async {
+    final uid = userId.trim();
+    if (uid.isEmpty) return [];
+
+    final query = <String>[
+      if (summary) 'fields=summary',
+      if (includeAll) 'scope=all',
+    ];
+    final querySuffix = query.isEmpty ? '' : '?${query.join('&')}';
+    final encoded = Uri.encodeComponent(uid);
+    final paths = [
+      '/api/users/$encoded/joined-public-activities$querySuffix',
+      '/api/public-activities/joined/$encoded$querySuffix',
+    ];
+
+    for (var i = 0; i < paths.length; i++) {
+      final path = paths[i];
+      try {
+        final res = await _client.get(path, bypassCache: bypassCache);
+        final items = _publicActivityItemsFromMap(res);
+        return includeAll ? _sortPublicListingsForProfile(items) : items;
+      } on ApiException catch (e) {
+        if (e.statusCode == 404 && i < paths.length - 1) continue;
+        return [];
+      } catch (_) {
+        if (i < paths.length - 1) continue;
+        return [];
+      }
+    }
+    return [];
+  }
+
   Future<List<Map<String, dynamic>>> _mergeHostedPublicActivitiesFromBookings({
     required List<Map<String, dynamic>> existing,
     required bool bypassCache,
@@ -1661,12 +1696,10 @@ class InnApiService {
   }
 
   bool _shouldFallbackMyPublicActivities(ApiException e) {
+    // Only fall back to scanning the public feed when the dedicated endpoint is missing.
+    // On 502/503/504 the server is overloaded or waking up — extra requests make it worse.
     if (e.statusCode == 404) return true;
-    if (e.code == 'INVALID_JSON') return true;
-    return e.statusCode == 502 ||
-        e.statusCode == 503 ||
-        e.statusCode == 504 ||
-        e.statusCode == 408;
+    return e.code == 'INVALID_JSON';
   }
 
   List<Map<String, dynamic>> _publicActivityItemsFromMap(
