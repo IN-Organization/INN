@@ -1363,8 +1363,8 @@ class InnApiService {
 
   /// GET /api/public-activities/mine — current user's public listings (host).
   ///
-  /// [includeAll] loads active + past/closed listings for profile (`scope=all`, default on API).
-  /// When the server only returns open listings, merges hosted listings from the user's bookings.
+  /// [includeAll] loads active + past/closed listings for profile (`scope=all`).
+  /// Server merges hosted listings from direct bookings; no client-side booking fan-out.
   Future<List<Map<String, dynamic>>> listMyPublicActivities({
     required String hostUserId,
     bool bypassCache = true,
@@ -1389,30 +1389,169 @@ class InnApiService {
       final items = _publicActivityItemsFromMap(res);
       if (!includeAll) return items;
 
+      if (items.isNotEmpty) {
+        return _sortPublicListingsForProfile(items);
+      }
+      // Server returned nothing (often missing host_user_id in DB) — one booking pass only.
       return _mergeHostedPublicActivitiesFromBookings(
         existing: items,
         bypassCache: true,
       );
     } on ApiException catch (e) {
       if (_shouldFallbackMyPublicActivities(e)) {
-        if (includeAll) {
-          return _mergeHostedPublicActivitiesFromBookings(
-            existing: await _filterPublicActivitiesForHost(
-              uid,
-              bypassCache: bypassCache,
-            ),
-            bypassCache: bypassCache,
-          );
-        }
-        return _filterPublicActivitiesForHost(
+        final fallback = await _filterPublicActivitiesForHost(
           uid,
           bypassCache: bypassCache,
         );
+        if (includeAll && fallback.isEmpty) {
+          return _mergeHostedPublicActivitiesFromBookings(
+            existing: fallback,
+            bypassCache: bypassCache,
+          );
+        }
+        return includeAll
+            ? _sortPublicListingsForProfile(fallback)
+            : fallback;
       }
       return [];
     } catch (_) {
       return [];
     }
+  }
+
+  /// GET /api/public-activities/joined — accepted join listings for profile (not hosted by user).
+  Future<List<Map<String, dynamic>>> listMyJoinedPublicActivities({
+    bool bypassCache = true,
+    bool summary = false,
+    bool includeAll = true,
+  }) async {
+    var usedFallback = false;
+    List<Map<String, dynamic>> items = [];
+    try {
+      final query = <String>[
+        if (summary) 'fields=summary',
+        if (includeAll) 'scope=all',
+      ];
+      final path = query.isEmpty
+          ? '/api/public-activities/joined'
+          : '/api/public-activities/joined?${query.join('&')}';
+      final res = await _client.get(
+        path,
+        bypassCache: includeAll ? true : bypassCache,
+      );
+      items = _publicActivityItemsFromMap(res);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 ||
+          e.statusCode == 502 ||
+          e.statusCode == 503 ||
+          e.statusCode == 504) {
+        usedFallback = true;
+      } else {
+        return [];
+      }
+    } catch (_) {
+      usedFallback = true;
+    }
+
+    if (usedFallback || items.isEmpty) {
+      final fallback = await _joinedPublicActivitiesFromTickets(
+        includeAll: includeAll,
+      );
+      if (fallback.isNotEmpty) {
+        items = _mergePublicListingRows(items, fallback);
+      }
+    }
+
+    return includeAll ? _sortPublicListingsForProfile(items) : items;
+  }
+
+  /// Fallback when GET /public-activities/joined is missing or empty — uses tickets APIs
+  /// that already surface accepted public-activity joins.
+  Future<List<Map<String, dynamic>>> _joinedPublicActivitiesFromTickets({
+    required bool includeAll,
+  }) async {
+    final listingIds = <String>{};
+
+    void collectListingIds(List<dynamic> rows) {
+      for (final raw in rows) {
+        if (raw is! Map) continue;
+        final row = Map<String, dynamic>.from(raw);
+        final kind =
+            (row['ticketKind'] ?? row['ticket_kind'] ?? '').toString().trim();
+        if (kind != 'public_activity') continue;
+        final listingId =
+            (row['listingId'] ?? row['listing_id'] ?? '').toString().trim();
+        if (listingId.isNotEmpty) listingIds.add(listingId);
+      }
+    }
+
+    try {
+      collectListingIds(await getMyActiveTickets(summary: true));
+      if (includeAll) {
+        collectListingIds(await getMyPastTickets());
+      }
+    } catch (_) {
+      return [];
+    }
+
+    if (listingIds.isEmpty) return [];
+
+    final fetched = await Future.wait(
+      listingIds.map((listingId) async {
+        try {
+          return await getPublicActivityByIdForViewer(listingId);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    return fetched
+        .whereType<Map<String, dynamic>>()
+        .where((m) => m.isNotEmpty)
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList(growable: false);
+  }
+
+  static List<Map<String, dynamic>> _mergePublicListingRows(
+    List<Map<String, dynamic>> primary,
+    List<Map<String, dynamic>> extra,
+  ) {
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in primary) {
+      final id = _publicListingId(row);
+      if (id.isNotEmpty) byId[id] = row;
+    }
+    for (final row in extra) {
+      final id = _publicListingId(row);
+      if (id.isEmpty || byId.containsKey(id)) continue;
+      byId[id] = row;
+    }
+    return byId.values.toList(growable: false);
+  }
+
+  /// Merges hosted + joined listings for own profile (deduped by listing id).
+  static List<Map<String, dynamic>> mergeProfilePublicActivities({
+    required List<Map<String, dynamic>> hosted,
+    required List<Map<String, dynamic>> joined,
+  }) {
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in hosted) {
+      final id = _publicListingId(row);
+      if (id.isNotEmpty) byId[id] = row;
+    }
+    for (final row in joined) {
+      final id = _publicListingId(row);
+      if (id.isEmpty || byId.containsKey(id)) continue;
+      byId[id] = row;
+    }
+    return _sortPublicListingsForProfile(byId.values.toList(growable: false));
+  }
+
+  static Set<String> joinedPublicListingIds(List<Map<String, dynamic>> joined) {
+    return joined
+        .map(_publicListingId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
   }
 
   /// GET /api/public-activities/host/:uid — another user's hosted listings (friends only).
@@ -1469,8 +1608,7 @@ class InnApiService {
         if (raw is! Map) continue;
         final booking = Map<String, dynamic>.from(raw);
         final bookingId = (booking['id'] ?? '').toString().trim();
-        if (bookingId.isEmpty) continue;
-        if (!_isDirectHostedBooking(booking)) continue;
+        if (bookingId.isEmpty || !_isDirectHostedBooking(booking)) continue;
 
         try {
           final res = await getBookingPublicActivity(bookingId);
@@ -1479,26 +1617,12 @@ class InnApiService {
           final listing = Map<String, dynamic>.from(listingRaw);
           final listingId = _publicListingId(listing);
           if (listingId.isEmpty || byId.containsKey(listingId)) continue;
-
-          final full = await getPublicActivityByIdForViewer(listingId);
-          byId[listingId] = full ?? listing;
+          byId[listingId] = listing;
         } catch (_) {}
       }
     } catch (_) {}
 
     return _sortPublicListingsForProfile(byId.values.toList(growable: false));
-  }
-
-  static String _publicListingId(Map<String, dynamic> row) =>
-      (row['id'] ?? row['listingId'] ?? row['listing_id'] ?? '')
-          .toString()
-          .trim();
-
-  static bool _isDirectPaidBooking(Map<String, dynamic> booking) {
-    if (!_isDirectHostedBooking(booking)) return false;
-    final paid =
-        booking['directPaymentPaidAt'] ?? booking['direct_payment_paid_at'];
-    return paid != null && paid.toString().trim().isNotEmpty;
   }
 
   static bool _isDirectHostedBooking(Map<String, dynamic> booking) {
@@ -1511,6 +1635,11 @@ class InnApiService {
     final status = (booking['status'] ?? '').toString().trim().toLowerCase();
     return status != 'cancelled';
   }
+
+  static String _publicListingId(Map<String, dynamic> row) =>
+      (row['id'] ?? row['listingId'] ?? row['listing_id'] ?? '')
+          .toString()
+          .trim();
 
   static List<Map<String, dynamic>> _sortPublicListingsForProfile(
     List<Map<String, dynamic>> items,
@@ -1552,7 +1681,8 @@ class InnApiService {
     }
     // Misrouted GET /:id returns a single listing object (not a feed).
     final id = res['id']?.toString().trim() ?? '';
-    if (id.isNotEmpty && id.toLowerCase() != 'mine') {
+    final idLower = id.toLowerCase();
+    if (id.isNotEmpty && idLower != 'mine' && idLower != 'joined') {
       return [Map<String, dynamic>.from(res)];
     }
     return [];

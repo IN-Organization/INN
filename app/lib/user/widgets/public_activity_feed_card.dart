@@ -45,7 +45,7 @@ class PublicActivityFeedCard extends StatefulWidget {
   final Map<String, dynamic> listing;
   final AppUser currentUser;
   final bool showJoinButton;
-  /// When true, shows an Active/Past badge on profile-style lists.
+  /// When true, prefixes the schedule with Starts at / Started at / Ended at (profile lists).
   final bool showListingStatus;
 
   const PublicActivityFeedCard({
@@ -98,6 +98,26 @@ class PublicActivityFeedCard extends StatefulWidget {
 
   static String formatCardDate(DateTime local) =>
       DateFormat('EEE d MMM').format(local);
+
+  /// Profile list schedule line: Starts at / Started at / Ended at (no Active/Past badge).
+  static String? profileScheduleLine(Map<String, dynamic> listing) {
+    final isPast = !isActiveOpenListing(listing);
+    if (isPast) {
+      final end = PublicActivityListingUtils.scheduledEnd(listing);
+      if (end == null) return null;
+      return 'Ended at ${formatCardTime(end)} ${formatCardDate(end)}';
+    }
+    final startRaw = listing['scheduledStart'] ?? listing['scheduled_start'];
+    DateTime? start;
+    if (startRaw is DateTime) {
+      start = startRaw.toLocal();
+    } else if (startRaw is String) {
+      start = DateTime.tryParse(startRaw)?.toLocal();
+    }
+    if (start == null) return null;
+    final prefix = start.isAfter(DateTime.now()) ? 'Starts at' : 'Started at';
+    return '$prefix ${formatCardDate(start)} at ${formatCardTime(start)}';
+  }
 
   /// Full-width card in horizontal feeds (screen minus horizontal inset).
   static double feedCardWidth(
@@ -181,7 +201,11 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
 
     final startRaw = listing['scheduledStart'] ?? listing['scheduled_start'];
     DateTime? start;
-    if (startRaw is String) start = DateTime.tryParse(startRaw)?.toLocal();
+    if (startRaw is DateTime) {
+      start = startRaw.toLocal();
+    } else if (startRaw is String) {
+      start = DateTime.tryParse(startRaw)?.toLocal();
+    }
 
     final headline = offering.isNotEmpty
         ? offering
@@ -246,6 +270,11 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
             size: PublicActivityFeedCard._vendorLogoSize,
           )
         : null;
+    final String? scheduleText = widget.showListingStatus
+        ? PublicActivityFeedCard.profileScheduleLine(listing)
+        : start != null
+            ? '${PublicActivityFeedCard.formatCardDate(start)} at ${PublicActivityFeedCard.formatCardTime(start)}'
+            : null;
 
     return Material(
       color: Colors.transparent,
@@ -333,47 +362,25 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                                 ),
                             ],
                           ),
-                          if (start != null) ...[
+                          if (scheduleText != null) ...[
                             const SizedBox(
                               height: PublicActivityFeedCard._titleToDateGap,
                             ),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${PublicActivityFeedCard.formatCardDate(start)} at ${PublicActivityFeedCard.formatCardTime(start)}',
-                                    style: isPastListing
-                                        ? subtitleScheduleStyle.copyWith(
-                                            color: secondaryColor,
-                                            fontWeight: FontWeight.w500,
-                                          )
-                                        : subtitleScheduleStyle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (widget.showListingStatus) ...[
-                                  const SizedBox(width: 8),
-                                  _ListingStatusBadge(
-                                    isActive: !isPastListing,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ] else if (widget.showListingStatus) ...[
-                            const SizedBox(
-                              height: PublicActivityFeedCard._titleToDateGap,
-                            ),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: _ListingStatusBadge(
-                                isActive: !isPastListing,
-                              ),
+                            Text(
+                              scheduleText,
+                              style: isPastListing
+                                  ? subtitleScheduleStyle.copyWith(
+                                      color: secondaryColor,
+                                      fontWeight: FontWeight.w500,
+                                    )
+                                  : subtitleScheduleStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                           if (vendor.isNotEmpty) ...[
                             SizedBox(
-                              height: start != null || widget.showListingStatus
+                              height: scheduleText != null
                                   ? PublicActivityFeedCard._dateToVendorGap
                                   : PublicActivityFeedCard._titleToDateGap,
                             ),
@@ -416,40 +423,6 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Active vs past badge for profile listing cards.
-class _ListingStatusBadge extends StatelessWidget {
-  final bool isActive;
-
-  const _ListingStatusBadge({required this.isActive});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isActive
-        ? innGreen.withValues(alpha: isDark ? 0.22 : 0.12)
-        : (isDark ? Colors.grey.shade800 : Colors.grey.shade200);
-    final fg = isActive
-        ? innGreen
-        : (isDark ? Colors.grey.shade400 : Colors.grey.shade600);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        isActive ? 'Active' : 'Past',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: fg,
-          letterSpacing: 0.2,
         ),
       ),
     );

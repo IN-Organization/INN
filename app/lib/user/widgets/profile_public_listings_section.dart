@@ -10,7 +10,7 @@ import 'package:app/user/utils/public_activity_listing_utils.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
-/// Profile: vertical list of a user's public activity listings (active + past).
+/// Profile: vertical list of a user's public activity listings (hosted + joined on own profile).
 class ProfilePublicListingsSection extends StatefulWidget {
   /// User whose public activities are shown.
   final AppUser user;
@@ -51,6 +51,7 @@ class ProfilePublicListingsSection extends StatefulWidget {
 class ProfilePublicListingsSectionState
     extends State<ProfilePublicListingsSection> {
   List<Map<String, dynamic>> _listings = [];
+  Set<String> _joinedListingIds = {};
   bool _loading = true;
   bool _loadError = false;
   Timer? _reloadDebounce;
@@ -91,6 +92,7 @@ class ProfilePublicListingsSectionState
         oldWidget.canViewHostListings != widget.canViewHostListings ||
         oldWidget.viewerUser?.uid != widget.viewerUser?.uid) {
       _listings = [];
+      _joinedListingIds = {};
       _loading = true;
       _loadError = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,6 +114,7 @@ class ProfilePublicListingsSectionState
       if (!mounted) return;
       setState(() {
         _listings = [];
+        _joinedListingIds = {};
         _loading = false;
         _loadError = false;
       });
@@ -131,27 +134,47 @@ class ProfilePublicListingsSectionState
         if (!mounted) return;
         setState(() {
           _listings = [];
+          _joinedListingIds = {};
           _loading = false;
           _loadError = false;
         });
         return;
       }
-      final rows = _isOwnProfile
-          ? await api.listMyPublicActivities(
-              hostUserId: hostId,
-              bypassCache: true,
-              summary: false,
-              includeAll: true,
-            )
-          : await api.listPublicActivitiesForHost(
-              hostUserId: hostId,
-              bypassCache: true,
-              summary: false,
-              includeAll: true,
-            );
+      List<Map<String, dynamic>> rows;
+      Set<String> joinedIds = {};
+      if (_isOwnProfile) {
+        final results = await Future.wait([
+          api.listMyPublicActivities(
+            hostUserId: hostId,
+            bypassCache: true,
+            summary: false,
+            includeAll: true,
+          ),
+          api.listMyJoinedPublicActivities(
+            bypassCache: true,
+            summary: false,
+            includeAll: true,
+          ),
+        ]);
+        final hosted = results[0];
+        final joined = results[1];
+        rows = InnApiService.mergeProfilePublicActivities(
+          hosted: hosted,
+          joined: joined,
+        );
+        joinedIds = InnApiService.joinedPublicListingIds(joined);
+      } else {
+        rows = await api.listPublicActivitiesForHost(
+          hostUserId: hostId,
+          bypassCache: true,
+          summary: false,
+          includeAll: true,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _listings = rows;
+        _joinedListingIds = joinedIds;
         _loading = false;
         _loadError = false;
       });
@@ -159,6 +182,7 @@ class ProfilePublicListingsSectionState
       if (!mounted) return;
       setState(() {
         _listings = [];
+        _joinedListingIds = {};
         _loading = false;
         _loadError = true;
       });
@@ -269,6 +293,9 @@ class ProfilePublicListingsSectionState
                 _ProfileListingCard(
                   listing: _listings[i],
                   viewer: _viewer,
+                  isJoinedListing: _joinedListingIds.contains(
+                    PublicActivityFeedCard.listingId(_listings[i]),
+                  ),
                 ),
               ],
             ],
@@ -316,10 +343,12 @@ class ProfilePublicListingsSectionState
 class _ProfileListingCard extends StatelessWidget {
   final Map<String, dynamic> listing;
   final AppUser viewer;
+  final bool isJoinedListing;
 
   const _ProfileListingCard({
     required this.listing,
     required this.viewer,
+    this.isJoinedListing = false,
   });
 
   @override
@@ -328,7 +357,7 @@ class _ProfileListingCard extends StatelessWidget {
     final card = PublicActivityFeedCard(
       listing: listing,
       currentUser: viewer,
-      showJoinButton: !isPast,
+      showJoinButton: !isPast && !isJoinedListing,
       showListingStatus: true,
     );
     if (!isPast) return card;

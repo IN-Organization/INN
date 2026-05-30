@@ -750,7 +750,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'People',
+                  'Joined people',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: tcMain,
