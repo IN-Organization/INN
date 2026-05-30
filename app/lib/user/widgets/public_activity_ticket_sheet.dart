@@ -3,17 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 
-/// Opens the activity pass for a public listing (host booking QR) in a bottom sheet.
+/// Opens the activity pass for a public listing in a bottom sheet.
+/// Fetches check-in credentials from the server (host or approved joiner only).
 Future<void> showPublicActivityTicketBottomSheet({
   required BuildContext context,
   required AppUser user,
   required Map<String, dynamic> listing,
 }) async {
-  final bookingId = _str(listing, ['bookingId', 'booking_id']);
-  if (bookingId.isEmpty) {
+  final listingId = _str(listing, ['id', 'listingId', 'listing_id']);
+  if (listingId.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Ticket is not available yet.'),
@@ -22,6 +25,35 @@ Future<void> showPublicActivityTicketBottomSheet({
     );
     return;
   }
+
+  final api = InnApiService();
+  Map<String, dynamic> ticket;
+  try {
+    ticket = await api.getPublicActivityTicket(listingId);
+  } catch (e) {
+    if (!context.mounted) return;
+    final msg = e is ApiException
+        ? e.toUserMessage()
+        : 'Ticket is not available yet.';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+    );
+    return;
+  }
+
+  final bookingId = _str(ticket, ['bookingId', 'booking_id']);
+  final qrPayload = _str(ticket, ['qrPayload', 'qr_payload']);
+  if (bookingId.isEmpty || qrPayload.isEmpty) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ticket is not available yet.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return;
+  }
+
   final vendorId = _str(listing, ['vendorId', 'vendor_id']);
   final businessName = _str(listing, ['vendorBusinessName', 'vendor_business_name']);
   final vendorPhoto = _str(listing, ['vendorProfilePhotoUrl', 'vendor_profile_photo_url']);
@@ -35,13 +67,16 @@ Future<void> showPublicActivityTicketBottomSheet({
       'profilePhotoUrl': vendorPhoto,
     },
   };
-  final hostUserId = _str(listing, ['hostUserId', 'host_user_id']);
-  final isHost = hostUserId.isNotEmpty
-      ? user.uid == hostUserId
-      : user.uid == vendorId;
+  final role = _str(ticket, ['role']).toLowerCase();
+  final isHost = role == 'host' ||
+      (role.isEmpty &&
+          (_str(listing, ['hostUserId', 'host_user_id']).isNotEmpty
+              ? user.uid == _str(listing, ['hostUserId', 'host_user_id'])
+              : user.uid == vendorId));
   final listingStatus = _str(listing, ['status']).toLowerCase();
 
   HapticFeedback.lightImpact();
+  if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -78,7 +113,7 @@ Future<void> showPublicActivityTicketBottomSheet({
                 vendorId: vendorId,
                 vendor: vendorMap,
                 initialBookingId: bookingId,
-                initialTicketQrPayload: 'INN_DIRECT_BOOKING:$bookingId',
+                initialTicketQrPayload: qrPayload,
                 ticketVisitSummary: _formatTicketVisitSummary(listing),
                 ticketActivityName: _str(listing, ['title']),
                 isBookingOwner: isHost,
@@ -96,8 +131,12 @@ Future<void> showPublicActivityTicketBottomSheet({
 Map<String, dynamic> listingMapFromActiveTicketRow(Map<String, dynamic> row) {
   return {
     'id': row['listingId'] ?? row['listing_id'] ?? '',
+    'listingId': row['listingId'] ?? row['listing_id'] ?? '',
+    'listing_id': row['listingId'] ?? row['listing_id'] ?? '',
     'bookingId': row['bookingId'] ?? row['booking_id'] ?? row['id'],
     'booking_id': row['bookingId'] ?? row['booking_id'] ?? row['id'],
+    'hostUserId': row['hostUserId'] ?? row['host_user_id'],
+    'host_user_id': row['hostUserId'] ?? row['host_user_id'],
     'vendorId': row['vendorId'] ?? row['vendor_id'],
     'vendor_id': row['vendorId'] ?? row['vendor_id'],
     'title': row['activityName'] ?? row['activity_name'] ?? 'Activity',
@@ -111,7 +150,10 @@ Map<String, dynamic> listingMapFromActiveTicketRow(Map<String, dynamic> row) {
         row['vendorProfilePhotoUrl'] ?? row['vendor_profile_photo_url'],
     'vendor_profile_photo_url':
         row['vendorProfilePhotoUrl'] ?? row['vendor_profile_photo_url'],
-    'status': 'open',
+    'status': row['listingStatus'] ??
+        row['listing_status'] ??
+        row['status'] ??
+        'closed',
   };
 }
 

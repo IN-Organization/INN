@@ -122,6 +122,7 @@ class CustomButton extends StatelessWidget {
   /// When false, the button is non-interactive and styled as disabled.
   final bool enabled;
   final Color? backgroundColor;
+  final Color? disabledBackgroundColor;
   final Color? textColor;
   final double? width;
   final double height;
@@ -133,6 +134,7 @@ class CustomButton extends StatelessWidget {
     this.isLoading = false,
     this.enabled = true,
     this.backgroundColor,
+    this.disabledBackgroundColor,
     this.textColor,
     this.width,
     this.height = 54,
@@ -149,7 +151,8 @@ class CustomButton extends StatelessWidget {
         onPressed: effectiveOnPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: backgroundColor ?? innGreen,
-          disabledBackgroundColor: Colors.grey,
+          disabledBackgroundColor:
+              disabledBackgroundColor ?? backgroundColor ?? Colors.grey,
           elevation: 0,
           shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(

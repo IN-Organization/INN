@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:app/app_colors.dart';
 import 'package:app/app_fonts.dart';
+import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/pages/booking_vendor_detail_screen.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 
 /// Grayscale matrix (luminance) for completed vendor row image.
@@ -26,6 +29,8 @@ class PlanVendorRow extends StatelessWidget {
   final bool showScheduleIcon;
   /// When false, hides average rating on the pass (e.g. QR ticket screens).
   final bool showVendorRating;
+  /// When set, logo + name open [BookingVendorDetailScreen].
+  final AppUser? profileViewer;
 
   const PlanVendorRow({
     super.key,
@@ -37,7 +42,35 @@ class PlanVendorRow extends StatelessWidget {
     this.activityScheduleLine,
     this.showScheduleIcon = true,
     this.showVendorRating = true,
+    this.profileViewer,
   });
+
+  static void openVendorProfile(
+    BuildContext context, {
+    required AppUser currentUser,
+    required String vendorId,
+  }) {
+    final id = vendorId.trim();
+    if (id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This vendor has no profile id yet.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    HapticFeedback.lightImpact();
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BookingVendorDetailScreen(
+          currentUser: currentUser,
+          vendorId: id,
+          bookingContext: null,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,8 +160,9 @@ class PlanVendorRow extends StatelessWidget {
         final showRating = showVendorRating &&
             avgRating != null &&
             (ratingCount ?? 0) > 0;
+        final canOpenProfile = profileViewer != null;
 
-        return Row(
+        Widget logoAndDetails = Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             ClipRRect(
@@ -265,6 +299,32 @@ class PlanVendorRow extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        );
+
+        if (canOpenProfile) {
+          final viewer = profileViewer!;
+          logoAndDetails = Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => PlanVendorRow.openVendorProfile(
+                context,
+                currentUser: viewer,
+                vendorId: id,
+              ),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: logoAndDetails,
+              ),
+            ),
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: logoAndDetails),
             const SizedBox(width: 16),
             Opacity(
               opacity: vendorCheckInComplete ? 0.45 : 1,

@@ -10,6 +10,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/widgets/split_payment_section.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
@@ -144,6 +145,8 @@ class WhoIsInPersonRow extends StatelessWidget {
   final Color sub;
   final WhoIsInSplitPayerInfo? split;
   final Future<void> Function()? onHostPaidToggle;
+  final AppUser? viewer;
+  final BuildContext? profileHostContext;
 
   const WhoIsInPersonRow({
     super.key,
@@ -156,6 +159,8 @@ class WhoIsInPersonRow extends StatelessWidget {
     required this.sub,
     this.split,
     this.onHostPaidToggle,
+    this.viewer,
+    this.profileHostContext,
   });
 
   @override
@@ -170,8 +175,10 @@ class WhoIsInPersonRow extends StatelessWidget {
         final isYou = uid == currentUserUid;
         final showMoney =
             split != null && split!.shareEgp > 0;
+        final canOpenProfile =
+            uid.isNotEmpty && viewer != null && profileHostContext != null;
 
-        return Padding(
+        Widget rowContent = Padding(
           padding: const EdgeInsets.only(bottom: 20),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -292,6 +299,25 @@ class WhoIsInPersonRow extends StatelessWidget {
             ],
           ),
         );
+
+        if (!canOpenProfile) return rowContent;
+
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              UserProfileNavigation.openFromOverlay(
+                context,
+                hostContext: profileHostContext!,
+                viewer: viewer!,
+                userId: uid,
+                profileUser: u,
+              );
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: rowContent,
+          ),
+        );
       },
     );
   }
@@ -309,6 +335,10 @@ class WhoIsInActivityPersonRow extends StatelessWidget {
   final String? currentUserUid;
   final WhoIsInSplitPayerInfo? split;
   final Future<void> Function()? onHostPaidToggle;
+  final AppUser? viewer;
+  final BuildContext? profileHostContext;
+  final double bottomGap;
+  final bool profileOpensFromOverlay;
 
   const WhoIsInActivityPersonRow({
     super.key,
@@ -322,6 +352,10 @@ class WhoIsInActivityPersonRow extends StatelessWidget {
     this.currentUserUid,
     this.split,
     this.onHostPaidToggle,
+    this.viewer,
+    this.profileHostContext,
+    this.bottomGap = 20,
+    this.profileOpensFromOverlay = true,
   });
 
   String _primaryLine() {
@@ -347,9 +381,11 @@ class WhoIsInActivityPersonRow extends StatelessWidget {
         currentUserUid != null && uid.isNotEmpty && uid == currentUserUid;
     final displayName = _primaryLine();
     final showMoney = split != null && split!.shareEgp > 0;
+    final canOpenProfile =
+        uid.isNotEmpty && viewer != null && profileHostContext != null;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+    Widget rowContent = Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -470,6 +506,35 @@ class WhoIsInActivityPersonRow extends StatelessWidget {
               child: Text(split!.isPaid ? 'Paid' : 'Mark paid'),
             ),
         ],
+      ),
+    );
+
+    if (!canOpenProfile) return rowContent;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          final host = profileHostContext ?? context;
+          if (profileOpensFromOverlay) {
+            UserProfileNavigation.openFromOverlay(
+              context,
+              hostContext: host,
+              viewer: viewer!,
+              userId: uid,
+              participant: participant,
+            );
+          } else {
+            UserProfileNavigation.open(
+              host,
+              viewer: viewer!,
+              userId: uid,
+              participant: participant,
+            );
+          }
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: rowContent,
       ),
     );
   }
@@ -627,6 +692,8 @@ class _PlanWhoIsInDialogBody extends StatefulWidget {
   final Color textColor;
   final Color sub;
   final WhoIsInSplitDialogConfig? splitConfig;
+  final AppUser viewer;
+  final BuildContext profileHostContext;
 
   const _PlanWhoIsInDialogBody({
     required this.title,
@@ -636,6 +703,8 @@ class _PlanWhoIsInDialogBody extends StatefulWidget {
     required this.isDark,
     required this.textColor,
     required this.sub,
+    required this.viewer,
+    required this.profileHostContext,
     this.splitConfig,
   });
 
@@ -730,6 +799,8 @@ class _PlanWhoIsInDialogBodyState extends State<_PlanWhoIsInDialogBody> {
         textColor: widget.textColor,
         sub: widget.sub,
         split: _splitFor(e.uid),
+        viewer: widget.viewer,
+        profileHostContext: widget.profileHostContext,
         onHostPaidToggle: host && _splitFor(e.uid) != null
             ? () async {
                 final cur = _splitFor(e.uid);
@@ -825,7 +896,7 @@ void showPlanWhoIsInDialog(
   required String title,
   required List<WhoIsInPlanSheetEntry> entries,
   required FriendService friendService,
-  required String currentUserUid,
+  required AppUser viewer,
   required bool isDark,
   required Color textColor,
   required Color sub,
@@ -845,10 +916,12 @@ void showPlanWhoIsInDialog(
           title: title,
           entries: entries,
           friendService: friendService,
-          currentUserUid: currentUserUid,
+          currentUserUid: viewer.uid,
           isDark: isDark,
           textColor: textColor,
           sub: sub,
+          viewer: viewer,
+          profileHostContext: context,
           splitConfig: splitConfig,
         ),
       );
@@ -864,6 +937,8 @@ class _ActivityWhoIsInDialogBody extends StatefulWidget {
   final Color textColor;
   final Color sub;
   final WhoIsInSplitDialogConfig? splitConfig;
+  final AppUser viewer;
+  final BuildContext profileHostContext;
 
   const _ActivityWhoIsInDialogBody({
     required this.title,
@@ -872,6 +947,8 @@ class _ActivityWhoIsInDialogBody extends StatefulWidget {
     required this.currentUserUid,
     required this.textColor,
     required this.sub,
+    required this.viewer,
+    required this.profileHostContext,
     this.splitConfig,
   });
 
@@ -961,6 +1038,8 @@ class _ActivityWhoIsInDialogBodyState extends State<_ActivityWhoIsInDialogBody> 
       isDark: actDark,
       currentUserUid: widget.currentUserUid,
       split: sp,
+      viewer: widget.viewer,
+      profileHostContext: widget.profileHostContext,
       onHostPaidToggle: host && sp != null
           ? () async {
               final cur = _splitByUid[uid];
@@ -1047,7 +1126,7 @@ void showActivityWhoIsInDialog(
   required String title,
   required String listingId,
   required List<PublicActivityParticipant> participants,
-  required String? currentUserUid,
+  required AppUser viewer,
   required Color textColor,
   required Color sub,
   WhoIsInSplitDialogConfig? splitConfig,
@@ -1066,9 +1145,11 @@ void showActivityWhoIsInDialog(
           title: title,
           listingId: listingId,
           participants: participants,
-          currentUserUid: currentUserUid,
+          currentUserUid: viewer.uid,
           textColor: textColor,
           sub: sub,
+          viewer: viewer,
+          profileHostContext: context,
           splitConfig: splitConfig,
         ),
       );
@@ -1076,45 +1157,378 @@ void showActivityWhoIsInDialog(
   );
 }
 
-/// Activity listing: stack from first [kWhoIsInMaxStack] participant URLs.
-class WhoIsInActivityAvatarStrip extends StatelessWidget {
-  final List<PublicActivityParticipant> participants;
+/// Host credit under the schedule on public activity detail.
+class PublicActivityHostedByRow extends StatelessWidget {
+  final PublicActivityParticipant host;
+  final String hostLabel;
   final String listingId;
-  final bool isDark;
-  final VoidCallback onTap;
+  final Color textColor;
+  final Color sub;
+  final AppUser viewer;
+  final BuildContext profileHostContext;
 
-  const WhoIsInActivityAvatarStrip({
+  const PublicActivityHostedByRow({
     super.key,
-    required this.participants,
+    required this.host,
+    required this.hostLabel,
     required this.listingId,
-    required this.isDark,
-    required this.onTap,
+    required this.textColor,
+    required this.sub,
+    required this.viewer,
+    required this.profileHostContext,
   });
+
+  static const double _avatarSize = 28;
 
   @override
   Widget build(BuildContext context) {
-    if (participants.isEmpty) return const SizedBox.shrink();
+    final uid = host.userId?.trim() ?? '';
+    final avatarKey = host.avatarIdentityKey(listingId, 0);
+    final canOpenProfile = uid.isNotEmpty;
 
-    final take = math.min(kWhoIsInMaxStack, participants.length);
-    final urls = <String?>[
-      for (var i = 0; i < take; i++) participants[i].profilePhotoUrl,
-    ];
-    final ns = <String>[
-      for (var i = 0; i < take; i++)
-        participants[i].avatarIdentityKey(listingId, i),
-    ];
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'by',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.25,
+            color: sub,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(width: 8),
+        InnProfilePhoto(
+          key: ValueKey<String>(avatarKey),
+          cacheNamespace: avatarKey,
+          profilePhotoUrl: host.profilePhotoUrl,
+          radius: _avatarSize / 2,
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            hostLabel,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.25,
+              color: textColor,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+
+    if (!canOpenProfile) return row;
 
     return InkWell(
-      onTap: onTap,
+      onTap: () {
+        UserProfileNavigation.open(
+          profileHostContext,
+          viewer: viewer,
+          participant: host,
+        );
+      },
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: WhoIsInOverlappingAvatarStack(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// Activity detail: joined members + host join requests in one vertical list.
+class PublicActivityPeopleList extends StatelessWidget {
+  final List<PublicActivityParticipant> joined;
+  final List<Map<String, dynamic>> joinRequests;
+  final String listingId;
+  final bool isDark;
+  final Color textColor;
+  final Color sub;
+  final AppUser viewer;
+  final BuildContext profileHostContext;
+  final Set<String> actingRequestIds;
+  final void Function(String requestId, String status)? onJoinDecision;
+  final bool showViewerWhenEmpty;
+
+  const PublicActivityPeopleList({
+    super.key,
+    required this.joined,
+    this.joinRequests = const [],
+    required this.listingId,
+    required this.isDark,
+    required this.textColor,
+    required this.sub,
+    required this.viewer,
+    required this.profileHostContext,
+    this.actingRequestIds = const {},
+    this.onJoinDecision,
+    this.showViewerWhenEmpty = true,
+  });
+
+  static String _str(Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final o = m[k];
+      if (o == null) continue;
+      final s = o.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
+
+  List<Map<String, dynamic>> _extraJoinRequests(Set<String> joinedUserIds) {
+    final out = <Map<String, dynamic>>[];
+    for (final r in joinRequests) {
+      final uid = _str(r, [
+        'requesterUid',
+        'requester_uid',
+        'userId',
+        'user_id',
+      ]);
+      final status = _str(r, ['status']).toLowerCase();
+      final accepted = status == 'accepted' || status == 'approved';
+      if (uid.isNotEmpty && joinedUserIds.contains(uid) && accepted) {
+        continue;
+      }
+      out.add(r);
+    }
+    return out;
+  }
+
+  static PublicActivityParticipant _viewerParticipant(AppUser viewer) {
+    final name = viewer.name.trim();
+    final username = viewer.username.trim();
+    return PublicActivityParticipant(
+      userId: viewer.uid,
+      profilePhotoUrl: viewer.profilePhotoUrl,
+      participantKind: 'host',
+      displayName: name.isNotEmpty
+          ? name
+          : (username.isNotEmpty ? username : 'Member'),
+      username: username.isNotEmpty ? username : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final joinedUserIds = {
+      for (final p in joined)
+        if ((p.userId?.trim() ?? '').isNotEmpty) p.userId!.trim(),
+    };
+    final extras = onJoinDecision != null
+        ? _extraJoinRequests(joinedUserIds)
+        : const <Map<String, dynamic>>[];
+
+    var members = joined;
+    if (members.isEmpty && extras.isEmpty && showViewerWhenEmpty) {
+      members = [_viewerParticipant(viewer)];
+    }
+
+    final totalRows = members.length + extras.length;
+
+    var rowIndex = 0;
+    final children = <Widget>[];
+
+    for (var i = 0; i < members.length; i++) {
+      final isLast = rowIndex == totalRows - 1;
+      children.add(
+        WhoIsInActivityPersonRow(
+          participant: members[i],
+          listingId: listingId,
+          rowIndex: rowIndex,
+          textColor: textColor,
+          sub: sub,
+          overlay: WhoIsInPresenceOverlay.neutral,
           isDark: isDark,
-          photoUrls: urls,
-          cacheNamespaces: ns,
-          totalCount: participants.length,
+          currentUserUid: viewer.uid,
+          viewer: viewer,
+          profileHostContext: profileHostContext,
+          bottomGap: isLast ? 0 : 20,
+          profileOpensFromOverlay: false,
         ),
+      );
+      rowIndex++;
+    }
+
+    for (var i = 0; i < extras.length; i++) {
+      final r = extras[i];
+      final isLast = rowIndex == totalRows - 1;
+      children.add(
+        _PublicActivityJoinRequestRow(
+          request: r,
+          rowIndex: rowIndex,
+          listingId: listingId,
+          textColor: textColor,
+          sub: sub,
+          isDark: isDark,
+          viewer: viewer,
+          profileHostContext: profileHostContext,
+          acting: actingRequestIds.contains(_str(r, ['id'])),
+          bottomGap: isLast ? 0 : 20,
+          onJoinDecision: onJoinDecision,
+        ),
+      );
+      rowIndex++;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+}
+
+class _PublicActivityJoinRequestRow extends StatelessWidget {
+  final Map<String, dynamic> request;
+  final int rowIndex;
+  final String listingId;
+  final Color textColor;
+  final Color sub;
+  final bool isDark;
+  final AppUser viewer;
+  final BuildContext profileHostContext;
+  final bool acting;
+  final double bottomGap;
+  final void Function(String requestId, String status)? onJoinDecision;
+
+  const _PublicActivityJoinRequestRow({
+    required this.request,
+    required this.rowIndex,
+    required this.listingId,
+    required this.textColor,
+    required this.sub,
+    required this.isDark,
+    required this.viewer,
+    required this.profileHostContext,
+    required this.acting,
+    required this.bottomGap,
+    this.onJoinDecision,
+  });
+
+  String _str(List<String> keys) =>
+      PublicActivityPeopleList._str(request, keys);
+
+  @override
+  Widget build(BuildContext context) {
+    final requestId = _str(['id']);
+    final status = _str(['status']).toLowerCase();
+    final pending = status == 'pending';
+    final approved = status == 'accepted' || status == 'approved';
+    final name = _str([
+      'requesterFullName',
+      'requester_full_name',
+      'requesterUsername',
+      'requester_username',
+    ]);
+    final username = _str([
+      'requesterUsername',
+      'requester_username',
+    ]);
+    final photo = _str([
+      'requesterProfilePhotoUrl',
+      'requester_profile_photo_url',
+    ]);
+    final uid = _str([
+      'requesterUid',
+      'requester_uid',
+      'userId',
+      'user_id',
+    ]);
+    final displayName = name.isNotEmpty ? name : 'Member';
+    final usernameLabel = username.isEmpty
+        ? ''
+        : (username.startsWith('@') ? username.substring(1) : username);
+    final avatarKey = 'jr_${listingId}_${uid.isNotEmpty ? uid : rowIndex}';
+    final canOpenProfile = uid.isNotEmpty;
+
+    Widget rowContent = Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          InnProfilePhoto(
+            key: ValueKey<String>('people_$avatarKey'),
+            cacheNamespace: avatarKey,
+            profilePhotoUrl: photo.isNotEmpty ? photo : null,
+            radius: 24,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: displayName,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      if (!pending)
+                        TextSpan(
+                          text: approved ? ' · Approved' : ' · Rejected',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: approved ? innGreen : sub,
+                          ),
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (usernameLabel.isNotEmpty)
+                  Text(
+                    usernameLabel,
+                    style: TextStyle(fontSize: 13, color: sub),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          if (pending && onJoinDecision != null) ...[
+            IconButton(
+              onPressed: acting || requestId.isEmpty
+                  ? null
+                  : () => onJoinDecision!(requestId, 'accepted'),
+              icon: const Icon(Icons.check_rounded, color: innGreen),
+            ),
+            IconButton(
+              onPressed: acting || requestId.isEmpty
+                  ? null
+                  : () => onJoinDecision!(requestId, 'rejected'),
+              icon: Icon(Icons.close_rounded, color: sub),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!canOpenProfile) return rowContent;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          UserProfileNavigation.open(
+            profileHostContext,
+            viewer: viewer,
+            userId: uid,
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: rowContent,
       ),
     );
   }

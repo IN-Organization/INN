@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:app/models/public_activity_participant.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
+import 'package:app/user/utils/public_activity_joined_presentation.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
 import 'package:app/user/widgets/public_activity_joined_footer.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
@@ -64,9 +65,12 @@ class VendorPublicActivityListingTile extends StatelessWidget {
       vendorProfileUrl: profile,
       vendorCoverUrl: cover,
     );
-    final hostUserId = VendorPublicActivityListingTile._str(
-      listing,
-      ['hostUserId', 'host_user_id'],
+    final hostUserId = PublicActivityJoinedPresentation.effectiveHostUserId(
+      listingHostUserId: VendorPublicActivityListingTile._str(
+        listing,
+        ['hostUserId', 'host_user_id'],
+      ),
+      participants: participants,
     );
     final isHost = PublicActivityFeedCard.isListingHost(listing, currentUser);
     final cardBg = activitiesBrowseChromeBackground(context, isDark: isDark);

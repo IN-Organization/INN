@@ -396,6 +396,10 @@ extension ApiExceptionUxMessage on ApiException {
         return message.isNotEmpty
             ? message
             : 'This action conflicts with current data. Please refresh and try again.';
+      case 'ACTIVITY_ENDED':
+        return message.isNotEmpty
+            ? message
+            : 'This activity has already ended.';
       default:
         return message.isNotEmpty ? message : 'Request failed. Please try again.';
     }

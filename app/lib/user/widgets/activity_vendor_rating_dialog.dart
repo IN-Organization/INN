@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 
 /// Light, card-style rating sheet: vendor logo → activity title → yellow stars
-/// → primary Submit (stars only; no comment).
+/// → optional comment → primary Submit.
 ///
 /// Returns the submitted star count, or `null` if the user dismissed without submitting.
 Future<int?> showActivityVendorRatingDialog({
@@ -13,11 +13,14 @@ Future<int?> showActivityVendorRatingDialog({
   required String activityName,
   String? vendorProfilePhotoUrl,
   required String vendorName,
-  required Future<void> Function(int stars) onSubmit,
+  required Future<void> Function(int stars, String? comment) onSubmit,
 }) {
   final rootContext = context;
   int stars = 0;
+  String comment = '';
   bool sending = false;
+
+  const int kCommentMaxLength = 1000;
 
   const fillYellow = Color(0xFFFFC107);
   const outlineYellow = Color(0xFFFFE082);
@@ -34,6 +37,14 @@ Future<int?> showActivityVendorRatingDialog({
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final theme = Theme.of(ctx);
+          final cs = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final dialogSurface =
+              isDark ? cs.surfaceContainerHigh : cs.surface;
+          final onSurface = cs.onSurface;
+          final onSurfaceVariant = cs.onSurfaceVariant;
+
           final title =
               activityName.trim().isEmpty ? 'Activity' : activityName.trim();
           final vendorPhoto = vendorProfilePhotoUrl?.trim() ?? '';
@@ -55,22 +66,25 @@ Future<int?> showActivityVendorRatingDialog({
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: cardWidth),
                   child: Material(
-                    color: Colors.white,
+                    color: dialogSurface,
                     elevation: 0,
+                    surfaceTintColor: Colors.transparent,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(22)),
                     clipBehavior: Clip.antiAlias,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: dialogSurface,
                         borderRadius: BorderRadius.circular(22),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
-                            blurRadius: 28,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.12),
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 12),
+                                ),
+                              ],
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -100,12 +114,12 @@ Future<int?> showActivityVendorRatingDialog({
                                           child: Container(
                                             width: kLogoSize,
                                             height: kLogoSize,
-                                            color: Colors.grey.shade100,
+                                            color: cs.surfaceContainerHighest,
                                             child: vendorPhoto.isEmpty
                                                 ? Icon(
                                                     Icons.storefront_rounded,
                                                     size: 32,
-                                                    color: Colors.grey.shade400,
+                                                    color: onSurfaceVariant,
                                                   )
                                                 : CachedNetworkImage(
                                                     imageUrl: vendorPhoto,
@@ -116,8 +130,7 @@ Future<int?> showActivityVendorRatingDialog({
                                                         Icon(
                                                       Icons.storefront_rounded,
                                                       size: 32,
-                                                      color:
-                                                          Colors.grey.shade400,
+                                                      color: onSurfaceVariant,
                                                     ),
                                                   ),
                                           ),
@@ -126,10 +139,10 @@ Future<int?> showActivityVendorRatingDialog({
                                         Text(
                                           title,
                                           textAlign: TextAlign.left,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 20,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF1C1C1E),
+                                            color: onSurface,
                                             height: 1.2,
                                           ),
                                         ),
@@ -140,14 +153,14 @@ Future<int?> showActivityVendorRatingDialog({
                                           style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w400,
-                                            color: Colors.grey.shade600,
+                                            color: onSurfaceVariant,
                                             height: 1.35,
                                           ),
                                         ),
                                         const SizedBox(height: 16),
                                         Divider(
                                             height: 1,
-                                            color: Colors.grey.shade200),
+                                            color: innMutedDividerColor(ctx)),
                                         const SizedBox(height: 16),
                                         Center(
                                           child: Row(
@@ -188,6 +201,64 @@ Future<int?> showActivityVendorRatingDialog({
                                             }),
                                           ),
                                         ),
+                                        const SizedBox(height: 16),
+                                        TextField(
+                                          maxLines: 3,
+                                          maxLength: kCommentMaxLength,
+                                          onChanged: (value) => comment = value,
+                                          enabled: !sending,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: onSurface,
+                                          ),
+                                          buildCounter: (
+                                            BuildContext context, {
+                                            required int currentLength,
+                                            required bool isFocused,
+                                            required int? maxLength,
+                                          }) =>
+                                              null,
+                                          decoration: InputDecoration(
+                                            hintText: 'Add a comment (optional)',
+                                            hintStyle: TextStyle(
+                                              color: onSurfaceVariant
+                                                  .withValues(alpha: 0.7),
+                                            ),
+                                            filled: true,
+                                            fillColor: cs.surfaceContainerLow
+                                                .withValues(alpha: 0.35),
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 12,
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              borderSide: BorderSide(
+                                                color: cs.outline
+                                                    .withValues(alpha: 0.2),
+                                              ),
+                                            ),
+                                            enabledBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              borderSide: BorderSide(
+                                                color: cs.outline
+                                                    .withValues(alpha: 0.2),
+                                              ),
+                                            ),
+                                            focusedBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              borderSide: BorderSide(
+                                                color: innGreen
+                                                    .withValues(alpha: 0.55),
+                                                width: 1.2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -201,7 +272,7 @@ Future<int?> showActivityVendorRatingDialog({
                                           : () => Navigator.of(ctx).pop(),
                                       icon: Icon(
                                         Icons.close_rounded,
-                                        color: Colors.grey.shade600,
+                                        color: onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -231,7 +302,13 @@ Future<int?> showActivityVendorRatingDialog({
                                         }
                                         setDialogState(() => sending = true);
                                         try {
-                                          await onSubmit(stars);
+                                          final trimmedComment = comment.trim();
+                                          await onSubmit(
+                                            stars,
+                                            trimmedComment.isEmpty
+                                                ? null
+                                                : trimmedComment,
+                                          );
                                           if (rootContext.mounted) {
                                             ScaffoldMessenger.of(rootContext)
                                                 .showSnackBar(
@@ -269,7 +346,8 @@ Future<int?> showActivityVendorRatingDialog({
                                 style: FilledButton.styleFrom(
                                   backgroundColor: innGreen,
                                   foregroundColor: Colors.white,
-                                  disabledBackgroundColor: Colors.grey.shade400,
+                                  disabledBackgroundColor:
+                                      cs.surfaceContainerHighest,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
                                   padding: const EdgeInsets.symmetric(

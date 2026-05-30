@@ -206,9 +206,10 @@ class _UserPlansScreenState extends State<UserPlansScreen>
       vendorProfilePhotoUrl:
           trimmedPhoto?.isEmpty ?? true ? null : trimmedPhoto,
       vendorName: vendorName.trim().isEmpty ? 'Vendor' : vendorName.trim(),
-      onSubmit: (stars) => PlanService().submitVendorRating(
+      onSubmit: (stars, comment) => PlanService().submitVendorRating(
         vendorId: vendorId.trim(),
         stars: stars,
+        comment: comment,
         hostedPlanId: hostedPlanId,
         bookingId: bookingId.trim(),
       ),

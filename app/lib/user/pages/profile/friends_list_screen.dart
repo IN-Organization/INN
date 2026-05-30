@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/user_community_screen.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
 
 class FriendsListScreen extends StatefulWidget {
   final AppUser user;
@@ -22,36 +25,31 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
   final Map<String, AppUser> _requestUsersByUid = {};
   bool _loadingRequests = true;
   final Set<String> _actingOnRequest = {};
-  List<String> _friendUids = [];
+  List<AppUser> _friends = [];
   bool _loadingFriends = true;
 
   @override
   void initState() {
     super.initState();
-    final cached = FriendService.cachedFriendIds;
-    if (cached != null) {
-      _friendUids = List<String>.from(cached);
-      _loadingFriends = false;
-    }
     _loadInitial();
   }
 
   Future<void> _loadInitial() async {
     await Future.wait([
-      _loadFriendUids(),
+      _loadFriends(),
       _loadRequests(),
     ]);
   }
 
-  Future<void> _loadFriendUids({bool showRefreshing = false}) async {
+  Future<void> _loadFriends({bool showRefreshing = false}) async {
     if (showRefreshing && mounted) {
       setState(() => _loadingFriends = true);
     }
     try {
-      final uids = await _friendService.getFriends();
+      final friends = await _friendService.getFriendUsers();
       if (mounted) {
         setState(() {
-          _friendUids = uids;
+          _friends = friends;
           _loadingFriends = false;
         });
       }
@@ -63,7 +61,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
     await Future.wait([
-      _loadFriendUids(showRefreshing: true),
+      _loadFriends(showRefreshing: true),
       _loadRequests(),
     ]);
   }
@@ -71,7 +69,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
   Future<void> _removeFriend(AppUser friend) async {
     await _friendService.removeFriend(widget.user.uid, friend.uid);
     FriendService.invalidateFriendsListCache();
-    await _loadFriendUids();
+    await _loadFriends();
   }
 
   Future<void> _confirmRemoveFriend(AppUser friend) async {
@@ -168,7 +166,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
           _actingOnRequest.remove(id);
         });
       }
-      await _loadFriendUids();
+      await _loadFriends();
     } catch (_) {
       if (mounted) {
         setState(() => _actingOnRequest.remove(id));
@@ -194,6 +192,14 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
         setState(() => _actingOnRequest.remove(id));
       }
     }
+  }
+
+  Future<void> _openFriendProfile(AppUser friend) async {
+    await UserProfileNavigation.open(
+      context,
+      viewer: widget.user,
+      profileUser: friend,
+    );
   }
 
   @override
@@ -234,7 +240,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
       child: RefreshIndicator(
         onRefresh: _refreshAll,
         color: innGreen,
-        child: _loadingFriends && _friendUids.isEmpty
+        child: _loadingFriends && _friends.isEmpty
             ? const Center(
                 child: CircularProgressIndicator(color: innGreen),
               )
@@ -293,6 +299,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _friendTile(
                       user: u,
+                      onTap: () => _openFriendProfile(u),
                       action: isActing
                           ? const SizedBox(
                               width: 22,
@@ -352,7 +359,7 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (_friendUids.isEmpty)
+              if (_friends.isEmpty)
                 Text(
                   'No friends yet',
                   style: TextStyle(
@@ -361,30 +368,24 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                   ),
                 )
               else
-                ..._friendUids.map((uid) {
+                ..._friends.map((friend) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: FutureBuilder<AppUser?>(
-                      future: _friendService.getUserByUidMemo(uid),
-                      builder: (context, userSnap) {
-                        final friend = userSnap.data;
-                        if (friend == null) return const SizedBox.shrink();
-                        return _friendTile(
-                          user: friend,
-                          action: GestureDetector(
-                            onTap: () => _confirmRemoveFriend(friend),
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 17,
-                              color: isDark
-                                  ? Colors.grey.shade500.withOpacity(0.65)
-                                  : Colors.grey.shade700.withOpacity(0.55),
-                            ),
-                          ),
-                          isDark: isDark,
-                          textColor: textColor,
-                        );
-                      },
+                    child: _friendTile(
+                      user: friend,
+                      onTap: () => _openFriendProfile(friend),
+                      action: GestureDetector(
+                        onTap: () => _confirmRemoveFriend(friend),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: isDark
+                              ? Colors.grey.shade500.withOpacity(0.65)
+                              : Colors.grey.shade700.withOpacity(0.55),
+                        ),
+                      ),
+                      isDark: isDark,
+                      textColor: textColor,
                     ),
                   );
                 }),
@@ -399,67 +400,62 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     required Widget action,
     required bool isDark,
     required Color textColor,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+    return Material(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: ClipOval(
-              child: (user.profilePhotoUrl != null && user.profilePhotoUrl!.isNotEmpty)
-                  ? Image.network(
-                      user.profilePhotoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Image.asset(
-                        'assets/no profile.jpg',
-                        fit: BoxFit.cover,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: InnProfilePhoto(
+                  profilePhotoUrl: user.profilePhotoUrl,
+                  cacheNamespace: 'friends-list:${user.uid}',
+                  radius: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
                       ),
-                    )
-                  : Image.asset(
-                      'assets/no profile.jpg',
-                      fit: BoxFit.cover,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                    Text(
+                      user.username.isNotEmpty ? user.username : '',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: isDark
+                            ? Colors.grey.shade500
+                            : const Color(0xFF5F6064).withValues(alpha: 0.5),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-                Text(
-                  user.username.isNotEmpty ? user.username : '',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: isDark
-                        ? Colors.grey.shade500
-                        : const Color(0xFF5F6064).withValues(alpha: 0.5),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 16),
+              action,
+            ],
           ),
-          const SizedBox(width: 16),
-          action,
-        ],
+        ),
       ),
     );
   }

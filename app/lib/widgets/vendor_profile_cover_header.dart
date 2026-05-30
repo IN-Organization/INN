@@ -69,6 +69,7 @@ class VendorProfileCoverHeader extends StatelessWidget {
   final List<String> categories;
   final double averageRating;
   final int ratingCount;
+  final VoidCallback? onRatingTap;
   final double belowSafe;
   final Color? gradientEndColor;
   final bool showGradient;
@@ -87,6 +88,7 @@ class VendorProfileCoverHeader extends StatelessWidget {
     required this.categories,
     required this.averageRating,
     required this.ratingCount,
+    this.onRatingTap,
     this.belowSafe = _belowSafe,
     this.gradientEndColor,
     this.showGradient = true,
@@ -201,30 +203,12 @@ class VendorProfileCoverHeader extends StatelessWidget {
                             ),
                           ],
                           const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: Colors.amber.shade700,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                ratingCount > 0
-                                    ? '${averageRating.toStringAsFixed(1)} (${ratingCount.toString()})'
-                                    : vendorText(
-                                        context,
-                                        'No ratings yet',
-                                        'لا توجد تقييمات بعد',
-                                      ),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: sub,
-                                  fontFamily: sans,
-                                ),
-                              ),
-                            ],
+                          _VendorRatingLine(
+                            averageRating: averageRating,
+                            ratingCount: ratingCount,
+                            sub: sub,
+                            sans: sans,
+                            onTap: onRatingTap,
                           ),
                         ],
                       ),
@@ -362,6 +346,68 @@ class _VendorLogoTile extends StatelessWidget {
                     displayName: displayName, isDark: isDark),
               )
             : _VendorLogoPlaceholder(displayName: displayName, isDark: isDark),
+      ),
+    );
+  }
+}
+
+class _VendorRatingLine extends StatelessWidget {
+  final double averageRating;
+  final int ratingCount;
+  final Color sub;
+  final String sans;
+  final VoidCallback? onTap;
+
+  const _VendorRatingLine({
+    required this.averageRating,
+    required this.ratingCount,
+    required this.sub,
+    required this.sans,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasRatings = ratingCount > 0;
+    final tappable = hasRatings && onTap != null;
+    final label = hasRatings
+        ? '${averageRating.toStringAsFixed(1)} (${ratingCount.toString()})'
+        : vendorText(context, 'No ratings yet', 'لا توجد تقييمات بعد');
+
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.star_rounded,
+          size: 16,
+          color: Colors.amber.shade700,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: sub,
+            fontFamily: sans,
+            decoration: tappable ? TextDecoration.underline : null,
+            decorationColor: sub,
+          ),
+        ),
+      ],
+    );
+
+    if (!tappable) return row;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: row,
+        ),
       ),
     );
   }

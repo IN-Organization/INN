@@ -163,18 +163,29 @@ class PublicActivityParticipant {
         listing['participantAvatarUrls'] ?? listing['participant_avatar_urls'],
       );
       if (arr.isNotEmpty) {
+        final uniqueUrls = <String>[];
+        final urlSeen = <String>{};
+        for (final raw in arr) {
+          final url = raw.trim();
+          if (url.isEmpty || urlSeen.contains(url)) continue;
+          urlSeen.add(url);
+          uniqueUrls.add(url);
+        }
         slots = [
-          for (var i = 0; i < arr.length; i++)
+          for (var i = 0; i < uniqueUrls.length; i++)
             PublicActivityParticipant(
               userId: null,
-              profilePhotoUrl: arr[i].trim(),
+              profilePhotoUrl: uniqueUrls[i],
               participantKind: i == 0 ? 'host' : 'joiner',
               displayName: null,
               username: null,
             ),
         ];
         if (hostPhoto.isNotEmpty) {
-          if (!_sameUrl(slots.isNotEmpty ? slots.first.profilePhotoUrl : null, hostPhoto)) {
+          if (!_sameUrl(
+            slots.isNotEmpty ? slots.first.profilePhotoUrl : null,
+            hostPhoto,
+          )) {
             final rest = slots
                 .where((s) => !_sameUrl(s.profilePhotoUrl, hostPhoto))
                 .toList();
@@ -211,20 +222,58 @@ class PublicActivityParticipant {
       for (final p in slots) _stripVendor(p, blocked),
     ];
 
-    return _dedupeByUserId(slots);
+    return dedupeParticipants(slots);
   }
 
-  /// Remove duplicate API rows for the same [userId] (keep first).
-  static List<PublicActivityParticipant> _dedupeByUserId(
+  /// Stable identity for avatar stacks and participant lists.
+  ///
+  /// Prefer [userId], then [profilePhotoUrl], then host label — vendor-only hosts
+  /// often have no user id but still share the same photo as another slot.
+  static String identityKey(PublicActivityParticipant p) {
+    final uid = p.userId?.trim();
+    if (uid != null && uid.isNotEmpty) return 'u:$uid';
+    final url = p.profilePhotoUrl?.trim();
+    if (url != null && url.isNotEmpty) return 'p:$url';
+    final kind = (p.participantKind ?? '').toLowerCase();
+    if (kind == 'host') {
+      final name = (p.displayName ?? p.username ?? '').trim();
+      if (name.isNotEmpty) return 'host:$name';
+    }
+    return '';
+  }
+
+  /// Remove duplicate people from API payloads (keep first occurrence).
+  static List<PublicActivityParticipant> dedupeParticipants(
     List<PublicActivityParticipant> input,
   ) {
-    final seen = <String>{};
+    final seenUserIds = <String>{};
+    final seenPhotos = <String>{};
+    final seenKeys = <String>{};
     final out = <PublicActivityParticipant>[];
+
     for (final p in input) {
-      final id = p.userId?.trim();
-      if (id != null && id.isNotEmpty) {
-        if (seen.contains(id)) continue;
-        seen.add(id);
+      final uid = p.userId?.trim();
+      if (uid != null && uid.isNotEmpty) {
+        if (seenUserIds.contains(uid)) continue;
+        seenUserIds.add(uid);
+        final url = p.profilePhotoUrl?.trim();
+        if (url != null && url.isNotEmpty) seenPhotos.add(url);
+        out.add(p);
+        continue;
+      }
+
+      final url = p.profilePhotoUrl?.trim();
+      if (url != null && url.isNotEmpty) {
+        if (seenPhotos.contains(url)) continue;
+        seenPhotos.add(url);
+        out.add(p);
+        continue;
+      }
+
+      final key = identityKey(p);
+      if (key.isNotEmpty) {
+        if (seenKeys.contains(key)) continue;
+        seenKeys.add(key);
       }
       out.add(p);
     }

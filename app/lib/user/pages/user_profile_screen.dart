@@ -6,6 +6,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
 import 'package:app/user/pages/profile/friends_list_screen.dart';
 import 'package:app/user/widgets/profile_public_listings_section.dart';
+import 'package:app/user/widgets/profile_instagram_link.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
 class UserProfileScreen extends StatefulWidget {
@@ -43,16 +44,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final cached = FriendService.cachedFriendIds;
-    if (cached != null) {
-      _friendsCount = cached.length;
-      _loadingFriends = false;
-    }
     _loadFriendsCount();
   }
 
   Future<void> _loadFriendsCount({bool forceRefresh = false}) async {
-    if (!forceRefresh && FriendService.cachedFriendIds == null && mounted) {
+    if (mounted) {
       setState(() => _loadingFriends = true);
     }
     try {
@@ -81,7 +77,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         builder: (_) => FriendsListScreen(user: _displayUser),
       ),
     );
-    if (mounted) await _loadFriendsCount();
+    if (mounted) await _loadFriendsCount(forceRefresh: true);
   }
 
   Future<void> _refreshAll() async {
@@ -276,16 +272,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (_displayUser.isVerified) ...[
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: innGreen,
-                      size: 20,
-                    ),
-                  ],
                 ],
               ),
+              if (_displayUser.bio?.trim().isNotEmpty ?? false) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _displayUser.bio!.trim(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    height: 1.4,
+                    color: secondaryTextColor,
+                  ),
+                ),
+              ],
+              ProfileInstagramLink(user: _displayUser),
               const SizedBox(height: 8),
               GestureDetector(
                 onTap: _openFriendsList,

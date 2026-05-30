@@ -18,7 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
-import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
+import 'package:app/user/navigation/open_activity_order.dart';
 
 /// Same plan thumbnail as profile past tickets and My Plans tab.
 const String _kActivePlanTicketImageAsset = 'assets/hosted plan.png';
@@ -322,9 +322,10 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
       vendorProfilePhotoUrl:
           trimmedPhoto?.isEmpty ?? true ? null : trimmedPhoto,
       vendorName: vendorName.trim().isEmpty ? 'Vendor' : vendorName.trim(),
-      onSubmit: (stars) => PlanService().submitVendorRating(
+      onSubmit: (stars, comment) => PlanService().submitVendorRating(
         vendorId: vendorId.trim(),
         stars: stars,
+        comment: comment,
         hostedPlanId: hostedPlanId,
         bookingId: bookingId.trim(),
       ),
@@ -474,18 +475,10 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
         !isStandaloneActivity &&
         planId.isNotEmpty;
 
-    void onOpen() {
+    void onOpen() async {
       HapticFeedback.lightImpact();
-      // Active tickets: open the QR pass (plan ticket or direct activity ticket).
+      // Active orders: activity detail (toggle, chat, ticket) or plan detail.
       if (widget.onlyActiveTickets) {
-        if (ticketKind == 'public_activity' && activeTicketRow != null) {
-          showPublicActivityTicketBottomSheet(
-            context: context,
-            user: widget.user,
-            listing: listingMapFromActiveTicketRow(activeTicketRow),
-          );
-          return;
-        }
         if (planId.isNotEmpty) {
           Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute<void>(
@@ -497,29 +490,30 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
           );
           return;
         }
-        if (vendorId.isEmpty) {
+        final row = activeTicketRow ??
+            <String, dynamic>{
+              'id': bookingRowId,
+              'bookingId': bookingRowId,
+              'vendorId': vendorId,
+              'activityName': activityName,
+              'scheduledStart': scheduledStartIso,
+              'scheduledEnd': scheduledEndIso,
+              'ticketKind': ticketKind,
+            };
+        final opened = await openActivityOrderDetail(
+          context: context,
+          user: widget.user,
+          row: row,
+        );
+        if (!context.mounted) return;
+        if (!opened) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('No vendor is linked to this booking yet.'),
+              content: Text('Could not open this activity.'),
               behavior: SnackBarBehavior.floating,
             ),
           );
-          return;
         }
-        _openDirectActivityTicket(
-          context,
-          vendorId: vendorId,
-          bookingId: bookingRowId,
-          confirmationCode: bookingConfirmationCode,
-          dateTimeStr: dateTimeStr,
-          activityName: activityName,
-          vendorNameFallback: vendorName,
-          vendorPhotoFallback: vendorProfilePhotoUrl,
-          linePriceEgp: linePriceEgp,
-          paymentRecorded: paymentRecorded,
-          scheduledStartIso: scheduledStartIso,
-          scheduledEndIso: scheduledEndIso,
-        );
         return;
       }
       if (planId.isNotEmpty) {

@@ -250,6 +250,14 @@ class _SplitPaymentSectionState extends State<SplitPaymentSection> {
       return const SizedBox.shrink();
     }
 
+    // Public activities: nothing to split when the host is alone (no accepted joiners).
+    if (widget.kind == SplitPaymentEntityKind.publicActivity &&
+        widget.isHost &&
+        !_canSplit &&
+        requests.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(

@@ -4,6 +4,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/public_activity_participant.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/utils/public_activity_joined_presentation.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
@@ -27,6 +28,9 @@ class PublicActivityJoinedFooter extends StatefulWidget {
   /// Vendor business name shown above the joined names line, left-aligned with it.
   final String? vendorName;
 
+  /// Max overlapping participant avatars in the stack (feed cards use 3).
+  final int maxStackedAvatars;
+
   const PublicActivityJoinedFooter({
     super.key,
     required this.listingKey,
@@ -40,6 +44,7 @@ class PublicActivityJoinedFooter extends StatefulWidget {
     this.avatarRingColor,
     this.vendorLogo,
     this.vendorName,
+    this.maxStackedAvatars = PublicActivityJoinedPresentation.defaultMaxAvatarStack,
   });
 
   @override
@@ -94,37 +99,28 @@ class _PublicActivityJoinedFooterState extends State<PublicActivityJoinedFooter>
     }
 
     final viewerId = widget.currentUser?.uid.trim() ?? '';
-    final presentation = viewerId.isEmpty
-        ? null
-        : PublicActivityJoinedPresentation.build(
-            participants: widget.participants,
-            joinedCount: widget.joinedCount,
-            currentUserId: viewerId,
-            hostUserId: widget.hostUserId?.trim() ?? '',
-            isHost: widget.isHost,
-            friendIds: _friendIds,
-            viewerJoinAccepted: widget.viewerJoinAccepted,
-          );
+    final joinedLine = PublicActivityJoinedPresentation.joinedLineForListing(
+      participants: widget.participants,
+      joinedCount: widget.joinedCount,
+      currentUserId: viewerId,
+      hostUserId: widget.hostUserId?.trim() ?? '',
+      isHost: widget.isHost,
+      friendIds: _friendIds,
+      viewerJoinAccepted: widget.viewerJoinAccepted,
+    );
 
-    if (presentation == null || presentation.namesLine.isEmpty) {
-      return _LegacyJoinedRow(
-        listingKey: widget.listingKey,
-        participants: widget.participants,
-        joinedCount: widget.joinedCount,
-        joinedLabelColor: joinedLabelColor,
-        avatarRingColor: widget.avatarRingColor,
-        isDark: widget.isDark,
-        vendorLogo: widget.vendorLogo,
-        vendorName: vendorLabel.isEmpty ? null : vendorLabel,
-        vendorNameColor: vendorNameColor,
-      );
-    }
-
-    final slots = presentation.slots;
+    final stackParticipants =
+        PublicActivityJoinedPresentation.participantsForAvatarStack(
+      participants: widget.participants,
+      currentUserId: viewerId,
+      hostUserId: widget.hostUserId?.trim() ?? '',
+      friendIds: _friendIds,
+      max: widget.maxStackedAvatars,
+    );
     final ring = widget.avatarRingColor ??
         (widget.isDark ? innDarkBackground : Colors.white);
     final stackWidth = _JoinedAvatarStack.widthFor(
-      participantCount: slots.length,
+      participantCount: stackParticipants.length,
       hasVendorLogo: widget.vendorLogo != null,
     );
 
@@ -136,88 +132,17 @@ class _PublicActivityJoinedFooterState extends State<PublicActivityJoinedFooter>
               ringColor: ring,
               vendorLogo: widget.vendorLogo,
               participantSlots: [
-                for (var i = 0; i < slots.length; i++) slots[i].participant,
+                for (final p in stackParticipants) p,
               ],
               listingKey: widget.listingKey,
+              viewer: widget.currentUser,
             )
           : null,
       textColumn: _JoinedHeaderTextColumn(
         vendorName: vendorLabel.isEmpty ? null : vendorLabel,
         vendorNameColor: vendorNameColor,
-        joinedLabel: presentation.namesLine,
-        joinedCountLabel: presentation.countLabel,
+        joinedLabel: joinedLine.isNotEmpty ? joinedLine : null,
         joinedLabelColor: joinedLabelColor,
-      ),
-    );
-  }
-}
-
-class _LegacyJoinedRow extends StatelessWidget {
-  final String listingKey;
-  final List<PublicActivityParticipant> participants;
-  final int joinedCount;
-  final Color joinedLabelColor;
-  final Color? avatarRingColor;
-  final bool isDark;
-  final Widget? vendorLogo;
-  final String? vendorName;
-  final Color vendorNameColor;
-
-  const _LegacyJoinedRow({
-    required this.listingKey,
-    required this.participants,
-    required this.joinedCount,
-    required this.joinedLabelColor,
-    required this.avatarRingColor,
-    required this.isDark,
-    this.vendorLogo,
-    this.vendorName,
-    required this.vendorNameColor,
-  });
-
-  static const int maxStacked = 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final ring = avatarRingColor ?? (isDark ? innDarkBackground : Colors.white);
-    final stackCount = joinedCount > 0
-        ? (joinedCount < maxStacked ? joinedCount : maxStacked)
-        : (participants.length < maxStacked
-            ? participants.length
-            : maxStacked);
-    final slotParticipants = <PublicActivityParticipant?>[
-      for (var i = 0; i < stackCount; i++)
-        i < participants.length ? participants[i] : null,
-    ];
-    final overflowExtra =
-        joinedCount > maxStacked ? joinedCount - maxStacked : 0;
-    final stackWidth = _JoinedAvatarStack.widthFor(
-      participantCount: slotParticipants.length,
-      hasVendorLogo: vendorLogo != null,
-    );
-    final joinedSummary =
-        joinedCount == 1 ? '1 joined' : '$joinedCount joined';
-    final joinedLine = overflowExtra > 0
-        ? '$joinedSummary · +$overflowExtra'
-        : joinedSummary;
-
-    return _JoinedHeaderRow(
-      vendorLogo: vendorLogo,
-      stackWidth: stackWidth,
-      stack: stackWidth > 0
-          ? _JoinedAvatarStack(
-              ringColor: ring,
-              vendorLogo: vendorLogo,
-              participantSlots: slotParticipants,
-              listingKey: listingKey,
-            )
-          : null,
-      textColumn: _JoinedHeaderTextColumn(
-        vendorName: vendorName,
-        vendorNameColor: vendorNameColor,
-        joinedLabel: joinedLine,
-        joinedLabelColor: joinedLabelColor,
-        joinedUsesLegacyStyle: true,
       ),
     );
   }
@@ -270,23 +195,17 @@ class _JoinedHeaderTextColumn extends StatelessWidget {
   static const double _vendorNameFontSize = 13;
   static const double _vendorNameLineHeight = 1.25;
   static const double _vendorNameToJoinedTextGap = 2;
-  static const double _joinedNamesFontSize = 12;
-  static const double _joinedNamesLineHeight = 1.25;
 
   final String? vendorName;
   final Color vendorNameColor;
   final String? joinedLabel;
-  final String? joinedCountLabel;
   final Color joinedLabelColor;
-  final bool joinedUsesLegacyStyle;
 
   const _JoinedHeaderTextColumn({
     required this.vendorNameColor,
     required this.joinedLabelColor,
     this.vendorName,
     this.joinedLabel,
-    this.joinedCountLabel,
-    this.joinedUsesLegacyStyle = false,
   });
 
   @override
@@ -313,46 +232,63 @@ class _JoinedHeaderTextColumn extends StatelessWidget {
         if (vendor.isNotEmpty && joined.isNotEmpty)
           const SizedBox(height: _vendorNameToJoinedTextGap),
         if (joined.isNotEmpty)
-          joinedUsesLegacyStyle
-              ? Text(
-                  joined,
-                  style: TextStyle(
-                    fontSize: _joinedNamesFontSize,
-                    height: _joinedNamesLineHeight,
-                    fontWeight: FontWeight.w600,
-                    color: joinedLabelColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                )
-              : Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: joined,
-                        style: TextStyle(
-                          fontSize: _joinedNamesFontSize,
-                          height: _joinedNamesLineHeight,
-                          fontWeight: FontWeight.w600,
-                          color: joinedLabelColor,
-                        ),
-                      ),
-                      if ((joinedCountLabel ?? '').isNotEmpty)
-                        TextSpan(
-                          text: ' · $joinedCountLabel',
-                          style: TextStyle(
-                            fontSize: _joinedNamesFontSize,
-                            height: _joinedNamesLineHeight,
-                            fontWeight: FontWeight.w600,
-                            color: joinedLabelColor,
-                          ),
-                        ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          _JoinedNamesText(
+            joinedLine: joined,
+            color: joinedLabelColor,
+          ),
       ],
+    );
+  }
+}
+
+class _JoinedNamesText extends StatelessWidget {
+  static const double _fontSize = 12;
+  static const double _lineHeight = 1.25;
+  static const double _gapBeforeJoined = 6;
+
+  final String joinedLine;
+  final Color color;
+
+  const _JoinedNamesText({
+    required this.joinedLine,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const suffix = PublicActivityJoinedPresentation.joinedSuffix;
+    final style = TextStyle(
+      fontSize: _fontSize,
+      height: _lineHeight,
+      fontWeight: FontWeight.w400,
+      color: color,
+    );
+
+    if (joinedLine.endsWith(suffix)) {
+      final names = joinedLine.substring(0, joinedLine.length - suffix.length);
+      return Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: names),
+            const WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: SizedBox(width: _gapBeforeJoined),
+            ),
+            const TextSpan(text: 'joined'),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
+    return Text(
+      joinedLine,
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }
@@ -376,13 +312,30 @@ class _JoinedAvatarStack extends StatelessWidget {
   final Widget? vendorLogo;
   final List<PublicActivityParticipant?> participantSlots;
   final String listingKey;
+  final AppUser? viewer;
 
   const _JoinedAvatarStack({
     required this.ringColor,
     required this.vendorLogo,
     required this.participantSlots,
     required this.listingKey,
+    this.viewer,
   });
+
+  void _openParticipantProfile(
+    BuildContext context,
+    PublicActivityParticipant? participant,
+  ) {
+    final v = viewer;
+    if (v == null || participant == null) return;
+    final uid = participant.userId?.trim() ?? '';
+    if (uid.isEmpty) return;
+    UserProfileNavigation.open(
+      context,
+      viewer: v,
+      participant: participant,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,23 +359,29 @@ class _JoinedAvatarStack extends StatelessWidget {
           Positioned(
             left: ((hasVendor ? 1 : 0) + i) * avatarStep,
             child: RepaintBoundary(
-              child: Container(
-                width: avatarSize,
-                height: avatarSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: ringColor, width: 2),
+              child: GestureDetector(
+                onTap: () => _openParticipantProfile(
+                  context,
+                  participantSlots[i],
                 ),
-                child: InnProfilePhoto(
-                  key: ValueKey<String>(
-                    participantSlots[i]?.avatarIdentityKey(listingKey, i) ??
-                        'join_fb_${listingKey}_$i',
+                child: Container(
+                  width: avatarSize,
+                  height: avatarSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ringColor, width: 2),
                   ),
-                  cacheNamespace:
+                  child: InnProfilePhoto(
+                    key: ValueKey<String>(
                       participantSlots[i]?.avatarIdentityKey(listingKey, i) ??
                           'join_fb_${listingKey}_$i',
-                  profilePhotoUrl: participantSlots[i]?.profilePhotoUrl,
-                  radius: 14,
+                    ),
+                    cacheNamespace:
+                        participantSlots[i]?.avatarIdentityKey(listingKey, i) ??
+                            'join_fb_${listingKey}_$i',
+                    profilePhotoUrl: participantSlots[i]?.profilePhotoUrl,
+                    radius: 14,
+                  ),
                 ),
               ),
             ),

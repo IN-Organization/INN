@@ -21,6 +21,7 @@ import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
+import 'package:app/user/utils/public_activity_listing_utils.dart';
 
 /// Flow: choose time → checkout → public activity host screen (ticket via app bar).
 ///
@@ -108,6 +109,7 @@ class _DirectActivityReservationScreenState
   /// True after host public-activity API succeeds (booking owner only).
   bool _canManagePublicActivity = false;
   List<Map<String, dynamic>> _hostJoinRequests = [];
+  Map<String, dynamic> _hostPublicListingRow = const {};
   bool _hostPublicToggleBusy = false;
   final Set<String> _hostJoinActing = {};
 
@@ -181,9 +183,20 @@ class _DirectActivityReservationScreenState
               .trim() ??
           '';
       if (!mounted) return;
+      final listingRaw = res['listing'];
+      final listingForToggle = listingRaw is Map
+          ? Map<String, dynamic>.from(listingRaw)
+          : <String, dynamic>{
+              'status': res['isPublic'] == true ? 'open' : 'closed',
+              'scheduledStart': res['scheduledStart'] ?? res['scheduled_start'],
+              'scheduled_start': res['scheduledStart'] ?? res['scheduled_start'],
+              'scheduledEnd': res['scheduledEnd'] ?? res['scheduled_end'],
+              'scheduled_end': res['scheduledEnd'] ?? res['scheduled_end'],
+            };
       setState(() {
         _canManagePublicActivity = true;
         _isPublicActivity = res['isPublic'] == true;
+        _hostPublicListingRow = listingForToggle;
         _hostJoinRequests = jr
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList(growable: false);
@@ -1506,6 +1519,8 @@ class _DirectActivityReservationScreenState
     required Color tcSub,
   }) {
     final surface = isDark ? const Color(0xFF1E2226) : Colors.white;
+    final listingStillActive =
+        PublicActivityListingUtils.isScheduleStillActive(_hostPublicListingRow);
 
     // Same max width as the activity pass above (parent [ConstrainedBox] max 440); no extra horizontal inset.
     return Padding(
@@ -1548,9 +1563,11 @@ class _DirectActivityReservationScreenState
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              _isPublicActivity
-                                  ? 'Listed in public activities. Turn off to stop new join requests.'
-                                  : 'This visit is not listed publicly. Turn on below to let others find it and send join requests.',
+                              listingStillActive
+                                  ? (_isPublicActivity
+                                      ? 'Listed in public activities. Turn off to stop new join requests.'
+                                      : 'This visit is not listed publicly. Turn on below to let others find it and send join requests.')
+                                  : 'This activity has ended',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: tcSub,
@@ -1560,16 +1577,17 @@ class _DirectActivityReservationScreenState
                           ],
                         ),
                       ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: InnSettingsSwitch(
-                          value: _isPublicActivity,
-                          onChanged: _hostPublicToggleBusy
-                              ? null
-                              : (v) => _onHostPublicToggle(v),
+                      if (listingStillActive)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: InnSettingsSwitch(
+                            value: _isPublicActivity,
+                            onChanged: _hostPublicToggleBusy
+                                ? null
+                                : (v) => _onHostPublicToggle(v),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

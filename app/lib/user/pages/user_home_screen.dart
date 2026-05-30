@@ -998,7 +998,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                 icon: _ticketsNavIcon(active: false, inactiveNav: inactiveNav),
                 activeIcon:
                     _ticketsNavIcon(active: true, inactiveNav: inactiveNav),
-                label: 'Tickets',
+                label: 'Orders',
               ),
               BottomNavigationBarItem(
                 icon: _profileNavIcon(active: false),
@@ -1740,18 +1740,22 @@ class _HomeTab extends StatelessWidget {
                                   },
                                 ),
                               ),
-                        HomePublicActivitiesSection(
-                          key: ValueKey<int>(homeFeedRefreshGeneration),
-                          user: user,
-                        ),
                       ],
                     );
                   },
                 ),
                 HomeActivitiesVendorsSection(
-                  key: ValueKey<int>(homeFeedRefreshGeneration),
+                  key: ValueKey<String>(
+                    'home_activities_vendors_$homeFeedRefreshGeneration',
+                  ),
                   user: user,
                   onSeeMore: onOpenActivitiesTab,
+                ),
+                HomePublicActivitiesSection(
+                  key: ValueKey<String>(
+                    'home_public_activities_$homeFeedRefreshGeneration',
+                  ),
+                  user: user,
                 ),
               ],
             ),

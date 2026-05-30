@@ -18,8 +18,12 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
+  static const int _maxBioLength = 280;
+
   late TextEditingController _nameController;
   late TextEditingController _usernameController;
+  late TextEditingController _bioController;
+  late TextEditingController _instagramController;
   final _formKey = GlobalKey<FormState>();
   final _authService = AuthService();
   final _storageService = StorageService();
@@ -33,12 +37,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     _nameController = TextEditingController(text: widget.user.name);
     _usernameController = TextEditingController(text: widget.user.username);
+    _bioController = TextEditingController(text: widget.user.bio ?? '');
+    _instagramController = TextEditingController(
+      text: widget.user.instagramDisplayLabel ?? '',
+    );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _usernameController.dispose();
+    _bioController.dispose();
+    _instagramController.dispose();
     super.dispose();
   }
 
@@ -54,6 +64,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     var s = raw.trim();
     if (s.startsWith('@')) s = s.substring(1);
     return s.trim();
+  }
+
+  String? _validateInstagram(String? value) {
+    final raw = value?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    var s = raw;
+    if (s.startsWith('@')) s = s.substring(1).trim();
+    if (s.isEmpty) return 'Enter a valid Instagram username';
+    if (RegExp(r'instagram\.com', caseSensitive: false).hasMatch(raw)) {
+      return null;
+    }
+    if (!RegExp(r'^[a-zA-Z0-9._]{1,30}$').hasMatch(s)) {
+      return 'Use letters, numbers, dots, or underscores only';
+    }
+    return null;
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -109,6 +134,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         uid: widget.user.uid,
         name: _nameController.text.trim(),
         username: username,
+        bio: _bioController.text,
+        instagramUrl: _instagramController.text,
       );
       final fresh = await _authService.getCurrentUser();
       if (!mounted) return;
@@ -289,6 +316,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             },
                           ),
                           const SizedBox(height: 20),
+                          _BioField(
+                            controller: _bioController,
+                            hintColor: hintColor,
+                            textColor: textColor,
+                            maxLength: _maxBioLength,
+                          ),
+                          const SizedBox(height: 20),
+                          _EditField(
+                            label: 'Instagram (optional)',
+                            controller: _instagramController,
+                            hint: '@username or instagram.com/username',
+                            hintColor: hintColor,
+                            textColor: textColor,
+                            validator: _validateInstagram,
+                          ),
+                          const SizedBox(height: 20),
                           _ReadOnlyEmailField(
                             email: widget.user.email,
                             hintColor: hintColor,
@@ -336,6 +379,70 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BioField extends StatelessWidget {
+  final TextEditingController controller;
+  final Color hintColor;
+  final Color textColor;
+  final int maxLength;
+
+  const _BioField({
+    required this.controller,
+    required this.hintColor,
+    required this.textColor,
+    required this.maxLength,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Bio (optional)',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: hintColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          maxLength: maxLength,
+          maxLines: 4,
+          minLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: textColor,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Tell people a little about yourself',
+            hintStyle: TextStyle(
+              color: hintColor,
+              fontWeight: FontWeight.w400,
+            ),
+            filled: true,
+            fillColor: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white.withOpacity(0.05)
+                : Colors.grey.shade50,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+            counterStyle: TextStyle(fontSize: 11, color: hintColor),
+          ),
+        ),
+      ],
     );
   }
 }

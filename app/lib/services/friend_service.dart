@@ -126,31 +126,53 @@ class FriendService {
     }
   }
 
-  /// Friend count for profile header. Uses cached list length when available;
-  /// otherwise hits the lightweight count endpoint (not the full friends list).
+  /// Friend count for profile header. Always hits the API unless [forceRefresh] is false
+  /// and the request fails (then falls back to cached list length).
   Future<int> getFriendsCount({bool forceRefresh = false}) async {
-    if (!forceRefresh && _friendIdsCache != null) {
-      return _friendIdsCache!.length;
-    }
     try {
       return await _api.getFriendsCount();
     } catch (_) {
+      if (!forceRefresh && _friendIdsCache != null) {
+        return _friendIdsCache!.length;
+      }
       return _friendIdsCache?.length ?? 0;
+    }
+  }
+
+  /// Friend count for another user (requires friendship on the server).
+  Future<int> getFriendsCountForUser(String uid) async {
+    final id = uid.trim();
+    if (id.isEmpty) return 0;
+    try {
+      final profile = await _api.getUser(id, bypassCache: true);
+      final isFriend =
+          profile['isFriend'] == true || profile['is_friend'] == true;
+      if (!isFriend) return 0;
+      final fromProfile = InnApiService.countFieldFromMap(
+        profile,
+        keys: const ['friendsCount', 'friends_count', 'count'],
+      );
+      if (fromProfile != null) return fromProfile;
+    } catch (_) {}
+    try {
+      return await _api.getUserFriendsCount(id);
+    } catch (_) {
+      return 0;
     }
   }
 
   /// One-shot fetch of friend UIDs. Overlapping calls share one HTTP request.
   /// Uses [_friendIdsCache] so leaving Profile and returning does not call the API again
   /// until [invalidateFriendsListCache] or pull-to-refresh.
-  Future<List<String>> getFriends() async {
-    if (_friendIdsCache != null) {
+  Future<List<String>> getFriends({bool forceRefresh = false}) async {
+    if (!forceRefresh && _friendIdsCache != null) {
       return List<String>.from(_friendIdsCache!);
     }
     if (_friendsInFlight != null) {
       final ids = await _friendsInFlight!;
       return List<String>.from(ids);
     }
-    final future = _fetchAndRememberFriendIds();
+    final future = _fetchAndRememberFriendIds(forceRefresh: forceRefresh);
     _friendsInFlight = future;
     try {
       final ids = await future;
@@ -162,15 +184,54 @@ class FriendService {
     }
   }
 
-  Future<List<String>> _fetchAndRememberFriendIds() async {
-    final ids = await _fetchFriendIds();
+  /// Friend profiles for list tiles (photo, name, username). Prefer over per-uid fetches.
+  Future<List<AppUser>> getFriendUsers({bool forceRefresh = false}) async {
+    try {
+      final items = await _api.getFriends(bypassCache: forceRefresh);
+      final users = items
+          .map((e) => _mapFriendItemToUser(e))
+          .whereType<AppUser>()
+          .toList();
+      _friendIdsCache = users.map((u) => u.uid).toList();
+      for (final u in users) {
+        _userByUidCache[u.uid] = u;
+      }
+      return users;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static AppUser? _mapFriendItemToUser(dynamic raw) {
+    if (raw is String) {
+      final id = raw.trim();
+      if (id.isEmpty) return null;
+      return AppUser(
+        uid: id,
+        name: '',
+        username: '',
+        email: '',
+        phoneNumber: '',
+        userType: 'user',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    }
+    if (raw is! Map) return null;
+    final map = Map<String, dynamic>.from(raw);
+    final id = (map['uid'] ?? map['userId'] ?? map['id'] ?? '').toString().trim();
+    if (id.isEmpty) return null;
+    return AppUser.fromMap(map, id);
+  }
+
+  Future<List<String>> _fetchAndRememberFriendIds({bool forceRefresh = false}) async {
+    final ids = await _fetchFriendIds(forceRefresh: forceRefresh);
     _friendIdsCache = List<String>.from(ids);
     return _friendIdsCache!;
   }
 
-  Future<List<String>> _fetchFriendIds() async {
+  Future<List<String>> _fetchFriendIds({bool forceRefresh = false}) async {
     try {
-      final items = await _api.getFriends();
+      final items = await _api.getFriends(bypassCache: forceRefresh);
       return items
           .map((e) {
             if (e is String) return e;
@@ -202,12 +263,12 @@ class FriendService {
     yield items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  Future<AppUser?> getUserByUid(String uid) async {
-    if (_userByUidCache.containsKey(uid)) {
+  Future<AppUser?> getUserByUid(String uid, {bool bypassCache = false}) async {
+    if (!bypassCache && _userByUidCache.containsKey(uid)) {
       return _userByUidCache[uid];
     }
     try {
-      final map = await _api.getUser(uid);
+      final map = await _api.getUser(uid, bypassCache: bypassCache);
       final u = AppUser.fromMap(map, uid);
       _userByUidCache[uid] = u;
       return u;
@@ -217,8 +278,14 @@ class FriendService {
   }
 
   /// Stable [Future] per uid for [FutureBuilder] (same instance across rebuilds).
-  Future<AppUser?> getUserByUidMemo(String uid) {
-    return _userByUidMemoFutures.putIfAbsent(uid, () => getUserByUid(uid));
+  Future<AppUser?> getUserByUidMemo(String uid, {bool bypassCache = false}) {
+    if (bypassCache) {
+      invalidateUserProfileCache(uid);
+    }
+    return _userByUidMemoFutures.putIfAbsent(
+      uid,
+      () => getUserByUid(uid, bypassCache: bypassCache),
+    );
   }
 
   static final Map<String, Future<AppUser?>> _userByUidMemoFutures = {};

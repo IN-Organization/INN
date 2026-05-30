@@ -18,7 +18,7 @@ const String _kPastPlanTileImageAsset = 'assets/hosted plan.png';
 
 enum PastTicketFilter { all, plans, activities }
 
-/// Active + past plan and activity tickets on the Tickets tab.
+/// Active + past plan and activity orders on the Orders tab.
 class ProfilePastReservationsSection extends StatefulWidget {
   final AppUser user;
 
@@ -463,16 +463,16 @@ class _ProfilePastReservationsEmpty extends StatelessWidget {
     final String subtitle;
     switch (filter) {
       case PastTicketFilter.plans:
-        title = 'No plan tickets';
+        title = 'No plan orders';
         subtitle = 'Active and finished plans you host or join will show here.';
         break;
       case PastTicketFilter.activities:
-        title = 'No activity tickets';
+        title = 'No activity orders';
         subtitle = 'Upcoming and finished activity bookings will show here.';
         break;
       case PastTicketFilter.all:
       case null:
-        title = 'No tickets yet';
+        title = 'No orders yet';
         subtitle =
             'Your active and finished plans and activities will appear here.';
         break;
@@ -521,7 +521,7 @@ class _ProfilePastReservationsError extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Could not load tickets.',
+            'Could not load orders.',
             style: TextStyle(color: sub, fontSize: 14),
             textAlign: TextAlign.center,
           ),

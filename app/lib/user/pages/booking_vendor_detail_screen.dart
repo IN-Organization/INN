@@ -11,6 +11,7 @@ import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/widgets/vendor_public_activity_listing_tile.dart';
+import 'package:app/user/widgets/vendor_ratings_list_sheet.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
 import 'package:app/widgets/vendor_profile_cover_header.dart';
@@ -378,6 +379,17 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                           categories: categories,
                           averageRating: averageRating,
                           ratingCount: ratingCount,
+                          onRatingTap: ratingCount > 0
+                              ? () => showVendorRatingsListSheet(
+                                    context: context,
+                                    vendorId: widget.vendorId,
+                                    vendorName: displayName,
+                                    initialRatings:
+                                        InnApiService.parseVendorRatingsFromVendor(
+                                      v,
+                                    ),
+                                  )
+                              : null,
                         ),
                       ),
                       SliverToBoxAdapter(

@@ -8,10 +8,13 @@ import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/public_activity_chat_screen.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/user/utils/public_activity_joined_presentation.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/user/widgets/public_activity_card_cover.dart';
 import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
 import 'package:app/user/widgets/split_payment_section.dart';
 import 'package:app/user/widgets/who_is_in_participants_ui.dart';
+import 'package:app/user/utils/public_activity_listing_utils.dart';
 import 'package:app/widgets/auth_widgets.dart';
 import 'package:app/widgets/inn_settings_switch.dart';
 
@@ -39,6 +42,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   bool _joinStateLoading = true;
   /// `pending` | `accepted` | `rejected`, or null if none / still loading initial state.
   String? _myJoinRequestStatus;
+  String? _myJoinRequestId;
   bool _hostJoinLoading = false;
   List<Map<String, dynamic>> _hostJoinRequests = const [];
   final Set<String> _hostJoinActing = <String>{};
@@ -62,7 +66,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     return DateTime.tryParse(s);
   }
 
-  String get _listingId => _str(['id']);
+  String get _listingId => _str(['id', 'listingId', 'listing_id']);
 
   String get _vendorId => _str(['vendorId', 'vendor_id']);
 
@@ -80,9 +84,67 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     _listing = Map<String, dynamic>.from(widget.listing);
     _listingIsPublic = _str(['status']).toLowerCase() == 'open';
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadListingForViewer();
       _loadMyJoinRequestStatus();
       _loadHostJoinRequests();
     });
+  }
+
+  Future<void> _loadListingForViewer() async {
+    final id = _listingId;
+    final bookingId = _str(['bookingId', 'booking_id']);
+
+    if (id.isNotEmpty) {
+      try {
+        final row = await _api.getPublicActivityByIdForViewer(id);
+        if (!mounted) return;
+        if (row != null) {
+          setState(() {
+            _listing.addAll(row);
+            _listingIsPublic = _str(['status']).toLowerCase() == 'open';
+            final raw = row['joinRequests'];
+            if (_isHost && raw is List) {
+              _hostJoinRequests = raw
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(growable: false);
+              _hostJoinLoading = false;
+            }
+          });
+          return;
+        }
+      } catch (_) {
+        if (!mounted) return;
+      }
+    }
+
+    if (bookingId.isEmpty || !_isHost || !mounted) return;
+
+    try {
+      final res = await _api.getBookingPublicActivity(bookingId);
+      if (!mounted) return;
+      setState(() {
+        _listingIsPublic = res['isPublic'] == true;
+        _listing['status'] = _listingIsPublic ? 'open' : 'closed';
+        final listingRow = res['listing'];
+        if (listingRow is Map) {
+          _listing.addAll(Map<String, dynamic>.from(listingRow));
+          _listing['bookingId'] = bookingId;
+          _listing['booking_id'] = bookingId;
+        }
+        final raw = res['joinRequests'];
+        if (raw is List) {
+          _hostJoinRequests = raw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false);
+        }
+        _hostJoinLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _hostJoinLoading = false);
+    }
   }
 
   Future<bool> _confirmListingPublicToggle(bool turningOn) async {
@@ -163,36 +225,41 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   }
 
   Future<void> _loadHostJoinRequests() async {
-    if (!_isHost) return;
-    final id = _listingId;
-    if (id.isEmpty || !mounted) return;
+    if (!_isHost || !mounted) return;
     setState(() => _hostJoinLoading = true);
     try {
-      final row = await _api.getPublicActivityByIdForViewer(id);
-      final raw = row?['joinRequests'];
-      var requests = raw is List
-          ? raw
+      final id = _listingId;
+      var requests = const <Map<String, dynamic>>[];
+
+      if (id.isNotEmpty) {
+        final row = await _api.getPublicActivityByIdForViewer(id);
+        final raw = row?['joinRequests'];
+        if (raw is List) {
+          requests = raw
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
-              .toList(growable: false)
-          : const <Map<String, dynamic>>[];
+              .toList(growable: false);
+        }
+      }
+
       if (requests.isEmpty) {
         final bookingId = _str(['bookingId', 'booking_id']);
         if (bookingId.isNotEmpty) {
           try {
             final byBooking = await _api.getBookingPublicActivity(bookingId);
             final rawBooking = byBooking['joinRequests'];
-            requests = rawBooking is List
-                ? rawBooking
-                    .whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .toList(growable: false)
-                : requests;
+            if (rawBooking is List) {
+              requests = rawBooking
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(growable: false);
+            }
           } catch (_) {
             // Keep the primary endpoint result; fallback is best-effort.
           }
         }
       }
+
       if (!mounted) return;
       setState(() {
         _hostJoinRequests = requests;
@@ -232,6 +299,11 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
         _joinStateLoading = false;
         _myJoinRequestStatus =
             (st == null || st.isEmpty) ? null : st;
+        _myJoinRequestId = row == null
+            ? null
+            : (row['id'] ?? row['requestId'] ?? row['request_id'])
+                ?.toString()
+                .trim();
       });
       if (!wasAccepted && nowAccepted) {
         PlanService.notifyActivityBookingsChanged();
@@ -241,16 +313,21 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       setState(() {
         _joinStateLoading = false;
         _myJoinRequestStatus = null;
+        _myJoinRequestId = null;
       });
     }
   }
 
+  bool _isJoinedStatus(String? status) =>
+      status == 'accepted' || status == 'approved';
+
   String _joinButtonLabel() {
     switch (_myJoinRequestStatus) {
       case 'pending':
-        return 'Request sent';
+        return 'Requested';
       case 'accepted':
-        return "You're in";
+      case 'approved':
+        return 'Leave';
       case 'rejected':
         return 'Request declined';
       default:
@@ -266,15 +343,133 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     );
   }
 
+  PublicActivityParticipant? _hostParticipant(
+    List<PublicActivityParticipant> participants,
+  ) {
+    final effectiveHostId = PublicActivityJoinedPresentation.effectiveHostUserId(
+      listingHostUserId: _hostUserId,
+      participants: participants,
+    );
+    for (final p in participants) {
+      if (effectiveHostId.isNotEmpty && p.userId?.trim() == effectiveHostId) {
+        return p;
+      }
+      if ((p.participantKind ?? '').toLowerCase() == 'host') return p;
+    }
+
+    final hostName = _str(['hostDisplayName', 'host_display_name']);
+    final hostPhoto = _str(['hostProfilePhotoUrl', 'host_profile_photo_url']);
+    if (effectiveHostId.isNotEmpty ||
+        hostName.isNotEmpty ||
+        hostPhoto.isNotEmpty) {
+      return PublicActivityParticipant(
+        userId: effectiveHostId.isNotEmpty ? effectiveHostId : null,
+        profilePhotoUrl: hostPhoto.isNotEmpty ? hostPhoto : null,
+        participantKind: 'host',
+        displayName: hostName.isNotEmpty ? hostName : 'Host',
+      );
+    }
+
+    if (participants.isNotEmpty && effectiveHostId.isEmpty) {
+      return participants.first;
+    }
+    return null;
+  }
+
+  List<PublicActivityParticipant> _peopleWithoutHost({
+    required List<PublicActivityParticipant> participants,
+    required PublicActivityParticipant? host,
+  }) {
+    if (host == null) return participants;
+    final hostUid = host.userId?.trim() ?? '';
+    final hostKey = PublicActivityParticipant.identityKey(host);
+    return participants.where((p) {
+      final uid = p.userId?.trim() ?? '';
+      if (hostUid.isNotEmpty && uid == hostUid) return false;
+      if (hostKey.isNotEmpty &&
+          PublicActivityParticipant.identityKey(p) == hostKey) {
+        return false;
+      }
+      if (hostUid.isEmpty && (p.participantKind ?? '').toLowerCase() == 'host') {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  String _hostDisplayName(PublicActivityParticipant host) {
+    final name = (host.displayName ?? host.username ?? '').trim();
+    if (name.isNotEmpty) return name;
+    return 'Host';
+  }
+
+  Future<void> _withdrawFromActivity() async {
+    final id = _listingId;
+    if (id.isEmpty) return;
+    final wasJoined = _isJoinedStatus(_myJoinRequestStatus);
+    setState(() => _submitting = true);
+    try {
+      await _api.cancelPublicActivityJoinRequest(
+        listingId: id,
+        requestId: _myJoinRequestId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _myJoinRequestStatus = null;
+        _myJoinRequestId = null;
+      });
+      if (wasJoined) {
+        PlanService.notifyActivityBookingsChanged();
+        await _loadListingForViewer();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasJoined
+                ? 'You left this activity.'
+                : 'Join request removed.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _onJoinButtonPressed() async {
+    if (_submitting || _joinStateLoading) return;
+    if (_myJoinRequestStatus == 'pending' ||
+        _isJoinedStatus(_myJoinRequestStatus)) {
+      HapticFeedback.lightImpact();
+      await _withdrawFromActivity();
+      return;
+    }
+    if (_myJoinRequestStatus != null) return;
+    HapticFeedback.lightImpact();
+    await _requestJoin();
+  }
+
   Future<void> _requestJoin() async {
     final id = _listingId;
     if (id.isEmpty) return;
     setState(() => _submitting = true);
     try {
-      await _api.createPublicActivityJoinRequest(id);
+      final row = await _api.createPublicActivityJoinRequest(id);
       if (!mounted) return;
       setState(() {
         _myJoinRequestStatus = 'pending';
+        _myJoinRequestId =
+            (row['id'] ?? row['requestId'] ?? row['request_id'])
+                ?.toString()
+                .trim();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -293,16 +488,6 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     }
   }
 
-  static String _joinReqStr(Map<String, dynamic> m, List<String> keys) {
-    for (final k in keys) {
-      final o = m[k];
-      if (o == null) continue;
-      final s = o.toString().trim();
-      if (s.isNotEmpty) return s;
-    }
-    return '';
-  }
-
   Future<void> _onHostJoinDecision(String requestId, String status) async {
     final rid = requestId.trim();
     if (rid.isEmpty || _hostJoinActing.contains(rid)) return;
@@ -312,6 +497,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       if (!mounted) return;
       if (status == 'accepted') {
         PlanService.notifyActivityBookingsChanged();
+        await _loadListingForViewer();
       }
       await _loadHostJoinRequests();
     } catch (e) {
@@ -330,6 +516,14 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       _myJoinRequestStatus == 'accepted' ||
       _myJoinRequestStatus == 'approved';
 
+  bool get _canOpenTicket =>
+      _isHost ||
+      _myJoinRequestStatus == 'accepted' ||
+      _myJoinRequestStatus == 'approved';
+
+  bool get _listingStillActive =>
+      PublicActivityListingUtils.isScheduleStillActive(_listing);
+
   Future<void> _openChatScreen() async {
     if (!_canOpenChat) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -347,12 +541,22 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
         builder: (_) => PublicActivityChatScreen(
           user: widget.user,
           listingId: id,
+          listing: Map<String, dynamic>.from(_listing),
         ),
       ),
     );
   }
 
   Future<void> _openTicketBottomSheet() async {
+    if (!_canOpenTicket) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You can access the ticket after request approval.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     await showPublicActivityTicketBottomSheet(
       context: context,
       user: widget.user,
@@ -383,7 +587,18 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
         theme.textTheme.bodyLarge?.color ?? (isDark ? tcMain : Colors.black87);
 
     final joined = _joinedParticipants();
+    final hostParticipant = _hostParticipant(joined);
+    final people = _peopleWithoutHost(
+      participants: joined,
+      host: hostParticipant,
+    );
     final listingIdForKeys = _listingId;
+    final vendorProfile =
+        _str(['vendorProfilePhotoUrl', 'vendor_profile_photo_url']);
+    final vendorCover =
+        _str(['vendorCoverPhotoUrl', 'vendor_cover_photo_url']);
+    final vendorLogoUrl =
+        vendorProfile.isNotEmpty ? vendorProfile : vendorCover;
 
     final barTitleStyle = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w700,
@@ -462,7 +677,7 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                         icon: Icon(
                           Icons.confirmation_number_outlined,
                           size: 20,
-                          color: _bookingId.isNotEmpty
+                          color: _canOpenTicket
                               ? appBarIconColor
                               : appBarIconColor.withValues(alpha: 0.45),
                         ),
@@ -480,11 +695,14 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          PublicActivityCardCover(
+            logoUrl: vendorLogoUrl.isNotEmpty ? vendorLogoUrl : null,
+          ),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 24,
-                8,
+                16,
                 24,
                 24 + (isHost && _bookingId.isNotEmpty ? 120 : 0),
               ),
@@ -492,188 +710,81 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                 Text(
                   title.isNotEmpty ? title : 'Activity',
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 24),
+                if (timeLine.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    timeLine,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.25,
+                      color: tcSub,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+                if (hostParticipant != null) ...[
+                  SizedBox(height: timeLine.isNotEmpty ? 8 : 6),
+                  PublicActivityHostedByRow(
+                    host: hostParticipant,
+                    hostLabel: _hostDisplayName(hostParticipant),
+                    listingId: listingIdForKeys.isNotEmpty
+                        ? listingIdForKeys
+                        : 'activity',
+                    textColor: tcMain,
+                    sub: tcSub,
+                    viewer: widget.user,
+                    profileHostContext: context,
+                  ),
+                ],
+                const SizedBox(height: 40),
                 PlanVendorRow(
                   vendorId: _vendorId,
                   isDark: isDark,
                   textColor: tcMain,
                   sub: tcSub,
-                  activityScheduleLine: timeLine.isNotEmpty ? timeLine : null,
                   showScheduleIcon: false,
+                  profileViewer: widget.user,
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Joined',
+                  'People',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: tcMain,
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (joined.isEmpty)
+                if (people.isEmpty &&
+                    (!isHost || _hostJoinRequests.isEmpty))
                   Text(
                     'No one has joined yet.',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: tcSub),
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.35,
+                      color: tcSub,
+                    ),
                   )
                 else
-                  WhoIsInActivityAvatarStrip(
-                    participants: joined,
+                  PublicActivityPeopleList(
+                    joined: people,
+                    joinRequests: isHost ? _hostJoinRequests : const [],
                     listingId: listingIdForKeys.isNotEmpty
                         ? listingIdForKeys
                         : 'activity',
                     isDark: theme.brightness == Brightness.dark,
-                    onTap: () {
-                      final id = listingIdForKeys.isNotEmpty
-                          ? listingIdForKeys
-                          : 'activity';
-                      showActivityWhoIsInDialog(
-                        context,
-                        title: 'Joined',
-                        listingId: id,
-                        participants: joined,
-                        currentUserUid: widget.user.uid,
-                        textColor: tcMain,
-                        sub: tcSub,
-                        splitConfig: id != 'activity'
-                            ? WhoIsInSplitDialogConfig(
-                                kind: SplitPaymentEntityKind.publicActivity,
-                                entityId: id,
-                                hostCanMarkPaid: isHost,
-                              )
-                            : null,
-                      );
-                    },
+                    textColor: tcMain,
+                    sub: tcSub,
+                    viewer: widget.user,
+                    profileHostContext: context,
+                    actingRequestIds: _hostJoinActing,
+                    onJoinDecision: isHost ? _onHostJoinDecision : null,
+                    showViewerWhenEmpty: false,
                   ),
-                if (isHost) ...[
-                  const SizedBox(height: 24),
-                  Text(
-                    'Join requests',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: tcMain,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_hostJoinLoading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: CircularProgressIndicator(color: innGreen),
-                      ),
-                    )
-                  else if (_hostJoinRequests.isEmpty)
-                    Text(
-                      'No join requests yet.',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: tcSub),
-                    )
-                  else
-                    ..._hostJoinRequests.map((r) {
-                      final requestId = _joinReqStr(r, ['id']);
-                      final pending =
-                          _joinReqStr(r, ['status']).toLowerCase() == 'pending';
-                      final approved = _joinReqStr(r, ['status']).toLowerCase() == 'accepted' ||
-                          _joinReqStr(r, ['status']).toLowerCase() == 'approved';
-                      final acting = _hostJoinActing.contains(requestId);
-                      final name = _joinReqStr(r, [
-                        'requesterFullName',
-                        'requester_full_name',
-                        'requesterUsername',
-                        'requester_username',
-                      ]);
-                      final username = _joinReqStr(r, [
-                        'requesterUsername',
-                        'requester_username',
-                      ]);
-                      final photo = _joinReqStr(r, [
-                        'requesterProfilePhotoUrl',
-                        'requester_profile_photo_url',
-                      ]);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2226) : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor: innGreen.withValues(alpha: 0.2),
-                                backgroundImage:
-                                    photo.isNotEmpty ? NetworkImage(photo) : null,
-                                child: photo.isEmpty
-                                    ? const Icon(Icons.person, color: innGreen)
-                                    : null,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      name.isNotEmpty ? name : 'Member',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: tcMain,
-                                      ),
-                                    ),
-                                    if (username.isNotEmpty)
-                                      Text(
-                                        username,
-                                        style: TextStyle(fontSize: 12, color: tcSub),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (pending) ...[
-                                IconButton(
-                                  onPressed: acting
-                                      ? null
-                                      : () => _onHostJoinDecision(
-                                            requestId,
-                                            'accepted',
-                                          ),
-                                  icon: const Icon(
-                                    Icons.check_rounded,
-                                    color: innGreen,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: acting
-                                      ? null
-                                      : () => _onHostJoinDecision(
-                                            requestId,
-                                            'rejected',
-                                          ),
-                                  icon: Icon(
-                                    Icons.close_rounded,
-                                    color: tcSub,
-                                  ),
-                                ),
-                              ] else
-                                Text(
-                                  approved ? 'Approved' : 'Rejected',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: approved ? innGreen : tcSub,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                ],
                 if (listingIdForKeys.isNotEmpty &&
+                    joined.length > 1 &&
                     (isHost ||
                         _myJoinRequestStatus == 'accepted' ||
                         _myJoinRequestStatus == 'approved')) ...[
@@ -717,9 +828,11 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                _listingIsPublic
-                                    ? 'Listed in public activities. Turn off to stop new join requests.'
-                                    : 'Turn on to let others find this activity and send join requests.',
+                                _listingStillActive
+                                    ? (_listingIsPublic
+                                        ? 'Listed in public activities. Turn off to stop new join requests.'
+                                        : 'Turn on to let others find this activity and send join requests.')
+                                    : 'This activity has ended',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: tcSub,
                                   height: 1.35,
@@ -728,13 +841,15 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        InnSettingsSwitch(
-                          value: _listingIsPublic,
-                          onChanged: _publicToggleBusy
-                              ? null
-                              : _onListingPublicToggleRequested,
-                        ),
+                        if (_listingStillActive) ...[
+                          const SizedBox(width: 12),
+                          InnSettingsSwitch(
+                            value: _listingIsPublic,
+                            onChanged: _publicToggleBusy
+                                ? null
+                                : _onListingPublicToggleRequested,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -747,18 +862,32 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
               minimum: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: CustomButton(
-                  text: _joinButtonLabel(),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _requestJoin();
+                child: Builder(
+                  builder: (context) {
+                    final isPending = _myJoinRequestStatus == 'pending';
+                    final isRejected = _myJoinRequestStatus == 'rejected';
+                    final isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    final requestedGray = isDark
+                        ? Colors.grey.shade700
+                        : Colors.grey.shade400;
+                    final useGrayButton = isPending || isRejected;
+
+                    return CustomButton(
+                      text: _joinButtonLabel(),
+                      onPressed: _onJoinButtonPressed,
+                      isLoading: _submitting || _joinStateLoading,
+                      enabled: !_joinStateLoading &&
+                          !_submitting &&
+                          (_myJoinRequestStatus == null ||
+                              isPending ||
+                              _isJoinedStatus(_myJoinRequestStatus)),
+                      backgroundColor:
+                          useGrayButton ? requestedGray : innGreen,
+                      disabledBackgroundColor:
+                          useGrayButton ? requestedGray : null,
+                    );
                   },
-                  isLoading: _submitting || _joinStateLoading,
-                  enabled:
-                      !_joinStateLoading &&
-                      _myJoinRequestStatus == null &&
-                      !_submitting,
-                  backgroundColor: innGreen,
                 ),
               ),
             ),

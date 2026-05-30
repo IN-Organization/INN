@@ -10,7 +10,6 @@ class AppUser {
   final String phoneNumber;
   final String userType; // 'admin', 'user', or 'vendor'
   final DateTime createdAt;
-  final bool isVerified;
 
   /// Vendor-only: business display name (e.g. "The Cozy Cafe")
   final String? businessName;
@@ -30,6 +29,12 @@ class AppUser {
 
   /// Profile image URL: from `users.profile_photo_url` and/or vendor logo for vendor accounts.
   final String? profilePhotoUrl;
+
+  /// Optional short bio shown on the user profile.
+  final String? bio;
+
+  /// Optional Instagram profile URL (https://instagram.com/{handle}).
+  final String? instagramUrl;
 
   /// Vendor-only: up to 3 place photos (URLs)
   final List<String>? placePhotoUrls;
@@ -66,7 +71,6 @@ class AppUser {
     required this.phoneNumber,
     required this.userType,
     required this.createdAt,
-    this.isVerified = false,
     this.businessName,
     this.businessAddress,
     this.description,
@@ -74,6 +78,8 @@ class AppUser {
     this.operatingHours,
     this.coverPhotoUrl,
     this.profilePhotoUrl,
+    this.bio,
+    this.instagramUrl,
     this.placePhotoUrls,
     this.isReservable,
     this.reservationSlotMinutes,
@@ -96,7 +102,6 @@ class AppUser {
       'phoneNumber': phoneNumber,
       'userType': userType,
       'createdAt': createdAt,
-      'isVerified': isVerified,
     };
     if (businessName != null) m['businessName'] = businessName;
     if (businessAddress != null) m['businessAddress'] = businessAddress;
@@ -108,6 +113,8 @@ class AppUser {
     }
     if (coverPhotoUrl != null) m['coverPhotoUrl'] = coverPhotoUrl;
     if (profilePhotoUrl != null) m['profilePhotoUrl'] = profilePhotoUrl;
+    if (bio != null) m['bio'] = bio;
+    if (instagramUrl != null) m['instagramUrl'] = instagramUrl;
     if (placePhotoUrls != null) m['placePhotoUrls'] = placePhotoUrls;
     if (isReservable != null) m['isReservable'] = isReservable;
     if (reservationSlotMinutes != null) {
@@ -141,8 +148,6 @@ class AppUser {
       phoneNumber: (map['phoneNumber'] ?? map['phone_number']) as String? ?? '',
       userType: (map['userType'] ?? map['user_type']) as String? ?? 'user',
       createdAt: createdAt,
-      isVerified:
-          map['isVerified'] as bool? ?? map['is_verified'] as bool? ?? false,
       businessName: (map['businessName'] ?? map['business_name']) as String?,
       businessAddress:
           (map['businessAddress'] ?? map['business_address'] ?? map['location'] ?? map['venueLocation'] ?? map['venue_location']) as String?,
@@ -154,6 +159,10 @@ class AppUser {
           (map['coverPhotoUrl'] ?? map['cover_photo_url']) as String?,
       profilePhotoUrl:
           (map['profilePhotoUrl'] ?? map['profile_photo_url']) as String?,
+      bio: _optionalTrimmedString(map['bio']),
+      instagramUrl: _optionalTrimmedString(
+        map['instagramUrl'] ?? map['instagram_url'],
+      ),
       placePhotoUrls:
           _placePhotoUrlsFrom(map['placePhotoUrls'] ?? map['place_photo_urls']),
       isReservable:
@@ -193,7 +202,6 @@ class AppUser {
     String? phoneNumber,
     String? userType,
     DateTime? createdAt,
-    bool? isVerified,
     String? businessName,
     String? businessAddress,
     String? description,
@@ -201,6 +209,8 @@ class AppUser {
     Map<String, DayHours>? operatingHours,
     String? coverPhotoUrl,
     String? profilePhotoUrl,
+    String? bio,
+    String? instagramUrl,
     List<String>? placePhotoUrls,
     bool? isReservable,
     int? reservationSlotMinutes,
@@ -220,7 +230,6 @@ class AppUser {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       userType: userType ?? this.userType,
       createdAt: createdAt ?? this.createdAt,
-      isVerified: isVerified ?? this.isVerified,
       businessName: businessName ?? this.businessName,
       businessAddress: businessAddress ?? this.businessAddress,
       description: description ?? this.description,
@@ -228,6 +237,8 @@ class AppUser {
       operatingHours: operatingHours ?? this.operatingHours,
       coverPhotoUrl: coverPhotoUrl ?? this.coverPhotoUrl,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
+      bio: bio ?? this.bio,
+      instagramUrl: instagramUrl ?? this.instagramUrl,
       placePhotoUrls: placePhotoUrls ?? this.placePhotoUrls,
       isReservable: isReservable ?? this.isReservable,
       reservationSlotMinutes:
@@ -247,6 +258,12 @@ class AppUser {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return null;
+  }
+
+  static String? _optionalTrimmedString(dynamic v) {
+    if (v == null) return null;
+    final s = v.toString().trim();
+    return s.isEmpty ? null : s;
   }
 
   /// Vendor gallery URLs from API; capped at 3 non-empty strings.
@@ -296,6 +313,24 @@ class AppUser {
   /// Display name for vendor: business name if set, otherwise name.
   String get vendorDisplayName =>
       (businessName != null && businessName!.isNotEmpty) ? businessName! : name;
+
+  /// Instagram handle parsed from [instagramUrl], if any.
+  String? get instagramHandle {
+    final url = instagramUrl?.trim();
+    if (url == null || url.isEmpty) return null;
+    final match = RegExp(r'instagram\.com/([^/?#]+)', caseSensitive: false)
+        .firstMatch(url);
+    final handle = match?.group(1)?.replaceAll('@', '').trim();
+    if (handle == null || handle.isEmpty) return null;
+    return handle;
+  }
+
+  /// Label for profile link row, e.g. `@username`.
+  String? get instagramDisplayLabel {
+    final handle = instagramHandle;
+    if (handle == null) return null;
+    return '@$handle';
+  }
 
   /// Vendor operating hours; returns default week if not set.
   Map<String, DayHours> get effectiveOperatingHours =>

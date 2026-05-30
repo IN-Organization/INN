@@ -13,6 +13,7 @@ import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
 import 'package:app/user/widgets/split_payment_section.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/widgets/who_is_in_participants_ui.dart';
 import 'package:app/mixins/route_visible_poll_mixin.dart';
 import 'package:app/formatting/price_display.dart'
@@ -916,7 +917,7 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
                           ? _PublicParticipantsList(
                               hostedPlanId: widget.hostedPlanId,
                               hostUid: plan.hostUid,
-                              currentUserUid: widget.user.uid,
+                              viewer: widget.user,
                               isDark: isDark,
                               textColor: tcMain,
                               sub: tcSub,
@@ -1161,7 +1162,7 @@ class _NoActivitiesEmptyState extends StatelessWidget {
 class _PublicParticipantsList extends StatefulWidget {
   final String hostedPlanId;
   final String hostUid;
-  final String currentUserUid;
+  final AppUser viewer;
   final bool isDark;
   final Color textColor;
   final Color sub;
@@ -1169,7 +1170,7 @@ class _PublicParticipantsList extends StatefulWidget {
   const _PublicParticipantsList({
     required this.hostedPlanId,
     required this.hostUid,
-    required this.currentUserUid,
+    required this.viewer,
     required this.isDark,
     required this.textColor,
     required this.sub,
@@ -1262,7 +1263,7 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
                     request: r,
                     planService: _planService,
                     friendService: _friendService,
-                    currentUserUid: widget.currentUserUid,
+                    viewer: widget.viewer,
                     isDark: isDark,
                     textColor: textColor,
                     sub: sub,
@@ -1294,7 +1295,7 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
                     ),
                   ],
                   friendService: _friendService,
-                  currentUserUid: widget.currentUserUid,
+                  viewer: widget.viewer,
                   isDark: isDark,
                   textColor: textColor,
                   sub: sub,
@@ -1302,7 +1303,7 @@ class _PublicParticipantsListState extends State<_PublicParticipantsList>
                     kind: SplitPaymentEntityKind.plan,
                     entityId: widget.hostedPlanId,
                     hostCanMarkPaid:
-                        widget.currentUserUid == widget.hostUid,
+                        widget.viewer.uid == widget.hostUid,
                   ),
                 ),
               ),
@@ -1326,7 +1327,7 @@ class _JoinRequestTile extends StatelessWidget {
   final PlanJoinRequest request;
   final PlanService planService;
   final FriendService friendService;
-  final String currentUserUid;
+  final AppUser viewer;
   final bool isDark;
   final Color textColor;
   final Color sub;
@@ -1335,7 +1336,7 @@ class _JoinRequestTile extends StatelessWidget {
     required this.request,
     required this.planService,
     required this.friendService,
-    required this.currentUserUid,
+    required this.viewer,
     required this.isDark,
     required this.textColor,
     required this.sub,
@@ -1348,41 +1349,63 @@ class _JoinRequestTile extends StatelessWidget {
       builder: (context, userSnap) {
         final u = userSnap.data;
         final name = u != null && u.name.isNotEmpty ? u.name : (u?.username ?? 'Unknown');
-        final isYou = request.requesterUid == currentUserUid;
+        final isYou = request.requesterUid == viewer.uid;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              InnProfilePhoto(
-                profilePhotoUrl: u?.profilePhotoUrl,
-                radius: 18,
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: name,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: textColor,
-                        ),
-                      ),
-                      if (isYou)
-                        TextSpan(
-                          text: ' (you)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: sub,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: u == null
+                        ? null
+                        : () => UserProfileNavigation.open(
+                              context,
+                              viewer: viewer,
+                              profileUser: u,
+                            ),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          InnProfilePhoto(
+                            profilePhotoUrl: u?.profilePhotoUrl,
+                            radius: 18,
                           ),
-                        ),
-                    ],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: name,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  if (isYou)
+                                    TextSpan(
+                                      text: ' (you)',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: sub,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               TextButton(
@@ -1560,7 +1583,7 @@ class _PrivateParticipantsListState extends State<_PrivateParticipantsList>
             title: 'Who\'s in',
             entries: entries,
             friendService: _friendService,
-            currentUserUid: widget.currentUser.uid,
+            viewer: widget.currentUser,
             isDark: isDark,
             textColor: textColor,
             sub: sub,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/user/widgets/profile_past_reservations_section.dart';
 
-/// Tickets tab: active and past plan and activity tickets.
+/// Orders tab: active and past plan and activity reservations.
 class UserTicketsScreen extends StatefulWidget {
   final AppUser user;
 
@@ -41,7 +41,7 @@ class _UserTicketsScreenState extends State<UserTicketsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    'Tickets',
+                    'Orders',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,

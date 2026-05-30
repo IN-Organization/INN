@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
-/// Home tab: horizontal public-activity listings (below IN Plans).
+/// Home tab: horizontal public-activity listings (below Activities).
 class HomePublicActivitiesSection extends StatefulWidget {
   final AppUser user;
 

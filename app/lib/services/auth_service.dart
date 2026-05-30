@@ -264,7 +264,6 @@ class AuthService {
                     : 'user${uid.substring(0, 8)}',
             'phoneNumber': firebaseUser.phoneNumber ?? '',
             'userType': 'user',
-            'isVerified': firebaseUser.emailVerified,
             'createdAt': DateTime.now().toIso8601String(),
           };
           await _api.createUser(map);
@@ -315,7 +314,6 @@ class AuthService {
       phoneNumber: phoneNumber,
       userType: userType,
       createdAt: DateTime.now(),
-      isVerified: false,
     );
     await _api.createUser(
       _userToApiMap(appUser),
@@ -386,7 +384,6 @@ class AuthService {
       phoneNumber: phoneNumber,
       userType: 'vendor',
       createdAt: DateTime.now(),
-      isVerified: false,
       businessName: businessName?.trim().isEmpty == true ? null : businessName,
       businessAddress: businessAddress,
     );
@@ -469,7 +466,6 @@ class AuthService {
       phoneNumber: firebaseUser.phoneNumber ?? '',
       userType: userType,
       createdAt: DateTime.now(),
-      isVerified: firebaseUser.emailVerified,
     );
     final body = _userToApiMap(appUser);
     body['authProvider'] = 'google';
@@ -542,6 +538,8 @@ class AuthService {
     String? username,
     String? phoneNumber,
     String? profilePhotoUrl,
+    String? bio,
+    String? instagramUrl,
   }) async {
     final updateData = <String, dynamic>{};
     if (name != null) updateData['name'] = name;
@@ -549,6 +547,14 @@ class AuthService {
     if (phoneNumber != null) updateData['phoneNumber'] = phoneNumber;
     if (profilePhotoUrl != null) {
       updateData['profilePhotoUrl'] = profilePhotoUrl;
+    }
+    if (bio != null) {
+      final trimmed = bio.trim();
+      updateData['bio'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (instagramUrl != null) {
+      final trimmed = instagramUrl.trim();
+      updateData['instagramUrl'] = trimmed.isEmpty ? null : trimmed;
     }
     if (updateData.isNotEmpty) {
       await _api.updateUser(uid, updateData);
@@ -659,7 +665,6 @@ class AuthService {
       'username': u.username,
       'phoneNumber': u.phoneNumber,
       'userType': u.userType,
-      'isVerified': u.isVerified,
     };
     m['createdAt'] = u.createdAt.toIso8601String();
     if (u.businessName != null) m['businessName'] = u.businessName;

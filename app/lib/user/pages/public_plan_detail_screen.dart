@@ -224,7 +224,7 @@ class PublicPlanDetailScreen extends StatelessWidget {
                               hostUid: plan.hostUid,
                               planService: planService,
                               friendService: friendService,
-                              currentUserUid: user.uid,
+                              viewer: user,
                               isPlanHost: isHost,
                               isDark: isDark,
                               textColor: textColor,
@@ -1040,7 +1040,7 @@ class _WhoIsInList extends StatefulWidget {
   final String hostUid;
   final PlanService planService;
   final FriendService friendService;
-  final String currentUserUid;
+  final AppUser viewer;
   final bool isPlanHost;
   final bool isDark;
   final Color textColor;
@@ -1051,7 +1051,7 @@ class _WhoIsInList extends StatefulWidget {
     required this.hostUid,
     required this.planService,
     required this.friendService,
-    required this.currentUserUid,
+    required this.viewer,
     required this.isPlanHost,
     required this.isDark,
     required this.textColor,
@@ -1171,7 +1171,7 @@ class _WhoIsInListState extends State<_WhoIsInList>
                   title: 'Who\'s In',
                   entries: sheetEntries,
                   friendService: widget.friendService,
-                  currentUserUid: widget.currentUserUid,
+                  viewer: widget.viewer,
                   isDark: isDark,
                   textColor: textColor,
                   sub: sub,

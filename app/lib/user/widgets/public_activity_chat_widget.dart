@@ -202,6 +202,59 @@ class _PublicActivityChatWidgetState extends State<PublicActivityChatWidget>
     final theirBubbleBorder = isDark ? Colors.transparent : borderColor;
 
     final isExpanded = widget.showHeader ? _expanded : true;
+    final fillsAvailableHeight =
+        !widget.showHeader && widget.transparentContainer;
+
+    Widget chatSurface = Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: widget.transparentContainer
+            ? BorderRadius.zero
+            : BorderRadius.circular(16),
+        border: widget.transparentContainer
+            ? null
+            : Border.all(color: borderColor),
+      ),
+      clipBehavior:
+          widget.transparentContainer ? Clip.none : Clip.antiAlias,
+      child: Column(
+        children: [
+          Expanded(
+            child: _buildMessageList(
+              isDark,
+              theirBubbleColor,
+              theirBubbleBorder,
+              myBubbleColor,
+            ),
+          ),
+          if (_typingUsers.isNotEmpty)
+            _PublicTypingIndicator(
+              users: _typingUsers,
+              subColor: widget.subColor,
+              dotAnim: _dotAnim,
+              isDark: isDark,
+            ),
+          if (!_forbidden)
+            _PublicInputBar(
+              controller: _inputController,
+              focusNode: _inputFocus,
+              sending: _sending,
+              isDark: isDark,
+              subColor: widget.subColor,
+              onChanged: _onInputChanged,
+              onSend: _send,
+            ),
+        ],
+      ),
+    );
+
+    if (!fillsAvailableHeight) {
+      chatSurface = SizedBox(
+        height: widget.expandedHeight,
+        child: chatSurface,
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -235,51 +288,8 @@ class _PublicActivityChatWidgetState extends State<PublicActivityChatWidget>
               ),
             ),
           ),
-        if (isExpanded) ...[
-          Container(
-            height: widget.expandedHeight,
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: widget.transparentContainer
-                  ? BorderRadius.zero
-                  : BorderRadius.circular(16),
-              border: widget.transparentContainer
-                  ? null
-                  : Border.all(color: borderColor),
-            ),
-            clipBehavior:
-                widget.transparentContainer ? Clip.none : Clip.antiAlias,
-            child: Column(
-              children: [
-                Expanded(
-                  child: _buildMessageList(
-                    isDark,
-                    theirBubbleColor,
-                    theirBubbleBorder,
-                    myBubbleColor,
-                  ),
-                ),
-                if (_typingUsers.isNotEmpty)
-                  _PublicTypingIndicator(
-                    users: _typingUsers,
-                    subColor: widget.subColor,
-                    dotAnim: _dotAnim,
-                    isDark: isDark,
-                  ),
-                if (!_forbidden)
-                  _PublicInputBar(
-                    controller: _inputController,
-                    focusNode: _inputFocus,
-                    sending: _sending,
-                    isDark: isDark,
-                    subColor: widget.subColor,
-                    onChanged: _onInputChanged,
-                    onSend: _send,
-                  ),
-              ],
-            ),
-          ),
-        ],
+        if (isExpanded)
+          fillsAvailableHeight ? Expanded(child: chatSurface) : chatSurface,
       ],
     );
   }
@@ -340,6 +350,7 @@ class _PublicActivityChatWidgetState extends State<PublicActivityChatWidget>
           myBubbleColor: myBubble,
           theirBubbleColor: theirBubble,
           theirBubbleBorder: theirBubbleBorder,
+          textColor: widget.textColor,
           subColor: widget.subColor,
         );
       },
@@ -354,6 +365,7 @@ class _PublicChatBubble extends StatelessWidget {
   final Color myBubbleColor;
   final Color theirBubbleColor;
   final Color theirBubbleBorder;
+  final Color textColor;
   final Color subColor;
 
   const _PublicChatBubble({
@@ -363,6 +375,7 @@ class _PublicChatBubble extends StatelessWidget {
     required this.myBubbleColor,
     required this.theirBubbleColor,
     required this.theirBubbleBorder,
+    required this.textColor,
     required this.subColor,
   });
 
@@ -387,17 +400,35 @@ class _PublicChatBubble extends StatelessWidget {
             child: Column(
               crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
-                if (showHeader && !isMe)
+                if (showHeader)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 3, left: 2),
-                    child: Text(
-                      message.displayName,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: subColor,
-                      ),
-                    ),
+                    padding: const EdgeInsets.only(bottom: 3, left: 2, right: 2),
+                    child: isMe
+                        ? Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              timeStr,
+                              style: TextStyle(fontSize: 10, color: subColor),
+                            ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                message.displayName,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                timeStr,
+                                style: TextStyle(fontSize: 10, color: subColor),
+                              ),
+                            ],
+                          ),
                   ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -418,13 +449,6 @@ class _PublicChatBubble extends StatelessWidget {
                       height: 1.35,
                       color: isMe ? Colors.white : null,
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2, left: 2, right: 2),
-                  child: Text(
-                    timeStr,
-                    style: TextStyle(fontSize: 10, color: subColor),
                   ),
                 ),
               ],
@@ -573,29 +597,23 @@ class _PublicInputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.09);
     final fieldBg = isDark
         ? Colors.white.withValues(alpha: 0.07)
         : Colors.black.withValues(alpha: 0.04);
     return Container(
       height: _kPublicChatInputBarHeight,
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: borderColor, width: 0.5)),
-      ),
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: _kPublicChatInputBarHeight,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: fieldBg,
-                  borderRadius: BorderRadius.circular(27),
-                ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: fieldBg,
+          borderRadius: BorderRadius.circular(27),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
                 child: TextField(
                   controller: controller,
                   focusNode: focusNode,
@@ -607,39 +625,42 @@ class _PublicInputBar extends StatelessWidget {
                   decoration: InputDecoration(
                     hintText: 'Message activity joiners…',
                     hintStyle: TextStyle(fontSize: 13, color: subColor),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 17,
-                    ),
+                    contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
                     isDense: true,
+                    isCollapsed: true,
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: sending
-                ? const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: CircularProgressIndicator(strokeWidth: 2, color: innGreen),
-                  )
-                : GestureDetector(
-                    onTap: onSend,
-                    child: Container(
-                      decoration: const BoxDecoration(color: innGreen, shape: BoxShape.circle),
-                      child: const Icon(
-                        Icons.arrow_upward_rounded,
-                        size: 18,
-                        color: Colors.white,
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: sending
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: innGreen,
+                        ),
+                      )
+                    : GestureDetector(
+                        onTap: onSend,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: innGreen,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

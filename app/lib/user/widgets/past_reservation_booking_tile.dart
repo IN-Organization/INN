@@ -15,7 +15,7 @@ import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
-import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
+import 'package:app/user/navigation/open_activity_order.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 
 /// Past direct-activity or plan-slot booking card (profile feed + reservations list).
@@ -94,9 +94,10 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
       vendorProfilePhotoUrl:
           trimmedPhoto?.isEmpty ?? true ? null : trimmedPhoto,
       vendorName: vendorName.trim().isEmpty ? 'Vendor' : vendorName.trim(),
-      onSubmit: (stars) => PlanService().submitVendorRating(
+      onSubmit: (stars, comment) => PlanService().submitVendorRating(
         vendorId: vendorId.trim(),
         stars: stars,
+        comment: comment,
         hostedPlanId: hostedPlanId,
         bookingId: bookingId,
       ),
@@ -283,18 +284,35 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
     final hasVendorTitle = vendorTitle.isNotEmpty;
     final photoUrl = (vendorPhotoStr ?? '').trim();
 
-    void onOpen() {
+    void onOpen() async {
       HapticFeedback.lightImpact();
       final ticketKind = (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking')
           .toString()
           .trim();
-      if (widget.openActivityAsTicket && ticketKind == 'public_activity') {
-        showPublicActivityTicketBottomSheet(
+      if (widget.openActivityAsTicket) {
+        final opened = await openActivityOrderDetail(
           context: context,
           user: widget.user,
-          listing: listingMapFromActiveTicketRow(map),
+          row: map,
         );
+        if (!context.mounted) return;
+        if (!opened) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open this activity.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
         return;
+      }
+      if (ticketKind == 'public_activity') {
+        final opened = await openActivityOrderDetail(
+          context: context,
+          user: widget.user,
+          row: map,
+        );
+        if (opened || !context.mounted) return;
       }
       if (planId.isNotEmpty) {
         Navigator.of(context).push(

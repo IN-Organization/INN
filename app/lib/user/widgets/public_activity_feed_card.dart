@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,43 +9,51 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
+import 'package:app/user/utils/public_activity_joined_presentation.dart';
+import 'package:app/user/utils/public_activity_listing_utils.dart';
+import 'package:app/user/widgets/public_activity_card_cover.dart';
 import 'package:app/user/widgets/public_activity_joined_footer.dart';
 
-/// Public activity listing card for horizontal carousels (joined row, title, vendor, join).
+/// Public activity listing card for horizontal carousels (joined row, title, date, vendor, join).
 class PublicActivityFeedCard extends StatefulWidget {
-  /// Vendor logo at the start of the joined avatar stack.
   static const double _vendorLogoSize = 28;
 
   /// Joined-people row height (avatars); text column may be taller — see [headerRowHeight].
   static const double _joinedAvatarSize = 28;
 
-  static const double _bodyTopPad = 16;
+  static const double _coverImageHeight = PublicActivityCardCover.defaultHeight;
+  static const double _coverToBodyGap = 16;
   static const double _titleToDateGap = 4;
+  static const double _dateToVendorGap = 8;
   static const double _vendorNameFontSize = 13;
   static const double _vendorNameLineHeight = 1.25;
-  static const double _vendorNameToJoinedTextGap = 2;
   static const double _joinedNamesFontSize = 12;
   static const double _joinedNamesLineHeight = 1.25;
 
   static double headerRowHeight({TextScaler textScaler = TextScaler.noScaling}) {
-    final vendorLine =
-        textScaler.scale(_vendorNameFontSize * _vendorNameLineHeight);
     final joinedLine =
         textScaler.scale(_joinedNamesFontSize * _joinedNamesLineHeight);
-    final textColumn =
-        vendorLine + _vendorNameToJoinedTextGap + joinedLine;
-    return textColumn > _joinedAvatarSize ? textColumn : _joinedAvatarSize;
+    return joinedLine > _joinedAvatarSize ? joinedLine : _joinedAvatarSize;
+  }
+
+  static double _vendorRowHeight({TextScaler textScaler = TextScaler.noScaling}) {
+    final nameLine =
+        textScaler.scale(_vendorNameFontSize * _vendorNameLineHeight);
+    return nameLine > _vendorLogoSize ? nameLine : _vendorLogoSize;
   }
 
   final Map<String, dynamic> listing;
   final AppUser currentUser;
   final bool showJoinButton;
+  /// When true, shows an Active/Past badge on profile-style lists.
+  final bool showListingStatus;
 
   const PublicActivityFeedCard({
     super.key,
     required this.listing,
     required this.currentUser,
     this.showJoinButton = true,
+    this.showListingStatus = false,
   });
 
   @override
@@ -78,6 +85,9 @@ class PublicActivityFeedCard extends StatefulWidget {
 
   static String listingId(Map<String, dynamic> listing) =>
       _str(listing, ['id', 'listingId', 'listing_id']);
+
+  static bool isActiveOpenListing(Map<String, dynamic> listing) =>
+      PublicActivityListingUtils.isActiveOpenListing(listing);
 
   static String formatCardTime(DateTime local) {
     final h12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
@@ -117,6 +127,7 @@ class PublicActivityFeedCard extends StatefulWidget {
     const metaFontSize = 13.0;
     const metaLineHeight = 1.25;
     final dateLineH = textScaler.scale(metaFontSize * metaLineHeight);
+    final vendorRowH = _vendorRowHeight(textScaler: textScaler);
 
     final joinArea = includeJoinButton
         ? joinButtonTopGap + joinButtonHeight + joinButtonBottomPad
@@ -125,9 +136,13 @@ class PublicActivityFeedCard extends StatefulWidget {
     return joinedTopPad +
         headerRowH +
         joinedBottomPad +
+        _coverImageHeight +
+        _coverToBodyGap +
         offeringTitleH +
         _titleToDateGap +
         dateLineH +
+        _dateToVendorGap +
+        vendorRowH +
         joinArea;
   }
 }
@@ -216,13 +231,17 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
     const joinedTopPad = 10.0;
     const joinedBottomPad = 10.0;
     final isHost = PublicActivityFeedCard.isListingHost(listing, currentUser);
-    final hostUserId =
-        PublicActivityFeedCard._str(listing, ['hostUserId', 'host_user_id']);
+    final hostUserId = PublicActivityJoinedPresentation.effectiveHostUserId(
+      listingHostUserId:
+          PublicActivityFeedCard._str(listing, ['hostUserId', 'host_user_id']),
+      participants: participants,
+    );
     final showJoinedRow = joinedCount > 0 || participants.isNotEmpty;
-    final showJoin = showJoinButton && !isHost;
-    final showHeader = vendor.isNotEmpty || showJoinedRow;
+    final showJoin = showJoinButton && !isHost && PublicActivityFeedCard.isActiveOpenListing(listing);
+    final isPastListing = widget.showListingStatus &&
+        !PublicActivityFeedCard.isActiveOpenListing(listing);
     final vendorLogo = vendor.isNotEmpty
-        ? _VendorLogoSquare(
+        ? PublicActivityVenueLogo(
             imageUrl: vendorLogoUrl.isNotEmpty ? vendorLogoUrl : null,
             size: PublicActivityFeedCard._vendorLogoSize,
           )
@@ -242,25 +261,27 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showHeader)
+              if (showJoinedRow)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, joinedTopPad, 8, joinedBottomPad),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: PublicActivityJoinedFooter(
-                          listingKey:
-                              listingKey.isNotEmpty ? listingKey : title,
-                          participants: participants,
-                          joinedCount: joinedCount,
-                          isDark: isDark,
-                          currentUser: currentUser,
-                          hostUserId: hostUserId,
-                          isHost: isHost,
-                          viewerJoinAccepted: _viewerJoinAccepted,
-                          vendorName: vendor.isNotEmpty ? vendor : null,
-                          vendorLogo: vendorLogo,
+                        child: InkWell(
+                          onTap: openDetail,
+                          child: PublicActivityJoinedFooter(
+                            listingKey:
+                                listingKey.isNotEmpty ? listingKey : title,
+                            participants: participants,
+                            joinedCount: joinedCount,
+                            isDark: isDark,
+                            currentUser: currentUser,
+                            hostUserId: hostUserId,
+                            isHost: isHost,
+                            viewerJoinAccepted: _viewerJoinAccepted,
+                            maxStackedAvatars: 3,
+                          ),
                         ),
                       ),
                       _PublicActivityCardMoreButton(
@@ -272,40 +293,119 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                 ),
               InkWell(
                 onTap: openDetail,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    bodyLeftPad,
-                    showHeader ? 0 : PublicActivityFeedCard._bodyTopPad,
-                    16,
-                    showJoin ? 0 : footerBottomPad,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        headline,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: bodyLarge,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PublicActivityCardCover(
+                      logoUrl: vendorLogoUrl.isNotEmpty ? vendorLogoUrl : null,
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        bodyLeftPad,
+                        PublicActivityFeedCard._coverToBodyGap,
+                        16,
+                        showJoin ? 0 : footerBottomPad,
                       ),
-                      if (start != null) ...[
-                        const SizedBox(
-                          height: PublicActivityFeedCard._titleToDateGap,
-                        ),
-                        Text(
-                          '${PublicActivityFeedCard.formatCardDate(start)} at ${PublicActivityFeedCard.formatCardTime(start)}',
-                          style: subtitleScheduleStyle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ],
-                  ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  headline,
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                    color: bodyLarge,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (!showJoinedRow)
+                                _PublicActivityCardMoreButton(
+                                  iconColor: secondaryColor,
+                                  onViewDetails: openDetail,
+                                ),
+                            ],
+                          ),
+                          if (start != null) ...[
+                            const SizedBox(
+                              height: PublicActivityFeedCard._titleToDateGap,
+                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${PublicActivityFeedCard.formatCardDate(start)} at ${PublicActivityFeedCard.formatCardTime(start)}',
+                                    style: isPastListing
+                                        ? subtitleScheduleStyle.copyWith(
+                                            color: secondaryColor,
+                                            fontWeight: FontWeight.w500,
+                                          )
+                                        : subtitleScheduleStyle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (widget.showListingStatus) ...[
+                                  const SizedBox(width: 8),
+                                  _ListingStatusBadge(
+                                    isActive: !isPastListing,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ] else if (widget.showListingStatus) ...[
+                            const SizedBox(
+                              height: PublicActivityFeedCard._titleToDateGap,
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: _ListingStatusBadge(
+                                isActive: !isPastListing,
+                              ),
+                            ),
+                          ],
+                          if (vendor.isNotEmpty) ...[
+                            SizedBox(
+                              height: start != null || widget.showListingStatus
+                                  ? PublicActivityFeedCard._dateToVendorGap
+                                  : PublicActivityFeedCard._titleToDateGap,
+                            ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (vendorLogo != null) ...[
+                                  vendorLogo,
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    vendor,
+                                    style: TextStyle(
+                                      fontSize: PublicActivityFeedCard
+                                          ._vendorNameFontSize,
+                                      height: PublicActivityFeedCard
+                                          ._vendorNameLineHeight,
+                                      fontWeight: FontWeight.w700,
+                                      color: bodyLarge,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (showJoin)
@@ -316,6 +416,40 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Active vs past badge for profile listing cards.
+class _ListingStatusBadge extends StatelessWidget {
+  final bool isActive;
+
+  const _ListingStatusBadge({required this.isActive});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isActive
+        ? innGreen.withValues(alpha: isDark ? 0.22 : 0.12)
+        : (isDark ? Colors.grey.shade800 : Colors.grey.shade200);
+    final fg = isActive
+        ? innGreen
+        : (isDark ? Colors.grey.shade400 : Colors.grey.shade600);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        isActive ? 'Active' : 'Past',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: fg,
+          letterSpacing: 0.2,
         ),
       ),
     );
@@ -391,6 +525,7 @@ class _PublicActivityCardJoinButtonState
   bool _loading = true;
   bool _submitting = false;
   String? _joinRequestStatus;
+  String? _joinRequestId;
 
   String get _listingId => PublicActivityFeedCard.listingId(widget.listing);
 
@@ -416,6 +551,11 @@ class _PublicActivityCardJoinButtonState
         _loading = false;
         _joinRequestStatus =
             (status == null || status.isEmpty) ? null : status;
+        _joinRequestId = row == null
+            ? null
+            : (row['id'] ?? row['requestId'] ?? row['request_id'])
+                ?.toString()
+                .trim();
       });
       widget.onJoinStatusChanged?.call(_joinRequestStatus);
     } catch (_) {
@@ -423,23 +563,73 @@ class _PublicActivityCardJoinButtonState
       setState(() {
         _loading = false;
         _joinRequestStatus = null;
+        _joinRequestId = null;
       });
       widget.onJoinStatusChanged?.call(null);
     }
   }
 
+  bool _isJoinedStatus(String? status) =>
+      status == 'accepted' || status == 'approved';
+
   String _buttonLabel() {
     switch (_joinRequestStatus) {
       case 'pending':
-        return 'Request sent';
+        return 'Requested';
       case 'accepted':
       case 'approved':
-        return 'Joined';
+        return 'Leave';
       case 'rejected':
         return 'Declined';
       default:
         return 'Join';
     }
+  }
+
+  Future<void> _withdrawFromActivity() async {
+    final id = _listingId;
+    if (id.isEmpty || _submitting || _loading) return;
+    final wasJoined = _isJoinedStatus(_joinRequestStatus);
+    HapticFeedback.lightImpact();
+    setState(() => _submitting = true);
+    try {
+      await _api.cancelPublicActivityJoinRequest(
+        listingId: id,
+        requestId: _joinRequestId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _joinRequestStatus = null;
+        _joinRequestId = null;
+      });
+      widget.onJoinStatusChanged?.call(null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasJoined
+                ? 'You left this activity.'
+                : 'Join request removed.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is ApiException ? e.toUserMessage() : e.toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _onJoinButtonPressed() async {
+    if (_joinRequestStatus == 'pending' || _isJoinedStatus(_joinRequestStatus)) {
+      await _withdrawFromActivity();
+      return;
+    }
+    await _requestJoin();
   }
 
   Future<void> _requestJoin() async {
@@ -450,9 +640,15 @@ class _PublicActivityCardJoinButtonState
     HapticFeedback.lightImpact();
     setState(() => _submitting = true);
     try {
-      await _api.createPublicActivityJoinRequest(id);
+      final row = await _api.createPublicActivityJoinRequest(id);
       if (!mounted) return;
-      setState(() => _joinRequestStatus = 'pending');
+      setState(() {
+        _joinRequestStatus = 'pending';
+        _joinRequestId =
+            (row['id'] ?? row['requestId'] ?? row['request_id'])
+                ?.toString()
+                .trim();
+      });
       widget.onJoinStatusChanged?.call('pending');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -473,9 +669,14 @@ class _PublicActivityCardJoinButtonState
 
   @override
   Widget build(BuildContext context) {
-    final enabled =
-        !_loading && !_submitting && _joinRequestStatus == null;
+    final isPending = _joinRequestStatus == 'pending';
+    final isJoined = _isJoinedStatus(_joinRequestStatus);
+    final canAct = !_loading &&
+        !_submitting &&
+        (_joinRequestStatus == null || isPending || isJoined);
     final busy = _loading || _submitting;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final requestedGray = isDark ? Colors.grey.shade700 : Colors.grey.shade400;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -483,12 +684,13 @@ class _PublicActivityCardJoinButtonState
         width: double.infinity,
         height: 32,
         child: FilledButton(
-          onPressed: enabled ? _requestJoin : null,
+          onPressed: canAct ? _onJoinButtonPressed : null,
           style: FilledButton.styleFrom(
-            backgroundColor: innGreen,
-            disabledBackgroundColor: innGreen.withValues(alpha: 0.35),
+            backgroundColor: isPending ? requestedGray : innGreen,
+            disabledBackgroundColor:
+                isPending ? requestedGray : innGreen.withValues(alpha: 0.35),
             foregroundColor: Colors.white,
-            disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+            disabledForegroundColor: Colors.white.withValues(alpha: 0.92),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -510,79 +712,6 @@ class _PublicActivityCardJoinButtonState
                   ),
                 )
               : Text(_buttonLabel()),
-        ),
-      ),
-    );
-  }
-}
-
-/// Small square vendor logo for inline rows (e.g. next to vendor name).
-class _VendorLogoSquare extends StatelessWidget {
-  final String? imageUrl;
-  final double size;
-
-  const _VendorLogoSquare({
-    required this.imageUrl,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final innerBg = isDark ? innDarkSurface : Theme.of(context).cardColor;
-    final radius = size * 0.14;
-    final mem = (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(
-          28,
-          512,
-        );
-
-    Widget placeholderIcon() => Icon(
-          Icons.storefront_rounded,
-          color: innGreen.withValues(alpha: 0.9),
-          size: size * 0.42,
-        );
-
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Material(
-        color: Colors.transparent,
-        elevation: size >= 32 ? 4 : 0,
-        shadowColor: Colors.black.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(radius),
-        clipBehavior: Clip.antiAlias,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: imageUrl == null || imageUrl!.isEmpty
-              ? ColoredBox(
-                  color: innerBg,
-                  child: Center(child: placeholderIcon()),
-                )
-              : CachedNetworkImage(
-                  imageUrl: imageUrl!,
-                  fit: BoxFit.cover,
-                  width: size,
-                  height: size,
-                  memCacheWidth: mem,
-                  memCacheHeight: mem,
-                  placeholder: (_, __) => ColoredBox(
-                    color: innerBg,
-                    child: Center(
-                      child: SizedBox(
-                        width: size * 0.55,
-                        height: size * 0.55,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: innGreen.withValues(alpha: 0.45),
-                        ),
-                      ),
-                    ),
-                  ),
-                  errorWidget: (_, __, ___) => ColoredBox(
-                    color: innerBg,
-                    child: Center(child: placeholderIcon()),
-                  ),
-                ),
         ),
       ),
     );

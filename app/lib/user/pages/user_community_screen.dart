@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
@@ -210,16 +210,10 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
   }
 
   Future<void> _openSuggestedProfile(AppUser initial) async {
-    HapticFeedback.lightImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      builder: (ctx) => _SuggestedAccountProfileSheet(
-        initial: initial,
-        api: _api,
-      ),
+    await UserProfileNavigation.open(
+      context,
+      viewer: widget.user,
+      profileUser: initial,
     );
   }
 
@@ -528,21 +522,10 @@ class _UserTile extends StatelessWidget {
         SizedBox(
           width: 44,
           height: 44,
-          child: ClipOval(
-            child: (user.profilePhotoUrl != null &&
-                    user.profilePhotoUrl!.isNotEmpty)
-                ? Image.network(
-                    user.profilePhotoUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Image.asset(
-                      'assets/no profile.jpg',
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                : Image.asset(
-                    'assets/no profile.jpg',
-                    fit: BoxFit.cover,
-                  ),
+          child: InnProfilePhoto(
+            profilePhotoUrl: user.profilePhotoUrl,
+            cacheNamespace: 'community:${user.uid}',
+            radius: 22,
           ),
         ),
         const SizedBox(width: 12),
@@ -608,154 +591,6 @@ class _UserTile extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Full profile preview for a suggested account (photo, name, username, email).
-class _SuggestedAccountProfileSheet extends StatefulWidget {
-  final AppUser initial;
-  final InnApiService api;
-
-  const _SuggestedAccountProfileSheet({
-    required this.initial,
-    required this.api,
-  });
-
-  @override
-  State<_SuggestedAccountProfileSheet> createState() =>
-      _SuggestedAccountProfileSheetState();
-}
-
-class _SuggestedAccountProfileSheetState
-    extends State<_SuggestedAccountProfileSheet> {
-  late Future<Map<String, dynamic>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = widget.api.getUser(widget.initial.uid);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textColor =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-    final sub = Theme.of(context).brightness == Brightness.dark
-        ? Colors.grey.shade400
-        : Colors.grey.shade700;
-
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _future,
-      builder: (context, snap) {
-        final AppUser u;
-        if (snap.hasData) {
-          u = AppUser.fromMap(
-            Map<String, dynamic>.from(snap.data!),
-            widget.initial.uid,
-          );
-        } else if (snap.hasError) {
-          u = widget.initial;
-        } else {
-          u = widget.initial;
-        }
-
-        final loading =
-            snap.connectionState == ConnectionState.waiting && !snap.hasData;
-        final email = u.email.trim();
-        final showEmail = email.isNotEmpty;
-
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 8,
-            bottom: MediaQuery.of(context).padding.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (loading)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: innGreen,
-                    ),
-                  ),
-                ),
-              InnProfilePhoto(
-                profilePhotoUrl: u.profilePhotoUrl,
-                radius: 56,
-                cacheNamespace: 'suggested:${u.uid}',
-              ),
-              const SizedBox(height: 16),
-              Text(
-                u.name.isNotEmpty ? u.name : u.username,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              if (u.username.isNotEmpty)
-                Text(
-                  u.username,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: sub,
-                  ),
-                ),
-              if (showEmail) ...[
-                const SizedBox(height: 20),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.email_outlined, size: 22, color: sub),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SelectableText(
-                        email,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.35,
-                          color: textColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else ...[
-                const SizedBox(height: 16),
-                Text(
-                  'No email on file',
-                  style: TextStyle(fontSize: 13, color: sub),
-                ),
-              ],
-              if (snap.hasError) ...[
-                const SizedBox(height: 12),
-                Text(
-                  snap.error is ApiException
-                      ? (snap.error! as ApiException).toUserMessage()
-                      : 'Could not refresh profile. Showing list data.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.orange.shade800,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
     );
   }
 }

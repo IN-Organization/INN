@@ -4,6 +4,7 @@ import 'package:app/app_colors.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 
 class MyFriendsScreen extends StatefulWidget {
@@ -332,51 +333,62 @@ class _MyFriendsScreenState extends State<MyFriendsScreen> {
   }
 
   Widget _buildUserTile(AppUser person, bool isDark, {Widget? trailing}) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+    return Material(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => UserProfileNavigation.open(
+          context,
+          viewer: widget.user,
+          profileUser: person,
+        ),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          )
-        ],
-      ),
-      child: Row(
-        children: [
-          InnProfilePhoto(
-            profilePhotoUrl: person.profilePhotoUrl,
-            radius: 24,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              )
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  person.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
+          child: Row(
+            children: [
+              InnProfilePhoto(
+                profilePhotoUrl: person.profilePhotoUrl,
+                radius: 24,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      person.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    Text(
+                      person.username,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  person.username,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              if (trailing != null) trailing,
+            ],
           ),
-          if (trailing != null) trailing,
-        ],
+        ),
       ),
     );
   }

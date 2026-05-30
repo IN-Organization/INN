@@ -13,6 +13,12 @@ class PublicActivityJoinedSlot {
 
 /// Names + count copy for [PublicActivityJoinedFooter].
 class PublicActivityJoinedPresentation {
+  static const int defaultMaxAvatarStack = 3;
+  static const int defaultMaxNamedInJoinedLine = 2;
+
+  /// Trailing copy for joined rows — includes an extra space before "joined".
+  static const String joinedSuffix = '  joined';
+
   final List<PublicActivityJoinedSlot> slots;
   final String namesLine;
   final String countLabel;
@@ -20,13 +26,140 @@ class PublicActivityJoinedPresentation {
   const PublicActivityJoinedPresentation({
     required this.slots,
     required this.namesLine,
-    required this.countLabel,
+    this.countLabel = '',
   });
 
-  static String firstName(PublicActivityParticipant participant) {
+  static int totalJoinedCount({
+    required List<PublicActivityParticipant> participants,
+    required int joinedCount,
+  }) {
+    if (joinedCount > 0) return joinedCount;
+    return participants.isNotEmpty ? participants.length : 0;
+  }
+
+  /// e.g. "You and Zeyad Waleed  joined", "You, Zeyad Waleed and 1  joined".
+  static String formatJoinedLine({
+    required List<String> names,
+    required int totalJoined,
+  }) {
+    if (totalJoined <= 0) return '';
+    final cleaned = names
+        .map((n) => n.trim())
+        .where((n) => n.isNotEmpty)
+        .take(defaultMaxNamedInJoinedLine)
+        .toList();
+    if (cleaned.isEmpty) {
+      return totalJoined == 1 ? '1$joinedSuffix' : '$totalJoined$joinedSuffix';
+    }
+    if (cleaned.length == 1) {
+      final remaining = totalJoined - 1;
+      if (remaining <= 0) return '${cleaned[0]}$joinedSuffix';
+      return '${cleaned[0]} and $remaining$joinedSuffix';
+    }
+    final remaining = totalJoined - 2;
+    if (remaining <= 0) {
+      return '${cleaned[0]} and ${cleaned[1]}$joinedSuffix';
+    }
+    return '${cleaned[0]}, ${cleaned[1]} and $remaining$joinedSuffix';
+  }
+
+  static List<String> nameLabelsForJoinedLine({
+    required List<PublicActivityParticipant> participants,
+    required int joinedCount,
+    required String currentUserId,
+    required String hostUserId,
+    required bool isHost,
+    required Set<String> friendIds,
+    bool viewerJoinAccepted = false,
+  }) {
+    final total = totalJoinedCount(
+      participants: participants,
+      joinedCount: joinedCount,
+    );
+    if (total <= 0) return const [];
+
+    final maxNames = total >= 2 ? defaultMaxNamedInJoinedLine : 1;
+    final viewerParticipant = _findByUserId(participants, currentUserId);
+    final viewerJoined =
+        isHost || viewerParticipant != null || viewerJoinAccepted;
+    final labels = <String>[];
+
+    if ((isHost || viewerJoined) && currentUserId.trim().isNotEmpty) {
+      labels.add('You');
+      if (maxNames > 1) {
+        final exclude = {currentUserId.trim()};
+        if (isHost) {
+          final hid = hostUserId.trim();
+          if (hid.isNotEmpty) exclude.add(hid);
+        }
+        for (final p in _rankParticipants(
+          participants: participants,
+          currentUserId: currentUserId,
+          hostUserId: hostUserId,
+          friendIds: friendIds,
+          excludeUserIds: exclude,
+          take: 1,
+        )) {
+          labels.add(
+            labelForParticipant(
+              participant: p,
+              currentUserId: currentUserId,
+            ),
+          );
+        }
+      }
+    } else {
+      for (final p in _rankParticipants(
+        participants: participants,
+        currentUserId: currentUserId,
+        hostUserId: hostUserId,
+        friendIds: friendIds,
+        excludeUserIds: const {},
+        take: maxNames,
+      )) {
+        labels.add(
+          labelForParticipant(
+            participant: p,
+            currentUserId: currentUserId,
+          ),
+        );
+      }
+    }
+
+    return labels;
+  }
+
+  static String joinedLineForListing({
+    required List<PublicActivityParticipant> participants,
+    required int joinedCount,
+    required String currentUserId,
+    required String hostUserId,
+    required bool isHost,
+    required Set<String> friendIds,
+    bool viewerJoinAccepted = false,
+  }) {
+    final total = totalJoinedCount(
+      participants: participants,
+      joinedCount: joinedCount,
+    );
+    return formatJoinedLine(
+      names: nameLabelsForJoinedLine(
+        participants: participants,
+        joinedCount: joinedCount,
+        currentUserId: currentUserId,
+        hostUserId: hostUserId,
+        isHost: isHost,
+        friendIds: friendIds,
+        viewerJoinAccepted: viewerJoinAccepted,
+      ),
+      totalJoined: total,
+    );
+  }
+
+  static String displayName(PublicActivityParticipant participant) {
     final raw = (participant.displayName ?? participant.username ?? '').trim();
     if (raw.isEmpty) return 'Guest';
-    return raw.split(RegExp(r'\s+')).first;
+    return raw;
   }
 
   static String labelForParticipant({
@@ -35,7 +168,7 @@ class PublicActivityJoinedPresentation {
   }) {
     final uid = participant.userId?.trim() ?? '';
     if (uid.isNotEmpty && uid == currentUserId) return 'You';
-    return firstName(participant);
+    return displayName(participant);
   }
 
   static PublicActivityParticipant? _findByUserId(
@@ -87,6 +220,8 @@ class PublicActivityJoinedPresentation {
     required String hostUserId,
     required Set<String> friendIds,
     required Set<String> excludeUserIds,
+    Set<String> excludePhotoUrls = const {},
+    Set<String> excludeIdentityKeys = const {},
     required int take,
   }) {
     final ranked = <({PublicActivityParticipant p, int score, int index})>[];
@@ -94,6 +229,12 @@ class PublicActivityJoinedPresentation {
       final p = participants[i];
       final uid = p.userId?.trim() ?? '';
       if (uid.isNotEmpty && excludeUserIds.contains(uid)) continue;
+      final photo = p.profilePhotoUrl?.trim() ?? '';
+      if (photo.isNotEmpty && excludePhotoUrls.contains(photo)) continue;
+      final identity = PublicActivityParticipant.identityKey(p);
+      if (identity.isNotEmpty && excludeIdentityKeys.contains(identity)) {
+        continue;
+      }
       ranked.add((
         p: p,
         score: _interestScore(
@@ -114,30 +255,99 @@ class PublicActivityJoinedPresentation {
     return ranked.take(take).map((e) => e.p).toList();
   }
 
-  static String _countLabel({
-    required int totalJoined,
-    required int namedCount,
-    required bool isHost,
-    required bool viewerJoined,
+  /// Host user id from listing fields, falling back to the host row in [participants].
+  static String effectiveHostUserId({
+    required String listingHostUserId,
+    required List<PublicActivityParticipant> participants,
   }) {
-    final remaining = totalJoined - namedCount;
-    if (remaining <= 0) {
-      if (totalJoined <= 1) return 'Joined';
-      return '$totalJoined joined';
-    }
-    if (isHost) {
-      return remaining == 1 ? '1 joined' : '$remaining joined';
-    }
-    if (viewerJoined) {
-      return remaining == 1 ? '1 other joined' : '$remaining others joined';
-    }
-    if (namedCount <= 0) {
-      return totalJoined == 1 ? '1 joined' : '$totalJoined joined';
-    }
-    return remaining == 1 ? '1 other joined' : '$remaining others joined';
+    final fromListing = listingHostUserId.trim();
+    if (fromListing.isNotEmpty) return fromListing;
+    final host = _findHostParticipant(participants, '');
+    return host?.userId?.trim() ?? '';
   }
 
-  /// Builds up to two highlighted names + a joined count label for the card footer.
+  /// Up to [max] participants for the overlapping avatar stack on feed cards.
+  /// The listing host is always included first when known.
+  static List<PublicActivityParticipant> participantsForAvatarStack({
+    required List<PublicActivityParticipant> participants,
+    required String currentUserId,
+    required String hostUserId,
+    required Set<String> friendIds,
+    int max = defaultMaxAvatarStack,
+  }) {
+    if (max <= 0) return const [];
+    final deduped = PublicActivityParticipant.dedupeParticipants(participants);
+    if (deduped.isEmpty && hostUserId.trim().isEmpty) return const [];
+
+    final resolvedHostUserId = effectiveHostUserId(
+      listingHostUserId: hostUserId,
+      participants: deduped,
+    );
+    final host = _resolveHostParticipant(deduped, resolvedHostUserId);
+    final out = <PublicActivityParticipant>[];
+    final seenUserIds = <String>{};
+    final seenPhotos = <String>{};
+    final seenIdentityKeys = <String>{};
+
+    void add(PublicActivityParticipant p) {
+      if (out.length >= max) return;
+      final uid = p.userId?.trim() ?? '';
+      if (uid.isNotEmpty) {
+        if (seenUserIds.contains(uid)) return;
+        seenUserIds.add(uid);
+      }
+      final photo = p.profilePhotoUrl?.trim() ?? '';
+      if (photo.isNotEmpty) {
+        if (seenPhotos.contains(photo)) return;
+        seenPhotos.add(photo);
+      }
+      final identity = PublicActivityParticipant.identityKey(p);
+      if (identity.isNotEmpty) {
+        if (seenIdentityKeys.contains(identity)) return;
+        seenIdentityKeys.add(identity);
+      }
+      out.add(p);
+    }
+
+    if (host != null) add(host);
+
+    final restTake = max - out.length;
+    if (restTake > 0 && deduped.isNotEmpty) {
+      final excludeUserIds = Set<String>.from(seenUserIds);
+      final hid = resolvedHostUserId.trim();
+      if (hid.isNotEmpty) excludeUserIds.add(hid);
+      for (final p in _rankParticipants(
+        participants: deduped,
+        currentUserId: currentUserId,
+        hostUserId: resolvedHostUserId,
+        friendIds: friendIds,
+        excludeUserIds: excludeUserIds,
+        excludePhotoUrls: seenPhotos,
+        excludeIdentityKeys: seenIdentityKeys,
+        take: restTake,
+      )) {
+        add(p);
+      }
+    }
+
+    return out;
+  }
+
+  static PublicActivityParticipant? _resolveHostParticipant(
+    List<PublicActivityParticipant> participants,
+    String hostUserId,
+  ) {
+    final found = _findHostParticipant(participants, hostUserId);
+    if (found != null) return found;
+    final hid = hostUserId.trim();
+    if (hid.isEmpty) return null;
+    return PublicActivityParticipant(
+      userId: hid,
+      participantKind: 'host',
+    );
+  }
+
+  /// Card footer copy: at most two names + "joined" / "and N joined".
   static PublicActivityJoinedPresentation build({
     required List<PublicActivityParticipant> participants,
     required int joinedCount,
@@ -147,104 +357,26 @@ class PublicActivityJoinedPresentation {
     required Set<String> friendIds,
     bool viewerJoinAccepted = false,
   }) {
-    final totalJoined = joinedCount > 0
-        ? joinedCount
-        : (participants.isNotEmpty ? participants.length : 0);
+    final namesLine = joinedLineForListing(
+      participants: participants,
+      joinedCount: joinedCount,
+      currentUserId: currentUserId,
+      hostUserId: hostUserId,
+      isHost: isHost,
+      friendIds: friendIds,
+      viewerJoinAccepted: viewerJoinAccepted,
+    );
 
-    if (totalJoined <= 0 && participants.isEmpty) {
+    if (namesLine.isEmpty) {
       return const PublicActivityJoinedPresentation(
         slots: [],
         namesLine: '',
-        countLabel: '',
       );
     }
-
-    final viewerParticipant = _findByUserId(participants, currentUserId);
-    final viewerJoined =
-        isHost || viewerParticipant != null || viewerJoinAccepted;
-
-    final slots = <PublicActivityJoinedSlot>[];
-
-    if (isHost) {
-      final hostParticipant = _findHostParticipant(participants, hostUserId) ??
-          PublicActivityParticipant(
-            userId: hostUserId.isNotEmpty ? hostUserId : currentUserId,
-            participantKind: 'host',
-            displayName: 'You',
-          );
-      slots.add(
-        PublicActivityJoinedSlot(
-          participant: hostParticipant,
-          label: 'You',
-        ),
-      );
-    } else if (viewerJoined) {
-      final self = viewerParticipant ??
-          PublicActivityParticipant(
-            userId: currentUserId,
-            participantKind: 'joiner',
-            displayName: 'You',
-          );
-      slots.add(
-        PublicActivityJoinedSlot(
-          participant: self,
-          label: 'You',
-        ),
-      );
-
-      final others = _rankParticipants(
-        participants: participants,
-        currentUserId: currentUserId,
-        hostUserId: hostUserId,
-        friendIds: friendIds,
-        excludeUserIds: {currentUserId},
-        take: 1,
-      );
-      for (final p in others) {
-        slots.add(
-          PublicActivityJoinedSlot(
-            participant: p,
-            label: labelForParticipant(
-              participant: p,
-              currentUserId: currentUserId,
-            ),
-          ),
-        );
-      }
-    } else {
-      final picks = _rankParticipants(
-        participants: participants,
-        currentUserId: currentUserId,
-        hostUserId: hostUserId,
-        friendIds: friendIds,
-        excludeUserIds: const {},
-        take: 2,
-      );
-      for (final p in picks) {
-        slots.add(
-          PublicActivityJoinedSlot(
-            participant: p,
-            label: labelForParticipant(
-              participant: p,
-              currentUserId: currentUserId,
-            ),
-          ),
-        );
-      }
-    }
-
-    final namesLine = slots.map((s) => s.label).join(', ');
-    final countLabel = _countLabel(
-      totalJoined: totalJoined,
-      namedCount: slots.length,
-      isHost: isHost,
-      viewerJoined: viewerJoined,
-    );
 
     return PublicActivityJoinedPresentation(
-      slots: slots,
+      slots: const [],
       namesLine: namesLine,
-      countLabel: countLabel,
     );
   }
 }
