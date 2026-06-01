@@ -5,12 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
-import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
-import 'package:app/user/pages/direct_activity_reservation_screen.dart';
-import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
@@ -18,7 +15,7 @@ import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
-import 'package:app/user/navigation/open_activity_order.dart';
+import 'package:app/user/navigation/open_active_ticket.dart';
 
 /// Same plan thumbnail as profile past tickets and My Plans tab.
 const String _kActivePlanTicketImageAsset = 'assets/hosted plan.png';
@@ -353,84 +350,20 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
     String? scheduledStartIso,
     String? scheduledEndIso,
   }) async {
-    final bid = bookingId.trim();
-    DirectTicketOfflineBundle? cached =
-        await PlanOfflineCache.loadDirectTicket(bid);
-    Map<String, dynamic> vmap;
-    if (cached != null &&
-        cached.vendor.isNotEmpty &&
-        PlanOfflineCache.isBookingEventDay(cached.toBookingShape())) {
-      vmap = Map<String, dynamic>.from(cached.vendor);
-    } else {
-      try {
-        final raw =
-            await InnApiService().getVendorById(vendorId, bypassCache: true);
-        vmap = raw != null && raw.isNotEmpty
-            ? Map<String, dynamic>.from(raw)
-            : <String, dynamic>{};
-      } catch (_) {
-        vmap = <String, dynamic>{};
-      }
-    }
-    if (vmap.isEmpty) {
-      final n = (vendorNameFallback ?? '').trim();
-      vmap = {
-        if (n.isNotEmpty) ...{
-          'businessName': n,
-          'business_name': n,
-        },
-        if ((vendorPhotoFallback ?? '').trim().isNotEmpty)
-          'profile_photo_url': vendorPhotoFallback!.trim(),
-      };
-    }
-    if (vmap.isEmpty) {
-      vmap = {
-        'businessName': activityName,
-        'business_name': activityName,
-      };
-    }
-    final code = (confirmationCode ?? cached?.confirmationCode ?? '').trim();
-    final qr = (cached?.qrPayload ?? '').trim().isNotEmpty
-        ? cached!.qrPayload.trim()
-        : (code.isNotEmpty
-            ? 'INN_DIRECT:$code'
-            : (bid.isNotEmpty ? 'INN_DIRECT_BOOKING:$bid' : ''));
-    if (!context.mounted) return;
-    if (bid.isNotEmpty && qr.isNotEmpty) {
-      unawaited(
-        PlanOfflineCache.saveDirectTicket(
-          DirectTicketOfflineBundle(
-            bookingId: bid,
-            vendorId: vendorId,
-            vendor: vmap,
-            confirmationCode: code.isNotEmpty ? code : null,
-            qrPayload: qr,
-            visitSummary: dateTimeStr,
-            activityName: activityName,
-            linePriceEgp: linePriceEgp,
-            paymentRecorded: paymentRecorded,
-            scheduledStart: scheduledStartIso,
-            scheduledEnd: scheduledEndIso,
-          ),
-        ),
-      );
-    }
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DirectActivityReservationScreen(
-          ticketOnly: true,
-          user: widget.user,
-          vendorId: vendorId,
-          vendor: vmap,
-          initialBookingId: bid.isNotEmpty ? bid : null,
-          initialConfirmationCode: code.isNotEmpty ? code : null,
-          initialTicketQrPayload: qr,
-          ticketVisitSummary: dateTimeStr,
-          ticketActivityName: activityName,
-          ticketLinePriceEgp: linePriceEgp,
-          ticketPaymentRecorded: paymentRecorded,
-        ),
-      ),
+    await openDirectActivityTicketPass(
+      context: context,
+      user: widget.user,
+      vendorId: vendorId,
+      bookingId: bookingId,
+      confirmationCode: confirmationCode,
+      dateTimeStr: dateTimeStr,
+      activityName: activityName,
+      vendorNameFallback: vendorNameFallback,
+      vendorPhotoFallback: vendorPhotoFallback,
+      linePriceEgp: linePriceEgp,
+      paymentRecorded: paymentRecorded,
+      scheduledStartIso: scheduledStartIso,
+      scheduledEndIso: scheduledEndIso,
     );
   }
 
@@ -477,30 +410,35 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
 
     void onOpen() async {
       HapticFeedback.lightImpact();
-      // Active orders: activity detail (toggle, chat, ticket) or plan detail.
+      // Active tickets: open check-in pass directly (not activity/plan detail).
       if (widget.onlyActiveTickets) {
-        if (planId.isNotEmpty) {
-          Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute<void>(
-              builder: (_) => HostedPlanDetailScreen(
-                user: widget.user,
-                hostedPlanId: planId,
-              ),
-            ),
-          );
-          return;
-        }
         final row = activeTicketRow ??
             <String, dynamic>{
               'id': bookingRowId,
               'bookingId': bookingRowId,
+              'planId': planId,
+              'plan_id': planId,
               'vendorId': vendorId,
+              'vendor_id': vendorId,
               'activityName': activityName,
+              'activity_name': activityName,
               'scheduledStart': scheduledStartIso,
+              'scheduled_start': scheduledStartIso,
               'scheduledEnd': scheduledEndIso,
+              'scheduled_end': scheduledEndIso,
               'ticketKind': ticketKind,
+              'ticket_kind': ticketKind,
+              'confirmationCode': bookingConfirmationCode,
+              'confirmation_code': bookingConfirmationCode,
+              'vendorName': vendorName,
+              'vendor_name': vendorName,
+              'vendorProfilePhotoUrl': vendorProfilePhotoUrl,
+              'vendor_profile_photo_url': vendorProfilePhotoUrl,
+              'linePrice': linePriceEgp,
+              'line_price': linePriceEgp,
+              if (paymentRecorded) 'directPaymentPaidAt': '1',
             };
-        final opened = await openActivityOrderDetail(
+        final opened = await openActiveTicketPass(
           context: context,
           user: widget.user,
           row: row,
@@ -509,7 +447,7 @@ class _MyBookingsListViewState extends State<MyBookingsListView> {
         if (!opened) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Could not open this activity.'),
+              content: Text('Could not open this ticket.'),
               behavior: SnackBarBehavior.floating,
             ),
           );

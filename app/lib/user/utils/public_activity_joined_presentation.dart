@@ -16,8 +16,13 @@ class PublicActivityJoinedPresentation {
   static const int defaultMaxAvatarStack = 3;
   static const int defaultMaxNamedInJoinedLine = 2;
 
+  /// Solo viewer/host with no other joiners.
+  static const String onlyYouLine = 'You only';
+
   /// Trailing copy for joined rows — includes an extra space before "joined".
   static const String joinedSuffix = '  joined';
+
+  static const String onlySuffix = ' only';
 
   final List<PublicActivityJoinedSlot> slots;
   final String namesLine;
@@ -37,7 +42,23 @@ class PublicActivityJoinedPresentation {
     return participants.isNotEmpty ? participants.length : 0;
   }
 
-  /// e.g. "You and Zeyad Waleed  joined", "You, Zeyad Waleed and 1  joined".
+  static bool isGenericParticipantLabel(String label) {
+    switch (label.trim().toLowerCase()) {
+      case 'member':
+      case 'host':
+      case 'guest':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// At most two names, then a count for the rest.
+  ///
+  /// - 1: `You only`
+  /// - 2: `You, Mohamed  joined`
+  /// - 3: `You, Mohamed and 1  joined`
+  /// - 4: `You, Mohamed and 2  joined`
   static String formatJoinedLine({
     required List<String> names,
     required int totalJoined,
@@ -45,22 +66,33 @@ class PublicActivityJoinedPresentation {
     if (totalJoined <= 0) return '';
     final cleaned = names
         .map((n) => n.trim())
-        .where((n) => n.isNotEmpty)
+        .where((n) => n.isNotEmpty && !isGenericParticipantLabel(n))
         .take(defaultMaxNamedInJoinedLine)
         .toList();
+
     if (cleaned.isEmpty) {
-      return totalJoined == 1 ? '1$joinedSuffix' : '$totalJoined$joinedSuffix';
+      return totalJoined == 1 ? onlyYouLine : '$totalJoined$joinedSuffix';
     }
+
     if (cleaned.length == 1) {
       final remaining = totalJoined - 1;
-      if (remaining <= 0) return '${cleaned[0]}$joinedSuffix';
+      if (remaining <= 0) {
+        if (cleaned[0].toLowerCase() == 'you') return onlyYouLine;
+        return '${cleaned[0]}$onlySuffix';
+      }
       return '${cleaned[0]} and $remaining$joinedSuffix';
     }
-    final remaining = totalJoined - 2;
+
+    final remaining = totalJoined - cleaned.length;
     if (remaining <= 0) {
-      return '${cleaned[0]} and ${cleaned[1]}$joinedSuffix';
+      return '${cleaned[0]}, ${cleaned[1]}$joinedSuffix';
     }
     return '${cleaned[0]}, ${cleaned[1]} and $remaining$joinedSuffix';
+  }
+
+  static bool hasResolvableName(PublicActivityParticipant participant) {
+    if ((participant.displayName ?? '').trim().isNotEmpty) return true;
+    return (participant.username ?? '').trim().isNotEmpty;
   }
 
   static List<String> nameLabelsForJoinedLine({
@@ -84,7 +116,21 @@ class PublicActivityJoinedPresentation {
         isHost || viewerParticipant != null || viewerJoinAccepted;
     final labels = <String>[];
 
-    if ((isHost || viewerJoined) && currentUserId.trim().isNotEmpty) {
+    void addLabel(PublicActivityParticipant p) {
+      if (!hasResolvableName(p)) return;
+      final label = labelForParticipant(
+        participant: p,
+        currentUserId: currentUserId,
+      );
+      if (label.isEmpty || isGenericParticipantLabel(label)) return;
+      if (labels.contains(label)) return;
+      labels.add(label);
+    }
+
+    final useYou =
+        (isHost || viewerJoined) && currentUserId.trim().isNotEmpty;
+
+    if (useYou) {
       labels.add('You');
       if (maxNames > 1) {
         final exclude = {currentUserId.trim()};
@@ -98,14 +144,10 @@ class PublicActivityJoinedPresentation {
           hostUserId: hostUserId,
           friendIds: friendIds,
           excludeUserIds: exclude,
-          take: 1,
+          take: maxNames * 4,
         )) {
-          labels.add(
-            labelForParticipant(
-              participant: p,
-              currentUserId: currentUserId,
-            ),
-          );
+          addLabel(p);
+          if (labels.length >= maxNames) break;
         }
       }
     } else {
@@ -115,14 +157,10 @@ class PublicActivityJoinedPresentation {
         hostUserId: hostUserId,
         friendIds: friendIds,
         excludeUserIds: const {},
-        take: maxNames,
+        take: maxNames * 4,
       )) {
-        labels.add(
-          labelForParticipant(
-            participant: p,
-            currentUserId: currentUserId,
-          ),
-        );
+        addLabel(p);
+        if (labels.length >= maxNames) break;
       }
     }
 
@@ -157,9 +195,20 @@ class PublicActivityJoinedPresentation {
   }
 
   static String displayName(PublicActivityParticipant participant) {
-    final raw = (participant.displayName ?? participant.username ?? '').trim();
-    if (raw.isEmpty) return 'Guest';
-    return raw;
+    final resolved = _resolvedName(participant);
+    if (resolved != null) return resolved;
+    final kind = (participant.participantKind ?? '').toLowerCase();
+    if (kind == 'host') return 'Host';
+    return 'Member';
+  }
+
+  static String? _resolvedName(PublicActivityParticipant participant) {
+    final name = (participant.displayName ?? '').trim();
+    if (name.isNotEmpty) return name;
+    var uname = (participant.username ?? '').trim();
+    if (uname.startsWith('@')) uname = uname.substring(1);
+    if (uname.isNotEmpty) return uname;
+    return null;
   }
 
   static String labelForParticipant({
@@ -203,15 +252,16 @@ class PublicActivityJoinedPresentation {
     required int listIndex,
   }) {
     final uid = participant.userId?.trim() ?? '';
-    if (uid.isEmpty) return 10 + listIndex;
+    final nameBoost = hasResolvableName(participant) ? 80 : 0;
+    if (uid.isEmpty) return 10 + listIndex + nameBoost;
 
-    if (uid == currentUserId) return 1000;
-    if (friendIds.contains(uid)) return 900 - listIndex;
-    if (hostUserId.isNotEmpty && uid == hostUserId) return 700 - listIndex;
+    if (uid == currentUserId) return 1000 + nameBoost;
+    if (friendIds.contains(uid)) return 900 - listIndex + nameBoost;
+    if (hostUserId.isNotEmpty && uid == hostUserId) return 700 - listIndex + nameBoost;
     if ((participant.participantKind ?? '').toLowerCase() == 'host') {
-      return 700 - listIndex;
+      return 700 - listIndex + nameBoost;
     }
-    return 500 - listIndex;
+    return 500 - listIndex + nameBoost;
   }
 
   static List<PublicActivityParticipant> _rankParticipants({

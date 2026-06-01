@@ -545,7 +545,8 @@ class _PublicActivityCardJoinButtonState
       case 'approved':
         return 'Leave';
       case 'rejected':
-        return 'Declined';
+      case 'declined':
+        return 'Request again';
       default:
         return 'Join';
     }
@@ -597,9 +598,15 @@ class _PublicActivityCardJoinButtonState
     await _requestJoin();
   }
 
+  bool _isRejectedStatus(String? status) {
+    final s = status?.toLowerCase();
+    return s == 'rejected' || s == 'declined';
+  }
+
   Future<void> _requestJoin() async {
     final id = _listingId;
-    if (id.isEmpty || _submitting || _loading || _joinRequestStatus != null) {
+    if (id.isEmpty || _submitting || _loading) return;
+    if (_joinRequestStatus != null && !_isRejectedStatus(_joinRequestStatus)) {
       return;
     }
     HapticFeedback.lightImpact();
@@ -638,7 +645,10 @@ class _PublicActivityCardJoinButtonState
     final isJoined = _isJoinedStatus(_joinRequestStatus);
     final canAct = !_loading &&
         !_submitting &&
-        (_joinRequestStatus == null || isPending || isJoined);
+        (_joinRequestStatus == null ||
+            isPending ||
+            isJoined ||
+            _isRejectedStatus(_joinRequestStatus));
     final busy = _loading || _submitting;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final requestedGray = isDark ? Colors.grey.shade700 : Colors.grey.shade400;

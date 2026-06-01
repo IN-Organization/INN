@@ -447,6 +447,7 @@ class PlanService {
       hostedPlanId: hostedPlanId,
       bookingId: bookingId,
     );
+    notifyActivityBookingsChanged();
   }
 
   /// One-shot load (same rules as stream poll). Use for pull-to-refresh; may throw.

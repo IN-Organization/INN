@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/user/navigation/open_active_ticket.dart';
 import 'package:app/user/pages/my_reservations_screen.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 
@@ -108,10 +109,34 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
     }
   }
 
-  Future<void> _openBottomSheet() async {
-    HapticFeedback.lightImpact();
+  Future<void> _onTapActiveTickets() async {
     final tickets = await _loadTickets();
     if (!mounted) return;
+    if (tickets.isEmpty) return;
+
+    if (tickets.length == 1) {
+      final opened = await openActiveTicketPass(
+        context: context,
+        user: widget.user,
+        row: tickets.first,
+      );
+      if (!mounted) return;
+      if (!opened) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this ticket.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    await _openTicketPickerSheet(tickets);
+  }
+
+  Future<void> _openTicketPickerSheet(List<Map<String, dynamic>> tickets) async {
+    HapticFeedback.lightImpact();
     final activeCount = tickets.length;
     if (activeCount == 0) return;
 
@@ -211,7 +236,7 @@ class _ActiveTicketsEntryCardState extends State<ActiveTicketsEntryCard> {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.none,
       child: InkWell(
-        onTap: _openBottomSheet,
+        onTap: _onTapActiveTickets,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(

@@ -149,40 +149,42 @@ class ProfilePublicListingsSectionState
       List<Map<String, dynamic>> rows;
       Set<String> joinedIds = {};
       if (_isOwnProfile) {
-        // Sequential + `fields=profile` avoids cold-start 502s from parallel full payloads.
+        // `fields=full` includes joined_participants (names for joined row); profile/feed omit them.
         final hosted = await api.listMyPublicActivities(
           hostUserId: hostId,
           bypassCache: true,
           includeAll: true,
-          fields: 'profile',
+          fields: 'full',
         );
         final joined = await api.listMyJoinedPublicActivities(
           bypassCache: true,
           includeAll: true,
-          fields: 'profile',
+          fields: 'full',
         );
         rows = InnApiService.mergeProfilePublicActivities(
           hosted: hosted,
           joined: joined,
         );
+        rows = await api.enrichPublicActivityListingsForJoinedNames(rows);
         joinedIds = InnApiService.joinedPublicListingIds(joined);
       } else {
         final hosted = await api.listPublicActivitiesForHost(
           hostUserId: hostId,
           bypassCache: true,
           includeAll: true,
-          fields: 'profile',
+          fields: 'full',
         );
         final joined = await api.listPublicActivitiesJoinedForUser(
           userId: hostId,
           bypassCache: true,
           includeAll: true,
-          fields: 'profile',
+          fields: 'full',
         );
         rows = InnApiService.mergeProfilePublicActivities(
           hosted: hosted,
           joined: joined,
         );
+        rows = await api.enrichPublicActivityListingsForJoinedNames(rows);
         // Join-button state is viewer-specific; only track joined ids on own profile.
         joinedIds = {};
       }

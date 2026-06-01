@@ -40,12 +40,15 @@ class _UserTicketsScreenState extends State<UserTicketsScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Orders',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Orders',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
                     ),
                   ),
                 ),

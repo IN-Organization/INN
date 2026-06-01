@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/plan_models.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/check_in_branding.dart';
 import 'package:app/services/plan_offline_cache.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/services/friend_service.dart';
@@ -999,13 +1000,13 @@ class _HostedPlanDetailScreenState extends State<HostedPlanDetailScreen>
   String _hostedTicketCodeLabel(HostedPlan plan) {
     final c = plan.checkInCode?.trim();
     if (c == null || c.isEmpty) return '···';
-    return '#$c';
+    return CheckInBranding.displayManualCode(c);
   }
 
   String? _hostedTicketQrPayload(HostedPlan plan) {
     final c = plan.checkInCode?.trim();
     if (c == null || c.isEmpty) return null;
-    final payload = 'inn:checkin:$c';
+    final payload = CheckInBranding.qrCheckInScheme(c);
     // #region agent log
     agentDebugLog(
       'hosted_plan_detail_screen.dart:_hostedTicketQrPayload',

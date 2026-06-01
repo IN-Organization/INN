@@ -5,27 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/check_in_branding.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/debug/agent_debug_log.dart';
 
-/// Normalizes QR text or manual entry to `plans.check_in_code` (e.g. `INN-A1B2C3D4E5`).
-String? normalizeCheckInScanInput(String? raw) {
-  if (raw == null) return null;
-  var s = raw.trim();
-  if (s.isEmpty) return null;
-  final lower = s.toLowerCase();
-  const prefix = 'inn:checkin:';
-  if (lower.startsWith(prefix)) {
-    s = s.substring(prefix.length).trim();
-  }
-  s = s.replaceAll(RegExp(r'\s+'), '');
-  s = s.replaceFirst(RegExp(r'^#+'), '');
-  if (s.isEmpty) return null;
-  return s.toUpperCase();
-}
+/// Normalizes QR text or manual entry to `plans.check_in_code` (e.g. `IN-A1B2C3D4E5`).
+String? normalizeCheckInScanInput(String? raw) =>
+    CheckInBranding.normalizeScanInput(raw);
 
 /// Dimmed scrim with a clear square so the vendor can align the QR code; matches [scanWindow].
 class _QrScanOverlayPainter extends CustomPainter {
@@ -95,8 +84,8 @@ class _VendorCheckInScanScreenState extends State<VendorCheckInScanScreen> {
       {
         'rawHint': agentDebugCodeHint(raw),
         'normalizedHint': agentDebugCodeHint(code),
-        'rawHasInnDirect': (raw ?? '').toUpperCase().contains('INN_DIRECT'),
-        'rawHasInnCheckin': (raw ?? '').toLowerCase().contains('inn:checkin:'),
+        'rawHasInDirect': (raw ?? '').toUpperCase().contains('IN_DIRECT'),
+        'rawHasInCheckin': (raw ?? '').toLowerCase().contains('in:checkin:'),
         'normalizedNull': code == null,
       },
       hypothesisId: 'H2',
@@ -473,7 +462,7 @@ class _ManualCheckInCodeSheetState extends State<_ManualCheckInCodeSheet> {
                   textCapitalization: TextCapitalization.characters,
                   style: TextStyle(color: cs.onSurface),
                   decoration: InputDecoration(
-                    hintText: vendorText(context, 'e.g. INN-…', 'مثال INN-…'),
+                    hintText: vendorText(context, 'e.g. IN-…', 'مثال IN-…'),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

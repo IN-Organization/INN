@@ -23,6 +23,9 @@ class SplitPaymentSection extends StatefulWidget {
   /// Shown above “Total you paid” so the host sees what they already paid for the plan/booking.
   final double? reserveReferenceEgp;
 
+  /// When true, waits until the parent sets this to false before fetching split data.
+  final bool deferInitialLoad;
+
   const SplitPaymentSection({
     super.key,
     required this.kind,
@@ -32,6 +35,7 @@ class SplitPaymentSection extends StatefulWidget {
     required this.textColor,
     required this.subColor,
     this.reserveReferenceEgp,
+    this.deferInitialLoad = false,
   });
 
   @override
@@ -48,7 +52,19 @@ class _SplitPaymentSectionState extends State<SplitPaymentSection> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (!widget.deferInitialLoad) {
+      _load();
+    } else {
+      _loading = false;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SplitPaymentSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deferInitialLoad && !widget.deferInitialLoad && _data.isEmpty) {
+      _load();
+    }
   }
 
   Future<void> _load() async {

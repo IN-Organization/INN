@@ -15,28 +15,17 @@ Future<void> showPublicActivityTicketBottomSheet({
   required AppUser user,
   required Map<String, dynamic> listing,
 }) async {
-  final listingId = _str(listing, ['id', 'listingId', 'listing_id']);
-  if (listingId.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Ticket is not available yet.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-    return;
-  }
-
   final api = InnApiService();
   Map<String, dynamic> ticket;
   try {
-    ticket = await api.getPublicActivityTicket(listingId);
+    ticket = await _fetchPublicActivityTicket(api, listing);
   } catch (e) {
     if (!context.mounted) return;
-    final msg = e is ApiException
-        ? e.toUserMessage()
-        : 'Ticket is not available yet.';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(_ticketErrorMessage(e)),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
     return;
   }
@@ -47,7 +36,9 @@ Future<void> showPublicActivityTicketBottomSheet({
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Ticket is not available yet.'),
+        content: Text(
+          'Check-in QR could not be loaded. Pull to refresh and try again.',
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -127,6 +118,33 @@ Future<void> showPublicActivityTicketBottomSheet({
   );
 }
 
+Future<Map<String, dynamic>> _fetchPublicActivityTicket(
+  InnApiService api,
+  Map<String, dynamic> listing,
+) async {
+  final listingId = _str(listing, ['id', 'listingId', 'listing_id']);
+  final bookingId = _str(listing, ['bookingId', 'booking_id']);
+
+  if (listingId.isNotEmpty) {
+    try {
+      return await api.getPublicActivityTicket(listingId);
+    } on ApiException catch (e) {
+      if (bookingId.isEmpty) rethrow;
+      if (e.statusCode != 404 && e.code != 'TICKET_NOT_READY') rethrow;
+    }
+  }
+
+  if (bookingId.isNotEmpty) {
+    return api.getBookingCheckInTicket(bookingId);
+  }
+
+  throw ApiException(
+    statusCode: 400,
+    code: 'BAD_REQUEST',
+    message: 'Missing activity id for check-in',
+  );
+}
+
 /// Builds a listing-shaped map from GET /api/users/me/active-tickets row.
 Map<String, dynamic> listingMapFromActiveTicketRow(Map<String, dynamic> row) {
   return {
@@ -154,7 +172,25 @@ Map<String, dynamic> listingMapFromActiveTicketRow(Map<String, dynamic> row) {
         row['listing_status'] ??
         row['status'] ??
         'closed',
+    'ticketAvailable': true,
+    'ticket_available': true,
   };
+}
+
+String _ticketErrorMessage(Object e) {
+  if (e is ApiException) {
+    if (e.code == 'TICKET_NOT_READY' || e.statusCode == 404) {
+      return 'Check-in QR is not ready yet. Complete your venue reservation first.';
+    }
+    if (e.code == 'PAYMENT_REQUIRED') {
+      return 'Complete payment to get your check-in ticket.';
+    }
+    if (e.statusCode == 403) {
+      return 'Check-in QR unlocks after the host approves your join request.';
+    }
+    return e.toUserMessage();
+  }
+  return 'Could not load check-in QR. Pull to refresh and try again.';
 }
 
 String _str(Map<String, dynamic> m, List<String> keys) {

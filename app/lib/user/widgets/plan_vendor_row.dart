@@ -32,6 +32,9 @@ class PlanVendorRow extends StatelessWidget {
   /// When set, logo + name open [BookingVendorDetailScreen].
   final AppUser? profileViewer;
 
+  /// Listing/API row fields used when [getVendorByIdMemo] fails or is slow.
+  final Map<String, dynamic>? vendorFallback;
+
   const PlanVendorRow({
     super.key,
     required this.vendorId,
@@ -43,6 +46,7 @@ class PlanVendorRow extends StatelessWidget {
     this.showScheduleIcon = true,
     this.showVendorRating = true,
     this.profileViewer,
+    this.vendorFallback,
   });
 
   static void openVendorProfile(
@@ -108,21 +112,14 @@ class PlanVendorRow extends StatelessWidget {
           );
         }
 
-        if (snap.hasError || !snap.hasData || snap.data == null) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Row(
-              children: [
-                Icon(Icons.error_outline_rounded, size: 14, color: Colors.orange.shade400),
-                const SizedBox(width: 6),
-                Text('Vendor info unavailable', style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            ),
-          );
+        Map<String, dynamic>? vendorMap;
+        if (snap.hasData && snap.data is Map) {
+          vendorMap = Map<String, dynamic>.from(snap.data as Map);
+        } else if (vendorFallback != null && vendorFallback!.isNotEmpty) {
+          vendorMap = Map<String, dynamic>.from(vendorFallback!);
         }
 
-        final rawVendor = snap.data;
-        if (rawVendor is! Map) {
+        if (vendorMap == null) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
             child: Row(
@@ -134,7 +131,7 @@ class PlanVendorRow extends StatelessWidget {
             ),
           );
         }
-        final vendor = Map<String, dynamic>.from(rawVendor as Map);
+        final vendor = vendorMap;
         final name =
             (vendor['businessName'] ?? vendor['business_name'] ?? vendor['name'] ?? 'Vendor')
                 .toString();
@@ -328,7 +325,11 @@ class PlanVendorRow extends StatelessWidget {
             const SizedBox(width: 16),
             Opacity(
               opacity: vendorCheckInComplete ? 0.45 : 1,
-              child: GestureDetector(
+              child: Semantics(
+                label: 'Get directions to venue',
+                hint: 'Opens maps. This is not the check-in QR.',
+                button: true,
+                child: GestureDetector(
                 onTap: () async {
                   await PlanVendorRow.openDirections(
                     locationLabel: location,
@@ -347,6 +348,7 @@ class PlanVendorRow extends StatelessWidget {
                     size: 22,
                   ),
                 ),
+              ),
               ),
             ),
           ],

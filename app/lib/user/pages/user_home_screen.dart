@@ -214,17 +214,52 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     _activitiesRatingIntroShownThisSession = true;
   }
 
+  bool _userSnapshotChanged(AppUser next, AppUser prev) {
+    return next.uid != prev.uid ||
+        next.name != prev.name ||
+        next.username != prev.username ||
+        next.profilePhotoUrl != prev.profilePhotoUrl;
+  }
+
+  void _syncLazyTabUsers() {
+    if (_plansTab != null) {
+      _plansTab = UserPlansScreen(user: widget.user);
+    }
+    if (_activitiesTab != null) {
+      _activitiesTab = UserCommunityComingSoonScreen(user: widget.user);
+    }
+    if (_ticketsTab != null) {
+      _ticketsTab = UserTicketsScreen(user: widget.user);
+    }
+    if (_profileTab != null) {
+      _profileTab = UserProfileScreen(
+        user: widget.user,
+        onProfilePhotoUrlChanged: (url) {
+          _bottomNavProfilePhotoOverride.value = url;
+        },
+      );
+    }
+  }
+
   @override
   void didUpdateWidget(covariant UserHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.user.uid != oldWidget.user.uid) {
       _bottomNavProfilePhotoOverride.value = null;
+      _plansTab = null;
+      _ticketsTab = null;
+      _activitiesTab = null;
+      _profileTab = null;
+      PlanService.bindMyHostedPlansSession(widget.user.uid);
       return;
     }
     final newP = widget.user.profilePhotoUrl?.trim();
     final oldP = oldWidget.user.profilePhotoUrl?.trim();
     if (newP != oldP && newP != null && newP.isNotEmpty) {
       _bottomNavProfilePhotoOverride.value = null;
+    }
+    if (_userSnapshotChanged(widget.user, oldWidget.user)) {
+      setState(_syncLazyTabUsers);
     }
   }
 

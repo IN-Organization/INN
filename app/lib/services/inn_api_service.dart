@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/config/api_config.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/user/models/activities_vendor_filters.dart';
+import 'package:app/models/public_activity_participant.dart';
+import 'package:app/user/utils/public_activity_joined_presentation.dart';
 import 'package:app/user/utils/public_activity_listing_utils.dart';
 
 /// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
@@ -798,13 +800,23 @@ class InnApiService {
   /// When [bypassCache] is true, always hits the network (not memoized).
   Future<Map<String, dynamic>?> getVendorByIdMemo(String id,
       {bool bypassCache = false}) {
+    final key = id.trim();
+    if (key.isEmpty) return Future<Map<String, dynamic>?>.value(null);
     if (bypassCache) {
-      return getVendorById(id, bypassCache: true);
+      return getVendorById(key, bypassCache: true);
     }
-    return _vendorByIdMemoFutures.putIfAbsent(
-      id,
-      () => _vendorByIdMemoApi.getVendorById(id, bypassCache: false),
-    );
+    return _vendorByIdMemoFutures.putIfAbsent(key, () {
+      final future = _vendorByIdMemoApi.getVendorById(key, bypassCache: false);
+      return future.then((result) {
+        if (result == null) {
+          _vendorByIdMemoFutures.remove(key);
+        }
+        return result;
+      }).catchError((Object error, StackTrace stackTrace) {
+        _vendorByIdMemoFutures.remove(key);
+        return Future<Map<String, dynamic>?>.error(error, stackTrace);
+      });
+    });
   }
 
   /// GET /api/plans/public — list all public (published, non-cancelled) plans from all hosts.
@@ -1496,9 +1508,7 @@ class InnApiService {
 
     try {
       final fieldsParam = fields ??
-          (includeAll
-              ? 'profile'
-              : (summary ? 'summary' : 'full'));
+          (includeAll ? 'full' : (summary ? 'summary' : 'full'));
       final query = <String>[
         if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
         if (includeAll) 'scope=all',
@@ -1554,9 +1564,7 @@ class InnApiService {
     List<Map<String, dynamic>> items = [];
     try {
       final fieldsParam = fields ??
-          (includeAll
-              ? 'profile'
-              : (summary ? 'summary' : 'full'));
+          (includeAll ? 'full' : (summary ? 'summary' : 'full'));
       final query = <String>[
         if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
         if (includeAll) 'scope=all',
@@ -1680,6 +1688,79 @@ class InnApiService {
         .toSet();
   }
 
+  /// Re-fetches listings that lack joiner display names (feed/profile payloads).
+  Future<List<Map<String, dynamic>>> enrichPublicActivityListingsForJoinedNames(
+    List<Map<String, dynamic>> listings,
+  ) async {
+    if (listings.isEmpty) return listings;
+    final out = await Future.wait(
+      listings.map(_enrichListingJoinedNamesIfNeeded),
+    );
+    return out;
+  }
+
+  Future<Map<String, dynamic>> _enrichListingJoinedNamesIfNeeded(
+    Map<String, dynamic> row,
+  ) async {
+    final profile = _strListing(row, [
+      'vendorProfilePhotoUrl',
+      'vendor_profile_photo_url',
+    ]);
+    final cover = _strListing(row, [
+      'vendorCoverPhotoUrl',
+      'vendor_cover_photo_url',
+    ]);
+    final participants = PublicActivityParticipant.fromListingMap(
+      row,
+      vendorProfileUrl: profile,
+      vendorCoverUrl: cover,
+    );
+    final joinedCountRaw = row['joinedCount'] ?? row['joined_count'];
+    final joinedCount = joinedCountRaw is int
+        ? joinedCountRaw
+        : joinedCountRaw is num
+            ? joinedCountRaw.toInt()
+            : int.tryParse(joinedCountRaw?.toString() ?? '') ?? 0;
+    final total = PublicActivityJoinedPresentation.totalJoinedCount(
+      participants: participants,
+      joinedCount: joinedCount,
+    );
+    if (total < 2) return row;
+
+    final named = participants
+        .where(PublicActivityJoinedPresentation.hasResolvableName)
+        .length;
+    if (named >= 2) return row;
+
+    final listingId = _publicListingId(row);
+    if (listingId.isEmpty) return row;
+
+    try {
+      final full = await getPublicActivityByIdForViewer(listingId);
+      if (full == null || full.isEmpty) return row;
+      final fullParticipants = PublicActivityParticipant.fromListingMap(
+        full,
+        vendorProfileUrl: profile,
+        vendorCoverUrl: cover,
+      );
+      final fullNamed = fullParticipants
+          .where(PublicActivityJoinedPresentation.hasResolvableName)
+          .length;
+      if (fullNamed > named) return full;
+    } catch (_) {}
+    return row;
+  }
+
+  static String _strListing(Map<String, dynamic> m, List<String> keys) {
+    for (final k in keys) {
+      final o = m[k];
+      if (o == null) continue;
+      final s = o.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
+
   /// GET /api/public-activities/host/:uid — another user's hosted listings (friends only).
   Future<List<Map<String, dynamic>>> listPublicActivitiesForHost({
     required String hostUserId,
@@ -1692,7 +1773,7 @@ class InnApiService {
     if (uid.isEmpty) return [];
 
     final fieldsParam = fields ??
-        (includeAll ? 'profile' : (summary ? 'summary' : 'full'));
+        (includeAll ? 'full' : (summary ? 'summary' : 'full'));
     final query = <String>[
       if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
       if (includeAll) 'scope=all',
@@ -1733,7 +1814,7 @@ class InnApiService {
     if (uid.isEmpty) return [];
 
     final fieldsParam = fields ??
-        (includeAll ? 'profile' : (summary ? 'summary' : 'full'));
+        (includeAll ? 'full' : (summary ? 'summary' : 'full'));
     final query = <String>[
       if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
       if (includeAll) 'scope=all',
@@ -1784,9 +1865,16 @@ class InnApiService {
           final res = await getBookingPublicActivity(bookingId);
           final listingRaw = res['listing'];
           if (listingRaw is! Map) continue;
-          final listing = Map<String, dynamic>.from(listingRaw);
+          var listing = Map<String, dynamic>.from(listingRaw);
           final listingId = _publicListingId(listing);
           if (listingId.isEmpty || byId.containsKey(listingId)) continue;
+          // Booking endpoint returns raw listing row without joined_participants.
+          try {
+            final full = await getPublicActivityByIdForViewer(listingId);
+            if (full != null && full.isNotEmpty) {
+              listing = full;
+            }
+          } catch (_) {}
           byId[listingId] = listing;
         } catch (_) {}
       }
@@ -1929,6 +2017,13 @@ class InnApiService {
   Future<Map<String, dynamic>> getPublicActivityTicket(String listingId) async {
     return _client.get(
       '/api/public-activities/${Uri.encodeComponent(listingId)}/ticket',
+    );
+  }
+
+  /// GET /api/bookings/:id/ticket — host check-in QR for a paid direct booking.
+  Future<Map<String, dynamic>> getBookingCheckInTicket(String bookingId) async {
+    return _client.get(
+      '/api/bookings/${Uri.encodeComponent(bookingId)}/ticket',
     );
   }
 

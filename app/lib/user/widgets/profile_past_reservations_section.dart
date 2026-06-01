@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'dart:async';
 
 import 'package:app/app_colors.dart';
@@ -9,6 +8,8 @@ import 'package:app/models/user_model.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/user/navigation/activity_order_listing_cache.dart';
+import 'package:app/user/utils/order_ticket_schedule_line.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/past_reservation_booking_tile.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
@@ -17,6 +18,8 @@ import 'package:app/widgets/inn_skeleton.dart';
 const String _kPastPlanTileImageAsset = 'assets/hosted plan.png';
 
 enum PastTicketFilter { all, plans, activities }
+
+const int _kOrdersFeedPageSize = 12;
 
 /// Active + past plan and activity orders on the Orders tab.
 class ProfilePastReservationsSection extends StatefulWidget {
@@ -33,11 +36,14 @@ class ProfilePastReservationsSectionState
     extends State<ProfilePastReservationsSection> {
   final PlanService _planService = PlanService();
   List<PastReservationFeedEntry> _feed = const [];
+  List<PastReservationFeedEntry> _visibleFeed = const [];
   final Map<String, int> _localSubmittedRatings = <String, int>{};
   bool _loading = true;
   bool _loadError = false;
   PastTicketFilter _filter = PastTicketFilter.all;
   Timer? _reloadDebounce;
+  int _reloadGeneration = 0;
+  int _visibleOrderCount = _kOrdersFeedPageSize;
 
   @override
   void initState() {
@@ -53,6 +59,21 @@ class ProfilePastReservationsSectionState
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant ProfilePastReservationsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.uid != widget.user.uid) {
+      _feed = const [];
+      _visibleFeed = const [];
+      _localSubmittedRatings.clear();
+      _filter = PastTicketFilter.all;
+      _visibleOrderCount = _kOrdersFeedPageSize;
+      _loading = true;
+      _loadError = false;
+      reload();
+    }
+  }
+
   void _onBookingsRevision() {
     if (!mounted) return;
     _reloadDebounce?.cancel();
@@ -61,19 +82,32 @@ class ProfilePastReservationsSectionState
     });
   }
 
-  List<PastReservationFeedEntry> get _visibleFeed {
-    switch (_filter) {
+  static List<PastReservationFeedEntry> _feedForFilter(
+    List<PastReservationFeedEntry> feed,
+    PastTicketFilter filter,
+  ) {
+    switch (filter) {
       case PastTicketFilter.all:
-        return _feed;
+        return feed;
       case PastTicketFilter.plans:
-        return _feed.where((e) => e.isPlan).toList();
+        return feed.where((e) => e.isPlan).toList();
       case PastTicketFilter.activities:
-        return _feed.where((e) => !e.isPlan).toList();
+        return feed.where((e) => !e.isPlan).toList();
     }
   }
 
+  void _applyFilter(PastTicketFilter filter) {
+    setState(() {
+      _filter = filter;
+      _visibleFeed = _feedForFilter(_feed, filter);
+      _visibleOrderCount = _kOrdersFeedPageSize;
+    });
+  }
+
   Future<void> reload() async {
-    if (mounted) {
+    final generation = ++_reloadGeneration;
+    final showSkeleton = _feed.isEmpty;
+    if (mounted && showSkeleton) {
       setState(() {
         _loading = true;
         _loadError = false;
@@ -88,12 +122,14 @@ class ProfilePastReservationsSectionState
 
     try {
       final feed = await _planService.loadTicketsFeedForUser(widget.user.uid);
+      if (generation != _reloadGeneration) return;
       hosted = feed.hosted;
       joined = feed.joined;
       pastTickets = feed.pastTickets;
       activeTickets = feed.activeTickets;
       failedSources = feed.failedSources;
     } catch (_) {
+      if (generation != _reloadGeneration) return;
       failedSources = 4;
     }
 
@@ -108,26 +144,32 @@ class ProfilePastReservationsSectionState
       activeTicketRows: activeTickets,
     );
 
-    if (mounted) {
-      setState(() {
+    if (!mounted || generation != _reloadGeneration) return;
+    final hardFailure = feed.isEmpty && failedSources >= 4;
+    setState(() {
+      if (!hardFailure) {
         _feed = feed;
-        _loading = false;
-        _loadError = feed.isEmpty && failedSources >= 4;
-      });
-    }
+        _visibleFeed = _feedForFilter(feed, _filter);
+        _visibleOrderCount = _kOrdersFeedPageSize;
+        ActivityOrderListingCache.clear();
+      }
+      _loading = false;
+      _loadError = hardFailure && _feed.isEmpty;
+    });
   }
 
   void _onActivityRated(String bookingId, int stars) {
     setState(() {
       _localSubmittedRatings[bookingId.trim()] = stars;
     });
-    reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visibleFeed = _visibleFeed;
+    final visibleCount = _visibleOrderCount.clamp(0, visibleFeed.length);
+    final hasMoreOrders = visibleFeed.length > visibleCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,7 +177,7 @@ class ProfilePastReservationsSectionState
         _PastTicketsFilterBar(
           selected: _filter,
           isDark: isDark,
-          onSelected: (f) => setState(() => _filter = f),
+          onSelected: _applyFilter,
         ),
         const SizedBox(height: 16),
         if (_loading)
@@ -144,24 +186,43 @@ class ProfilePastReservationsSectionState
             child: InnMyReservationsListSkeleton(embedded: true),
           )
         else if (_loadError)
-          _ProfilePastReservationsError(onRetry: reload)
+          _ProfilePastReservationsError(onRetry: reload, isLoading: _loading)
         else if (_feed.isEmpty)
           const _ProfilePastReservationsEmpty()
         else if (visibleFeed.isEmpty)
           _ProfilePastReservationsEmpty(filter: _filter)
-        else
+        else ...[
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: List.generate(
-              visibleFeed.length,
+              visibleCount,
               (index) => Padding(
                 padding: EdgeInsets.only(
-                  bottom: index == visibleFeed.length - 1 ? 0 : 14,
+                  bottom: index == visibleCount - 1 && !hasMoreOrders ? 0 : 14,
                 ),
                 child: _buildFeedItem(visibleFeed[index]),
               ),
             ),
           ),
+          if (hasMoreOrders) ...[
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _visibleOrderCount += _kOrdersFeedPageSize;
+                });
+              },
+              child: Text(
+                'Show more (${visibleFeed.length - visibleCount} remaining)',
+                style: const TextStyle(
+                  color: innGreen,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -281,14 +342,6 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
     this.isActive = false,
   });
 
-  String? _completionDateLine() {
-    final raw = plan.lastActivityAt ?? plan.scheduledDate;
-    if (raw == null || raw.trim().isEmpty) return null;
-    final d = DateTime.tryParse(raw)?.toLocal();
-    if (d == null) return null;
-    return DateFormat('d MMM yyyy').format(d);
-  }
-
   void _open(BuildContext context) {
     HapticFeedback.lightImpact();
     if (plan.isHosting) {
@@ -321,26 +374,8 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
         isDark ? Colors.grey.shade400 : Colors.grey.shade600;
     final t = plan.template;
     final activityCount = plan.activityCount ?? t.activities.length;
-    final completionDate = _completionDateLine();
-    final isCompleted = plan.status.toLowerCase().trim() == 'completed';
-    final scheduleLine = () {
-      if (isActive) {
-        final d = parsePastReservationLocalTime(plan.scheduledDate) ??
-            activePlanTicketSortTime(plan);
-        if (d != null) {
-          return '${DateFormat('d MMM yyyy').format(d)} · Active';
-        }
-        return 'Active';
-      }
-      if (isCompleted) {
-        return completionDate != null
-            ? '$completionDate · Completed'
-            : 'Completed';
-      }
-      return completionDate != null
-          ? '$completionDate · Finished'
-          : 'Finished';
-    }();
+    final scheduleLine =
+        OrderTicketScheduleLine.forPlan(plan, isActive: isActive);
 
     return Material(
       color: Theme.of(context).cardColor,
@@ -348,9 +383,12 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: Row(
+        child: Semantics(
+          button: true,
+          label: '${t.title} plan order${scheduleLine != null ? ', $scheduleLine' : ''}',
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               SizedBox(
@@ -378,51 +416,25 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            t.title,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: textColor,
-                            ),
-                          ),
-                        ),
-                        if (!plan.isHosting) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: innGreen.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'Guest',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: innGreen,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 8),
                     Text(
-                      scheduleLine,
+                      t.title,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: isActive ? innGreen : secondaryColor,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
                       ),
                     ),
+                    if (scheduleLine != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        scheduleLine,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: isActive ? innGreen : secondaryColor,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Text(
                       '$activityCount activit${activityCount == 1 ? 'y' : 'ies'}',
@@ -440,6 +452,7 @@ class ProfilePastPlanTicketTile extends StatelessWidget {
                 size: 22,
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -508,8 +521,12 @@ class _ProfilePastReservationsEmpty extends StatelessWidget {
 
 class _ProfilePastReservationsError extends StatelessWidget {
   final VoidCallback onRetry;
+  final bool isLoading;
 
-  const _ProfilePastReservationsError({required this.onRetry});
+  const _ProfilePastReservationsError({
+    required this.onRetry,
+    this.isLoading = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -525,7 +542,16 @@ class _ProfilePastReservationsError extends StatelessWidget {
             style: TextStyle(color: sub, fontSize: 14),
             textAlign: TextAlign.center,
           ),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
+          TextButton(
+            onPressed: isLoading ? null : onRetry,
+            child: isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Try again'),
+          ),
         ],
       ),
     );

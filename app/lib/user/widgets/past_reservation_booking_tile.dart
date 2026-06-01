@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'package:app/app_colors.dart';
+import 'package:app/check_in_branding.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_offline_cache.dart';
@@ -13,8 +14,10 @@ import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/booking_vendor_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
+import 'package:app/user/utils/order_ticket_schedule_line.dart';
 import 'package:app/user/utils/past_reservation_filters.dart';
 import 'package:app/user/widgets/activity_vendor_rating_dialog.dart';
+import 'package:app/user/navigation/open_active_ticket.dart';
 import 'package:app/user/navigation/open_activity_order.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 
@@ -46,6 +49,8 @@ class PastReservationBookingTile extends StatefulWidget {
 }
 
 class _PastReservationBookingTileState extends State<PastReservationBookingTile> {
+  bool _opening = false;
+
   int? get _ratingStars {
     if (widget.localRatingOverride != null) return widget.localRatingOverride;
     final raw = widget.booking['ratingStars'] ?? widget.booking['rating_stars'];
@@ -159,8 +164,8 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
     final qr = (cached?.qrPayload ?? '').trim().isNotEmpty
         ? cached!.qrPayload.trim()
         : (code.isNotEmpty
-            ? 'INN_DIRECT:$code'
-            : (bid.isNotEmpty ? 'INN_DIRECT_BOOKING:$bid' : ''));
+            ? CheckInBranding.qrDirect(code)
+            : (bid.isNotEmpty ? CheckInBranding.qrDirectBooking(bid) : ''));
     if (!context.mounted) return;
     if (bid.isNotEmpty && qr.isNotEmpty) {
       unawaited(
@@ -260,37 +265,25 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
         map['directPaymentPaidAt'] ?? map['direct_payment_paid_at'];
     final paymentRecorded = paidAt != null;
     final tripEnded = isPastFinishedActivityBooking(map);
-    final bookingState =
-        (map['state'] ?? map['bookingState'] ?? '').toString().toLowerCase();
-    final bookingStatus =
-        (map['bookingStatus'] ?? map['booking_status'] ?? '')
-            .toString()
-            .toLowerCase();
-    final isCompleted =
-        bookingState == 'completed' || bookingStatus == 'completed';
-    final scheduleLine = () {
-      if (widget.isActive) {
-        return dateTimeStr == '—' ? 'Active' : '$dateTimeStr · Active';
-      }
-      if (isCompleted) {
-        return dateTimeStr == '—'
-            ? 'Completed'
-            : '$dateTimeStr · Completed';
-      }
-      return dateTimeStr == '—' ? 'Finished' : '$dateTimeStr · Finished';
-    }();
+    final scheduleLine = OrderTicketScheduleLine.forActivityBooking(
+      map,
+      isActive: widget.isActive,
+    );
 
     final vendorTitle = (vendorNameStr ?? '').trim();
     final hasVendorTitle = vendorTitle.isNotEmpty;
     final photoUrl = (vendorPhotoStr ?? '').trim();
 
-    void onOpen() async {
+    Future<void> onOpen() async {
+      if (_opening) return;
+      _opening = true;
       HapticFeedback.lightImpact();
+      try {
       final ticketKind = (map['ticketKind'] ?? map['ticket_kind'] ?? 'booking')
           .toString()
           .trim();
       if (widget.openActivityAsTicket) {
-        final opened = await openActivityOrderDetail(
+        final opened = await openActiveTicketPass(
           context: context,
           user: widget.user,
           row: map,
@@ -299,7 +292,7 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
         if (!opened) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Could not open this activity.'),
+              content: Text('Could not open this ticket.'),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -365,6 +358,9 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
           ),
         ),
       );
+      } finally {
+        if (mounted) _opening = false;
+      }
     }
 
     return Material(
@@ -373,7 +369,10 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
-        child: Padding(
+        child: Semantics(
+          button: true,
+          label: '$activityName activity order${scheduleLine != null ? ', $scheduleLine' : ''}',
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,17 +445,19 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                        const SizedBox(height: 10),
-                        Text(
-                          scheduleLine,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: widget.isActive ? innGreen : sub,
+                        if (scheduleLine != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            scheduleLine,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: widget.isActive ? innGreen : sub,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -554,6 +555,7 @@ class _PastReservationBookingTileState extends State<PastReservationBookingTile>
               ],
             ],
           ),
+        ),
         ),
       ),
     );

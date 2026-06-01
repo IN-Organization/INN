@@ -18,6 +18,7 @@ import 'package:app/user/pages/host_flow_primary_button.dart';
 import 'package:app/user/pages/paymob_host_checkout_screen.dart';
 import 'package:app/user/widgets/checkout_payment_ui.dart';
 import 'package:app/user/widgets/plan_vendor_row.dart';
+import 'package:app/check_in_branding.dart';
 import 'package:app/user/widgets/ticket_pass_styles.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
@@ -151,8 +152,8 @@ class _DirectActivityReservationScreenState
       } else {
         final id = _bookingId ?? '';
         _ticketQrPayload = c.isNotEmpty
-            ? 'INN_DIRECT:$c'
-            : (id.isNotEmpty ? 'INN_DIRECT_BOOKING:$id' : '');
+            ? CheckInBranding.qrDirect(c)
+            : (id.isNotEmpty ? CheckInBranding.qrDirectBooking(id) : '');
       }
       if (widget.initialPublicActivityOpen != null) {
         _isPublicActivity = widget.initialPublicActivityOpen!;
@@ -202,7 +203,7 @@ class _DirectActivityReservationScreenState
             .toList(growable: false);
         if (codeFromApi.isNotEmpty) {
           _confirmationCode = codeFromApi;
-          _ticketQrPayload = 'INN_DIRECT:$codeFromApi';
+          _ticketQrPayload = CheckInBranding.qrDirect(codeFromApi);
         }
         _hostPublicLoading = false;
       });
@@ -704,10 +705,16 @@ class _DirectActivityReservationScreenState
           'booking_id': bookingId,
           'hostUserId': widget.user.uid,
           'host_user_id': widget.user.uid,
+          'ticketAvailable': true,
+          'ticket_available': true,
         };
+      } else {
+        map['ticketAvailable'] = true;
+        map['ticket_available'] = true;
       }
     } catch (_) {
-      // Host detail still works from booking + vendor fields.
+      map['ticketAvailable'] = true;
+      map['ticket_available'] = true;
     }
     return map;
   }
@@ -1216,20 +1223,13 @@ class _DirectActivityReservationScreenState
     );
   }
 
-  /// Same role as plan ticket `#[checkInCode]` (`INN-` + 10 hex from backend).
-  /// When `confirmation_code` is missing, derive a display-only `INN-` line from the
-  /// booking id so the pass matches the plan ticket shape (QR still uses booking id).
+  /// Same role as plan ticket `#[checkInCode]` (`IN-` + 10 hex from backend).
   String _directTicketCodeLabel() {
     final c = (_confirmationCode ?? '').trim();
-    if (c.isNotEmpty) return '#$c';
+    if (c.isNotEmpty) return CheckInBranding.displayManualCode(c);
     final bid = _effectiveBookingId;
     if (bid.isEmpty) return '···';
-    final hex = bid.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
-    if (hex.isEmpty) return '···';
-    final body = hex.length >= 10
-        ? hex.substring(0, 10)
-        : hex.padRight(10, '0');
-    return '#INN-${body.toUpperCase()}';
+    return CheckInBranding.displayManualCodeFromBookingId(bid);
   }
 
   double? _ticketLinePriceEgp(Map<String, dynamic>? selectedOffering) {

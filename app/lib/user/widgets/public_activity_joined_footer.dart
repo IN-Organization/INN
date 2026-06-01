@@ -264,13 +264,57 @@ class _JoinedNamesText extends StatelessWidget {
       color: color,
     );
 
+    if (joinedLine == PublicActivityJoinedPresentation.onlyYouLine) {
+      return Text(
+        joinedLine,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
+    final onlySuffix = PublicActivityJoinedPresentation.onlySuffix;
+    if (joinedLine.endsWith(onlySuffix) &&
+        !joinedLine.endsWith(suffix)) {
+      return Text(
+        joinedLine,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
     if (joinedLine.endsWith(suffix)) {
-      final names = joinedLine.substring(0, joinedLine.length - suffix.length);
+      final beforeJoined =
+          joinedLine.substring(0, joinedLine.length - suffix.length);
+      final andCount = RegExp(r' and (\d+)$').firstMatch(beforeJoined);
+      if (andCount != null) {
+        final namesPart =
+            beforeJoined.substring(0, beforeJoined.length - andCount.group(0)!.length);
+        final count = andCount.group(1)!;
+        return Text.rich(
+          TextSpan(
+            style: style,
+            children: [
+              TextSpan(text: namesPart),
+              TextSpan(text: ' and $count'),
+              const WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: SizedBox(width: _gapBeforeJoined),
+              ),
+              const TextSpan(text: 'joined'),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      }
       return Text.rich(
         TextSpan(
           style: style,
           children: [
-            TextSpan(text: names),
+            TextSpan(text: beforeJoined),
             const WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,

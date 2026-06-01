@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:app/models/user_model.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/navigation/activity_order_listing_cache.dart';
 import 'package:app/user/pages/public_activity_detail_screen.dart';
 import 'package:app/user/widgets/public_activity_ticket_sheet.dart';
 
@@ -40,22 +41,28 @@ Future<Map<String, dynamic>?> resolveListingForActivityOrderRow({
     var listing = listingMapFromActiveTicketRow(row);
     final listingId = _str(listing, ['id', 'listingId', 'listing_id']);
     if (listingId.isEmpty) return null;
+
+    final cacheKey = ActivityOrderListingCache.listingKey(listingId);
+    final cached = ActivityOrderListingCache.get(cacheKey);
+    if (cached != null) {
+      return _mergePublicActivityListing(
+        listing: listing,
+        row: row,
+        listingId: listingId,
+        full: cached,
+      );
+    }
+
     try {
       final full = await InnApiService().getPublicActivityByIdForViewer(listingId);
       if (full != null) {
-        listing = {
-          ...listing,
-          ...full,
-          'id': listingId,
-          'bookingId':
-              _str(row, ['bookingId', 'booking_id', 'id']).isNotEmpty
-                  ? _str(row, ['bookingId', 'booking_id', 'id'])
-                  : _str(full, ['bookingId', 'booking_id']),
-          'booking_id':
-              _str(row, ['bookingId', 'booking_id', 'id']).isNotEmpty
-                  ? _str(row, ['bookingId', 'booking_id', 'id'])
-                  : _str(full, ['bookingId', 'booking_id']),
-        };
+        listing = _mergePublicActivityListing(
+          listing: listing,
+          row: row,
+          listingId: listingId,
+          full: full,
+        );
+        ActivityOrderListingCache.put(cacheKey, listing);
       }
     } catch (_) {
       // Seed detail from order row; screen refreshes on open.
@@ -66,16 +73,44 @@ Future<Map<String, dynamic>?> resolveListingForActivityOrderRow({
   final bookingId = _str(row, ['bookingId', 'booking_id', 'id']);
   if (bookingId.isEmpty) return null;
 
+  final bookingCacheKey = ActivityOrderListingCache.bookingKey(bookingId);
+  final cachedBooking = ActivityOrderListingCache.get(bookingCacheKey);
+  if (cachedBooking != null) return cachedBooking;
+
   try {
     final res = await InnApiService().getBookingPublicActivity(bookingId);
-    return _listingFromOrderRowAndBookingApi(
+    final listing = _listingFromOrderRowAndBookingApi(
       user: user,
       row: row,
       apiRes: res,
     );
+    ActivityOrderListingCache.put(bookingCacheKey, listing);
+    return listing;
   } catch (_) {
-    return _listingFromOrderRowOnly(user: user, row: row, bookingId: bookingId);
+    final listing =
+        _listingFromOrderRowOnly(user: user, row: row, bookingId: bookingId);
+    ActivityOrderListingCache.put(bookingCacheKey, listing);
+    return listing;
   }
+}
+
+Map<String, dynamic> _mergePublicActivityListing({
+  required Map<String, dynamic> listing,
+  required Map<String, dynamic> row,
+  required String listingId,
+  required Map<String, dynamic> full,
+}) {
+  return {
+    ...listing,
+    ...full,
+    'id': listingId,
+    'bookingId': _str(row, ['bookingId', 'booking_id', 'id']).isNotEmpty
+        ? _str(row, ['bookingId', 'booking_id', 'id'])
+        : _str(full, ['bookingId', 'booking_id']),
+    'booking_id': _str(row, ['bookingId', 'booking_id', 'id']).isNotEmpty
+        ? _str(row, ['bookingId', 'booking_id', 'id'])
+        : _str(full, ['bookingId', 'booking_id']),
+  };
 }
 
 Map<String, dynamic> _listingFromOrderRowAndBookingApi({

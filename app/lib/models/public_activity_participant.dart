@@ -53,6 +53,130 @@ class PublicActivityParticipant {
     return null;
   }
 
+  static String _displayNameFromMap(Map<String, dynamic> m) {
+    final direct = _str(m, [
+      'displayName',
+      'display_name',
+      'fullName',
+      'full_name',
+      'name',
+      'requesterFullName',
+      'requester_full_name',
+    ]).trim();
+    if (direct.isNotEmpty) return direct;
+    final user = m['user'];
+    if (user is Map) {
+      final u = Map<String, dynamic>.from(user);
+      final nested = _str(u, [
+        'displayName',
+        'display_name',
+        'fullName',
+        'full_name',
+        'name',
+      ]).trim();
+      if (nested.isNotEmpty) return nested;
+    }
+    return '';
+  }
+
+  static String _usernameFromMap(Map<String, dynamic> m) {
+    final direct = _str(m, [
+      'username',
+      'requesterUsername',
+      'requester_username',
+    ]).trim();
+    if (direct.isNotEmpty) return direct;
+    final user = m['user'];
+    if (user is Map) {
+      final u = Map<String, dynamic>.from(user);
+      final nested = _str(u, ['username']).trim();
+      if (nested.isNotEmpty) return nested;
+    }
+    return '';
+  }
+
+  /// Fills missing names on [slots] from listing join requests (host detail payload).
+  static List<PublicActivityParticipant> applyJoinRequestNames(
+    Map<String, dynamic> listing,
+    List<PublicActivityParticipant> slots,
+  ) {
+    dynamic raw = listing['joinRequests'] ?? listing['join_requests'];
+    if (raw is! List || raw.isEmpty) return slots;
+
+    final namesByUid = <String, ({String? display, String? username})>{};
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final m = Map<String, dynamic>.from(e);
+      final status = _str(m, ['status']).toLowerCase();
+      if (status != 'accepted' && status != 'approved') continue;
+      final uid = _str(m, ['requesterUid', 'requester_uid']).trim();
+      if (uid.isEmpty) continue;
+      final display = _displayNameFromMap(m);
+      final uname = _usernameFromMap(m);
+      if (display.isEmpty && uname.isEmpty) continue;
+      namesByUid[uid] = (
+        display: display.isNotEmpty ? display : null,
+        username: uname.isNotEmpty ? uname : null,
+      );
+    }
+    if (namesByUid.isEmpty) return slots;
+
+    return [
+      for (final p in slots)
+        () {
+          final uid = p.userId?.trim() ?? '';
+          if (uid.isEmpty) return p;
+          final hit = namesByUid[uid];
+          if (hit == null) return p;
+          final hasName = (p.displayName ?? '').trim().isNotEmpty ||
+              (p.username ?? '').trim().isNotEmpty;
+          if (hasName) return p;
+          return PublicActivityParticipant(
+            userId: p.userId,
+            profilePhotoUrl: p.profilePhotoUrl,
+            participantKind: p.participantKind,
+            displayName: hit.display ?? p.displayName,
+            username: hit.username ?? p.username,
+          );
+        }(),
+    ];
+  }
+
+  static List<PublicActivityParticipant> _applyHostDisplayNameFromListing(
+    Map<String, dynamic> listing,
+    List<PublicActivityParticipant> slots,
+  ) {
+    final hostDisplay =
+        _str(listing, ['hostDisplayName', 'host_display_name']).trim();
+    if (hostDisplay.isEmpty || slots.isEmpty) return slots;
+
+    final hostUserId = _str(listing, ['hostUserId', 'host_user_id']).trim();
+    final out = <PublicActivityParticipant>[];
+    for (final p in slots) {
+      final isHost = (p.participantKind ?? '').toLowerCase() == 'host' ||
+          (hostUserId.isNotEmpty && p.userId?.trim() == hostUserId);
+      if (!isHost) {
+        out.add(p);
+        continue;
+      }
+      if ((p.displayName ?? '').trim().isNotEmpty ||
+          (p.username ?? '').trim().isNotEmpty) {
+        out.add(p);
+        continue;
+      }
+      out.add(
+        PublicActivityParticipant(
+          userId: p.userId,
+          profilePhotoUrl: p.profilePhotoUrl,
+          participantKind: p.participantKind,
+          displayName: hostDisplay,
+          username: p.username,
+        ),
+      );
+    }
+    return out;
+  }
+
   static List<String> _stringListFrom(dynamic v) {
     if (v == null) return [];
     if (v is List) {
@@ -131,8 +255,8 @@ class PublicActivityParticipant {
         final uid = _str(m, ['userId', 'user_id']).trim();
         final kind =
             _str(m, ['participantKind', 'participant_kind']).trim();
-        final display = _str(m, ['displayName', 'display_name']).trim();
-        final uname = _str(m, ['username']).trim();
+        final display = _displayNameFromMap(m);
+        final uname = _usernameFromMap(m);
         slots.add(
           PublicActivityParticipant(
             userId: uid.isNotEmpty ? uid : null,
@@ -159,6 +283,10 @@ class PublicActivityParticipant {
     }
 
     if (slots.isEmpty) {
+      final hostUserId =
+          _str(listing, ['hostUserId', 'host_user_id']).trim();
+      final hostDisplay =
+          _str(listing, ['hostDisplayName', 'host_display_name']).trim();
       final arr = _stringListFrom(
         listing['participantAvatarUrls'] ?? listing['participant_avatar_urls'],
       );
@@ -174,10 +302,10 @@ class PublicActivityParticipant {
         slots = [
           for (var i = 0; i < uniqueUrls.length; i++)
             PublicActivityParticipant(
-              userId: null,
+              userId: i == 0 && hostUserId.isNotEmpty ? hostUserId : null,
               profilePhotoUrl: uniqueUrls[i],
               participantKind: i == 0 ? 'host' : 'joiner',
-              displayName: null,
+              displayName: i == 0 && hostDisplay.isNotEmpty ? hostDisplay : null,
               username: null,
             ),
         ];
@@ -222,6 +350,8 @@ class PublicActivityParticipant {
       for (final p in slots) _stripVendor(p, blocked),
     ];
 
+    slots = _applyHostDisplayNameFromListing(listing, slots);
+    slots = applyJoinRequestNames(listing, slots);
     return dedupeParticipants(slots);
   }
 
