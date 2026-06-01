@@ -353,10 +353,12 @@ class InnApiService {
     );
   }
 
-  /// GET /api/users?userType=user — list all regular users (for Discover tab).
-  /// Backend should exclude the calling user and return paginated or full list.
-  Future<List<dynamic>> getAllUsers() async {
-    final res = await _client.get('/api/users?userType=user');
+  /// GET /api/users?userType=user — list regular users (Discover suggestions).
+  /// [limit] defaults to 50 to avoid loading the full user table on open.
+  Future<List<dynamic>> getAllUsers({int limit = 50, int offset = 0}) async {
+    final res = await _client.get(
+      '/api/users?userType=user&limit=$limit&offset=$offset',
+    );
     return (res['items'] as List<dynamic>?) ??
         (res['users'] as List<dynamic>?) ??
         (res['data'] as List<dynamic>?) ??
@@ -493,7 +495,18 @@ class InnApiService {
     );
   }
 
+  static List<Map<String, dynamic>> _directoryItemsFromResponse(
+    Map<String, dynamic> res,
+  ) {
+    final raw = res['items'] as List<dynamic>? ?? [];
+    return raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+  }
+
   /// GET /api/vendors/all — all active/approved vendors (Activities browse grid).
+  ///
+  /// Fetches paginated pages when the API returns `meta.hasMore` (limit 100 per page).
   Future<List<Map<String, dynamic>>> getAllVendorsForDirectory({
     bool bypassCache = false,
   }) async {
@@ -502,14 +515,28 @@ class InnApiService {
           .map((e) => Map<String, dynamic>.from(e))
           .toList(growable: false);
     }
-    final res = await _client.get(
-      '/api/vendors/all',
-      bypassCache: bypassCache,
-    );
-    final raw = res['items'] as List<dynamic>? ?? [];
-    final out = raw
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList(growable: false);
+
+    const pageSize = 100;
+    var offset = 0;
+    final out = <Map<String, dynamic>>[];
+
+    while (true) {
+      final res = await _client.get(
+        '/api/vendors/all?limit=$pageSize&offset=$offset',
+        bypassCache: bypassCache,
+      );
+      out.addAll(_directoryItemsFromResponse(res));
+
+      final meta = res['meta'];
+      if (meta is! Map || meta['paginated'] != true) {
+        break;
+      }
+      final hasMore = meta['hasMore'] == true;
+      if (!hasMore) break;
+      offset += pageSize;
+      if (offset > 10000) break;
+    }
+
     if (!bypassCache) {
       _cachedVendorsDirectory =
           out.map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
@@ -526,6 +553,18 @@ class InnApiService {
     return !sample.containsKey('location') &&
         !sample.containsKey('offeringPrices') &&
         !sample.containsKey('offering_prices');
+  }
+
+  /// Lightweight vendor slice for the home tab Activities strip (one request, no per-vendor offerings fan-out).
+  Future<List<Map<String, dynamic>>> getHomeActivitiesVendors({
+    int limit = 24,
+    bool bypassCache = false,
+  }) async {
+    final res = await _client.get(
+      '/api/vendors/all?limit=$limit&offset=0',
+      bypassCache: bypassCache,
+    );
+    return _directoryItemsFromResponse(res);
   }
 
   /// Activities directory with location, prices, and capacity for smart filters.
@@ -1255,22 +1294,73 @@ class InnApiService {
     return res['friends'] as bool? ?? false;
   }
 
-  /// GET /api/friends — list friend summaries (id, name, username, photo).
-  Future<List<dynamic>> getFriends({bool bypassCache = false}) async {
+  /// GET /api/friends/discover — users to add (excludes friends and pending requests).
+  Future<({List<dynamic> items, bool hasMore})> getDiscoverUsers({
+    int limit = 50,
+    int offset = 0,
+  }) async {
     final res = await _client.get(
-      '/api/friends',
-      bypassCache: bypassCache,
+      '/api/friends/discover?limit=$limit&offset=$offset',
     );
-    return (res['items'] as List<dynamic>?) ??
-        (res['friends'] as List<dynamic>?) ??
+    final items = (res['items'] as List<dynamic>?) ??
+        (res['users'] as List<dynamic>?) ??
         [];
+    final hasMore = res['hasMore'] == true || res['has_more'] == true;
+    return (items: items, hasMore: hasMore);
+  }
+
+  static List<dynamic> _friendListItemsFromMap(Map<String, dynamic> res) {
+    final raw = res['items'] ?? res['friends'] ?? res['requests'];
+    if (raw is List) return raw;
+    return [];
+  }
+
+  /// Tries paths in order (404 → next), for older deploys on `/api` vs `/api/v1`.
+  Future<Map<String, dynamic>> _getFirstAvailable(
+    List<String> paths, {
+    bool bypassCache = false,
+    int? maxAttempts,
+  }) async {
+    ApiException? last;
+    for (var i = 0; i < paths.length; i++) {
+      try {
+        return await _client.get(
+          paths[i],
+          bypassCache: bypassCache,
+          maxAttempts: maxAttempts,
+        );
+      } on ApiException catch (e) {
+        last = e;
+        if (e.statusCode == 404 && i < paths.length - 1) continue;
+        rethrow;
+      }
+    }
+    throw last ??
+        ApiException(
+          statusCode: 0,
+          code: 'NETWORK_ERROR',
+          message: 'Request failed',
+        );
+  }
+
+  /// GET /api/friends — list friend summaries (id, name, username, photo).
+  Future<List<dynamic>> getFriends({
+    bool bypassCache = false,
+    int? maxAttempts,
+  }) async {
+    final res = await _getFirstAvailable(
+      ['/api/friends', '/api/v1/friends'],
+      bypassCache: bypassCache,
+      maxAttempts: maxAttempts,
+    );
+    return _friendListItemsFromMap(res);
   }
 
   /// GET /api/friends/count — friend count only (profile header).
-  Future<int> getFriendsCount() async {
+  Future<int> getFriendsCount({bool bypassCache = false}) async {
     final res = await _client.get(
       '/api/friends/count',
-      bypassCache: true,
+      bypassCache: bypassCache,
     );
     return countFieldFromMap(res) ?? 0;
   }
@@ -1288,19 +1378,27 @@ class InnApiService {
   }
 
   /// GET /api/friends/requests/received
-  Future<List<dynamic>> getReceivedRequests() async {
-    final res = await _client.get('/api/friends/requests/received');
-    return (res['items'] as List<dynamic>?) ??
-        (res['requests'] as List<dynamic>?) ??
-        [];
+  Future<List<dynamic>> getReceivedRequests({int? maxAttempts}) async {
+    final res = await _getFirstAvailable(
+      [
+        '/api/friends/requests/received',
+        '/api/v1/friends/requests/received',
+      ],
+      maxAttempts: maxAttempts,
+    );
+    return _friendListItemsFromMap(res);
   }
 
   /// GET /api/friends/requests/sent
-  Future<List<dynamic>> getSentRequests() async {
-    final res = await _client.get('/api/friends/requests/sent');
-    return (res['items'] as List<dynamic>?) ??
-        (res['requests'] as List<dynamic>?) ??
-        [];
+  Future<List<dynamic>> getSentRequests({int? maxAttempts}) async {
+    final res = await _getFirstAvailable(
+      [
+        '/api/friends/requests/sent',
+        '/api/v1/friends/requests/sent',
+      ],
+      maxAttempts: maxAttempts,
+    );
+    return _friendListItemsFromMap(res);
   }
 
   /// GET /api/banners — list active banners for home screen.
@@ -1347,18 +1445,38 @@ class InnApiService {
   }
 
   /// GET /api/public-activities — open future public activity listings.
+  ///
+  /// Default `fields=feed` (lighter payload). Set [fields] to `full` for legacy shape.
+  /// Pages until `hasMore` is false (cap [maxItems]).
   Future<List<Map<String, dynamic>>> listPublicActivities({
     bool bypassCache = false,
+    String fields = 'feed',
+    int maxItems = 200,
   }) async {
-    final res = await _client.get(
-      '/api/public-activities',
-      bypassCache: bypassCache,
-    );
-    final raw = (res['items'] as List<dynamic>?) ?? [];
-    return raw
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+    const pageSize = 40;
+    var offset = 0;
+    final out = <Map<String, dynamic>>[];
+    final fieldsParam = Uri.encodeQueryComponent(fields.trim().isEmpty ? 'feed' : fields);
+
+    while (out.length < maxItems) {
+      final limit = (maxItems - out.length).clamp(1, pageSize);
+      final res = await _client.get(
+        '/api/public-activities?fields=$fieldsParam&limit=$limit&offset=$offset',
+        bypassCache: bypassCache,
+      );
+      final raw = (res['items'] as List<dynamic>?) ?? [];
+      for (final item in raw) {
+        if (item is Map) {
+          out.add(Map<String, dynamic>.from(item));
+        }
+      }
+      final meta = res['meta'];
+      final hasMore = meta is Map && meta['hasMore'] == true;
+      if (!hasMore || raw.isEmpty) break;
+      offset += limit;
+    }
+
+    return out;
   }
 
   /// GET /api/public-activities/mine — current user's public listings (host).
@@ -1370,13 +1488,19 @@ class InnApiService {
     bool bypassCache = true,
     bool summary = true,
     bool includeAll = false,
+    /// Use `profile` for scope=all (avatars, no heavy joined_participants JSON).
+    String? fields,
   }) async {
     final uid = hostUserId.trim();
     if (uid.isEmpty) return [];
 
     try {
+      final fieldsParam = fields ??
+          (includeAll
+              ? 'profile'
+              : (summary ? 'summary' : 'full'));
       final query = <String>[
-        if (summary) 'fields=summary',
+        if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
         if (includeAll) 'scope=all',
       ];
       final path = query.isEmpty
@@ -1424,12 +1548,17 @@ class InnApiService {
     bool bypassCache = true,
     bool summary = false,
     bool includeAll = true,
+    String? fields,
   }) async {
     var usedFallback = false;
     List<Map<String, dynamic>> items = [];
     try {
+      final fieldsParam = fields ??
+          (includeAll
+              ? 'profile'
+              : (summary ? 'summary' : 'full'));
       final query = <String>[
-        if (summary) 'fields=summary',
+        if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
         if (includeAll) 'scope=all',
       ];
       final path = query.isEmpty
@@ -1557,12 +1686,15 @@ class InnApiService {
     bool bypassCache = true,
     bool summary = false,
     bool includeAll = true,
+    String? fields,
   }) async {
     final uid = hostUserId.trim();
     if (uid.isEmpty) return [];
 
+    final fieldsParam = fields ??
+        (includeAll ? 'profile' : (summary ? 'summary' : 'full'));
     final query = <String>[
-      if (summary) 'fields=summary',
+      if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
       if (includeAll) 'scope=all',
     ];
     final querySuffix = query.isEmpty ? '' : '?${query.join('&')}';
@@ -1595,12 +1727,15 @@ class InnApiService {
     bool bypassCache = true,
     bool summary = false,
     bool includeAll = true,
+    String? fields,
   }) async {
     final uid = userId.trim();
     if (uid.isEmpty) return [];
 
+    final fieldsParam = fields ??
+        (includeAll ? 'profile' : (summary ? 'summary' : 'full'));
     final query = <String>[
-      if (summary) 'fields=summary',
+      if (fieldsParam.isNotEmpty) 'fields=$fieldsParam',
       if (includeAll) 'scope=all',
     ];
     final querySuffix = query.isEmpty ? '' : '?${query.join('&')}';
@@ -1797,19 +1932,66 @@ class InnApiService {
     );
   }
 
+  static final Map<String, Map<String, dynamic>?> _publicJoinRequestCache = {};
+  static final Map<String, Future<Map<String, dynamic>?>>
+      _publicJoinRequestInFlight = {};
+
+  static void invalidatePublicJoinRequestCache([String? listingId]) {
+    final id = listingId?.trim() ?? '';
+    if (id.isEmpty) {
+      _publicJoinRequestCache.clear();
+      _publicJoinRequestInFlight.clear();
+      return;
+    }
+    _publicJoinRequestCache.remove(id);
+    _publicJoinRequestInFlight.remove(id);
+  }
+
   /// GET /api/public-activities/:listingId/join-requests/me — current user's request (if any).
   /// Returns `null` when there is no row (404).
   Future<Map<String, dynamic>?> getMyPublicActivityJoinRequest(
-    String listingId,
-  ) async {
+    String listingId, {
+    bool bypassCache = false,
+  }) async {
+    final id = listingId.trim();
+    if (id.isEmpty) return null;
+
+    if (!bypassCache) {
+      if (_publicJoinRequestCache.containsKey(id)) {
+        final cached = _publicJoinRequestCache[id];
+        return cached == null ? null : Map<String, dynamic>.from(cached);
+      }
+      final inFlight = _publicJoinRequestInFlight[id];
+      if (inFlight != null) return inFlight;
+    }
+
+    Future<Map<String, dynamic>?> fetch() async {
+      try {
+        final res = await _client.get(
+          '/api/public-activities/${Uri.encodeComponent(id)}/join-requests/me',
+        );
+        return Map<String, dynamic>.from(res);
+      } on ApiException catch (e) {
+        if (e.statusCode == 404) return null;
+        rethrow;
+      }
+    }
+
+    final future = fetch();
+    if (!bypassCache) {
+      _publicJoinRequestInFlight[id] = future;
+    }
     try {
-      final res = await _client.get(
-        '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests/me',
-      );
-      return Map<String, dynamic>.from(res);
-    } on ApiException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
+      final result = await future;
+      if (!bypassCache) {
+        _publicJoinRequestCache[id] =
+            result == null ? null : Map<String, dynamic>.from(result);
+      }
+      return result;
+    } finally {
+      if (!bypassCache) {
+        _publicJoinRequestInFlight.remove(id);
+      }
     }
   }
 
@@ -1817,10 +1999,12 @@ class InnApiService {
   Future<Map<String, dynamic>> createPublicActivityJoinRequest(
     String listingId,
   ) async {
-    return _client.post(
+    final row = await _client.post(
       '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests',
       body: {},
     );
+    invalidatePublicJoinRequestCache(listingId);
+    return row;
   }
 
   /// DELETE join request — prefers [requestId], falls back to listing id.
@@ -1834,6 +2018,7 @@ class InnApiService {
         await _client.delete(
           '/api/public-activities/join-requests/${Uri.encodeComponent(rid)}',
         );
+        invalidatePublicJoinRequestCache(listingId);
         return;
       } on ApiException catch (e) {
         if (e.statusCode != 404 && e.statusCode != 405) rethrow;
@@ -1842,6 +2027,7 @@ class InnApiService {
     await _client.delete(
       '/api/public-activities/${Uri.encodeComponent(listingId)}/join-requests/me',
     );
+    invalidatePublicJoinRequestCache(listingId);
   }
 
   /// GET /api/vendors/me/hosted-plan-check-in?code=... — vendor resolves host plan QR / code.

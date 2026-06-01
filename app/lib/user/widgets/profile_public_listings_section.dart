@@ -51,8 +51,11 @@ class ProfilePublicListingsSection extends StatefulWidget {
 
 class ProfilePublicListingsSectionState
     extends State<ProfilePublicListingsSection> {
+  static const int _listingsPageSize = 8;
+
   List<Map<String, dynamic>> _listings = [];
   Set<String> _joinedListingIds = {};
+  int _visibleListingCount = _listingsPageSize;
   bool _loading = true;
   bool _loadError = false;
   Timer? _reloadDebounce;
@@ -94,6 +97,7 @@ class ProfilePublicListingsSectionState
         oldWidget.viewerUser?.uid != widget.viewerUser?.uid) {
       _listings = [];
       _joinedListingIds = {};
+      _visibleListingCount = _listingsPageSize;
       _loading = true;
       _loadError = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -145,43 +149,36 @@ class ProfilePublicListingsSectionState
       List<Map<String, dynamic>> rows;
       Set<String> joinedIds = {};
       if (_isOwnProfile) {
-        final results = await Future.wait([
-          api.listMyPublicActivities(
-            hostUserId: hostId,
-            bypassCache: true,
-            summary: false,
-            includeAll: true,
-          ),
-          api.listMyJoinedPublicActivities(
-            bypassCache: true,
-            summary: false,
-            includeAll: true,
-          ),
-        ]);
-        final hosted = results[0];
-        final joined = results[1];
+        // Sequential + `fields=profile` avoids cold-start 502s from parallel full payloads.
+        final hosted = await api.listMyPublicActivities(
+          hostUserId: hostId,
+          bypassCache: true,
+          includeAll: true,
+          fields: 'profile',
+        );
+        final joined = await api.listMyJoinedPublicActivities(
+          bypassCache: true,
+          includeAll: true,
+          fields: 'profile',
+        );
         rows = InnApiService.mergeProfilePublicActivities(
           hosted: hosted,
           joined: joined,
         );
         joinedIds = InnApiService.joinedPublicListingIds(joined);
       } else {
-        final results = await Future.wait([
-          api.listPublicActivitiesForHost(
-            hostUserId: hostId,
-            bypassCache: true,
-            summary: false,
-            includeAll: true,
-          ),
-          api.listPublicActivitiesJoinedForUser(
-            userId: hostId,
-            bypassCache: true,
-            summary: false,
-            includeAll: true,
-          ),
-        ]);
-        final hosted = results[0];
-        final joined = results[1];
+        final hosted = await api.listPublicActivitiesForHost(
+          hostUserId: hostId,
+          bypassCache: true,
+          includeAll: true,
+          fields: 'profile',
+        );
+        final joined = await api.listPublicActivitiesJoinedForUser(
+          userId: hostId,
+          bypassCache: true,
+          includeAll: true,
+          fields: 'profile',
+        );
         rows = InnApiService.mergeProfilePublicActivities(
           hosted: hosted,
           joined: joined,
@@ -193,6 +190,7 @@ class ProfilePublicListingsSectionState
       setState(() {
         _listings = rows;
         _joinedListingIds = joinedIds;
+        _visibleListingCount = _listingsPageSize;
         _loading = false;
         _loadError = false;
       });
@@ -287,6 +285,9 @@ class ProfilePublicListingsSectionState
       );
     }
 
+    final visibleCount = _visibleListingCount.clamp(0, _listings.length);
+    final hasMore = _listings.length > visibleCount;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -307,13 +308,33 @@ class ProfilePublicListingsSectionState
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             children: [
-              for (var i = 0; i < _listings.length; i++) ...[
+              for (var i = 0; i < visibleCount; i++) ...[
                 if (i > 0) SizedBox(height: widget.listingGap),
                 _ProfileListingCard(
                   listing: _listings[i],
                   viewer: _viewer,
                   isJoinedListing: _joinedListingIds.contains(
                     PublicActivityFeedCard.listingId(_listings[i]),
+                  ),
+                ),
+              ],
+              if (hasMore) ...[
+                SizedBox(height: widget.listingGap),
+                Center(
+                  child: TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _visibleListingCount += _listingsPageSize;
+                      });
+                    },
+                    child: Text(
+                      'Show more (${_listings.length - visibleCount} remaining)',
+                      style: const TextStyle(
+                        color: innGreen,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ),
               ],

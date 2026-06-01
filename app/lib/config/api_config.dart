@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Backend API base URL for IN (no trailing slash).
@@ -9,15 +10,29 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// No implicit localhost default — configure the URL explicitly.
 String get kInnApiBaseUrl {
   const fromDefine = String.fromEnvironment('INN_API_URL');
-  if (fromDefine.isNotEmpty) return fromDefine;
+  if (fromDefine.isNotEmpty) return _resolveLocalDevHost(fromDefine);
 
   final fromDotenv = dotenv.env['INN_API_URL']?.trim();
-  if (fromDotenv != null && fromDotenv.isNotEmpty) return fromDotenv;
+  if (fromDotenv != null && fromDotenv.isNotEmpty) {
+    return _resolveLocalDevHost(fromDotenv);
+  }
 
   throw StateError(
     'INN_API_URL is not set. Add it to app/.env for local dev, or pass '
     '--dart-define=INN_API_URL=https://your-api.example.com for release builds.',
   );
+}
+
+/// In debug, `127.0.0.1` / `localhost` on Android emulator → host `10.0.2.2`.
+String _resolveLocalDevHost(String url) {
+  if (!kDebugMode || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return url;
+  }
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return url;
+  final host = uri.host.toLowerCase();
+  if (host != '127.0.0.1' && host != 'localhost') return url;
+  return uri.replace(host: '10.0.2.2').toString();
 }
 
 /// Origins that may send `postMessage` from `/paymob/return` (iframe) to the Flutter app.

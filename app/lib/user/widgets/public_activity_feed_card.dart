@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -219,13 +218,6 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
       vendorProfileUrl: profile,
       vendorCoverUrl: cover,
     );
-    if (kDebugMode) {
-      debugPrint(
-        '[PublicActivityFeedCard] listingId=$listingKey joined=$joinedCount '
-        'participants=${participants.map((p) => '${p.userId}:${p.profilePhotoUrl}').join('|')}',
-      );
-    }
-
     /// Card body typography and vendor logo fallback.
     final bodyLarge = theme.textTheme.bodyLarge?.color ??
         (isDark ? Colors.white : Colors.black87);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
@@ -42,18 +43,20 @@ class _HomeActivitiesVendorsSectionState
       });
     }
     try {
-      final vendorRows = await InnApiService().getAllVendorsForDirectory();
+      await ApiClient.warmupBackend();
+      final vendorRows = await InnApiService().getHomeActivitiesVendors();
       if (!mounted) return;
       setState(() {
         _vendors = vendorRows;
         _loading = false;
         _error = null;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error =
+            'Couldn\'t load activities. If the server was waking up, wait a moment and tap Retry.';
       });
     }
   }

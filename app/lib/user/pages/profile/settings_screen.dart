@@ -9,6 +9,8 @@ import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/change_password_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
 import 'package:app/user/pages/profile/join_requests_screen.dart';
+import 'package:app/user/pages/profile/help_center_screen.dart';
+import 'package:app/user/pages/profile/about_screen.dart';
 import 'package:app/user/pages/user_favorite_plans_screen.dart';
 import 'package:app/widgets/inn_feedback_dialog.dart';
 
@@ -250,6 +252,28 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           _SettingsTile(
+            materialIcon: Icons.help_outline_rounded,
+            label: 'Help Center',
+            onTap: () => _push(context, const HelpCenterScreen()),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
+            materialIcon: Icons.info_outline_rounded,
+            label: 'About IN',
+            onTap: () => _push(context, const AboutScreen()),
+            textColor: textColor,
+            iconColor: defaultIconColor,
+            chevronColor: isDark
+                ? Colors.white.withOpacity(0.45)
+                : textColor.withOpacity(0.4),
+          ),
+          const SizedBox(height: 28),
+          _SettingsTile(
             iconAsset: 'assets/feedback.svg',
             label: 'Send your feedback',
             onTap: () => _showFeedbackDialog(context),
@@ -291,43 +315,46 @@ class SettingsScreen extends StatelessWidget {
 // ─── Settings Tile ───
 
 class _SettingsTile extends StatelessWidget {
-  final String iconAsset;
+  final String? iconAsset;
+  final IconData? materialIcon;
   final String label;
   final VoidCallback? onTap;
   final Color textColor;
   final Color iconColor;
   final Widget? trailing;
-  final bool isEnabled;
   final Color? chevronColor;
 
   const _SettingsTile({
-    required this.iconAsset,
+    this.iconAsset,
+    this.materialIcon,
     required this.label,
     this.onTap,
     required this.textColor,
     required this.iconColor,
     this.trailing,
-    this.isEnabled = true,
     this.chevronColor,
-  });
+  }) : assert(iconAsset != null || materialIcon != null);
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: isEnabled ? onTap : null,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
           child: Row(
             children: [
-              SvgPicture.asset(
-                iconAsset,
-                width: 20,
-                height: 20,
-                colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
-              ),
+              if (materialIcon != null)
+                Icon(materialIcon, size: 22, color: iconColor)
+              else
+                SvgPicture.asset(
+                  iconAsset!,
+                  width: 20,
+                  height: 20,
+                  colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+                ),
               const SizedBox(width: 16),
               Expanded(
                 child: Text(

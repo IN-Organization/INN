@@ -91,6 +91,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
 
     try {
       final map = await _api.getUser(uid, bypassCache: true);
+      if (!mounted || widget.profileUser.uid.trim() != uid) return;
       final isFriend = _isOwnProfile ||
           map['isFriend'] == true ||
           map['is_friend'] == true;

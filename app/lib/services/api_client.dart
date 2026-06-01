@@ -117,13 +117,24 @@ class ApiClient {
   static final http.Client _sharedClient = http.Client();
 
   /// Hits `/health` (no auth) to wake a sleeping Render free-tier instance before auth-heavy calls.
-  static Future<void> warmupBackend() async {
-    try {
-      final uri = Uri.parse('$_baseUrl/health');
-      await _sharedClient
-          .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 20));
-    } catch (_) {}
+  /// Returns true when any attempt got HTTP 2xx. Retries with backoff when [attempts] > 1.
+  static Future<bool> warmupBackend({int attempts = 1}) async {
+    final tries = attempts < 1 ? 1 : attempts;
+    for (var i = 0; i < tries; i++) {
+      try {
+        final uri = Uri.parse('$_baseUrl/health');
+        final response = await _sharedClient
+            .get(uri, headers: const {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 20));
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+      } catch (_) {}
+      if (i < tries - 1) {
+        await Future<void>.delayed(Duration(milliseconds: 700 + i * 500));
+      }
+    }
+    return false;
   }
 
   static const Duration _timeout = Duration(seconds: 45);
@@ -208,18 +219,22 @@ class ApiClient {
   static Future<T> _withRetry<T>(
     String method,
     Uri uri,
-    Future<T> Function() run,
-  ) async {
-    for (var attempt = 0; attempt < _maxAttempts; attempt++) {
+    Future<T> Function() run, {
+    int? maxAttempts,
+  }) async {
+    final attempts = maxAttempts == null
+        ? _maxAttempts
+        : maxAttempts.clamp(1, _maxAttempts);
+    for (var attempt = 0; attempt < attempts; attempt++) {
       try {
         return await run();
       } catch (e) {
-        final last = attempt >= _maxAttempts - 1;
+        final last = attempt >= attempts - 1;
         final retriable = _isRetriable(e);
         if (!retriable || last) {
           if (kDebugMode && retriable && last) {
             debugPrint(
-              'IN API $method $uri failed after $_maxAttempts attempts: ${_shortError(e)}',
+              'IN API $method $uri failed after $attempts attempts: ${_shortError(e)}',
             );
           }
           rethrow;
@@ -231,7 +246,7 @@ class ApiClient {
             .clamp(is503 ? 2000 : 400, is503 ? 8000 : 5000);
         if (kDebugMode) {
           debugPrint(
-            'IN API $method $uri attempt ${attempt + 1}/$_maxAttempts: ${_shortError(e)} — retry in ${delayMs}ms',
+            'IN API $method $uri attempt ${attempt + 1}/$attempts: ${_shortError(e)} — retry in ${delayMs}ms',
           );
         }
         await Future<void>.delayed(Duration(milliseconds: delayMs));
@@ -242,8 +257,12 @@ class ApiClient {
 
   /// Throws on non-2xx or timeout. Returns decoded JSON object body.
   /// Pass [bypassCache] to send `Cache-Control: no-cache` (e.g. on pull-to-refresh).
-  Future<Map<String, dynamic>> get(String path,
-      {bool bypassCache = false}) async {
+  /// Pass [maxAttempts] to cap retries (e.g. bundled friends-screen loads).
+  Future<Map<String, dynamic>> get(
+    String path, {
+    bool bypassCache = false,
+    int? maxAttempts,
+  }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
@@ -257,12 +276,16 @@ class ApiClient {
         );
       });
       return _handleResponse(response);
-    });
+    }, maxAttempts: maxAttempts);
   }
 
   /// Like [get] but accepts a JSON array or object (e.g. `/api/banners`).
   /// Pass [bypassCache] to send `Cache-Control: no-cache` (e.g. on pull-to-refresh).
-  Future<dynamic> getJson(String path, {bool bypassCache = false}) async {
+  Future<dynamic> getJson(
+    String path, {
+    bool bypassCache = false,
+    int? maxAttempts,
+  }) async {
     final token = await getIdToken();
     final uri = Uri.parse('$_baseUrl$path');
     debugPrint('IN API GET $uri');
@@ -276,7 +299,7 @@ class ApiClient {
         );
       });
       return _handleResponseDynamic(response);
-    });
+    }, maxAttempts: maxAttempts);
   }
 
   /// Throws on non-2xx or timeout. Returns decoded JSON body.

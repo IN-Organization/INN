@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
-import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/navigation/open_user_profile.dart';
 import 'package:app/user/pages/profile/profile_scaffold.dart';
 import 'package:app/user/pages/user_community_screen.dart';
@@ -20,56 +18,131 @@ class FriendsListScreen extends StatefulWidget {
 
 class _FriendsListScreenState extends State<FriendsListScreen> {
   final FriendService _friendService = FriendService();
-  final InnApiService _api = InnApiService();
   List<Map<String, dynamic>> _receivedRequests = [];
-  final Map<String, AppUser> _requestUsersByUid = {};
   bool _loadingRequests = true;
-  final Set<String> _actingOnRequest = {};
+  String? _requestsLoadError;
+  final Set<String> _pendingActions = {};
   List<AppUser> _friends = [];
   bool _loadingFriends = true;
+  String? _friendsLoadError;
+  List<AppUser> _sentRequests = [];
+  bool _loadingSent = true;
+  String? _sentLoadError;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadInitial();
+    _loadScreen(forceRefresh: false);
   }
 
-  Future<void> _loadInitial() async {
-    await Future.wait([
-      _loadFriends(),
-      _loadRequests(),
-    ]);
-  }
-
-  Future<void> _loadFriends({bool showRefreshing = false}) async {
-    if (showRefreshing && mounted) {
-      setState(() => _loadingFriends = true);
+  Future<void> _loadScreen({
+    required bool forceRefresh,
+    bool loadFriends = true,
+    bool loadRequests = true,
+    bool loadSentRequests = true,
+    bool silent = false,
+  }) async {
+    final generation = ++_loadGeneration;
+    if (mounted && !silent) {
+      setState(() {
+        if (loadFriends) {
+          if (_friends.isEmpty) _loadingFriends = true;
+          _friendsLoadError = null;
+        }
+        if (loadRequests) {
+          if (_receivedRequests.isEmpty) _loadingRequests = true;
+          _requestsLoadError = null;
+        }
+        if (loadSentRequests) {
+          if (_sentRequests.isEmpty) _loadingSent = true;
+          _sentLoadError = null;
+        }
+      });
     }
-    try {
-      final friends = await _friendService.getFriendUsers();
-      if (mounted) {
-        setState(() {
-          _friends = friends;
+    final result = await _friendService.loadFriendsScreen(
+      forceRefresh: forceRefresh,
+      loadFriends: loadFriends,
+      loadRequests: loadRequests,
+      includeSentRequests: loadSentRequests,
+    );
+    if (!mounted || generation != _loadGeneration) return;
+
+    final friendsChanged = loadFriends &&
+        (_friends.length != result.friends.length ||
+            !_sameFriendUids(_friends, result.friends));
+    final requestsChanged = loadRequests &&
+        !_sameRequestRows(_receivedRequests, result.receivedRequests);
+    final sentChanged = loadSentRequests &&
+        (_sentRequests.length != result.sentRequests.length ||
+            !_sameFriendUids(_sentRequests, result.sentRequests));
+    final errorsChanged = loadFriends && _friendsLoadError != result.friendsError ||
+        loadRequests && _requestsLoadError != result.requestsError ||
+        loadSentRequests && _sentLoadError != result.sentError;
+
+    if (!silent ||
+        friendsChanged ||
+        requestsChanged ||
+        sentChanged ||
+        errorsChanged) {
+      setState(() {
+        if (loadFriends) {
+          if (friendsChanged || !silent) _friends = result.friends;
+          _friendsLoadError = result.friendsError;
           _loadingFriends = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loadingFriends = false);
+        }
+        if (loadRequests) {
+          if (requestsChanged || !silent) {
+            _receivedRequests = result.receivedRequests;
+          }
+          _requestsLoadError = result.requestsError;
+          _loadingRequests = false;
+        }
+        if (loadSentRequests) {
+          if (sentChanged || !silent) _sentRequests = result.sentRequests;
+          _sentLoadError = result.sentError;
+          _loadingSent = false;
+        }
+      });
     }
   }
 
-  Future<void> _refreshAll() async {
-    FriendService.invalidateFriendsListCache();
-    await Future.wait([
-      _loadFriends(showRefreshing: true),
-      _loadRequests(),
-    ]);
+  static bool _sameFriendUids(List<AppUser> a, List<AppUser> b) {
+    if (a.length != b.length) return false;
+    final idsA = a.map((u) => u.uid).toSet();
+    return b.every((u) => idsA.contains(u.uid));
+  }
+
+  static bool _sameRequestRows(
+    List<Map<String, dynamic>> a,
+    List<Map<String, dynamic>> b,
+  ) {
+    if (a.length != b.length) return false;
+    String? idOf(Map<String, dynamic> r) =>
+        (r['id'] ?? r['requestId'])?.toString();
+    final idsA = a.map(idOf).whereType<String>().toSet();
+    final idsB = b.map(idOf).whereType<String>().toSet();
+    return idsA.length == idsB.length && idsA.containsAll(idsB);
+  }
+
+  Future<void> _refreshAll({bool silent = false}) async {
+    if (!silent) FriendService.invalidateFriendsListCache();
+    await _loadScreen(forceRefresh: true, silent: silent);
   }
 
   Future<void> _removeFriend(AppUser friend) async {
-    await _friendService.removeFriend(widget.user.uid, friend.uid);
-    FriendService.invalidateFriendsListCache();
-    await _loadFriends();
+    final actionKey = 'remove:${friend.uid}';
+    if (_pendingActions.contains(actionKey)) return;
+    setState(() => _pendingActions.add(actionKey));
+    try {
+      await _friendService.removeFriend(widget.user.uid, friend.uid);
+      FriendService.invalidateFriendsListCache();
+      await _loadScreen(forceRefresh: true, loadRequests: false);
+    } finally {
+      if (mounted) {
+        setState(() => _pendingActions.remove(actionKey));
+      }
+    }
   }
 
   Future<void> _confirmRemoveFriend(AppUser friend) async {
@@ -106,56 +179,27 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     if (confirmed != true || !mounted) return;
     try {
       await _removeFriend(friend);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove friend: $e')),
-      );
+      _showActionError('Could not remove friend. Try again.');
     }
   }
 
-  Future<void> _loadRequests() async {
-    if (mounted) {
-      setState(() => _loadingRequests = true);
-    }
-    try {
-      final items = await _api.getReceivedRequests();
-      final requestMaps =
-          items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      final senderUids = requestMaps
-          .map((r) =>
-              (r['fromUserId'] ?? r['from_user_id'] ?? r['senderId'] ?? r['sender_id'])
-                  ?.toString() ??
-              '')
-          .where((uid) => uid.isNotEmpty)
-          .toSet()
-          .toList();
-      final senders = await Future.wait(
-        senderUids.map((uid) => _friendService.getUserByUid(uid)),
-      );
-      final usersByUid = <String, AppUser>{};
-      for (int i = 0; i < senderUids.length; i++) {
-        final u = senders[i];
-        if (u != null) usersByUid[senderUids[i]] = u;
-      }
-      if (mounted) {
-        setState(() {
-          _receivedRequests = requestMaps;
-          _requestUsersByUid
-            ..clear()
-            ..addAll(usersByUid);
-        });
-      }
-    } catch (_) {}
-    if (mounted) {
-      setState(() => _loadingRequests = false);
-    }
+  AppUser? _senderFromRequest(Map<String, dynamic> req) {
+    return FriendService.userFromFriendRequestRow(req, incoming: true);
+  }
+
+  void _showActionError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   Future<void> _acceptRequest(Map<String, dynamic> req) async {
     final id = (req['id'] ?? req['requestId'])?.toString();
-    if (id == null) return;
-    setState(() => _actingOnRequest.add(id));
+    if (id == null || id.isEmpty || _pendingActions.contains(id)) return;
+    setState(() => _pendingActions.add(id));
     try {
       await _friendService.acceptFriendRequest(id);
       FriendService.invalidateFriendsListCache();
@@ -163,33 +207,39 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
         setState(() {
           _receivedRequests.removeWhere(
               (r) => (r['id'] ?? r['requestId'])?.toString() == id);
-          _actingOnRequest.remove(id);
+          _pendingActions.remove(id);
         });
       }
-      await _loadFriends();
+      await _loadScreen(
+        forceRefresh: true,
+        loadFriends: true,
+        loadRequests: false,
+      );
     } catch (_) {
       if (mounted) {
-        setState(() => _actingOnRequest.remove(id));
+        setState(() => _pendingActions.remove(id));
+        _showActionError('Could not accept request. Try again.');
       }
     }
   }
 
   Future<void> _declineRequest(Map<String, dynamic> req) async {
     final id = (req['id'] ?? req['requestId'])?.toString();
-    if (id == null) return;
-    setState(() => _actingOnRequest.add(id));
+    if (id == null || id.isEmpty || _pendingActions.contains(id)) return;
+    setState(() => _pendingActions.add(id));
     try {
       await _friendService.cancelFriendRequest(id);
       if (mounted) {
         setState(() {
           _receivedRequests.removeWhere(
               (r) => (r['id'] ?? r['requestId'])?.toString() == id);
-          _actingOnRequest.remove(id);
+          _pendingActions.remove(id);
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _actingOnRequest.remove(id));
+        setState(() => _pendingActions.remove(id));
+        _showActionError('Could not decline request. Try again.');
       }
     }
   }
@@ -214,12 +264,14 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
       actions: [
         TextButton.icon(
           onPressed: () async {
-            await Navigator.of(context).push(
+            final dirty = await Navigator.of(context).push<bool>(
               MaterialPageRoute(
                 builder: (_) => UserCommunityScreen(user: widget.user),
               ),
             );
-            if (mounted) await _refreshAll();
+            if (mounted && dirty == true) {
+              await _refreshAll(silent: true);
+            }
           },
           icon: const Icon(Icons.add_rounded, color: innGreen, size: 18),
           label: const Text(
@@ -247,53 +299,11 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
             : ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              Text(
-                'Requests',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (_loadingRequests)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: CircularProgressIndicator(color: innGreen),
-                  ),
-                )
-              else if (_receivedRequests.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    children: [
-                      Icon(Icons.person_search_outlined,
-                          size: 30, color: Colors.grey.shade500),
-                      const SizedBox(height: 8),
-                      Text(
-                        'No pending requests.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color:
-                              isDark ? Colors.grey.shade500 : Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
+              if (_receivedRequests.isNotEmpty) ...[
                 ..._receivedRequests.map((req) {
                   final reqId = (req['id'] ?? req['requestId'])?.toString() ?? '';
-                  final senderUid = (req['fromUserId'] ??
-                          req['from_user_id'] ??
-                          req['senderId'] ??
-                          req['sender_id'])
-                      ?.toString() ??
-                      '';
-                  final isActing = _actingOnRequest.contains(reqId);
-                  final u = _requestUsersByUid[senderUid];
+                  final isActing = _pendingActions.contains(reqId);
+                  final u = _senderFromRequest(req);
                   if (u == null) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -310,36 +320,47 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                           : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                GestureDetector(
-                                  onTap: () => _acceptRequest(req),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: innGreen,
-                                      borderRadius:
-                                          BorderRadius.circular(20),
-                                    ),
-                                    child: const Text(
-                                      'Accept',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white),
+                                Semantics(
+                                  button: true,
+                                  label: 'Accept friend request from ${u.name}',
+                                  child: GestureDetector(
+                                    onTap:
+                                        isActing ? null : () => _acceptRequest(req),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: innGreen,
+                                        borderRadius:
+                                            BorderRadius.circular(20),
+                                      ),
+                                      child: const Text(
+                                        'Accept',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white),
+                                      ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                GestureDetector(
-                                  onTap: () => _declineRequest(req),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 17,
-                                    color: isDark
-                                        ? Colors.grey.shade500
-                                            .withOpacity(0.65)
-                                        : Colors.grey.shade700
-                                            .withOpacity(0.55),
+                                Semantics(
+                                  button: true,
+                                  label: 'Decline friend request from ${u.name}',
+                                  child: GestureDetector(
+                                    onTap: isActing
+                                        ? null
+                                        : () => _declineRequest(req),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 17,
+                                      color: isDark
+                                          ? Colors.grey.shade500
+                                              .withOpacity(0.65)
+                                          : Colors.grey.shade700
+                                              .withOpacity(0.55),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -349,7 +370,8 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                     ),
                   );
                 }),
-              const SizedBox(height: 30),
+                const SizedBox(height: 30),
+              ],
               Text(
                 'Friends',
                 style: TextStyle(
@@ -359,7 +381,35 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (_friends.isEmpty)
+              if (_friendsLoadError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _friendsLoadError!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark
+                              ? Colors.grey.shade500
+                              : Colors.grey.shade600,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _loadScreen(forceRefresh: true),
+                        child: const Text(
+                          'Retry',
+                          style: TextStyle(
+                            color: innGreen,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_friends.isEmpty && !_loadingFriends)
                 Text(
                   'No friends yet',
                   style: TextStyle(
@@ -369,19 +419,130 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
                 )
               else
                 ..._friends.map((friend) {
+                  final removing =
+                      _pendingActions.contains('remove:${friend.uid}');
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _friendTile(
                       user: friend,
+                      showCardBackground: false,
                       onTap: () => _openFriendProfile(friend),
-                      action: GestureDetector(
-                        onTap: () => _confirmRemoveFriend(friend),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 17,
+                      action: removing
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: innGreen,
+                              ),
+                            )
+                          : Semantics(
+                              button: true,
+                              label: 'Remove ${friend.name} from friends',
+                              child: GestureDetector(
+                                onTap: removing
+                                    ? null
+                                    : () => _confirmRemoveFriend(friend),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 17,
+                                  color: isDark
+                                      ? Colors.grey.shade500.withOpacity(0.65)
+                                      : Colors.grey.shade700.withOpacity(0.55),
+                                ),
+                              ),
+                            ),
+                      isDark: isDark,
+                      textColor: textColor,
+                    ),
+                  );
+                }),
+              const SizedBox(height: 30),
+              Text(
+                'Sent requests',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (_loadingSent)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: CircularProgressIndicator(color: innGreen),
+                  ),
+                )
+              else if (_sentLoadError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    children: [
+                      Text(
+                        _sentLoadError!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
                           color: isDark
-                              ? Colors.grey.shade500.withOpacity(0.65)
-                              : Colors.grey.shade700.withOpacity(0.55),
+                              ? Colors.grey.shade500
+                              : Colors.grey.shade600,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _loadScreen(forceRefresh: true),
+                        child: const Text(
+                          'Retry',
+                          style: TextStyle(
+                            color: innGreen,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_sentRequests.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No pending outgoing requests.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark
+                          ? Colors.grey.shade500
+                          : Colors.grey.shade600,
+                    ),
+                  ),
+                )
+              else
+                ..._sentRequests.map((person) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _friendTile(
+                      user: person,
+                      showCardBackground: false,
+                      onTap: () => _openFriendProfile(person),
+                      action: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : Colors.black.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Requested',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
                         ),
                       ),
                       isDark: isDark,
@@ -400,16 +561,26 @@ class _FriendsListScreenState extends State<FriendsListScreen> {
     required Widget action,
     required bool isDark,
     required Color textColor,
+    bool showCardBackground = true,
     VoidCallback? onTap,
   }) {
     return Material(
-      color: Theme.of(context).cardColor,
+      color: showCardBackground ? Theme.of(context).cardColor : Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
+        splashColor: showCardBackground
+            ? null
+            : innGreen.withValues(alpha: 0.12),
+        highlightColor: showCardBackground
+            ? null
+            : innGreen.withValues(alpha: 0.06),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: showCardBackground ? 14 : 0,
+            vertical: 12,
+          ),
           child: Row(
             children: [
               SizedBox(

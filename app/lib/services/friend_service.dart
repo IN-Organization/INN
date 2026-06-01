@@ -1,12 +1,35 @@
 import 'dart:async';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
+
+/// Result of loading the Friends screen (list + incoming/outgoing requests).
+class FriendsScreenLoadResult {
+  final List<AppUser> friends;
+  final List<Map<String, dynamic>> receivedRequests;
+  final List<AppUser> sentRequests;
+  final String? friendsError;
+  final String? requestsError;
+  final String? sentError;
+
+  const FriendsScreenLoadResult({
+    required this.friends,
+    required this.receivedRequests,
+    this.sentRequests = const [],
+    this.friendsError,
+    this.requestsError,
+    this.sentError,
+  });
+}
 
 class FriendService {
   final InnApiService _api = InnApiService();
 
   /// Coalesces overlapping [getFriends] calls (e.g. StreamBuilder rebuild spam).
   static Future<List<String>>? _friendsInFlight;
+
+  /// Coalesces overlapping full [loadFriendsScreen] calls.
+  static Future<FriendsScreenLoadResult>? _friendsScreenLoadInFlight;
 
   /// Last successful friend-uid list for the current session (token user).
   /// Survives profile tab being disposed; cleared by [invalidateFriendsListCache] / sign-out.
@@ -18,6 +41,62 @@ class FriendService {
   /// Snapshot for UI init without a network round-trip (e.g. reopening Profile).
   static List<String>? get cachedFriendIds =>
       _friendIdsCache == null ? null : List<String>.from(_friendIdsCache!);
+
+  /// Builds a minimal [AppUser] from a friend-request API row (avoids N+1 profile fetches).
+  static AppUser? userFromFriendRequestRow(
+    Map<String, dynamic> req, {
+    required bool incoming,
+  }) {
+    final uid = (incoming
+            ? (req['fromUid'] ??
+                req['fromUserId'] ??
+                req['from_user_id'] ??
+                req['senderId'] ??
+                req['sender_id'])
+            : (req['toUid'] ??
+                req['toUserId'] ??
+                req['to_user_id'] ??
+                req['recipientId']))
+        ?.toString()
+        .trim();
+    if (uid == null || uid.isEmpty) return null;
+    final name = (req['fullName'] ?? req['full_name'] ?? '').toString().trim();
+    var username = (req['username'] ?? '').toString().trim();
+    if (username.startsWith('@')) {
+      username = username.substring(1);
+    }
+    final photo = (req['profilePhotoUrl'] ?? req['profile_photo_url'])
+        ?.toString()
+        .trim();
+    return AppUser(
+      uid: uid,
+      name: name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User'),
+      username: username,
+      email: '',
+      phoneNumber: '',
+      userType: 'user',
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      profilePhotoUrl: photo != null && photo.isNotEmpty ? photo : null,
+    );
+  }
+
+  /// Outgoing pending requests as [AppUser] rows (name, username, photo from API).
+  static List<AppUser> usersFromOutgoingRequestRows(List<dynamic> items) {
+    return items
+        .whereType<Map>()
+        .map((e) => userFromFriendRequestRow(
+              Map<String, dynamic>.from(e),
+              incoming: false,
+            ))
+        .whereType<AppUser>()
+        .toList();
+  }
+
+  /// GET /api/friends/requests/sent — profiles for "Requested" UI.
+  Future<List<AppUser>> getOutgoingRequestUsers({int? maxAttempts}) async {
+    final items = await _api.getSentRequests(maxAttempts: maxAttempts);
+    return usersFromOutgoingRequestRows(items);
+  }
 
   /// Trims and strips one leading `@` so `@alex` matches username `alex` and search APIs stay consistent.
   static String normalizeFriendSearchQuery(String raw) {
@@ -44,6 +123,41 @@ class FriendService {
   Future<List<AppUser>> getAllUsers(String currentUid) async {
     final items = await _api.getAllUsers();
     return _mapToUsers(items, currentUid);
+  }
+
+  /// Paginated discover list (excludes friends and pending requests server-side).
+  /// Falls back to [getAllUsers] when `/api/friends/discover` is not deployed yet.
+  Future<({List<AppUser> users, bool hasMore})> discoverUsers(
+    String currentUid, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    try {
+      final page = await _api.getDiscoverUsers(limit: limit, offset: offset);
+      return (
+        users: _mapToUsers(page.items, currentUid),
+        hasMore: page.hasMore,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 || e.statusCode == 405) {
+        return _discoverUsersViaAllUsers(
+          currentUid,
+          limit: limit,
+          offset: offset,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<({List<AppUser> users, bool hasMore})> _discoverUsersViaAllUsers(
+    String currentUid, {
+    required int limit,
+    required int offset,
+  }) async {
+    final items = await _api.getAllUsers(limit: limit, offset: offset);
+    final users = _mapToUsers(items, currentUid);
+    return (users: users, hasMore: items.length >= limit);
   }
 
   List<AppUser> _mapToUsers(List<dynamic> items, String currentUid) {
@@ -111,6 +225,7 @@ class FriendService {
   /// Call after accept/decline/remove friend or pull-to-refresh.
   static void invalidateFriendsListCache() {
     _friendIdsCache = null;
+    _friendsScreenLoadInFlight = null;
     clearUserByUidMemoFutures();
     invalidateUserProfileCache();
   }
@@ -126,15 +241,15 @@ class FriendService {
     }
   }
 
-  /// Friend count for profile header. Always hits the API unless [forceRefresh] is false
-  /// and the request fails (then falls back to cached list length).
+  /// Friend count for profile header. Uses [_friendIdsCache] when fresh unless [forceRefresh].
   Future<int> getFriendsCount({bool forceRefresh = false}) async {
+    if (!forceRefresh && _friendIdsCache != null) {
+      return _friendIdsCache!.length;
+    }
     try {
-      return await _api.getFriendsCount();
+      final count = await _api.getFriendsCount(bypassCache: forceRefresh);
+      return count;
     } catch (_) {
-      if (!forceRefresh && _friendIdsCache != null) {
-        return _friendIdsCache!.length;
-      }
       return _friendIdsCache?.length ?? 0;
     }
   }
@@ -184,10 +299,174 @@ class FriendService {
     }
   }
 
-  /// Friend profiles for list tiles (photo, name, username). Prefer over per-uid fetches.
-  Future<List<AppUser>> getFriendUsers({bool forceRefresh = false}) async {
+  static String _uxError(Object e) {
+    if (e is ApiException) return e.toUserMessage();
+    return 'Could not reach the server. Pull down to refresh.';
+  }
+
+  static bool _isTransientApiError(ApiException e) =>
+      e.statusCode == 0 ||
+      e.statusCode == 502 ||
+      e.statusCode == 503 ||
+      e.statusCode == 504 ||
+      e.statusCode == 408;
+
+  List<AppUser> _friendsFromCache() {
+    if (_friendIdsCache == null) return [];
+    return _friendIdsCache!
+        .map((id) => _userByUidCache[id])
+        .whereType<AppUser>()
+        .toList();
+  }
+
+  /// Loads friends + incoming requests with warmup and retries (Render cold start).
+  Future<FriendsScreenLoadResult> loadFriendsScreen({
+    bool forceRefresh = false,
+    bool loadFriends = true,
+    bool loadRequests = true,
+    bool includeSentRequests = false,
+  }) async {
+    if (!loadFriends && !loadRequests && !includeSentRequests) {
+      return const FriendsScreenLoadResult(
+        friends: [],
+        receivedRequests: [],
+      );
+    }
+
+    final fullLoad = loadFriends && loadRequests;
+    if (fullLoad && _friendsScreenLoadInFlight != null) {
+      return _friendsScreenLoadInFlight!;
+    }
+
+    final future = _loadFriendsScreenImpl(
+      forceRefresh: forceRefresh,
+      loadFriends: loadFriends,
+      loadRequests: loadRequests,
+      includeSentRequests: includeSentRequests,
+      fullLoad: fullLoad,
+    );
+    if (fullLoad) {
+      _friendsScreenLoadInFlight = future;
+    }
     try {
-      final items = await _api.getFriends(bypassCache: forceRefresh);
+      return await future;
+    } finally {
+      if (fullLoad && identical(_friendsScreenLoadInFlight, future)) {
+        _friendsScreenLoadInFlight = null;
+      }
+    }
+  }
+
+  Future<FriendsScreenLoadResult> _loadFriendsScreenImpl({
+    required bool forceRefresh,
+    required bool loadFriends,
+    required bool loadRequests,
+    required bool includeSentRequests,
+    required bool fullLoad,
+  }) async {
+    var friends = <AppUser>[];
+    var requests = <Map<String, dynamic>>[];
+    var sent = <AppUser>[];
+    String? friendsError;
+    String? requestsError;
+    String? sentError;
+
+    // Full screen load: wake Render gently — sequential GETs, fewer layered retries.
+    // ApiClient already retries 502/503; outer loop adds one slow pass after cold start.
+    final outerAttempts = fullLoad ? 2 : 1;
+    final clientMaxAttempts = forceRefresh ? 3 : 2;
+
+    for (var attempt = 0; attempt < outerAttempts; attempt++) {
+      if (attempt == 0) {
+        await ApiClient.warmupBackend(attempts: fullLoad ? 3 : 1);
+        if (fullLoad) {
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+        }
+      } else {
+        await Future<void>.delayed(const Duration(seconds: 5));
+        await ApiClient.warmupBackend(attempts: 2);
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      }
+
+      final needFriends = loadFriends && (friendsError != null || attempt == 0);
+      final needRequests =
+          loadRequests && (requestsError != null || attempt == 0);
+      final needSent =
+          includeSentRequests && (sentError != null || attempt == 0);
+      if (!needFriends && !needRequests && !needSent) break;
+
+      // Sequential (not parallel) to avoid hammering a waking Render instance.
+      if (needRequests) {
+        try {
+          final items = await _api.getReceivedRequests(
+            maxAttempts: clientMaxAttempts,
+          );
+          requests = items
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          requestsError = null;
+        } catch (e) {
+          requestsError = _uxError(e);
+        }
+      }
+
+      if (needFriends) {
+        try {
+          friends = await getFriendUsers(
+            forceRefresh: forceRefresh || attempt > 0,
+            maxAttempts: clientMaxAttempts,
+          );
+          friendsError = null;
+        } catch (e) {
+          friendsError = _uxError(e);
+          final cached = _friendsFromCache();
+          if (cached.isNotEmpty &&
+              (e is! ApiException || _isTransientApiError(e))) {
+            friends = cached;
+            friendsError = null;
+          }
+        }
+      }
+
+      if (needSent) {
+        try {
+          sent = await getOutgoingRequestUsers(maxAttempts: clientMaxAttempts);
+          sentError = null;
+        } catch (e) {
+          sentError = _uxError(e);
+        }
+      }
+
+      if (friendsError == null && requestsError == null && sentError == null) {
+        break;
+      }
+    }
+
+    if (!loadFriends) {
+      friends = _friendsFromCache();
+    }
+
+    return FriendsScreenLoadResult(
+      friends: friends,
+      receivedRequests: requests,
+      sentRequests: sent,
+      friendsError: loadFriends ? friendsError : null,
+      requestsError: loadRequests ? requestsError : null,
+      sentError: includeSentRequests ? sentError : null,
+    );
+  }
+
+  /// Friend profiles for list tiles (photo, name, username). Prefer over per-uid fetches.
+  Future<List<AppUser>> getFriendUsers({
+    bool forceRefresh = false,
+    int? maxAttempts,
+  }) async {
+    try {
+      final items = await _api.getFriends(
+        bypassCache: forceRefresh,
+        maxAttempts: maxAttempts,
+      );
       final users = items
           .map((e) => _mapFriendItemToUser(e))
           .whereType<AppUser>()
@@ -197,8 +476,12 @@ class FriendService {
         _userByUidCache[u.uid] = u;
       }
       return users;
-    } catch (_) {
-      return [];
+    } on ApiException catch (e) {
+      if (!forceRefresh && _isTransientApiError(e)) {
+        final cached = _friendsFromCache();
+        if (cached.isNotEmpty) return cached;
+      }
+      rethrow;
     }
   }
 

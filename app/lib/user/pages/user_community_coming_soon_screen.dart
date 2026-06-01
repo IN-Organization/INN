@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/models/activities_vendor_filters.dart';
 import 'package:app/user/widgets/activities_vendor_filters_sheet.dart';
@@ -9,6 +12,7 @@ import 'package:app/user/widgets/public_activity_feed_card.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
 const double _kActivitiesHorizontalPadding = 24;
+const Duration _kSearchDebounce = Duration(milliseconds: 250);
 
 /// Activities tab: vendor directory (no plans / public-plan feed).
 class UserCommunityComingSoonScreen extends StatefulWidget {
@@ -32,9 +36,16 @@ class _UserCommunityComingSoonScreenState
   List<String> _neighborhoodOptions = [];
   bool _loading = true;
   String? _error;
+  bool _publicActivitiesUnavailable = false;
 
   ActivitiesVendorFilters _filters = ActivitiesVendorFilters.cleared;
   String _searchQuery = '';
+
+  List<Map<String, dynamic>> _visibleVendors = [];
+  List<Map<String, dynamic>> _visiblePublicActivities = [];
+
+  int _loadGeneration = 0;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -44,114 +55,45 @@ class _UserCommunityComingSoonScreenState
 
   @override
   void dispose() {
+    _loadGeneration++;
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final skipSpinner = InnApiService.hasCachedVendorDirectoryData;
-    if (!skipSpinner && mounted) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
-    try {
-      InnApiService.invalidateVendorDirectoryCache();
-      final results = await Future.wait<List<Map<String, dynamic>>>([
-        _api.getActivitiesVendorDirectory(bypassCache: true),
-        _api.getVendorCategoriesRaw(bypassCache: true),
-      ]);
-      final vendorRows = results[0];
-      final catMaps = results[1];
-      // Only show categories that have at least one vendor (matches directory filter logic).
-      final names = catMaps
-          .map((m) => (m['name'] ?? '').toString().trim())
-          .where((n) => n.isNotEmpty)
-          .where(
-            (n) => vendorRows.any((v) => activitiesVendorMatchesCategory(v, n)),
-          )
-          .toList()
-        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-      List<Map<String, dynamic>> publicRows = [];
-      try {
-        publicRows = await _api.listPublicActivities(bypassCache: true);
-      } catch (e) {
-        debugPrint('[Activities] listPublicActivities failed: $e');
-      }
-      final hoods = neighborhoodOptionsFromVendors(vendorRows);
-      if (!mounted) return;
-      setState(() {
-        _vendors = vendorRows;
-        _publicActivities = publicRows;
-        _categoryOptions = [ActivitiesVendorFilters.allCategories, ...names];
-        _neighborhoodOptions = hoods;
-        if (!_categoryOptions.contains(_filters.category)) {
-          _filters = _filters.copyWith(
-            category: ActivitiesVendorFilters.allCategories,
-          );
-        }
-        final hood = _filters.neighborhood;
-        if (hood != null && !_neighborhoodOptions.contains(hood)) {
-          _filters = _filters.copyWith(clearNeighborhood: true);
-        }
-        if (_filters.priceRange == 'Free') {
-          _filters = _filters.copyWith(clearPriceRange: true);
-        }
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = e.toString();
-      });
-    }
+  String _errorMessage(Object e) {
+    if (e is ApiException) return e.toUserMessage();
+    return 'Something went wrong. Please try again.';
   }
 
-  /// Pull-to-refresh: bypass session cache and hit the API again.
-  Future<void> _refreshFromNetwork() async {
-    InnApiService.invalidateVendorDirectoryCache();
-    await _load();
-  }
-
-  List<Map<String, dynamic>> get _filterMatchedVendors {
-    return _vendors
+  void _recomputeVisibleLists() {
+    var vendors = _vendors
         .where((v) => activitiesVendorMatchesFilters(v, _filters))
         .toList();
-  }
-
-  List<Map<String, dynamic>> get _visibleVendors {
-    var list = List<Map<String, dynamic>>.from(_filterMatchedVendors);
     final q = _searchQuery.trim().toLowerCase();
     if (q.isNotEmpty) {
-      list = list
+      vendors = vendors
           .where(
             (v) => vendorDirectoryDisplayName(v).toLowerCase().contains(q),
           )
           .toList();
     }
-    return list;
-  }
 
-  Map<String, Map<String, dynamic>> get _vendorById {
-    return {
+    final byId = <String, Map<String, dynamic>>{
       for (final v in _vendors)
         if (vendorDirectoryUid(v).isNotEmpty) vendorDirectoryUid(v): v,
     };
-  }
 
-  List<Map<String, dynamic>> get _visiblePublicActivities {
-    var list = List<Map<String, dynamic>>.from(_publicActivities);
+    var publicList = List<Map<String, dynamic>>.from(_publicActivities);
     if (_filters.hasActiveFilters) {
-      final byId = _vendorById;
-      list = list
-          .where((p) => activitiesPublicListingMatchesFilters(p, _filters, byId))
+      publicList = publicList
+          .where(
+            (p) => activitiesPublicListingMatchesFilters(p, _filters, byId),
+          )
           .toList();
     }
-    final q = _searchQuery.trim().toLowerCase();
     if (q.isNotEmpty) {
-      list = list.where((p) {
+      publicList = publicList.where((p) {
         final title = (p['title'] ?? '').toString().toLowerCase();
         final vendor = (p['vendorBusinessName'] ?? p['vendor_business_name'] ?? '')
             .toString()
@@ -161,7 +103,130 @@ class _UserCommunityComingSoonScreenState
         return title.contains(q) || vendor.contains(q) || off.contains(q);
       }).toList();
     }
-    return list;
+
+    _visibleVendors = vendors;
+    _visiblePublicActivities = publicList;
+  }
+
+  void _applyDataUpdate({
+    required List<Map<String, dynamic>> vendorRows,
+    required List<Map<String, dynamic>> publicRows,
+    required List<String> categoryNames,
+    required List<String> hoods,
+  }) {
+    _vendors = vendorRows;
+    _publicActivities = publicRows;
+    _categoryOptions = [ActivitiesVendorFilters.allCategories, ...categoryNames];
+    _neighborhoodOptions = hoods;
+
+    if (!_categoryOptions.contains(_filters.category)) {
+      _filters = _filters.copyWith(
+        category: ActivitiesVendorFilters.allCategories,
+      );
+    }
+    final hood = _filters.neighborhood;
+    if (hood != null && !_neighborhoodOptions.contains(hood)) {
+      _filters = _filters.copyWith(clearNeighborhood: true);
+    }
+    if (_filters.priceRange == 'Free') {
+      _filters = _filters.copyWith(clearPriceRange: true);
+    }
+    _recomputeVisibleLists();
+  }
+
+  Future<void> _load({bool forceRefresh = false}) async {
+    final generation = ++_loadGeneration;
+    final skipSpinner = !forceRefresh && InnApiService.hasCachedVendorDirectoryData;
+    if (!skipSpinner && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _publicActivitiesUnavailable = false;
+      });
+    }
+    if (forceRefresh) {
+      InnApiService.invalidateVendorDirectoryCache();
+    }
+    final bypassCache = forceRefresh;
+    try {
+      final results = await Future.wait<List<Map<String, dynamic>>>([
+        _api.getActivitiesVendorDirectory(bypassCache: bypassCache),
+        _api.getVendorCategoriesRaw(bypassCache: bypassCache),
+      ]);
+      if (generation != _loadGeneration || !mounted) return;
+
+      final vendorRows = results[0];
+      final catMaps = results[1];
+
+      final vendorCategoryKeys = <String>{};
+      for (final v in vendorRows) {
+        for (final n in vendorActivityCategoryNames(v)) {
+          vendorCategoryKeys.add(n.toLowerCase());
+        }
+      }
+      final names = catMaps
+          .map((m) => (m['name'] ?? '').toString().trim())
+          .where((n) => n.isNotEmpty)
+          .where((n) {
+            final f = n.toLowerCase();
+            return vendorCategoryKeys.any(
+              (vc) => vc == f || vc.contains(f) || f.contains(vc),
+            );
+          })
+          .toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+      List<Map<String, dynamic>> publicRows = [];
+      var publicFailed = false;
+      try {
+        publicRows = await _api.listPublicActivities(bypassCache: bypassCache);
+      } catch (_) {
+        publicFailed = true;
+      }
+      if (generation != _loadGeneration || !mounted) return;
+
+      final hoods = neighborhoodOptionsFromVendors(vendorRows);
+      setState(() {
+        _applyDataUpdate(
+          vendorRows: vendorRows,
+          publicRows: publicRows,
+          categoryNames: names,
+          hoods: hoods,
+        );
+        _loading = false;
+        _error = null;
+        _publicActivitiesUnavailable = publicFailed;
+      });
+    } catch (e) {
+      if (generation != _loadGeneration || !mounted) return;
+      setState(() {
+        _loading = false;
+        _error = _errorMessage(e);
+      });
+    }
+  }
+
+  /// Pull-to-refresh: bypass session cache and hit the API again.
+  Future<void> _refreshFromNetwork() => _load(forceRefresh: true);
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(_kSearchDebounce, () {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = value;
+        _recomputeVisibleLists();
+      });
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _recomputeVisibleLists();
+    });
   }
 
   Future<void> _openFiltersSheet() async {
@@ -172,8 +237,28 @@ class _UserCommunityComingSoonScreenState
       neighborhoodOptions: _neighborhoodOptions,
     );
     if (result != null && mounted) {
-      setState(() => _filters = result);
+      setState(() {
+        _filters = result;
+        _recomputeVisibleLists();
+      });
     }
+  }
+
+  String _emptyResultsMessage() {
+    if (_vendors.isEmpty && _publicActivities.isEmpty) {
+      return 'No vendors yet.';
+    }
+    if (_visibleVendors.isEmpty &&
+        _visiblePublicActivities.isEmpty &&
+        _searchQuery.trim().isNotEmpty) {
+      return 'No results match your search.';
+    }
+    if (_visibleVendors.isEmpty &&
+        _visiblePublicActivities.isEmpty &&
+        _filters.hasActiveFilters) {
+      return 'No vendors or activities match your filters.';
+    }
+    return 'No vendors match your search or filters.';
   }
 
   Widget _buildBrowseTab({
@@ -183,13 +268,13 @@ class _UserCommunityComingSoonScreenState
     required bool isDark,
     required Color searchFieldBg,
     required Color searchHintAndIconColor,
-    required List<Map<String, dynamic>> visible,
-    required List<Map<String, dynamic>> visiblePublic,
   }) {
     final publicActivityCardWidth = PublicActivityFeedCard.feedCardWidth(
       context,
       horizontalPadding: _kActivitiesHorizontalPadding,
     );
+    final visible = _visibleVendors;
+    final visiblePublic = _visiblePublicActivities;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +293,7 @@ class _UserCommunityComingSoonScreenState
                   ),
                   child: TextField(
                     controller: _searchController,
-                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onChanged: _onSearchChanged,
                     textAlignVertical: TextAlignVertical.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -220,7 +305,7 @@ class _UserCommunityComingSoonScreenState
                       isDense: true,
                       filled: true,
                       fillColor: Colors.transparent,
-                      hintText: 'Search...',
+                      hintText: 'Search vendors or activities',
                       hintStyle: TextStyle(
                         color: searchHintAndIconColor,
                         fontSize: 15,
@@ -255,10 +340,8 @@ class _UserCommunityComingSoonScreenState
                                 color: searchHintAndIconColor,
                                 size: 20,
                               ),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
+                              tooltip: 'Clear search',
+                              onPressed: _clearSearch,
                             )
                           : null,
                       border: InputBorder.none,
@@ -273,16 +356,18 @@ class _UserCommunityComingSoonScreenState
                 ),
               ),
               const SizedBox(width: 10),
-              Material(
-                color: searchFieldBg,
-                borderRadius: BorderRadius.circular(22),
-                child: InkWell(
-                  onTap: _openFiltersSheet,
+              Tooltip(
+                message: 'Filters',
+                child: Material(
+                  color: searchFieldBg,
                   borderRadius: BorderRadius.circular(22),
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Stack(
+                  child: InkWell(
+                    onTap: _openFiltersSheet,
+                    borderRadius: BorderRadius.circular(22),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Stack(
                       alignment: Alignment.center,
                       children: [
                         Icon(
@@ -305,7 +390,8 @@ class _UserCommunityComingSoonScreenState
                               ),
                             ),
                           ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -317,160 +403,184 @@ class _UserCommunityComingSoonScreenState
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refreshFromNetwork,
-            child: ListView(
-              primary: false,
+            child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              children: [
+              slivers: [
                 if (_loading && _vendors.isEmpty)
-                  const ActivitiesVendorGridSkeleton()
+                  const SliverToBoxAdapter(
+                    child: ActivitiesVendorGridSkeleton(),
+                  )
                 else if (_error != null && _vendors.isEmpty)
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.35,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Couldn\'t load vendors.',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: textColor,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.of(context).size.height * 0.35,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Couldn\'t load vendors.',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: textColor,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _error!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: secondaryColor,
+                              const SizedBox(height: 8),
+                              Text(
+                                _error!,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryColor,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            TextButton(
-                              onPressed: _load,
-                              child: const Text('Retry'),
-                            ),
-                          ],
+                              const SizedBox(height: 16),
+                              TextButton(
+                                onPressed: () => _load(forceRefresh: true),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   )
                 else if (visible.isEmpty && visiblePublic.isEmpty)
-                  SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.3,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          _vendors.isEmpty
-                              ? 'No vendors yet.'
-                              : 'No vendors match your search or filters.',
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: secondaryColor,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.of(context).size.height * 0.3,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            _emptyResultsMessage(),
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: secondaryColor,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
                       ),
                     ),
                   ),
                 if (visible.isNotEmpty)
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+                  SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       _kActivitiesHorizontalPadding,
                       4,
                       _kActivitiesHorizontalPadding,
                       0,
                     ),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
-                      mainAxisSpacing: kActivitiesVendorGridMainAxisSpacing,
-                      childAspectRatio: activitiesVendorGridChildAspectRatio(
-                        activitiesVendorGridCellWidth(context),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: kActivitiesVendorGridCrossAxisSpacing,
+                        mainAxisSpacing: kActivitiesVendorGridMainAxisSpacing,
+                        childAspectRatio: activitiesVendorGridChildAspectRatio(
+                          activitiesVendorGridCellWidth(context),
+                        ),
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => ActivitiesVendorGridCard(
+                          currentUser: widget.user,
+                          vendor: visible[index],
+                          isDark: isDark,
+                          textColor: textColor,
+                          secondaryColor: secondaryColor,
+                        ),
+                        childCount: visible.length,
                       ),
                     ),
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      return ActivitiesVendorGridCard(
-                        currentUser: widget.user,
-                        vendor: visible[index],
-                        isDark: isDark,
-                        textColor: textColor,
-                        secondaryColor: secondaryColor,
-                      );
-                    },
                   ),
                 if (visiblePublic.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      _kActivitiesHorizontalPadding,
-                      12,
-                      _kActivitiesHorizontalPadding,
-                      24,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Public activities',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Activities others are hosting.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: secondaryColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: PublicActivityFeedCard.tightCarouselHeight(
-                      textScaler: MediaQuery.textScalerOf(context),
-                    ),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
+                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                  SliverToBoxAdapter(
+                    child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         _kActivitiesHorizontalPadding,
-                        0,
+                        12,
                         _kActivitiesHorizontalPadding,
-                        16,
+                        24,
                       ),
-                      itemCount: visiblePublic.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 16),
-                      itemBuilder: (context, index) {
-                        return Align(
-                          alignment: Alignment.topCenter,
-                          child: SizedBox(
-                            width: publicActivityCardWidth,
-                            child: PublicActivityFeedCard(
-                              listing: visiblePublic[index],
-                              currentUser: widget.user,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Public activities',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
                             ),
                           ),
-                        );
-                      },
+                          const SizedBox(height: 5),
+                          Text(
+                            'Activities others are hosting.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
-                const SizedBox(height: 24),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: PublicActivityFeedCard.tightCarouselHeight(
+                        textScaler: MediaQuery.textScalerOf(context),
+                      ),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(
+                          _kActivitiesHorizontalPadding,
+                          0,
+                          _kActivitiesHorizontalPadding,
+                          16,
+                        ),
+                        itemCount: visiblePublic.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(width: 16),
+                        itemBuilder: (context, index) {
+                          return Align(
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              width: publicActivityCardWidth,
+                              child: PublicActivityFeedCard(
+                                listing: visiblePublic[index],
+                                currentUser: widget.user,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ] else if (_publicActivitiesUnavailable &&
+                    visible.isNotEmpty &&
+                    !_loading)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        _kActivitiesHorizontalPadding,
+                        8,
+                        _kActivitiesHorizontalPadding,
+                        0,
+                      ),
+                      child: Text(
+                        'Public activities are temporarily unavailable.',
+                        style: TextStyle(fontSize: 13, color: secondaryColor),
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
             ),
           ),
@@ -492,9 +602,6 @@ class _UserCommunityComingSoonScreenState
         activitiesBrowseChromeBackground(context, isDark: isDark);
     final searchHintAndIconColor =
         isDark ? cs.onSurfaceVariant : searchPlaceholderLight;
-
-    final visible = _visibleVendors;
-    final visiblePublic = _visiblePublicActivities;
 
     return Scaffold(
       primary: false,
@@ -525,8 +632,6 @@ class _UserCommunityComingSoonScreenState
                 isDark: isDark,
                 searchFieldBg: searchFieldBg,
                 searchHintAndIconColor: searchHintAndIconColor,
-                visible: visible,
-                visiblePublic: visiblePublic,
               ),
             ),
           ],

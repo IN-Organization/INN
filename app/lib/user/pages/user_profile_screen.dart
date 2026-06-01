@@ -8,6 +8,7 @@ import 'package:app/user/pages/profile/friends_list_screen.dart';
 import 'package:app/user/widgets/profile_public_listings_section.dart';
 import 'package:app/user/widgets/profile_instagram_link.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
+import 'package:app/user/widgets/profile_qr_bottom_sheet.dart';
 
 class UserProfileScreen extends StatefulWidget {
   final AppUser user;
@@ -44,11 +45,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = FriendService.cachedFriendIds;
+    if (cached != null) {
+      _friendsCount = cached.length;
+      _loadingFriends = false;
+    }
     _loadFriendsCount();
   }
 
   Future<void> _loadFriendsCount({bool forceRefresh = false}) async {
-    if (mounted) {
+    final showSpinner = forceRefresh || FriendService.cachedFriendIds == null;
+    if (showSpinner && mounted) {
       setState(() => _loadingFriends = true);
     }
     try {
@@ -94,11 +101,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (oldWidget.user.uid != widget.user.uid) {
       _userOverride = null;
     }
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 
   String _formatCount(int count) {
@@ -169,7 +171,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         IconButton(
                           onPressed: () {
                             HapticFeedback.lightImpact();
-                            // QR profile — coming soon.
+                            showProfileQrBottomSheet(context, _displayUser);
                           },
                           icon: Icon(
                             Icons.qr_code_2_rounded,

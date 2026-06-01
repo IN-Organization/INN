@@ -185,7 +185,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final api = InnApiService();
     List<Map<String, dynamic>> directory = [];
     try {
-      directory = await api.getAllVendorsForDirectory();
+      directory = await api.getActivitiesVendorDirectory();
     } catch (_) {}
 
     final byId = <String, Map<String, dynamic>>{};

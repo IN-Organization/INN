@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
 import 'package:app/user/navigation/open_user_profile.dart';
@@ -31,25 +32,45 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
   bool _isSearching = false;
   Timer? _searchDebounce;
 
-  // All users fetched on init for the default Discover list
-  List<AppUser> _allUsers = [];
-  bool _loadingAllUsers = true;
-  String? _allUsersError;
+  static const int _discoverPageSize = 50;
+
+  // Discover suggestions (paginated; excludes friends + pending server-side)
+  List<AppUser> _discoverUsers = [];
+  bool _loadingDiscover = true;
+  bool _loadingMoreDiscover = false;
+  bool _discoverHasMore = false;
+  int _discoverOffset = 0;
+  String? _discoverError;
 
   // Set of user IDs to whom we already sent a request (for button state)
   final Set<String> _sentToUids = {};
+  final Set<String> _sendInFlightUids = {};
+  int _searchGeneration = 0;
   /// Pending outgoing request id per recipient (from GET …/requests/sent).
   final Map<String, String> _pendingRequestIdByToUid = {};
-  // Set of user IDs that are already friends (pre-loaded so Discover shows right state)
+  /// Friend UIDs for Add / Friends badges (no friends list on this screen).
   final Set<String> _friendUids = {};
+  /// Outgoing pending requests with profile photos (stays visible after send).
+  List<AppUser> _outgoingRequestUsers = [];
   // Suggestions hidden by user from this list.
   final Set<String> _dismissedSuggestionUids = {};
+  /// True after send/cancel/friend — popped to [FriendsListScreen] for a quiet refresh.
+  bool _friendsListDirty = false;
+  bool _friendsLoadedOnce = false;
 
   @override
   void initState() {
     super.initState();
-    _loadAll();
-    _loadAllUsers();
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    await ApiClient.warmupBackend();
+    if (!mounted) return;
+    await Future.wait([
+      _loadAll(showFriendsLoading: true),
+      _loadDiscover(reset: true),
+    ]);
   }
 
   @override
@@ -61,15 +82,15 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   // ── Data loading ─────────────────────────────────────────────────────────
 
-  Future<void> _loadAll() async {
+  Future<void> _loadAll({bool showFriendsLoading = false}) async {
     await Future.wait([
-      _loadFriends(),
+      _loadFriends(showLoading: showFriendsLoading),
       _loadSentRequests(),
     ]);
   }
 
-  Future<void> _loadFriends() async {
-    if (mounted) setState(() => _loadingFriends = true);
+  Future<void> _loadFriends({bool showLoading = false}) async {
+    if (showLoading && mounted) setState(() => _loadingFriends = true);
     try {
       final uids = await _friendService.getFriends();
       if (mounted) {
@@ -77,15 +98,17 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
           _friendUids
             ..clear()
             ..addAll(uids);
+          _friendsLoadedOnce = true;
         });
       }
     } catch (_) {}
-    if (mounted) setState(() => _loadingFriends = false);
+    if (showLoading && mounted) setState(() => _loadingFriends = false);
   }
 
   Future<void> _loadSentRequests() async {
     try {
       final items = await _api.getSentRequests();
+      final users = FriendService.usersFromOutgoingRequestRows(items);
       final uids = <String>{};
       final idByTo = <String, String>{};
       for (final item in items) {
@@ -99,6 +122,7 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
       }
       if (mounted) {
         setState(() {
+          _outgoingRequestUsers = users;
           _sentToUids
             ..clear()
             ..addAll(uids);
@@ -110,34 +134,102 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
     } catch (_) {}
   }
 
-  Future<void> _loadAllUsers() async {
-    if (mounted) setState(() { _loadingAllUsers = true; _allUsersError = null; });
-    try {
-      final results = await _friendService.getAllUsers(widget.user.uid);
-      if (mounted) setState(() => _allUsers = results);
-    } catch (e) {
-      if (mounted) setState(() => _allUsersError = e.toString());
+  Future<void> _loadDiscover({bool reset = false}) async {
+    if (reset) {
+      if (mounted) {
+        setState(() {
+          _loadingDiscover = true;
+          _discoverError = null;
+          _discoverOffset = 0;
+        });
+      }
+    } else {
+      if (!_discoverHasMore || _loadingMoreDiscover) return;
+      if (mounted) setState(() => _loadingMoreDiscover = true);
     }
-    if (mounted) setState(() => _loadingAllUsers = false);
+    try {
+      final offset = reset ? 0 : _discoverOffset;
+      final page = await _friendService.discoverUsers(
+        widget.user.uid,
+        limit: _discoverPageSize,
+        offset: offset,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (reset) {
+          _discoverUsers = page.users;
+        } else {
+          final seen = _discoverUsers.map((u) => u.uid).toSet();
+          _discoverUsers.addAll(
+            page.users.where((u) => !seen.contains(u.uid)),
+          );
+        }
+        _discoverOffset = offset + page.users.length;
+        _discoverHasMore = page.hasMore;
+        _discoverError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _discoverError = 'Could not load suggestions.';
+      });
+    }
+    if (mounted) {
+      setState(() {
+        _loadingDiscover = false;
+        _loadingMoreDiscover = false;
+      });
+    }
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
   Future<void> _sendRequest(AppUser person) async {
+    if (_sendInFlightUids.contains(person.uid) ||
+        _friendUids.contains(person.uid) ||
+        _sentToUids.contains(person.uid)) {
+      return;
+    }
     HapticFeedback.lightImpact();
-    setState(() => _sentToUids.add(person.uid));
+    setState(() {
+      _sendInFlightUids.add(person.uid);
+      _sentToUids.add(person.uid);
+    });
     try {
       final becameFriends = await _friendService.sendFriendRequest(
           fromUid: widget.user.uid, toUid: person.uid);
-      FriendService.invalidateFriendsListCache();
-      await _loadAll();
+      _friendsListDirty = true;
+      if (mounted) {
+        setState(() {
+          if (becameFriends) {
+            FriendService.invalidateFriendsListCache();
+            _friendUids.add(person.uid);
+            _sentToUids.remove(person.uid);
+            _pendingRequestIdByToUid.remove(person.uid);
+            _outgoingRequestUsers =
+                _outgoingRequestUsers.where((u) => u.uid != person.uid).toList();
+          } else {
+            _sentToUids.add(person.uid);
+            if (!_outgoingRequestUsers.any((u) => u.uid == person.uid)) {
+              _outgoingRequestUsers = [person, ..._outgoingRequestUsers];
+            }
+          }
+        });
+      }
+      if (!becameFriends) {
+        unawaited(_loadSentRequests());
+      }
       if (mounted && becameFriends) {
         _showSnack('You and ${person.username} are now friends');
       }
     } catch (e) {
       if (mounted) {
         setState(() => _sentToUids.remove(person.uid));
-        _showSnack('Could not send request: $e', isError: true);
+        _showSnack('Could not send request. Try again.', isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sendInFlightUids.remove(person.uid));
       }
     }
   }
@@ -193,11 +285,13 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
     try {
       await _friendService.cancelFriendRequest(requestId);
-      FriendService.invalidateFriendsListCache();
+      _friendsListDirty = true;
       if (mounted) {
         setState(() {
           _sentToUids.remove(person.uid);
           _pendingRequestIdByToUid.remove(person.uid);
+          _outgoingRequestUsers =
+              _outgoingRequestUsers.where((u) => u.uid != person.uid).toList();
         });
       }
       // Do not await [_loadSentRequests] here: it refetches and rebuilds the
@@ -221,30 +315,163 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
 
   void _onSearchChanged(String query) {
     if (_searchDebounce?.isActive ?? false) _searchDebounce!.cancel();
+    final generation = ++_searchGeneration;
     _searchDebounce = Timer(const Duration(milliseconds: 450), () async {
       if (FriendService.normalizeFriendSearchQuery(query).isEmpty) {
-        if (mounted) {
-          setState(() {
+        if (!mounted || generation != _searchGeneration) return;
+        setState(() {
           _searchResults = [];
           _isSearching = false;
         });
-        }
         return;
       }
       if (mounted) setState(() => _isSearching = true);
       try {
         final results =
             await _friendService.searchUsers(query, widget.user.uid);
-        if (mounted) {
-          setState(() {
+        if (!mounted || generation != _searchGeneration) return;
+        setState(() {
           _searchResults = results;
           _isSearching = false;
         });
-        }
       } catch (_) {
-        if (mounted) setState(() => _isSearching = false);
+        if (!mounted || generation != _searchGeneration) return;
+        setState(() => _isSearching = false);
       }
     });
+  }
+
+  /// Sent requests first, then discover users (deduped by uid).
+  List<AppUser> _browseListUsers() {
+    final sentUids = _outgoingRequestUsers.map((u) => u.uid).toSet();
+    return [
+      ..._outgoingRequestUsers,
+      ..._discoverUsers
+          .where((u) => u.uid != widget.user.uid)
+          .where((u) => !_dismissedSuggestionUids.contains(u.uid))
+          .where((u) => !sentUids.contains(u.uid)),
+    ];
+  }
+
+  Widget _buildPersonTile(
+    AppUser person, {
+    required bool isDark,
+    required Color textColor,
+    bool showDismiss = true,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _UserTile(
+        user: person,
+        isDark: isDark,
+        textColor: textColor,
+        onProfileTap: () => _openSuggestedProfile(person),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_friendUids.contains(person.uid))
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: innGreen,
+                    size: 20,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    'Friends',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: innGreen,
+                    ),
+                  ),
+                ],
+              )
+            else if (_sentToUids.contains(person.uid))
+              Tooltip(
+                message: 'Tap to cancel request',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _confirmCancelOutgoingRequest(person);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.1)
+                          : Colors.black.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'Requested',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              ElevatedButton.icon(
+                onPressed: _sendInFlightUids.contains(person.uid)
+                    ? null
+                    : () => _sendRequest(person),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: innGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 14),
+                label: const Text(
+                  'Add',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (showDismiss) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  setState(() {
+                    _dismissedSuggestionUids.add(person.uid);
+                  });
+                },
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 17,
+                  color: isDark
+                      ? Colors.grey.shade500.withValues(alpha: 0.65)
+                      : Colors.grey.shade700.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -261,24 +488,36 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
         isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F2F6);
     final searchHintColor =
         isDark ? Colors.grey.shade500 : Colors.grey.shade400;
-    final baseUsers =
+    final isSearchActive =
         FriendService.normalizeFriendSearchQuery(_searchController.text)
-                .isEmpty
-            ? _allUsers
-            : _searchResults;
-    final suggested = baseUsers
+            .isNotEmpty;
+    final browseUsers = _browseListUsers();
+    final searchHits = _searchResults
         .where((u) => u.uid != widget.user.uid)
-        .where((u) => !_friendUids.contains(u.uid))
+        .toList();
+    final displayUsers = isSearchActive ? searchHits : browseUsers;
+    final listEmpty = displayUsers.isEmpty;
+    final people = _discoverUsers
+        .where((u) => u.uid != widget.user.uid)
         .where((u) => !_dismissedSuggestionUids.contains(u.uid))
         .toList();
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.of(context).pop(_friendsListDirty);
+      },
+      child: Scaffold(
       backgroundColor: scaffoldBg,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            await Future.wait([_loadAll(), _loadAllUsers()]);
+            await Future.wait([
+              _loadAll(showFriendsLoading: false),
+              _loadDiscover(reset: true),
+            ]);
           },
           color: innGreen,
           child: ListView(
@@ -292,7 +531,8 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: () =>
+                            Navigator.of(context).pop(_friendsListDirty),
                         icon:
                             const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
                         color: textColor,
@@ -342,156 +582,86 @@ class _UserCommunityScreenState extends State<UserCommunityScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text(
-                'Suggested Accounts',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: inkMuted,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (_isSearching || _loadingAllUsers || _loadingFriends)
+              if (_isSearching ||
+                  _loadingDiscover ||
+                  (_loadingFriends && !_friendsLoadedOnce))
                 const InnUserListSkeleton(itemCount: 6)
-              else if (_allUsersError != null)
-                Text(
-                  'Could not load suggestions.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: inkMuted,
-                  ),
+              else if (_discoverError != null && !isSearchActive)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _discoverError!,
+                      style: TextStyle(fontSize: 13, color: inkMuted),
+                    ),
+                    TextButton(
+                      onPressed: () => _loadDiscover(reset: true),
+                      child: const Text(
+                        'Retry',
+                        style: TextStyle(
+                          color: innGreen,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 )
-              else if (suggested.isEmpty)
+              else if (listEmpty)
                 Text(
-                  'No suggested accounts right now.',
+                  isSearchActive
+                      ? 'No users found.'
+                      : 'No users to show right now.',
                   style: TextStyle(
                     fontSize: 13,
                     color: inkMuted,
                   ),
                 )
               else
-                ...suggested.map((person) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _UserTile(
-                      user: person,
-                      isDark: isDark,
-                      textColor: textColor,
-                      onProfileTap: () => _openSuggestedProfile(person),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_friendUids.contains(person.uid))
-                            const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  color: innGreen,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Friends',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: innGreen,
-                                  ),
-                                ),
-                              ],
-                            )
-                          else if (_sentToUids.contains(person.uid))
-                            Tooltip(
-                              message: 'Tap to cancel request',
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  _confirmCancelOutgoingRequest(person);
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.1)
-                                        : Colors.black
-                                            .withValues(alpha: 0.06),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    'Requested',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark
-                                          ? Colors.grey.shade400
-                                          : Colors.grey.shade600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            ElevatedButton.icon(
-                              onPressed: () => _sendRequest(person),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: innGreen,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.person_add_alt_1_rounded,
-                                size: 14,
-                              ),
-                              label: const Text(
-                                'Add',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                ...displayUsers.map(
+                  (person) => _buildPersonTile(
+                    person,
+                    isDark: isDark,
+                    textColor: textColor,
+                    showDismiss: !isSearchActive &&
+                        !_sentToUids.contains(person.uid),
+                  ),
+                ),
+              if (!isSearchActive &&
+                  _discoverHasMore &&
+                  people.isNotEmpty &&
+                  !_loadingDiscover)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Center(
+                    child: _loadingMoreDiscover
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: innGreen,
                               ),
                             ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              setState(() {
-                                _dismissedSuggestionUids.add(person.uid);
-                              });
-                            },
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 17,
-                              color: isDark
-                                  ? Colors.grey.shade500
-                                      .withValues(alpha: 0.65)
-                                  : Colors.grey.shade700
-                                      .withValues(alpha: 0.55),
+                          )
+                        : TextButton(
+                            onPressed: () => _loadDiscover(),
+                            child: const Text(
+                              'Load more',
+                              style: TextStyle(
+                                color: innGreen,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
+                  ),
+                ),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 }
