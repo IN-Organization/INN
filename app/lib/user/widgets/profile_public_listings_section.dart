@@ -544,15 +544,10 @@ class _ProfileActivitiesTabStrip extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(height: 1, color: dividerColor),
-          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -562,22 +557,87 @@ class _ProfileActivitiesTabStrip extends StatelessWidget {
                 selected: selectedIndex == 0,
                 selectedColor: innGreen,
                 unselectedColor: unselected,
-                indicatorHeight: _indicatorHeight,
+                endIcon: null,
                 textToDividerGap: _textToDividerGap,
                 onTap: () => onSelected(0),
               ),
-              const SizedBox(width: 100),
+              const SizedBox(width: 90),
               _ProfileActivitiesTabChip(
                 label: _labels[1],
                 selected: selectedIndex == 1,
                 selectedColor: innGreen,
                 unselectedColor: unselected,
-                indicatorHeight: _indicatorHeight,
+                endIcon: Icons.lock_rounded,
                 textToDividerGap: _textToDividerGap,
                 onTap: () => onSelected(1),
               ),
             ],
           ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: _ProfileActivitiesTabHalfIndicator(
+                  selected: selectedIndex == 0,
+                  selectedColor: innGreen,
+                  dividerColor: dividerColor,
+                  indicatorHeight: _indicatorHeight,
+                ),
+              ),
+              Expanded(
+                child: _ProfileActivitiesTabHalfIndicator(
+                  selected: selectedIndex == 1,
+                  selectedColor: innGreen,
+                  dividerColor: dividerColor,
+                  indicatorHeight: _indicatorHeight,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One half of the full-width tab track (selected = thick accent, unselected = thin divider).
+class _ProfileActivitiesTabHalfIndicator extends StatelessWidget {
+  final bool selected;
+  final Color selectedColor;
+  final Color dividerColor;
+  final double indicatorHeight;
+
+  const _ProfileActivitiesTabHalfIndicator({
+    required this.selected,
+    required this.selectedColor,
+    required this.dividerColor,
+    required this.indicatorHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: indicatorHeight,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              height: 1,
+              width: double.infinity,
+              color: dividerColor,
+            ),
+          ),
+          if (selected)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selectedColor,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -589,8 +649,8 @@ class _ProfileActivitiesTabChip extends StatelessWidget {
   final bool selected;
   final Color selectedColor;
   final Color unselectedColor;
-  final double indicatorHeight;
   final double textToDividerGap;
+  final IconData? endIcon;
   final VoidCallback onTap;
 
   const _ProfileActivitiesTabChip({
@@ -598,8 +658,8 @@ class _ProfileActivitiesTabChip extends StatelessWidget {
     required this.selected,
     required this.selectedColor,
     required this.unselectedColor,
-    required this.indicatorHeight,
     required this.textToDividerGap,
+    this.endIcon,
     required this.onTap,
   });
 
@@ -609,33 +669,28 @@ class _ProfileActivitiesTabChip extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
-      child: IntrinsicWidth(
-        child: Column(
+      child: Padding(
+        padding: EdgeInsets.only(top: 4, bottom: textToDividerGap),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.only(top: 4, bottom: textToDividerGap),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
-                  height: 1.2,
-                ),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+                height: 1.2,
               ),
             ),
-            if (selected)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selectedColor,
-                  borderRadius: BorderRadius.circular(1),
-                ),
-                child: SizedBox(height: indicatorHeight),
-              )
-            else
-              SizedBox(height: indicatorHeight),
+            if (endIcon != null) ...[
+              const SizedBox(width: 6),
+              Icon(
+                endIcon,
+                size: 14,
+                color: color,
+              ),
+            ],
           ],
         ),
       ),

@@ -211,7 +211,11 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
 
   void _shareProfile() {
     HapticFeedback.lightImpact();
-    showProfileQrBottomSheet(context, _profileUser);
+    showProfileQrBottomSheet(
+      context,
+      _profileUser,
+      viewer: widget.viewer,
+    );
   }
 
   Future<void> _openEditProfile() async {

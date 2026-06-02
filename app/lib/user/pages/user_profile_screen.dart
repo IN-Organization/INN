@@ -111,7 +111,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   void _shareProfile() {
     HapticFeedback.lightImpact();
-    showProfileQrBottomSheet(context, _displayUser);
+    showProfileQrBottomSheet(
+      context,
+      _displayUser,
+      viewer: _displayUser,
+    );
   }
 
   String? get _profilePhotoToShow {
@@ -154,7 +158,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         IconButton(
                           onPressed: () {
                             HapticFeedback.lightImpact();
-                            showProfileQrBottomSheet(context, _displayUser);
+                            showProfileQrBottomSheet(
+      context,
+      _displayUser,
+      viewer: _displayUser,
+    );
                           },
                           icon: Icon(
                             Icons.qr_code_2_rounded,
