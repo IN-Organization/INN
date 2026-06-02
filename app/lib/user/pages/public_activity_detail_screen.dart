@@ -968,24 +968,31 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Show in public activities',
+                                _listingStillActive
+                                    ? 'Show in public activities'
+                                    : PublicActivityListingUtils.visibilityLabel(
+                                        _listing,
+                                        joinRequests: _hostJoinRequests,
+                                      ),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w800,
-                                  color: tcMain,
+                                  color: _listingStillActive
+                                      ? tcMain
+                                      : tcSub,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _listingStillActive
-                                    ? (_listingIsPublic
-                                        ? 'Listed in public activities. Turn off to stop new join requests.'
-                                        : 'Turn on to let others find this activity and send join requests.')
-                                    : 'This activity has ended',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: tcSub,
-                                  height: 1.35,
+                              if (_listingStillActive) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  _listingIsPublic
+                                      ? 'Listed in public activities. Turn off to stop new join requests.'
+                                      : 'Turn on to let others find this activity and send join requests.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: tcSub,
+                                    height: 1.35,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),

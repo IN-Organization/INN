@@ -254,6 +254,20 @@ class FriendService {
     }
   }
 
+  /// Friend profiles for another user (viewer must be friends with [uid]).
+  Future<List<AppUser>> getFriendUsersForUser(
+    String uid, {
+    bool forceRefresh = false,
+  }) async {
+    final id = uid.trim();
+    if (id.isEmpty) return [];
+    final items = await _api.getUserFriends(
+      id,
+      bypassCache: forceRefresh,
+    );
+    return items.map(_mapFriendItemToUser).whereType<AppUser>().toList();
+  }
+
   /// Friend count for another user (requires friendship on the server).
   Future<int> getFriendsCountForUser(String uid) async {
     final id = uid.trim();

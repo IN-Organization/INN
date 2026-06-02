@@ -33,4 +33,27 @@ class PublicActivityListingUtils {
     if (end == null) return true;
     return end.isAfter(DateTime.now());
   }
+
+  /// Whether the host listed this activity publicly (persists after schedule ends).
+  static bool wasListedPublic(
+    Map<String, dynamic> row, {
+    List<Map<String, dynamic>> joinRequests = const [],
+  }) {
+    final raw = row['listedPublic'] ?? row['listed_public'];
+    if (raw is bool) return raw;
+    if (raw == true || raw == 'true' || raw == 1) return true;
+    return false;
+  }
+
+  /// Hosted profile tab: only rows the host listed publicly.
+  static List<Map<String, dynamic>> onlyListedPublicHosted(
+    Iterable<Map<String, dynamic>> rows,
+  ) =>
+      rows.where(wasListedPublic).toList(growable: false);
+
+  static String visibilityLabel(
+    Map<String, dynamic> row, {
+    List<Map<String, dynamic>> joinRequests = const [],
+  }) =>
+      wasListedPublic(row, joinRequests: joinRequests) ? 'Public' : 'Private';
 }

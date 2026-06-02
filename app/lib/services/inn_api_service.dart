@@ -1389,6 +1389,21 @@ class InnApiService {
     return countFieldFromMap(res) ?? 0;
   }
 
+  /// GET /api/users/:uid/friends — friend list for another user (friends only).
+  Future<List<dynamic>> getUserFriends(
+    String uid, {
+    bool bypassCache = false,
+  }) async {
+    final id = uid.trim();
+    if (id.isEmpty) return [];
+    final encoded = Uri.encodeComponent(id);
+    final res = await _client.get(
+      '/api/users/$encoded/friends',
+      bypassCache: bypassCache,
+    );
+    return _friendListItemsFromMap(res);
+  }
+
   /// GET /api/friends/requests/received
   Future<List<dynamic>> getReceivedRequests({int? maxAttempts}) async {
     final res = await _getFirstAvailable(
@@ -1523,12 +1538,14 @@ class InnApiService {
       final items = _publicActivityItemsFromMap(res);
       if (!includeAll) return items;
 
-      if (items.isNotEmpty) {
-        return _sortPublicListingsForProfile(items);
+      final publicOnly =
+          PublicActivityListingUtils.onlyListedPublicHosted(items);
+      if (publicOnly.isNotEmpty) {
+        return _sortPublicListingsForProfile(publicOnly);
       }
       // Server returned nothing (often missing host_user_id in DB) — one booking pass only.
       return _mergeHostedPublicActivitiesFromBookings(
-        existing: items,
+        existing: publicOnly,
         bypassCache: true,
       );
     } on ApiException catch (e) {
@@ -1543,9 +1560,10 @@ class InnApiService {
             bypassCache: bypassCache,
           );
         }
-        return includeAll
-            ? _sortPublicListingsForProfile(fallback)
+        final scoped = includeAll
+            ? PublicActivityListingUtils.onlyListedPublicHosted(fallback)
             : fallback;
+        return includeAll ? _sortPublicListingsForProfile(scoped) : scoped;
       }
       return [];
     } catch (_) {
@@ -1597,6 +1615,62 @@ class InnApiService {
     }
 
     return includeAll ? _sortPublicListingsForProfile(items) : items;
+  }
+
+  /// Profile header: hosted public activity count (`scope=all`, `fields=count`).
+  Future<int> getMyHostedPublicActivityCount({required String hostUserId}) async {
+    try {
+      final res = await _client.get(
+        '/api/public-activities/mine?scope=all&fields=count',
+        bypassCache: true,
+      );
+      return countFieldFromMap(
+            res,
+            keys: const ['count', 'hostedCount', 'hosted_count'],
+          ) ??
+          0;
+    } on ApiException {
+      final uid = hostUserId.trim();
+      if (uid.isEmpty) return 0;
+      final items = await listMyPublicActivities(
+        hostUserId: uid,
+        includeAll: true,
+        fields: 'profile',
+      );
+      return items.length;
+    }
+  }
+
+  /// Profile header: joined public activity count (`scope=all`, `fields=count`).
+  Future<int> getMyJoinedPublicActivityCount() async {
+    try {
+      final res = await _client.get(
+        '/api/public-activities/joined?scope=all&fields=count',
+        bypassCache: true,
+      );
+      return countFieldFromMap(
+            res,
+            keys: const ['count', 'joinedCount', 'joined_count'],
+          ) ??
+          0;
+    } on ApiException {
+      final items = await listMyJoinedPublicActivities(
+        includeAll: true,
+        fields: 'profile',
+      );
+      return items.length;
+    }
+  }
+
+  /// Hosted + joined counts for own profile (parallel).
+  Future<({int hosted, int joined})> getMyPublicActivityCounts({
+    required String hostUserId,
+  }) async {
+    final results = await Future.wait([
+      getMyHostedPublicActivityCount(hostUserId: hostUserId),
+      getMyJoinedPublicActivityCount(),
+    ]);
+    return (hosted: results[0], joined: results[1]);
   }
 
   /// Fallback when GET /public-activities/joined is missing or empty — uses tickets APIs
@@ -1790,7 +1864,10 @@ class InnApiService {
       try {
         final res = await _client.get(path, bypassCache: bypassCache);
         final items = _publicActivityItemsFromMap(res);
-        return includeAll ? _sortPublicListingsForProfile(items) : items;
+        final scoped = includeAll
+            ? PublicActivityListingUtils.onlyListedPublicHosted(items)
+            : items;
+        return includeAll ? _sortPublicListingsForProfile(scoped) : scoped;
       } on ApiException catch (e) {
         if (e.statusCode == 404 && i < paths.length - 1) continue;
         return [];
@@ -1802,7 +1879,7 @@ class InnApiService {
     return [];
   }
 
-  /// GET /api/public-activities/joined/:uid — another user's accepted join listings (friends only).
+  /// GET /api/public-activities/joined/:uid — self only (joined activities are private).
   Future<List<Map<String, dynamic>>> listPublicActivitiesJoinedForUser({
     required String userId,
     bool bypassCache = true,
@@ -1863,9 +1940,15 @@ class InnApiService {
 
         try {
           final res = await getBookingPublicActivity(bookingId);
+          final listedPublic =
+              res['listedPublic'] == true || res['listed_public'] == true;
           final listingRaw = res['listing'];
           if (listingRaw is! Map) continue;
           var listing = Map<String, dynamic>.from(listingRaw);
+          if (!listedPublic &&
+              !PublicActivityListingUtils.wasListedPublic(listing)) {
+            continue;
+          }
           final listingId = _publicListingId(listing);
           if (listingId.isEmpty || byId.containsKey(listingId)) continue;
           // Booking endpoint returns raw listing row without joined_participants.
@@ -1880,7 +1963,9 @@ class InnApiService {
       }
     } catch (_) {}
 
-    return _sortPublicListingsForProfile(byId.values.toList(growable: false));
+    return _sortPublicListingsForProfile(
+      PublicActivityListingUtils.onlyListedPublicHosted(byId.values),
+    );
   }
 
   static bool _isDirectHostedBooking(Map<String, dynamic> booking) {

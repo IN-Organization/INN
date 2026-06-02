@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/app_colors.dart';
+import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
-import 'package:app/user/pages/profile/friends_list_screen.dart';
 import 'package:app/user/widgets/profile_public_listings_section.dart';
+import 'package:app/user/widgets/profile_friends_link.dart';
 import 'package:app/user/widgets/profile_instagram_link.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 import 'package:app/user/widgets/profile_qr_bottom_sheet.dart';
@@ -29,69 +30,29 @@ class UserProfileScreen extends StatefulWidget {
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
   static const double _kSectionGap = 32;
-  static const double _kTitleContentGap = 16;
-
-  final FriendService _friendService = FriendService();
 
   AppUser? _userOverride;
 
   AppUser get _displayUser => _userOverride ?? widget.user;
 
-  int _friendsCount = 0;
-  bool _loadingFriends = true;
   final GlobalKey<ProfilePublicListingsSectionState> _publicListingsKey =
       GlobalKey<ProfilePublicListingsSectionState>();
+  final GlobalKey<ProfileFriendsLinkState> _friendsLinkKey =
+      GlobalKey<ProfileFriendsLinkState>();
 
   @override
   void initState() {
     super.initState();
-    final cached = FriendService.cachedFriendIds;
-    if (cached != null) {
-      _friendsCount = cached.length;
-      _loadingFriends = false;
-    }
-    _loadFriendsCount();
-  }
-
-  Future<void> _loadFriendsCount({bool forceRefresh = false}) async {
-    final showSpinner = forceRefresh || FriendService.cachedFriendIds == null;
-    if (showSpinner && mounted) {
-      setState(() => _loadingFriends = true);
-    }
-    try {
-      final count = await _friendService.getFriendsCount(
-        forceRefresh: forceRefresh,
-      );
-      if (mounted) {
-        setState(() {
-          _friendsCount = count;
-          _loadingFriends = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loadingFriends = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _openFriendsList() async {
-    HapticFeedback.lightImpact();
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FriendsListScreen(user: _displayUser),
-      ),
-    );
-    if (mounted) await _loadFriendsCount(forceRefresh: true);
   }
 
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
-    await _loadFriendsCount(forceRefresh: true);
     if (mounted) {
-      await _publicListingsKey.currentState?.reload();
+      await Future.wait([
+        _friendsLinkKey.currentState?.reload(forceRefresh: true) ??
+            Future<void>.value(),
+        _publicListingsKey.currentState?.reload() ?? Future<void>.value(),
+      ]);
     }
   }
 
@@ -103,9 +64,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  String _formatCount(int count) {
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
-    return count.toString();
+  String? get _profileUsernameLabel {
+    final handle = _displayUser.username.trim();
+    if (handle.isEmpty) return null;
+    return handle.startsWith('@') ? handle : '@$handle';
   }
 
   /// Instagram-style handle in the profile app bar (username preferred).
@@ -123,12 +85,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       ),
     );
     if (updated != null && mounted) {
-      setState(() => _userOverride = updated);
-      final p = updated.profilePhotoUrl?.trim();
-      if (p != null && p.isNotEmpty) {
-        widget.onProfilePhotoUrlChanged?.call(p);
-      }
+      _applyProfileUpdate(updated);
     }
+  }
+
+  void _applyProfileUpdate(AppUser updated) {
+    setState(() => _userOverride = updated);
+    final p = updated.profilePhotoUrl?.trim();
+    if (p != null && p.isNotEmpty) {
+      widget.onProfilePhotoUrlChanged?.call(p);
+    }
+  }
+
+  Future<void> _openEditProfile() async {
+    HapticFeedback.lightImpact();
+    final updated = await Navigator.of(context).push<AppUser?>(
+      MaterialPageRoute(
+        builder: (_) => EditProfileScreen(user: _displayUser),
+      ),
+    );
+    if (updated != null && mounted) {
+      _applyProfileUpdate(updated);
+    }
+  }
+
+  void _shareProfile() {
+    HapticFeedback.lightImpact();
+    showProfileQrBottomSheet(context, _displayUser);
   }
 
   String? get _profilePhotoToShow {
@@ -210,17 +193,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                 const SizedBox(height: _kSectionGap),
 
-                // ── Profile header (no card panel) ──
+                // ── Profile header + activity tabs ──
                 _buildProfileHeader(isDark, textColor, secondaryTextColor),
-
-                const SizedBox(height: _kSectionGap),
-
-                ProfilePublicListingsSection(
-                  key: _publicListingsKey,
-                  user: _displayUser,
-                  sectionGap: _kSectionGap,
-                  titleContentGap: _kTitleContentGap,
-                ),
 
                 const SizedBox(height: 32),
               ],
@@ -231,101 +205,156 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  // ─── Profile Header ───
+  // ─── Profile Header: photo + name + username + bio + instagram + actions ───
   Widget _buildProfileHeader(
       bool isDark, Color textColor, Color secondaryTextColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        children: [
-          Container(
-            width: 104,
-            height: 104,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isDark ? Colors.transparent : innGreen,
-            ),
-            child: ClipOval(
-              child: InnProfilePhoto(
-                profilePhotoUrl: _profilePhotoToShow,
-                cacheNamespace: 'profile:${_displayUser.uid}',
-                width: 104,
-                height: 104,
-              ),
-            ),
-          ),
+    final usernameLabel = _profileUsernameLabel;
 
-          const SizedBox(height: 20),
-
-          // ── Name / username / stats ──
-          Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _displayUser.name,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 86,
+                height: 86,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isDark ? Colors.transparent : innGreen,
                   ),
-                ],
-              ),
-              if (_displayUser.bio?.trim().isNotEmpty ?? false) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _displayUser.bio!.trim(),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    height: 1.4,
-                    color: secondaryTextColor,
+                  child: ClipOval(
+                    child: InnProfilePhoto(
+                      profilePhotoUrl: _profilePhotoToShow,
+                      cacheNamespace: 'profile:${_displayUser.uid}',
+                      width: 86,
+                      height: 86,
+                    ),
                   ),
                 ),
-              ],
-              ProfileInstagramLink(user: _displayUser),
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: _openFriendsList,
-                behavior: HitTestBehavior.opaque,
-                child: _loadingFriends
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _displayUser.name,
+                      textAlign: TextAlign.left,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (usernameLabel != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        usernameLabel,
+                        textAlign: TextAlign.left,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
                           color: secondaryTextColor,
                         ),
-                      )
-                    : RichText(
-                        text: TextSpan(
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                          children: [
-                            TextSpan(text: _formatCount(_friendsCount)),
-                            TextSpan(
-                              text: ' friends',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w500,
-                                color: secondaryTextColor,
-                              ),
-                            ),
-                          ],
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
-        ],
+          const SizedBox(height: 16),
+          if (_displayUser.bio?.trim().isNotEmpty ?? false) ...[
+            Text(
+              _displayUser.bio!.trim(),
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+                color: textColor,
+              ),
+            ),
+          ],
+          const SizedBox(height: 9),
+          if (_displayUser.instagramDisplayLabel != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ProfileInstagramLink(user: _displayUser),
+            ),
+          if (_displayUser.instagramDisplayLabel != null)
+            const SizedBox(height: 24),
+          ProfileFriendsLink(
+            key: _friendsLinkKey,
+            user: _displayUser,
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              _profileHeaderButton(
+                label: 'Edit Profile',
+                onTap: _openEditProfile,
+                isDark: isDark,
+              ),
+              const SizedBox(width: 10),
+              _profileHeaderButton(
+                label: 'Share',
+                onTap: _shareProfile,
+                isDark: isDark,
+              ),
+            ],
+          ),
+            ],
+          ),
+        ),
+        ProfilePublicListingsSection(
+          key: _publicListingsKey,
+          user: _displayUser,
+        ),
+      ],
+    );
+  }
+
+  Widget _profileHeaderButton({
+    required String label,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    final bg = Theme.of(context).cardColor;
+    final fg = isDark ? Colors.white : const Color(0xFF1C1C1E);
+
+    return Expanded(
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            height: 42,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

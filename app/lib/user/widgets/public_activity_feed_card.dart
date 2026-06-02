@@ -20,7 +20,9 @@ class PublicActivityFeedCard extends StatefulWidget {
   /// Joined-people row height (avatars); text column may be taller — see [headerRowHeight].
   static const double _joinedAvatarSize = 28;
 
-  static const double _coverImageHeight = PublicActivityCardCover.defaultHeight;
+  static double _coverImageHeight(bool edgeToEdge) => edgeToEdge
+      ? PublicActivityCardCover.profileHeight
+      : PublicActivityCardCover.defaultHeight;
   static const double _coverToBodyGap = 16;
   static const double _titleToDateGap = 4;
   static const double _dateToVendorGap = 8;
@@ -47,12 +49,18 @@ class PublicActivityFeedCard extends StatefulWidget {
   /// When true, prefixes the schedule with Starts at / Started at / Ended at (profile lists).
   final bool showListingStatus;
 
+  /// Profile list: inset width with [profileCardBorderRadius] corners.
+  final bool edgeToEdge;
+
+  static const double profileCardBorderRadius = 10;
+
   const PublicActivityFeedCard({
     super.key,
     required this.listing,
     required this.currentUser,
     this.showJoinButton = true,
     this.showListingStatus = false,
+    this.edgeToEdge = false,
   });
 
   @override
@@ -130,6 +138,7 @@ class PublicActivityFeedCard extends StatefulWidget {
   static double tightCarouselHeight({
     TextScaler textScaler = TextScaler.noScaling,
     bool includeJoinButton = true,
+    bool profileEdgeToEdge = false,
   }) {
     const joinedTopPad = 10.0;
     const joinedBottomPad = 10.0;
@@ -155,7 +164,7 @@ class PublicActivityFeedCard extends StatefulWidget {
     return joinedTopPad +
         headerRowH +
         joinedBottomPad +
-        _coverImageHeight +
+        _coverImageHeight(profileEdgeToEdge) +
         _coverToBodyGap +
         offeringTitleH +
         _titleToDateGap +
@@ -268,16 +277,20 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
             ? '${PublicActivityFeedCard.formatCardDate(start)} at ${PublicActivityFeedCard.formatCardTime(start)}'
             : null;
 
+    final radius = widget.edgeToEdge
+        ? BorderRadius.circular(PublicActivityFeedCard.profileCardBorderRadius)
+        : BorderRadius.circular(12);
+
     return Material(
       color: Colors.transparent,
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
           color: theme.cardColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,9 +331,17 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    PublicActivityCardCover(
-                      logoUrl: vendorLogoUrl.isNotEmpty ? vendorLogoUrl : null,
-                    ),
+                    widget.edgeToEdge
+                        ? PublicActivityCardCover.profile(
+                            logoUrl: vendorLogoUrl.isNotEmpty
+                                ? vendorLogoUrl
+                                : null,
+                          )
+                        : PublicActivityCardCover(
+                            logoUrl: vendorLogoUrl.isNotEmpty
+                                ? vendorLogoUrl
+                                : null,
+                          ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         bodyLeftPad,
@@ -370,9 +391,22 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
+                          if (isPastListing) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              PublicActivityListingUtils.visibilityLabel(
+                                listing,
+                              ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ],
                           if (vendor.isNotEmpty) ...[
                             SizedBox(
-                              height: scheduleText != null
+                              height: scheduleText != null || isPastListing
                                   ? PublicActivityFeedCard._dateToVendorGap
                                   : PublicActivityFeedCard._titleToDateGap,
                             ),

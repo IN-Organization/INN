@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:app/app_colors.dart';
+import 'package:app/user/widgets/inn_underline_tab_bar.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/services/inn_api_service.dart';
@@ -11,7 +12,23 @@ import 'package:app/user/utils/public_activity_listing_utils.dart';
 import 'package:app/user/widgets/public_activity_feed_card.dart';
 import 'package:app/widgets/inn_skeleton.dart';
 
-/// Profile: vertical list of a user's public activity listings (hosted + joined on own profile).
+enum _ProfileActivitiesTab { joined, hosted }
+
+const double _kProfileListingCardHorizontalPadding = 24;
+
+/// Empty / privacy / error copy inset from screen edges.
+const double _kProfileEmptyMessageHorizontalPadding = 40;
+
+/// Approximate chrome above the empty-state area (profile header + tabs).
+const double _kProfileEmptyStateReservedWithTabs = 480;
+
+/// Profile header + actions when activity tabs are hidden (non-friend viewer).
+const double _kProfileEmptyStateReservedPrivacy = 400;
+
+/// Friend profile: public activities only (no joined tab).
+const double _kProfileEmptyStateReservedHostedOnly = 420;
+
+/// Profile: tabs for joined vs hosted public activities, backed by separate API endpoints.
 class ProfilePublicListingsSection extends StatefulWidget {
   /// User whose public activities are shown.
   final AppUser user;
@@ -19,29 +36,21 @@ class ProfilePublicListingsSection extends StatefulWidget {
   /// Logged-in viewer (for join actions). Defaults to [user] on own profile.
   final AppUser? viewerUser;
 
-  /// Section heading. Defaults to "My public activities" or "Public activities".
-  final String? sectionTitle;
-
   /// When true, always loads another user's listings (never `/mine`).
   final bool isOtherUserProfile;
 
-  /// When false, skips host listings fetch (e.g. viewer is not friends with this user).
+  /// When false, skips listings fetch (e.g. viewer is not friends with this user).
   final bool canViewHostListings;
 
-  final double sectionGap;
-  final double titleContentGap;
   final double listingGap;
 
   const ProfilePublicListingsSection({
     super.key,
     required this.user,
     this.viewerUser,
-    this.sectionTitle,
     this.isOtherUserProfile = false,
     this.canViewHostListings = true,
-    this.sectionGap = 32,
-    this.titleContentGap = 16,
-    this.listingGap = 16,
+    this.listingGap = 20,
   });
 
   @override
@@ -49,13 +58,16 @@ class ProfilePublicListingsSection extends StatefulWidget {
       ProfilePublicListingsSectionState();
 }
 
-class ProfilePublicListingsSectionState
-    extends State<ProfilePublicListingsSection> {
+class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSection> {
   static const int _listingsPageSize = 8;
 
-  List<Map<String, dynamic>> _listings = [];
+  int _selectedTabIndex = 0;
+
+  List<Map<String, dynamic>> _hostedListings = [];
+  List<Map<String, dynamic>> _joinedListings = [];
   Set<String> _joinedListingIds = {};
-  int _visibleListingCount = _listingsPageSize;
+  int _visibleHostedCount = _listingsPageSize;
+  int _visibleJoinedCount = _listingsPageSize;
   bool _loading = true;
   bool _loadError = false;
   Timer? _reloadDebounce;
@@ -65,12 +77,25 @@ class ProfilePublicListingsSectionState
   bool get _isOwnProfile =>
       !widget.isOtherUserProfile && widget.user.uid == _viewer.uid;
 
+  /// Joined activities are private — only shown on your own profile.
+  bool get _showJoinedTab => _isOwnProfile;
+
   String get _hostUserId => widget.user.uid.trim();
 
-  String get _sectionTitle {
-    if (widget.sectionTitle != null) return widget.sectionTitle!;
-    return _isOwnProfile ? 'My public activities' : 'Public activities';
-  }
+  _ProfileActivitiesTab get _activeTab =>
+      _selectedTabIndex == 0
+          ? _ProfileActivitiesTab.hosted
+          : _ProfileActivitiesTab.joined;
+
+  List<Map<String, dynamic>> get _activeListings =>
+      _activeTab == _ProfileActivitiesTab.joined
+          ? _joinedListings
+          : _hostedListings;
+
+  int get _activeVisibleCount =>
+      _activeTab == _ProfileActivitiesTab.joined
+          ? _visibleJoinedCount
+          : _visibleHostedCount;
 
   @override
   void initState() {
@@ -95,9 +120,11 @@ class ProfilePublicListingsSectionState
         oldWidget.isOtherUserProfile != widget.isOtherUserProfile ||
         oldWidget.canViewHostListings != widget.canViewHostListings ||
         oldWidget.viewerUser?.uid != widget.viewerUser?.uid) {
-      _listings = [];
+      _hostedListings = [];
+      _joinedListings = [];
       _joinedListingIds = {};
-      _visibleListingCount = _listingsPageSize;
+      _visibleHostedCount = _listingsPageSize;
+      _visibleJoinedCount = _listingsPageSize;
       _loading = true;
       _loadError = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,7 +145,8 @@ class ProfilePublicListingsSectionState
     if (!widget.canViewHostListings) {
       if (!mounted) return;
       setState(() {
-        _listings = [];
+        _hostedListings = [];
+        _joinedListings = [];
         _joinedListingIds = {};
         _loading = false;
         _loadError = false;
@@ -126,7 +154,7 @@ class ProfilePublicListingsSectionState
       return;
     }
 
-    if (mounted && _listings.isEmpty) {
+    if (mounted && _hostedListings.isEmpty && _joinedListings.isEmpty) {
       setState(() {
         _loading = true;
         _loadError = false;
@@ -139,67 +167,65 @@ class ProfilePublicListingsSectionState
       if (hostId.isEmpty) {
         if (!mounted) return;
         setState(() {
-          _listings = [];
+          _hostedListings = [];
+          _joinedListings = [];
           _joinedListingIds = {};
           _loading = false;
           _loadError = false;
         });
         return;
       }
-      List<Map<String, dynamic>> rows;
-      Set<String> joinedIds = {};
+
+      List<Map<String, dynamic>> hosted;
+      List<Map<String, dynamic>> joined;
       if (_isOwnProfile) {
-        // `fields=full` includes joined_participants (names for joined row); profile/feed omit them.
-        final hosted = await api.listMyPublicActivities(
+        hosted = await api.listMyPublicActivities(
           hostUserId: hostId,
           bypassCache: true,
           includeAll: true,
           fields: 'full',
         );
-        final joined = await api.listMyJoinedPublicActivities(
+        joined = await api.listMyJoinedPublicActivities(
           bypassCache: true,
           includeAll: true,
           fields: 'full',
         );
-        rows = InnApiService.mergeProfilePublicActivities(
-          hosted: hosted,
-          joined: joined,
-        );
-        rows = await api.enrichPublicActivityListingsForJoinedNames(rows);
-        joinedIds = InnApiService.joinedPublicListingIds(joined);
       } else {
-        final hosted = await api.listPublicActivitiesForHost(
+        hosted = await api.listPublicActivitiesForHost(
           hostUserId: hostId,
           bypassCache: true,
           includeAll: true,
           fields: 'full',
         );
-        final joined = await api.listPublicActivitiesJoinedForUser(
-          userId: hostId,
-          bypassCache: true,
-          includeAll: true,
-          fields: 'full',
-        );
-        rows = InnApiService.mergeProfilePublicActivities(
-          hosted: hosted,
-          joined: joined,
-        );
-        rows = await api.enrichPublicActivityListingsForJoinedNames(rows);
-        // Join-button state is viewer-specific; only track joined ids on own profile.
-        joinedIds = {};
+        joined = const [];
       }
+
+      final hostedRows = await api.enrichPublicActivityListingsForJoinedNames(
+        PublicActivityListingUtils.onlyListedPublicHosted(hosted),
+      );
+      final joinedRows =
+          await api.enrichPublicActivityListingsForJoinedNames(joined);
+      final joinedIds = _isOwnProfile
+          ? InnApiService.joinedPublicListingIds(joined)
+          : <String>{
+              ...joined.map(PublicActivityFeedCard.listingId).where((id) => id.isNotEmpty),
+            };
+
       if (!mounted) return;
       setState(() {
-        _listings = rows;
+        _hostedListings = hostedRows;
+        _joinedListings = joinedRows;
         _joinedListingIds = joinedIds;
-        _visibleListingCount = _listingsPageSize;
+        _visibleHostedCount = _listingsPageSize;
+        _visibleJoinedCount = _listingsPageSize;
         _loading = false;
         _loadError = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _listings = [];
+        _hostedListings = [];
+        _joinedListings = [];
         _joinedListingIds = {};
         _loading = false;
         _loadError = true;
@@ -213,38 +239,35 @@ class ProfilePublicListingsSectionState
       return _buildPrivacyMessage(context);
     }
 
-    if (_loading) {
-      return _ProfilePublicListingsSkeleton(
-        sectionGap: widget.sectionGap,
-        titleContentGap: widget.titleContentGap,
-      );
-    }
-
     final theme = Theme.of(context);
-    final textColor = theme.textTheme.bodyLarge?.color;
-    final secondaryColor = theme.brightness == Brightness.dark
-        ? Colors.grey.shade400
-        : Colors.grey.shade600;
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
-    if (_loadError) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: widget.sectionGap),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              _sectionTitle,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
+    final showJoinedTab = _showJoinedTab;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 40),
+        if (showJoinedTab) ...[
+          _ProfileActivitiesTabStrip(
+            selectedIndex: _selectedTabIndex,
+            isDark: isDark,
+            onSelected: (index) {
+              if (_selectedTabIndex == index) return;
+              setState(() => _selectedTabIndex = index);
+            },
           ),
-          SizedBox(height: widget.titleContentGap),
+          const SizedBox(height: 24),
+        ],
+        if (_loading)
+          _ProfilePublicListingsSkeleton(listingGap: widget.listingGap)
+        else if (_loadError)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(
+              horizontal: _kProfileEmptyMessageHorizontalPadding,
+            ),
             child: _ProfilePublicListingsMessage(
               message:
                   'Could not load public activities. If the server was sleeping, wait a moment and try again.',
@@ -252,104 +275,106 @@ class ProfilePublicListingsSectionState
               actionLabel: 'Try again',
               onAction: reload,
             ),
-          ),
-        ],
-      );
-    }
-
-    if (_listings.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: widget.sectionGap),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              _sectionTitle,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
-          ),
-          SizedBox(height: widget.titleContentGap),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _ProfilePublicListingsMessage(
-              message: _isOwnProfile
-                  ? 'No public activities yet.'
-                  : 'No public activities to show.',
-              secondaryColor: secondaryColor,
-            ),
-          ),
-        ],
-      );
-    }
-
-    final visibleCount = _visibleListingCount.clamp(0, _listings.length);
-    final hasMore = _listings.length > visibleCount;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(height: widget.sectionGap),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            _sectionTitle,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-            ),
-          ),
-        ),
-        SizedBox(height: widget.titleContentGap),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              for (var i = 0; i < visibleCount; i++) ...[
-                if (i > 0) SizedBox(height: widget.listingGap),
-                _ProfileListingCard(
-                  listing: _listings[i],
-                  viewer: _viewer,
-                  isJoinedListing: _joinedListingIds.contains(
-                    PublicActivityFeedCard.listingId(_listings[i]),
-                  ),
-                ),
-              ],
-              if (hasMore) ...[
-                SizedBox(height: widget.listingGap),
-                Center(
-                  child: TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _visibleListingCount += _listingsPageSize;
-                      });
-                    },
-                    child: Text(
-                      'Show more (${_listings.length - visibleCount} remaining)',
-                      style: const TextStyle(
-                        color: innGreen,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+          )
+        else
+          _buildActiveTabBody(secondaryColor),
       ],
     );
   }
 
+  Widget _buildActiveTabBody(Color secondaryColor) {
+    final listings = _activeListings;
+    final emptyReservedTop = _showJoinedTab
+        ? _kProfileEmptyStateReservedWithTabs
+        : _kProfileEmptyStateReservedHostedOnly;
+    if (listings.isEmpty) {
+      return _ProfileListingsViewportPlaceholder(
+        reservedTop: emptyReservedTop,
+        child: _ProfilePublicListingsMessage(
+          message: _emptyMessageForTab(_activeTab),
+          secondaryColor: secondaryColor,
+          plain: true,
+        ),
+      );
+    }
+
+    final visibleCount = _activeVisibleCount.clamp(0, listings.length);
+    final hasMore = listings.length > visibleCount;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < visibleCount; i++) ...[
+          if (i > 0) SizedBox(height: widget.listingGap),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _kProfileListingCardHorizontalPadding,
+            ),
+            child: _ProfileListingCard(
+              listing: listings[i],
+              viewer: _viewer,
+              isJoinedListing: _isJoinedListingForCard(
+                listings[i],
+                tab: _activeTab,
+              ),
+            ),
+          ),
+        ],
+        if (hasMore) ...[
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _kProfileListingCardHorizontalPadding,
+            ),
+            child: Center(
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    if (_activeTab == _ProfileActivitiesTab.joined) {
+                      _visibleJoinedCount += _listingsPageSize;
+                    } else {
+                      _visibleHostedCount += _listingsPageSize;
+                    }
+                  });
+                },
+                child: Text(
+                  'Show more (${listings.length - visibleCount} remaining)',
+                  style: const TextStyle(
+                    color: innGreen,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  bool _isJoinedListingForCard(
+    Map<String, dynamic> listing, {
+    required _ProfileActivitiesTab tab,
+  }) {
+    if (tab == _ProfileActivitiesTab.joined) return true;
+    final id = PublicActivityFeedCard.listingId(listing);
+    return id.isNotEmpty && _joinedListingIds.contains(id);
+  }
+
+  String _emptyMessageForTab(_ProfileActivitiesTab tab) {
+    if (tab == _ProfileActivitiesTab.joined) {
+      return _isOwnProfile
+          ? 'No joined activities yet.'
+          : 'No joined activities to show.';
+    }
+    return _isOwnProfile
+        ? 'No public activities yet.'
+        : 'No public activities to show.';
+  }
+
   Widget _buildPrivacyMessage(BuildContext context) {
     final theme = Theme.of(context);
-    final textColor = theme.textTheme.bodyLarge?.color;
     final secondaryColor = theme.brightness == Brightness.dark
         ? Colors.grey.shade400
         : Colors.grey.shade600;
@@ -357,24 +382,14 @@ class ProfilePublicListingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: widget.sectionGap),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            _sectionTitle,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-            ),
-          ),
-        ),
-        SizedBox(height: widget.titleContentGap),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+        const SizedBox(height: 40),
+        _ProfileListingsViewportPlaceholder(
+          reservedTop: _kProfileEmptyStateReservedPrivacy,
           child: _ProfilePublicListingsMessage(
-            message: 'Add this person as a friend to see their public activities.',
+            message:
+                'Add this person as a friend to see their public activities.',
             secondaryColor: secondaryColor,
+            plain: true,
           ),
         ),
       ],
@@ -401,9 +416,43 @@ class _ProfileListingCard extends StatelessWidget {
       currentUser: viewer,
       showJoinButton: !isPast && !isJoinedListing,
       showListingStatus: true,
+      edgeToEdge: true,
     );
     if (!isPast) return card;
     return Opacity(opacity: 0.88, child: card);
+  }
+}
+
+/// Vertically centers [child] in the viewport below profile chrome.
+class _ProfileListingsViewportPlaceholder extends StatelessWidget {
+  final Widget child;
+  final double reservedTop;
+
+  const _ProfileListingsViewportPlaceholder({
+    required this.child,
+    required this.reservedTop,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final viewportHeight =
+        media.size.height - media.padding.top - media.padding.bottom;
+    final minHeight =
+        (viewportHeight - reservedTop).clamp(160.0, viewportHeight);
+
+    return SizedBox(
+      width: double.infinity,
+      height: minHeight,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _kProfileEmptyMessageHorizontalPadding,
+          ),
+          child: child,
+        ),
+      ),
+    );
   }
 }
 
@@ -412,16 +461,49 @@ class _ProfilePublicListingsMessage extends StatelessWidget {
   final Color secondaryColor;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool plain;
 
   const _ProfilePublicListingsMessage({
     required this.message,
     required this.secondaryColor,
     this.actionLabel,
     this.onAction,
+    this.plain = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: secondaryColor,
+            height: 1.35,
+          ),
+        ),
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: onAction,
+            child: Text(
+              actionLabel!,
+              style: const TextStyle(
+                color: innGreen,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (plain) return content;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -429,83 +511,182 @@ class _ProfilePublicListingsMessage extends StatelessWidget {
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: content,
+    );
+  }
+}
+
+/// Two-tab strip for profile public activities (no [TabController] — safe in scroll views / hot reload).
+class _ProfileActivitiesTabStrip extends StatelessWidget {
+  final int selectedIndex;
+  final bool isDark;
+  final ValueChanged<int> onSelected;
+
+  const _ProfileActivitiesTabStrip({
+    required this.selectedIndex,
+    required this.isDark,
+    required this.onSelected,
+  });
+
+  static const _labels = [
+    'Public activities',
+    'Joined activities',
+  ];
+
+  static const double _indicatorHeight = 3;
+  static const double _textToDividerGap = kInnTabBarTextToLineGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final unselected =
+        isDark ? Colors.grey.shade400 : const Color(0xFF9E9E9E);
+    final dividerColor = innTabBarDividerColor(isDark: isDark);
+
+    return Material(
+      color: Colors.transparent,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
         children: [
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: secondaryColor,
-              height: 1.35,
-            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(height: 1, color: dividerColor),
           ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: onAction,
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  color: innGreen,
-                  fontWeight: FontWeight.w600,
-                ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _ProfileActivitiesTabChip(
+                label: _labels[0],
+                selected: selectedIndex == 0,
+                selectedColor: innGreen,
+                unselectedColor: unselected,
+                indicatorHeight: _indicatorHeight,
+                textToDividerGap: _textToDividerGap,
+                onTap: () => onSelected(0),
               ),
-            ),
-          ],
+              const SizedBox(width: 100),
+              _ProfileActivitiesTabChip(
+                label: _labels[1],
+                selected: selectedIndex == 1,
+                selectedColor: innGreen,
+                unselectedColor: unselected,
+                indicatorHeight: _indicatorHeight,
+                textToDividerGap: _textToDividerGap,
+                onTap: () => onSelected(1),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _ProfilePublicListingsSkeleton extends StatelessWidget {
-  final double sectionGap;
-  final double titleContentGap;
+class _ProfileActivitiesTabChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color selectedColor;
+  final Color unselectedColor;
+  final double indicatorHeight;
+  final double textToDividerGap;
+  final VoidCallback onTap;
 
-  const _ProfilePublicListingsSkeleton({
-    required this.sectionGap,
-    required this.titleContentGap,
+  const _ProfileActivitiesTabChip({
+    required this.label,
+    required this.selected,
+    required this.selectedColor,
+    required this.unselectedColor,
+    required this.indicatorHeight,
+    required this.textToDividerGap,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cardWidth = PublicActivityFeedCard.feedCardWidth(context);
+    final color = selected ? selectedColor : unselectedColor;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: 4, bottom: textToDividerGap),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                  height: 1.2,
+                ),
+              ),
+            ),
+            if (selected)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selectedColor,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+                child: SizedBox(height: indicatorHeight),
+              )
+            else
+              SizedBox(height: indicatorHeight),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfilePublicListingsSkeleton extends StatelessWidget {
+  final double listingGap;
+
+  const _ProfilePublicListingsSkeleton({required this.listingGap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cardWidth = MediaQuery.sizeOf(context).width -
+        (_kProfileListingCardHorizontalPadding * 2);
     final cardHeight = PublicActivityFeedCard.tightCarouselHeight(
       textScaler: MediaQuery.textScalerOf(context),
+      profileEdgeToEdge: true,
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: sectionGap),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(
+            horizontal: _kProfileListingCardHorizontalPadding,
+          ),
           child: InnShimmer(
-            child: InnSkeletonBox(width: 180, height: 22),
+            child: InnSkeletonBox(
+              width: cardWidth,
+              height: cardHeight,
+              borderRadius: BorderRadius.circular(
+                PublicActivityFeedCard.profileCardBorderRadius,
+              ),
+            ),
           ),
         ),
-        SizedBox(height: titleContentGap),
+        SizedBox(height: listingGap),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              InnShimmer(
-                child: InnSkeletonBox(
-                  width: cardWidth,
-                  height: cardHeight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: _kProfileListingCardHorizontalPadding,
+          ),
+          child: InnShimmer(
+            child: InnSkeletonBox(
+              width: cardWidth,
+              height: cardHeight,
+              borderRadius: BorderRadius.circular(
+                PublicActivityFeedCard.profileCardBorderRadius,
               ),
-              const SizedBox(height: 16),
-              InnShimmer(
-                child: InnSkeletonBox(
-                  width: cardWidth,
-                  height: cardHeight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],

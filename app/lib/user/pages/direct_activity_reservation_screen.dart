@@ -1552,28 +1552,33 @@ class _DirectActivityReservationScreenState
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Show in public activities',
+                              listingStillActive
+                                  ? 'Show in public activities'
+                                  : PublicActivityListingUtils.visibilityLabel(
+                                      _hostPublicListingRow,
+                                      joinRequests: _hostJoinRequests,
+                                    ),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 17,
                                 height: 1.25,
                                 letterSpacing: -0.2,
-                                color: tcMain,
+                                color: listingStillActive ? tcMain : tcSub,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              listingStillActive
-                                  ? (_isPublicActivity
-                                      ? 'Listed in public activities. Turn off to stop new join requests.'
-                                      : 'This visit is not listed publicly. Turn on below to let others find it and send join requests.')
-                                  : 'This activity has ended',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: tcSub,
-                                height: 1.35,
+                            if (listingStillActive) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _isPublicActivity
+                                    ? 'Listed in public activities. Turn off to stop new join requests.'
+                                    : 'This visit is not listed publicly. Turn on below to let others find it and send join requests.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: tcSub,
+                                  height: 1.35,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),

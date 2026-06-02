@@ -6,20 +6,37 @@ import 'package:app/app_colors.dart';
 /// Green cover band with centered venue logo and white ripple squares.
 /// Shared by feed cards and [PublicActivityDetailScreen].
 class PublicActivityCardCover extends StatelessWidget {
-  static const double defaultHeight = 180;
+  static const double defaultHeight = 192;
+
+  /// Profile tab cards — shorter band with smaller logo and ripples.
+  static const double profileHeight = 160;
 
   final double height;
   final String? logoUrl;
+  final double logoSize;
+  final double coreSquareSize;
+  final double coreRadius;
+  final double shadowBlur;
 
   const PublicActivityCardCover({
     super.key,
     this.height = defaultHeight,
     this.logoUrl,
+    this.logoSize = 72,
+    this.coreSquareSize = 90,
+    this.coreRadius = 16,
+    this.shadowBlur = 12,
   });
 
-  static const double _logoSize = 72;
-  static const double _coreSquareSize = 90;
-  static const double _coreRadius = 16;
+  /// Compact cover for profile public/joined activity lists.
+  const PublicActivityCardCover.profile({
+    super.key,
+    this.logoUrl,
+    this.height = profileHeight,
+  })  : logoSize = 52,
+        coreSquareSize = 64,
+        coreRadius = 12,
+        shadowBlur = 8;
 
   /// Concentric white squares — outer rings fade like a water ripple.
   static const List<({double scale, double opacity})> _ripples = [
@@ -37,35 +54,35 @@ class PublicActivityCardCover extends StatelessWidget {
         color: innGreen,
         child: Center(
           child: SizedBox(
-            width: _coreSquareSize * _ripples.last.scale,
-            height: _coreSquareSize * _ripples.last.scale,
+            width: coreSquareSize * _ripples.last.scale,
+            height: coreSquareSize * _ripples.last.scale,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 for (final ring in _ripples)
                   _RippleSquareRing(
-                    size: _coreSquareSize * ring.scale,
+                    size: coreSquareSize * ring.scale,
                     opacity: ring.opacity,
-                    borderRadius: _coreRadius * ring.scale,
+                    borderRadius: coreRadius * ring.scale,
                   ),
                 Container(
-                  width: _coreSquareSize,
-                  height: _coreSquareSize,
+                  width: coreSquareSize,
+                  height: coreSquareSize,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(_coreRadius),
+                    borderRadius: BorderRadius.circular(coreRadius),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                        blurRadius: shadowBlur,
+                        offset: Offset(0, shadowBlur * 0.33),
                       ),
                     ],
                   ),
                   alignment: Alignment.center,
                   child: PublicActivityVenueLogo(
                     imageUrl: logoUrl,
-                    size: _logoSize,
+                    size: logoSize,
                   ),
                 ),
               ],
