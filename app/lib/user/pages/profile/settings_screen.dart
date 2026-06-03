@@ -10,7 +10,6 @@ import 'package:app/user/pages/profile/change_password_screen.dart';
 import 'package:app/user/pages/profile/terms_privacy_screen.dart';
 import 'package:app/user/pages/profile/join_requests_screen.dart';
 import 'package:app/user/pages/profile/help_center_screen.dart';
-import 'package:app/user/pages/profile/about_screen.dart';
 import 'package:app/user/pages/user_favorite_plans_screen.dart';
 import 'package:app/widgets/inn_feedback_dialog.dart';
 
@@ -255,17 +254,6 @@ class SettingsScreen extends StatelessWidget {
             materialIcon: Icons.help_outline_rounded,
             label: 'Help Center',
             onTap: () => _push(context, const HelpCenterScreen()),
-            textColor: textColor,
-            iconColor: defaultIconColor,
-            chevronColor: isDark
-                ? Colors.white.withOpacity(0.45)
-                : textColor.withOpacity(0.4),
-          ),
-          const SizedBox(height: 28),
-          _SettingsTile(
-            materialIcon: Icons.info_outline_rounded,
-            label: 'About IN',
-            onTap: () => _push(context, const AboutScreen()),
             textColor: textColor,
             iconColor: defaultIconColor,
             chevronColor: isDark

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
-import 'package:app/widgets/inn_profile_photo.dart';
+import 'package:app/services/favorites_service.dart';
+import 'package:app/user/pages/curated_plan_detail_host.dart';
+import 'package:app/user/widgets/plan_feed_card.dart';
 
 class UserFavoritePlansScreen extends StatefulWidget {
   final AppUser user;
@@ -14,82 +17,70 @@ class UserFavoritePlansScreen extends StatefulWidget {
 }
 
 class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
-  // TODO: Replace with actual favorite plans from backend
-  final List<FavoritePlan> _favoritePlans = [
-    FavoritePlan(
-      id: '1',
-      title: 'Coffee Meetup',
-      category: 'Food & Drink',
-      location: 'Starbucks Downtown',
-      date: DateTime.now().add(const Duration(days: 2)),
-      hostName: 'Sarah Johnson',
-      participantsCount: 5,
-      maxParticipants: 10,
-      imageUrl: null,
-    ),
-    FavoritePlan(
-      id: '2',
-      title: 'Movie Night',
-      category: 'Entertainment',
-      location: 'Cinema Plaza',
-      date: DateTime.now().add(const Duration(days: 5)),
-      hostName: 'Mike Chen',
-      participantsCount: 8,
-      maxParticipants: 15,
-      imageUrl: null,
-    ),
-    FavoritePlan(
-      id: '3',
-      title: 'Beach Volleyball',
-      category: 'Sports',
-      location: 'Santa Monica Beach',
-      date: DateTime.now().add(const Duration(days: 7)),
-      hostName: 'Alex Rodriguez',
-      participantsCount: 12,
-      maxParticipants: 20,
-      imageUrl: null,
-    ),
-  ];
+  List<FavoritePlanEntry> _favoritePlans = [];
+  bool _loading = true;
 
-  void _removeFavorite(String planId) {
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    FavoritesService.instance.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    FavoritesService.instance.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final plans =
+        await FavoritesService.instance.listPlanFavorites(widget.user.uid);
+    if (!mounted) return;
     setState(() {
-      _favoritePlans.removeWhere((plan) => plan.id == planId);
+      _favoritePlans = plans;
+      _loading = false;
     });
-    // TODO: Update favorite status on backend
   }
 
-  String _getDateText(DateTime date) {
-    final now = DateTime.now();
-    final difference = date.difference(now);
-
-    if (difference.inDays == 0) {
-      return 'Today';
-    } else if (difference.inDays == 1) {
-      return 'Tomorrow';
-    } else if (difference.inDays < 7) {
-      return 'In ${difference.inDays} days';
-    } else {
-      return 'In ${(difference.inDays / 7).floor()} weeks';
-    }
+  Future<void> _removeFavorite(FavoritePlanEntry plan) async {
+    await FavoritesService.instance.removePlanFavorite(
+      widget.user.uid,
+      plan.id,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Removed from favorites'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
-  IconData _getCategoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'food & drink':
-        return Icons.restaurant_rounded;
-      case 'entertainment':
-        return Icons.movie_rounded;
-      case 'sports':
-        return Icons.sports_basketball_rounded;
-      case 'outdoor':
-        return Icons.park_rounded;
-      case 'education':
-        return Icons.school_rounded;
-      case 'social':
-        return Icons.people_rounded;
-      default:
-        return Icons.event_rounded;
+  void _openPlan(FavoritePlanEntry plan) {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CuratedPlanDetailHost(
+          planId: plan.id,
+          user: widget.user,
+          heroTag: 'fav_plan_${plan.id}',
+          previewImageUrl: plan.imageUrl,
+          previewTitle: plan.title,
+        ),
+      ),
+    );
+  }
+
+  IconData _categoryIcon(List<String> tags) {
+    final tag = tags.isNotEmpty ? tags.first.toLowerCase() : '';
+    if (tag.contains('food') || tag.contains('drink')) {
+      return Icons.restaurant_rounded;
     }
+    if (tag.contains('entertain')) return Icons.movie_rounded;
+    if (tag.contains('sport')) return Icons.sports_basketball_rounded;
+    if (tag.contains('outdoor')) return Icons.park_rounded;
+    return Icons.event_rounded;
   }
 
   @override
@@ -119,67 +110,71 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
           ),
         ),
       ),
-      body: _favoritePlans.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.favorite_border_rounded,
-                    size: 80,
-                    color: secondaryTextColor.withOpacity(0.5),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _favoritePlans.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.favorite_border_rounded,
+                        size: 80,
+                        color: secondaryTextColor.withOpacity(0.5),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No favorite plans yet',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Tap the heart on a plan to save it here.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: secondaryTextColor,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No favorite plans yet',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Start saving plans you're interested in!",
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: secondaryTextColor,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(20),
-              itemCount: _favoritePlans.length,
-              itemBuilder: (context, index) {
-                final plan = _favoritePlans[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _buildPlanCard(
-                    plan,
-                    isDark,
-                    textColor,
-                    secondaryTextColor,
-                    cardBg,
-                  ),
-                );
-              },
-            ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(20),
+                  itemCount: _favoritePlans.length,
+                  itemBuilder: (context, index) {
+                    final plan = _favoritePlans[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: _buildPlanCard(
+                        plan,
+                        isDark,
+                        textColor,
+                        secondaryTextColor,
+                        cardBg,
+                      ),
+                    );
+                  },
+                ),
     );
   }
 
   Widget _buildPlanCard(
-    FavoritePlan plan,
+    FavoritePlanEntry plan,
     bool isDark,
     Color textColor,
     Color secondaryTextColor,
     Color cardBg,
   ) {
+    final category = plan.tags.isNotEmpty ? plan.tags.first : 'Plan';
+    final location = plan.location?.trim() ?? '';
+
     return GestureDetector(
-      onTap: () {
-        // TODO: Navigate to plan detail screen
-      },
+      onTap: () => _openPlan(plan),
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,
@@ -197,82 +192,63 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image or placeholder
-            Container(
-              height: 160,
-              decoration: BoxDecoration(
-                color: innGreen.withOpacity(0.1),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
-                ),
+            ClipRRect(
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
               ),
-              child: Stack(
-                children: [
-                  // Placeholder icon
-                  Center(
-                    child: Icon(
-                      _getCategoryIcon(plan.category),
-                      size: 48,
-                      color: innGreen.withOpacity(0.3),
-                    ),
-                  ),
-                  // Favorite button
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: GestureDetector(
-                      onTap: () {
-                        _removeFavorite(plan.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text('Removed from favorites'),
-                            duration: const Duration(seconds: 2),
-                            action: SnackBarAction(
-                              label: 'UNDO',
-                              onPressed: () {
-                                setState(() {
-                                  _favoritePlans.insert(
-                                    _favoritePlans.length,
-                                    plan,
-                                  );
-                                });
-                              },
-                            ),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+              child: SizedBox(
+                height: 160,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (plan.imageUrl.trim().isNotEmpty)
+                      PlanFeedImage(imageUrl: plan.imageUrl)
+                    else
+                      ColoredBox(
+                        color: innGreen.withOpacity(0.1),
+                        child: Icon(
+                          _categoryIcon(plan.tags),
+                          size: 48,
+                          color: innGreen.withOpacity(0.3),
                         ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: Colors.red,
-                          size: 20,
+                      ),
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: GestureDetector(
+                        onTap: () => _removeFavorite(plan),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.favorite_rounded,
+                            color: Colors.red,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            // Content
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Category badge
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -283,7 +259,7 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      plan.category,
+                      category,
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -292,7 +268,6 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Title
                   Text(
                     plan.title,
                     style: TextStyle(
@@ -301,102 +276,30 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
                       color: textColor,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  // Location
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_rounded,
-                        size: 16,
-                        color: secondaryTextColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          plan.location,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: secondaryTextColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  // Date
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: 16,
-                        color: secondaryTextColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _getDateText(plan.date),
-                        style: TextStyle(
-                          fontSize: 13,
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_rounded,
+                          size: 16,
                           color: secondaryTextColor,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Host and participants
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const InnProfilePhoto(
-                            profilePhotoUrl: null,
-                            radius: 12,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            plan.hostName,
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            location,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.grey.shade800
-                              : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.people_rounded,
-                              size: 14,
                               color: secondaryTextColor,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${plan.participantsCount}/${plan.maxParticipants}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: textColor,
-                              ),
-                            ),
-                          ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -405,29 +308,4 @@ class _UserFavoritePlansScreenState extends State<UserFavoritePlansScreen> {
       ),
     );
   }
-}
-
-// Model
-class FavoritePlan {
-  final String id;
-  final String title;
-  final String category;
-  final String location;
-  final DateTime date;
-  final String hostName;
-  final int participantsCount;
-  final int maxParticipants;
-  final String? imageUrl;
-
-  FavoritePlan({
-    required this.id,
-    required this.title,
-    required this.category,
-    required this.location,
-    required this.date,
-    required this.hostName,
-    required this.participantsCount,
-    required this.maxParticipants,
-    this.imageUrl,
-  });
 }

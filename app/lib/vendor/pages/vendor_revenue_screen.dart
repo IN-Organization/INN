@@ -8,6 +8,11 @@ import 'package:app/services/api_client.dart';
 import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
 
+/// Max rows rendered in "Recent Transactions".
+const int _kRecentTransactionsLimit = 50;
+
+enum _RevenuePeriod { today, lastWeek, lastMonth, lastYear }
+
 String _formatVendorRevenueAmount(double value) {
   try {
     final loc = VendorLanguageController.isArabic ? 'ar' : 'en';
@@ -104,22 +109,50 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
   final PlanService _planService = PlanService();
   bool _loading = true;
   String? _error;
-  /// Sum of [line amount] for bookings scheduled in the current calendar month (local).
-  double _monthRevenueEgp = 0;
+  List<Map<String, dynamic>> _revenueBookings = const [];
+  _RevenuePeriod _revenuePeriod = _RevenuePeriod.lastMonth;
   List<_TransactionItem> _transactions = const [];
   /// True when we have reservations but none carry a list price (amount would be 0).
   bool _hasBookingsWithoutListPrice = false;
+  int _loadGeneration = 0;
+
+  double get _filteredRevenueTotal {
+    var sum = 0.0;
+    for (final b in _revenueBookings) {
+      final date = _bookingSortDate(b);
+      if (date != null && _isDateInRevenuePeriod(date, _revenuePeriod)) {
+        sum += _bookingAmount(b);
+      }
+    }
+    return sum;
+  }
 
   @override
   void initState() {
     super.initState();
+    if (!VendorOnboardingScreen.isComplete(widget.vendor)) {
+      _loading = false;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadRevenue();
     });
   }
 
+  static bool _isCancelledBooking(Map<String, dynamic> b) {
+    final status =
+        (b['bookingStatus'] ?? b['booking_status'] ?? '').toString().toLowerCase();
+    return status == 'cancelled' || status == 'canceled';
+  }
+
+  static bool _isExternalBlock(Map<String, dynamic> b) {
+    final type =
+        (b['scheduleType'] ?? b['schedule_type'] ?? '').toString().toLowerCase();
+    return type == 'external';
+  }
+
   /// ISO strings, SQL-style `"YYYY-MM-DD HH:mm:ss"`, epoch ms/sec, or Firestore-style maps.
-  DateTime? _parseDate(dynamic value) {
+  static DateTime? _parseDate(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value.toLocal();
     if (value is int) {
@@ -166,7 +199,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     return null;
   }
 
-  double _asDouble(dynamic value) {
+  static double _asDouble(dynamic value) {
     if (value is num) return value.toDouble();
     if (value is String) {
       return double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
@@ -174,7 +207,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     return 0;
   }
 
-  double _bookingAmount(Map<String, dynamic> booking) {
+  static double _bookingAmount(Map<String, dynamic> booking) {
     final keys = [
       'lineAmountEgp',
       'line_amount_egp',
@@ -198,7 +231,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
   }
 
   /// Prefer scheduled slot time; fall back to end time, then booking creation.
-  DateTime? _bookingSortDate(Map<String, dynamic> b) {
+  static DateTime? _bookingSortDate(Map<String, dynamic> b) {
     final sched = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
     if (sched != null) return sched;
     final end = _parseDate(b['scheduledEnd'] ?? b['scheduled_end']);
@@ -211,12 +244,47 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     );
   }
 
-  bool _isInCurrentMonth(DateTime dt) {
-    final n = DateTime.now();
-    return dt.year == n.year && dt.month == n.month;
+  static DateTime _dateOnly(DateTime dt) =>
+      DateTime(dt.year, dt.month, dt.day);
+
+  /// Whether [dt] falls in the selected period (local dates; rolling windows for week/month/year).
+  static bool _isDateInRevenuePeriod(DateTime dt, _RevenuePeriod period) {
+    final today = _dateOnly(DateTime.now());
+    final scheduled = _dateOnly(dt.toLocal());
+
+    switch (period) {
+      case _RevenuePeriod.today:
+        return scheduled == today;
+      case _RevenuePeriod.lastWeek:
+        final weekStart = today.subtract(const Duration(days: 6));
+        return !scheduled.isBefore(weekStart) && !scheduled.isAfter(today);
+      case _RevenuePeriod.lastMonth:
+        final monthStart = today.subtract(const Duration(days: 29));
+        return !scheduled.isBefore(monthStart) && !scheduled.isAfter(today);
+      case _RevenuePeriod.lastYear:
+        final yearStart = today.subtract(const Duration(days: 364));
+        return !scheduled.isBefore(yearStart) && !scheduled.isAfter(today);
+    }
   }
 
-  String _pickString(Map<String, dynamic> booking, List<String> keys, String fallback) {
+  String _revenuePeriodLabel(BuildContext context, _RevenuePeriod period) {
+    switch (period) {
+      case _RevenuePeriod.today:
+        return vendorText(context, 'Today', 'اليوم');
+      case _RevenuePeriod.lastWeek:
+        return vendorText(context, 'Last week', 'آخر أسبوع');
+      case _RevenuePeriod.lastMonth:
+        return vendorText(context, 'Last month', 'آخر شهر');
+      case _RevenuePeriod.lastYear:
+        return vendorText(context, 'Last year', 'آخر سنة');
+    }
+  }
+
+  static String _pickString(
+    Map<String, dynamic> booking,
+    List<String> keys,
+    String fallback,
+  ) {
     for (final key in keys) {
       final value = booking[key];
       if (value is String && value.trim().isNotEmpty) return value.trim();
@@ -228,7 +296,86 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
   String _vendorFallback(String en, String ar) =>
       VendorLanguageController.isArabic ? ar : en;
 
-  Future<void> _loadRevenue() async {
+  ({
+    List<_TransactionItem> transactions,
+    bool hasBookingsWithoutListPrice,
+  }) _deriveRevenueFromBookings(List<Map<String, dynamic>> items) {
+    final sorted = List<Map<String, dynamic>>.from(items)
+      ..sort((a, b) {
+        final aDate = _bookingSortDate(a);
+        final bDate = _bookingSortDate(b);
+        return (bDate?.millisecondsSinceEpoch ?? 0)
+            .compareTo(aDate?.millisecondsSinceEpoch ?? 0);
+      });
+
+    var pricedBookingCount = 0;
+    for (final b in sorted) {
+      if (_bookingAmount(b) > 0) pricedBookingCount++;
+    }
+
+    final transactions = <_TransactionItem>[];
+    for (final b in sorted) {
+      final amt = _bookingAmount(b);
+      if (amt <= 0) continue;
+      transactions.add(
+        _TransactionItem(
+          title: _pickString(
+            b,
+            [
+              'activityName',
+              'activity_name',
+              'offeringTitle',
+              'offering_title',
+              'planTitle',
+              'plan_title',
+            ],
+            _vendorFallback('Reservation', 'حجز'),
+          ),
+          transactionDate: _bookingSortDate(b),
+          amountEgp: amt,
+          hostName: _pickString(
+            b,
+            [
+              'guestName',
+              'guest_name',
+              'hostName',
+              'host_name',
+              'userName',
+              'user_name',
+            ],
+            _vendorFallback('Guest', 'ضيف'),
+          ),
+          hostImageUrl: _pickString(
+            b,
+            [
+              'guestProfilePhotoUrl',
+              'guest_profile_photo_url',
+              'hostImageUrl',
+              'host_image_url',
+              'guestImageUrl',
+              'guest_image_url',
+              'guestPhotoUrl',
+              'profilePhotoUrl',
+            ],
+            '',
+          ),
+        ),
+      );
+      if (transactions.length >= _kRecentTransactionsLimit) break;
+    }
+
+    final hasRevenueBookings = sorted.isNotEmpty;
+    return (
+      transactions: transactions,
+      hasBookingsWithoutListPrice:
+          transactions.isEmpty && hasRevenueBookings && pricedBookingCount == 0,
+    );
+  }
+
+  Future<void> _loadRevenue({bool forceRefresh = false}) async {
+    if (!VendorOnboardingScreen.isComplete(widget.vendor)) return;
+
+    final gen = ++_loadGeneration;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -236,90 +383,26 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
       });
     }
     try {
-      final raw = await _planService.getVendorBookings();
-      if (!mounted) return;
+      final raw =
+          await _planService.getVendorBookings(forceRefresh: forceRefresh);
+      if (!mounted || gen != _loadGeneration) return;
+
       final items = raw
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
-          .where((b) {
-            final status = (b['bookingStatus'] ?? b['booking_status'] ?? '')
-                .toString()
-                .toLowerCase();
-            return status != 'cancelled' && status != 'canceled';
-          })
+          .where((b) => !_isCancelledBooking(b) && !_isExternalBlock(b))
           .toList();
 
-      items.sort((a, b) {
-        final aDate = _bookingSortDate(a);
-        final bDate = _bookingSortDate(b);
-        return (bDate?.millisecondsSinceEpoch ?? 0)
-            .compareTo(aDate?.millisecondsSinceEpoch ?? 0);
-      });
-
-      final tx = items.map((b) {
-        final date = _bookingSortDate(b);
-        final title = _pickString(
-          b,
-          [
-            'activityName',
-            'activity_name',
-            'offeringTitle',
-            'offering_title',
-            'planTitle',
-            'plan_title',
-          ],
-          _vendorFallback('Reservation', 'حجز'),
-        );
-        final hostName = _pickString(
-          b,
-          [
-            'guestName',
-            'guest_name',
-            'hostName',
-            'host_name',
-            'userName',
-            'user_name',
-          ],
-          _vendorFallback('Guest', 'ضيف'),
-        );
-        final hostImage = _pickString(
-          b,
-          [
-            'guestProfilePhotoUrl',
-            'guest_profile_photo_url',
-            'hostImageUrl',
-            'host_image_url',
-            'guestImageUrl',
-            'guest_image_url',
-            'guestPhotoUrl',
-            'profilePhotoUrl',
-          ],
-          '',
-        );
-        final amt = _bookingAmount(b);
-        return _TransactionItem(
-          title: title,
-          transactionDate: date,
-          amountEgp: amt,
-          hostName: hostName,
-          hostImageUrl: hostImage,
-        );
-      }).where((t) => t.amountEgp > 0).toList();
-
-      final monthTotal = items.fold<double>(0, (sum, b) {
-        final dt = _bookingSortDate(b);
-        if (dt == null || !_isInCurrentMonth(dt)) return sum;
-        return sum + _bookingAmount(b);
-      });
-      if (!mounted) return;
+      final derived = _deriveRevenueFromBookings(items);
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
-        _transactions = tx;
-        _monthRevenueEgp = monthTotal;
-        _hasBookingsWithoutListPrice = tx.isEmpty && items.isNotEmpty;
+        _revenueBookings = items;
+        _transactions = derived.transactions;
+        _hasBookingsWithoutListPrice = derived.hasBookingsWithoutListPrice;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _error = _vendorRevenueErrorMessage(context, e);
         _loading = false;
@@ -459,7 +542,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
     final revenueBody = SafeArea(
       top: !widget.showAppBar,
       child: RefreshIndicator(
-        onRefresh: _loadRevenue,
+        onRefresh: () => _loadRevenue(forceRefresh: true),
         color: innGreen,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -493,7 +576,7 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
               // Total Revenue card
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                 decoration: BoxDecoration(
                   color: innGreen,
                   borderRadius: BorderRadius.circular(16),
@@ -506,13 +589,18 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white.withOpacity(0.95),
+                        color: Colors.white.withValues(alpha: 0.95),
                         fontFamily: vendorSansFont(),
                       ),
                     ),
-                    const SizedBox(height: 0),
+                    const SizedBox(height: 4),
                     Text(
-                      _formatVendorCurrencyLine(context, _monthRevenueEgp),
+                      _loading
+                          ? '—'
+                          : _formatVendorCurrencyLine(
+                              context,
+                              _filteredRevenueTotal,
+                            ),
                       style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.w800,
@@ -521,14 +609,58 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
                         fontFamily: vendorSansFont(),
                       ),
                     ),
-                    const SizedBox(height: 0),
+                    const SizedBox(height: 4),
                     Text(
-                      vendorText(context, 'This Month', 'هذا الشهر'),
+                      _revenuePeriodLabel(context, _revenuePeriod),
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontWeight: FontWeight.w500,
                         fontFamily: vendorSansFont(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: _RevenuePeriod.values.map((period) {
+                          final selected = period == _revenuePeriod;
+                          return Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: Material(
+                              color: selected
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(20),
+                              child: InkWell(
+                                onTap: _loading
+                                    ? null
+                                    : () {
+                                        if (period == _revenuePeriod) return;
+                                        setState(() => _revenuePeriod = period);
+                                      },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    _revenuePeriodLabel(context, period),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? innGreen
+                                          : Colors.white,
+                                      fontFamily: vendorSansFont(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
                   ],
@@ -548,19 +680,42 @@ class _VendorRevenueScreenState extends State<VendorRevenueScreen> {
               const SizedBox(height: 16),
               // Transaction list
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator(color: innGreen)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Semantics(
+                    label: vendorText(context, 'Loading revenue', 'جاري تحميل الإيرادات'),
+                    child: const Center(
+                      child: CircularProgressIndicator(color: innGreen),
+                    ),
+                  ),
                 )
               else if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontFamily: vendorSansFont(),
-                    ),
+                  child: Column(
+                    children: [
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontFamily: vendorSansFont(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: _loadRevenue,
+                        icon: const Icon(Icons.refresh, color: innGreen),
+                        label: Text(
+                          vendorText(context, 'Try again', 'إعادة المحاولة'),
+                          style: TextStyle(
+                            color: innGreen,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: vendorSansFont(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               else if (_transactions.isEmpty)
@@ -731,16 +886,12 @@ class _TransactionCard extends StatelessWidget {
             ),
           ),
           Text(
-            amountEgp > 0
-                ? _formatVendorCurrencyLine(context, amountEgp, showPlus: true)
-                : _formatVendorCurrencyLine(context, 0),
+            _formatVendorCurrencyLine(context, amountEgp, showPlus: true),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
               fontFamily: vendorSansFont(),
-              color: amountEgp > 0
-                  ? const Color(0xFF01A669)
-                  : Colors.grey.shade500,
+              color: const Color(0xFF01A669),
             ),
           ),
         ],

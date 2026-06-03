@@ -5,11 +5,17 @@ import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/pages/vendor_settings_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart'
     show VendorLanguageController, vendorSansFont, vendorText;
+import 'package:app/services/api_client.dart';
 import 'package:app/services/auth_service.dart';
+import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/vendor_ratings_list_sheet.dart';
 import 'package:app/user/widgets/vendor_slot_calendar.dart';
 import 'package:app/widgets/inn_data_aware_image.dart';
 import 'package:app/widgets/vendor_place_photo_lightbox.dart';
 import 'package:app/widgets/vendor_profile_cover_header.dart';
+
+/// Ratings rows fetched for header aggregate only (keeps payload small).
+const int _kProfileRatingsFetchLimit = 1;
 
 class VendorProfileScreen extends StatefulWidget {
   final AppUser vendor;
@@ -28,9 +34,22 @@ class VendorProfileScreen extends StatefulWidget {
 }
 
 class _VendorProfileScreenState extends State<VendorProfileScreen> {
+  final AuthService _authService = AuthService();
+  final InnApiService _api = InnApiService();
+
   bool _descriptionExpanded = false;
+  bool _refreshInFlight = false;
+  int _ratingsLoadGen = 0;
+  double _averageRating = 0;
+  int _ratingCount = 0;
 
   AppUser get _v => widget.vendor;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRatingsSummary();
+  }
 
   bool get _isArabic =>
       Directionality.maybeOf(context) == TextDirection.rtl ||
@@ -76,8 +95,67 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
     );
   }
 
-  void _showSettingsMenu(BuildContext context) {
-    Navigator.push(
+  Future<void> _loadRatingsSummary() async {
+    final gen = ++_ratingsLoadGen;
+    try {
+      final page = await _api.getMyVendorRatings(limit: _kProfileRatingsFetchLimit);
+      if (!mounted || gen != _ratingsLoadGen) return;
+      setState(() {
+        _averageRating = page.averageRating;
+        _ratingCount = page.total;
+      });
+    } catch (_) {
+      // Keep last known values; header still shows "No ratings yet" when count is 0.
+    }
+  }
+
+  Future<void> _refreshFromServer() async {
+    if (_refreshInFlight) return;
+    _refreshInFlight = true;
+    try {
+      final updated = await _authService.refreshCurrentUser();
+      if (mounted && updated != null) {
+        widget.onVendorUpdated?.call(updated);
+      }
+      await _loadRatingsSummary();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final msg = e.toUserMessage();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            msg.isNotEmpty
+                ? msg
+                : vendorText(
+                    context,
+                    'Could not refresh profile.',
+                    'تعذر تحديث الملف.',
+                  ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            vendorText(
+              context,
+              'Could not refresh profile.',
+              'تعذر تحديث الملف.',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      _refreshInFlight = false;
+    }
+  }
+
+  Future<void> _showSettingsMenu(BuildContext context) async {
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (context) => VendorSettingsScreen(
@@ -87,17 +165,30 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
         ),
       ),
     );
+    if (!mounted) return;
+    await _refreshFromServer();
   }
 
-  void _openCompleteProfile(BuildContext context) {
+  Future<void> _openCompleteProfile(BuildContext context) async {
     if (widget.onVendorUpdated == null) return;
-    Navigator.of(context).push(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => VendorOnboardingScreen(
           vendor: widget.vendor,
           onComplete: widget.onVendorUpdated!,
         ),
       ),
+    );
+    if (!mounted) return;
+    await _refreshFromServer();
+  }
+
+  void _openRatingsSheet(BuildContext context) {
+    if (_ratingCount <= 0) return;
+    showVendorRatingsListSheet(
+      context: context,
+      vendorId: widget.vendor.uid,
+      vendorName: _v.vendorDisplayName,
     );
   }
 
@@ -162,8 +253,10 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
             logoUrl: _logoUrlForVendor(_v),
             capacity: _v.defaultCapacity,
             categories: _categoriesForVendor(_v),
-            averageRating: 0,
-            ratingCount: 0,
+            averageRating: _averageRating,
+            ratingCount: _ratingCount,
+            onRatingTap:
+                _ratingCount > 0 ? () => _openRatingsSheet(context) : null,
           ),
         ),
         SliverToBoxAdapter(
@@ -391,7 +484,16 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                                 EdgeInsets.only(right: index == 2 ? 0 : 8),
                             child: AspectRatio(
                               aspectRatio: 1,
-                              child: _buildAddPhotoPlaceholder(context),
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  onTap: widget.onVendorUpdated != null
+                                      ? () => _openCompleteProfile(context)
+                                      : null,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: _buildAddPhotoPlaceholder(context),
+                                ),
+                              ),
                             ),
                           ),
                         );
@@ -439,7 +541,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                     VendorSlotCalendar(
                       textColor: textColor,
                       sub: sub,
-                      operatingHours: hoursMap!,
+                      operatingHours: hoursMap,
                       slotMinutes: slotMin,
                       reserved: const [],
                     ),
@@ -461,24 +563,23 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
         children: [
           RefreshIndicator(
             color: innGreen,
-            onRefresh: () async {
-              final authService = AuthService();
-              final updated = await authService.getCurrentUser();
-              if (updated != null && widget.onVendorUpdated != null) {
-                widget.onVendorUpdated!(updated);
-              }
-            },
+            onRefresh: _refreshFromServer,
             child: scrollContent,
           ),
           PositionedDirectional(
             end: 4,
             top: topInset + 4,
-            child: IconButton(
-              icon: Icon(
-                Icons.more_vert,
-                color: textColor,
+            child: Semantics(
+              label: vendorText(context, 'Settings', 'الإعدادات'),
+              button: true,
+              child: IconButton(
+                icon: Icon(
+                  Icons.more_vert,
+                  color: textColor,
+                ),
+                tooltip: vendorText(context, 'Settings', 'الإعدادات'),
+                onPressed: () => _showSettingsMenu(context),
               ),
-              onPressed: () => _showSettingsMenu(context),
             ),
           ),
         ],

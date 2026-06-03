@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/models/user_model.dart';
+import 'package:app/services/favorites_service.dart';
 import 'package:app/services/friend_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/detail_favorite_button.dart';
 import 'package:app/formatting/price_display.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/pages/direct_activity_reservation_screen.dart';
@@ -226,11 +228,45 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
   }
 
   bool _descriptionExpanded = false;
+  bool _isFavorite = false;
+  bool _favoriteBusy = false;
+
+  String get _favoriteKey => 'vendor:${widget.vendorId.trim()}';
 
   @override
   void initState() {
     super.initState();
     _ensureProfileFuture();
+    _loadFavoriteState();
+  }
+
+  Future<void> _loadFavoriteState() async {
+    final key = _favoriteKey;
+    if (key == 'vendor:') return;
+    final saved = await FavoritesService.instance.isActivityFavorite(
+      widget.currentUser.uid,
+      key,
+    );
+    if (!mounted) return;
+    setState(() => _isFavorite = saved);
+  }
+
+  Future<void> _toggleFavorite(Map<String, dynamic> vendor) async {
+    if (_favoriteBusy) return;
+    setState(() => _favoriteBusy = true);
+    final snapshot = FavoritesService.listingSnapshotFromVendor(
+      vendorId: widget.vendorId,
+      vendor: vendor,
+    );
+    final nowFavorite = await FavoritesService.instance.toggleActivityFavorite(
+      uid: widget.currentUser.uid,
+      listing: snapshot,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isFavorite = nowFavorite;
+      _favoriteBusy = false;
+    });
   }
 
   @override
@@ -343,9 +379,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               final averageRating =
                   _vDouble(v, ['averageRating', 'average_rating']) ?? 0;
               final offerings = _vOfferings(v);
-              // Match API: only explicit false blocks; null defaults to reservable for UX.
-              final isReservable =
-                  _vBool(v, ['isReservable', 'is_reservable']) != false;
+              final isReservable = _vBool(v, ['isReservable', 'is_reservable']) == true;
               final String footerTitleLine;
               final String? footerPriceLine;
               if (ctx != null) {
@@ -691,7 +725,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
                                         .showSnackBar(
                                       const SnackBar(
                                         content: Text(
-                                          'This vendor does not take direct reservations here.',
+                                          'This venue is closed and is not accepting reservations.',
                                         ),
                                         behavior: SnackBarBehavior.floating,
                                       ),
@@ -759,6 +793,7 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               );
             }
           }
+          final vendorMap = snap.data?.vendor;
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -766,10 +801,25 @@ class _BookingVendorDetailScreenState extends State<BookingVendorDetailScreen> {
               Positioned(
                 top: math.max(topInset, 32),
                 left: 0,
-                child: IconButton(
-                  icon: Icon(Icons.chevron_left_rounded,
-                      color: textColor, size: 40),
-                  onPressed: () => Navigator.of(context).maybePop(),
+                right: 0,
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.chevron_left_rounded,
+                          color: textColor, size: 40),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                    if (vendorMap != null)
+                      DetailFavoriteButton(
+                        isFavorite: _isFavorite,
+                        enabled: !_favoriteBusy,
+                        onPressed: () => _toggleFavorite(vendorMap),
+                        iconColor: textColor,
+                        iconSize: 28,
+                      ),
+                    const SizedBox(width: 8),
+                  ],
                 ),
               ),
             ],

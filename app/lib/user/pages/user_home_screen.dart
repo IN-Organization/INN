@@ -183,7 +183,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
         _onHomeFeedBackgroundRefreshed);
     _rebindHomeFeed(bypassCache: false);
     PlanService.bindMyHostedPlansSession(widget.user.uid);
-    PlanService.setMyHostedPlansTabVisible(_currentIndex == 1);
+    PlanService.setMyHostedPlansTabVisible(_currentIndex == 2);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndPromptPendingVendorRating();
       unawaited(_maybeShowSplitPaymentIntro());
@@ -218,7 +218,9 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     return next.uid != prev.uid ||
         next.name != prev.name ||
         next.username != prev.username ||
-        next.profilePhotoUrl != prev.profilePhotoUrl;
+        next.profilePhotoUrl != prev.profilePhotoUrl ||
+        next.bio != prev.bio ||
+        next.instagramUrl != prev.instagramUrl;
   }
 
   void _syncLazyTabUsers() {
@@ -821,10 +823,10 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       _currentIndex = index;
       _tabsEverOpened.add(index);
       if (index == 1) {
-        _plansTab ??= UserPlansScreen(user: widget.user);
-      } else if (index == 2) {
         _activitiesTab ??=
             UserCommunityComingSoonScreen(user: widget.user);
+      } else if (index == 2) {
+        _plansTab ??= UserPlansScreen(user: widget.user);
       } else if (index == 3) {
         _ticketsTab ??= UserTicketsScreen(user: widget.user);
       } else if (index == 4) {
@@ -837,13 +839,13 @@ class _UserHomeScreenState extends State<UserHomeScreen>
       }
     });
     if (prev != index) {
-      PlanService.setMyHostedPlansTabVisible(index == 1);
+      PlanService.setMyHostedPlansTabVisible(index == 2);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (index == 0 && kInnFeatureIntroDesignValidationMode) {
           unawaited(showSplitPaymentFeatureIntroPopup(context));
         }
-        if (index == 2) {
+        if (index == 1) {
           unawaited(_maybeShowActivitiesRatingIntro());
         }
       });
@@ -861,25 +863,25 @@ class _UserHomeScreenState extends State<UserHomeScreen>
             homeFeedFuture: _homeFeedBundle,
             onRefreshHomeFeed: _refreshHomeFeed,
             homeFeedRefreshGeneration: _homeFeedRefreshGeneration,
-            onOpenPlansTab: () => _selectBottomNavTab(1),
-            onOpenActivitiesTab: () => _selectBottomNavTab(2),
+            onOpenPlansTab: () => _selectBottomNavTab(2),
+            onOpenActivitiesTab: () => _selectBottomNavTab(1),
           ),
-        ),
-      );
-    }
-    if (_plansTab != null) {
-      children.add(
-        Offstage(
-          offstage: _currentIndex != 1,
-          child: _plansTab!,
         ),
       );
     }
     if (_activitiesTab != null) {
       children.add(
         Offstage(
-          offstage: _currentIndex != 2,
+          offstage: _currentIndex != 1,
           child: _activitiesTab!,
+        ),
+      );
+    }
+    if (_plansTab != null) {
+      children.add(
+        Offstage(
+          offstage: _currentIndex != 2,
+          child: _plansTab!,
         ),
       );
     }
@@ -978,35 +980,6 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                     bottom: _navIconPaddingBottom,
                   ),
                   child: SvgPicture.asset(
-                    'assets/fi-rr-calendar.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter:
-                        ColorFilter.mode(inactiveNav, BlendMode.srcIn),
-                  ),
-                ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(
-                    top: _navIconPaddingTop,
-                    bottom: _navIconPaddingBottom,
-                  ),
-                  child: SvgPicture.asset(
-                    'assets/fi-rr-calendar.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter:
-                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
-                  ),
-                ),
-                label: 'Plans',
-              ),
-              BottomNavigationBarItem(
-                icon: Padding(
-                  padding: const EdgeInsets.only(
-                    top: _navIconPaddingTop,
-                    bottom: _navIconPaddingBottom,
-                  ),
-                  child: SvgPicture.asset(
                     'assets/fi-rr-flame.svg',
                     width: 24,
                     height: 24,
@@ -1028,6 +1001,35 @@ class _UserHomeScreenState extends State<UserHomeScreen>
                   ),
                 ),
                 label: 'Activities',
+              ),
+              BottomNavigationBarItem(
+                icon: Padding(
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-calendar.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        ColorFilter.mode(inactiveNav, BlendMode.srcIn),
+                  ),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(
+                    top: _navIconPaddingTop,
+                    bottom: _navIconPaddingBottom,
+                  ),
+                  child: SvgPicture.asset(
+                    'assets/fi-rr-calendar.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter:
+                        const ColorFilter.mode(innGreen, BlendMode.srcIn),
+                  ),
+                ),
+                label: 'Plans',
               ),
               BottomNavigationBarItem(
                 icon: _ticketsNavIcon(active: false, inactiveNav: inactiveNav),

@@ -39,7 +39,8 @@ class ProfileFriendsLinkState extends State<ProfileFriendsLink> {
   Future<void> reload({bool forceRefresh = false}) => _load(forceRefresh: forceRefresh);
 
   Future<void> _load({bool forceRefresh = false}) async {
-    if (mounted) setState(() => _loading = true);
+    final showSpinner = _friends.isEmpty && _count == 0;
+    if (mounted && showSpinner) setState(() => _loading = true);
     try {
       final users = await _friendService.getFriendUsers(
         forceRefresh: forceRefresh,

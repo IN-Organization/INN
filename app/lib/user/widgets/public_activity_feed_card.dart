@@ -52,6 +52,10 @@ class PublicActivityFeedCard extends StatefulWidget {
   /// Profile list: inset width with [profileCardBorderRadius] corners.
   final bool edgeToEdge;
 
+  /// When set, replaces default navigation to [PublicActivityDetailScreen].
+  final void Function(BuildContext context, Map<String, dynamic> listing)?
+      onOpenListing;
+
   static const double profileCardBorderRadius = 10;
 
   const PublicActivityFeedCard({
@@ -61,6 +65,7 @@ class PublicActivityFeedCard extends StatefulWidget {
     this.showJoinButton = true,
     this.showListingStatus = false,
     this.edgeToEdge = false,
+    this.onOpenListing,
   });
 
   @override
@@ -241,6 +246,10 @@ class _PublicActivityFeedCardState extends State<PublicActivityFeedCard> {
 
     void openDetail() {
       HapticFeedback.lightImpact();
+      if (widget.onOpenListing != null) {
+        widget.onOpenListing!(context, Map<String, dynamic>.from(listing));
+        return;
+      }
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
           builder: (_) => PublicActivityDetailScreen(

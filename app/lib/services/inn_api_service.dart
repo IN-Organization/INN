@@ -10,6 +10,7 @@ import 'package:app/user/models/activities_vendor_filters.dart';
 import 'package:app/models/public_activity_participant.dart';
 import 'package:app/user/utils/public_activity_joined_presentation.dart';
 import 'package:app/user/utils/public_activity_listing_utils.dart';
+import 'package:app/utils/vendor_rating_row.dart';
 
 /// Curated IN plans + home banners (from [InnApiService.loadHomeFeed]).
 class InnHomeFeedData {
@@ -2218,6 +2219,18 @@ class InnApiService {
     );
   }
 
+  /// GET /api/vendors/me/ratings — authenticated partner's own ratings.
+  Future<VendorRatingsPage> getMyVendorRatings({
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final res = await _client.get(
+      '/api/vendors/me/ratings?limit=$limit&offset=$offset',
+      bypassCache: true,
+    );
+    return parseVendorRatingsPage(res);
+  }
+
   /// GET /api/vendors/:vendorId/ratings — list user ratings for a vendor.
   Future<List<Map<String, dynamic>>> getVendorRatings(
     String vendorId, {
@@ -2228,20 +2241,12 @@ class InnApiService {
     final cached = preloaded;
     if (cached != null && cached.isNotEmpty) return cached;
 
-    try {
-      final res = await _client.get(
-        '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings'
-        '?limit=$limit&offset=$offset',
-        bypassCache: true,
-      );
-      final parsed = parseVendorRatingsList(res['items']);
-      if (parsed.isNotEmpty) return parsed;
-    } on ApiException catch (e) {
-      if (e.statusCode != 404) rethrow;
-    }
-
-    final vendor = await getVendorById(vendorId, bypassCache: true);
-    return parseVendorRatingsFromVendor(vendor);
+    final res = await _client.get(
+      '/api/vendors/${Uri.encodeComponent(vendorId)}/ratings'
+      '?limit=$limit&offset=$offset',
+      bypassCache: true,
+    );
+    return parseVendorRatingsList(res['items']);
   }
 
   /// Normalizes rating rows from GET /api/vendors/:id/ratings or vendor profile.
@@ -2367,6 +2372,14 @@ class InnApiService {
         if (desc.isNotEmpty) 'description': desc,
         if (idStr != null && uuidLooksLike.hasMatch(idStr)) 'id': idStr.toLowerCase(),
       });
+    }
+    if (clean.length > 1) {
+      throw ApiException(
+        statusCode: 400,
+        code: 'BAD_REQUEST',
+        message:
+            'Only one offering is allowed. Remove extra offerings and try again.',
+      );
     }
     await _client.post('/api/vendors/me/offerings', body: {
       'offerings': clean,

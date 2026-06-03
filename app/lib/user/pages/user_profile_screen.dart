@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/friend_service.dart';
+import 'package:app/services/inn_api_service.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/user/pages/profile/edit_profile_screen.dart';
 import 'package:app/user/pages/profile/settings_screen.dart';
+import 'package:app/user/widgets/profile_favorite_activities_section.dart';
 import 'package:app/user/widgets/profile_public_listings_section.dart';
 import 'package:app/user/widgets/profile_friends_link.dart';
 import 'package:app/user/widgets/profile_instagram_link.dart';
@@ -31,29 +33,55 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   static const double _kSectionGap = 32;
 
+  final InnApiService _api = InnApiService();
   AppUser? _userOverride;
 
   AppUser get _displayUser => _userOverride ?? widget.user;
 
+  final GlobalKey<ProfileFavoriteActivitiesSectionState> _favoriteActivitiesKey =
+      GlobalKey<ProfileFavoriteActivitiesSectionState>();
   final GlobalKey<ProfilePublicListingsSectionState> _publicListingsKey =
       GlobalKey<ProfilePublicListingsSectionState>();
   final GlobalKey<ProfileFriendsLinkState> _friendsLinkKey =
       GlobalKey<ProfileFriendsLinkState>();
 
-  @override
-  void initState() {
-    super.initState();
-  }
-
   Future<void> _refreshAll() async {
     FriendService.invalidateFriendsListCache();
+    await _refreshProfileFromApi();
     if (mounted) {
       await Future.wait([
         _friendsLinkKey.currentState?.reload(forceRefresh: true) ??
             Future<void>.value(),
+        _favoriteActivitiesKey.currentState?.reload() ?? Future<void>.value(),
         _publicListingsKey.currentState?.reload() ?? Future<void>.value(),
       ]);
     }
+  }
+
+  Future<void> _refreshProfileFromApi() async {
+    final uid = widget.user.uid.trim();
+    if (uid.isEmpty) return;
+    try {
+      FriendService.invalidateUserProfileCache(uid);
+      final map = await _api.getUser(uid, bypassCache: true);
+      if (!mounted || widget.user.uid.trim() != uid) return;
+      final fresh = AppUser.fromMap(map, uid);
+      setState(() => _userOverride = fresh);
+      final photo = fresh.profilePhotoUrl?.trim();
+      if (photo != null && photo.isNotEmpty) {
+        widget.onProfilePhotoUrlChanged?.call(photo);
+      }
+    } catch (_) {
+      // Keep showing last-known profile; listings/friends refresh still run.
+    }
+  }
+
+  static bool _profileFieldsChanged(AppUser a, AppUser b) {
+    return a.name != b.name ||
+        a.username != b.username ||
+        a.profilePhotoUrl != b.profilePhotoUrl ||
+        a.bio != b.bio ||
+        a.instagramUrl != b.instagramUrl;
   }
 
   @override
@@ -61,13 +89,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.user.uid != widget.user.uid) {
       _userOverride = null;
+      return;
     }
-  }
-
-  String? get _profileUsernameLabel {
-    final handle = _displayUser.username.trim();
-    if (handle.isEmpty) return null;
-    return handle.startsWith('@') ? handle : '@$handle';
+    if (_userOverride != null &&
+        _profileFieldsChanged(oldWidget.user, widget.user) &&
+        !_profileFieldsChanged(_userOverride!, oldWidget.user)) {
+      setState(() => _userOverride = widget.user);
+    }
   }
 
   /// Instagram-style handle in the profile app bar (username preferred).
@@ -75,6 +103,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final handle = _displayUser.username.trim();
     if (handle.isNotEmpty) return handle;
     return _displayUser.name.trim();
+  }
+
+  String? get _profileUsernameLabel {
+    final handle = _displayUser.username.trim();
+    if (handle.isEmpty) return null;
+    return handle.startsWith('@') ? handle : '@$handle';
   }
 
   Future<void> _openSettings() async {
@@ -138,6 +172,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshAll,
+          color: innGreen,
           child: SingleChildScrollView(
             primary: false,
             physics: const AlwaysScrollableScrollPhysics(
@@ -156,14 +191,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     child: Row(
                       children: [
                         IconButton(
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            showProfileQrBottomSheet(
-      context,
-      _displayUser,
-      viewer: _displayUser,
-    );
-                          },
+                          onPressed: _shareProfile,
                           icon: Icon(
                             Icons.qr_code_2_rounded,
                             size: 26,
@@ -215,8 +243,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   // ─── Profile Header: photo + name + username + bio + instagram + actions ───
   Widget _buildProfileHeader(
-      bool isDark, Color textColor, Color secondaryTextColor) {
+    bool isDark,
+    Color textColor,
+    Color secondaryTextColor,
+  ) {
     final usernameLabel = _profileUsernameLabel;
+    final hasBio = _displayUser.bio?.trim().isNotEmpty ?? false;
+    final hasInstagram = _displayUser.instagramDisplayLabel != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,7 +316,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          if (_displayUser.bio?.trim().isNotEmpty ?? false) ...[
+          if (hasBio) ...[
             Text(
               _displayUser.bio!.trim(),
               textAlign: TextAlign.left,
@@ -294,15 +327,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 color: textColor,
               ),
             ),
+            if (hasInstagram) const SizedBox(height: 12),
           ],
-          const SizedBox(height: 9),
-          if (_displayUser.instagramDisplayLabel != null)
+          if (hasInstagram)
             Align(
               alignment: Alignment.centerLeft,
               child: ProfileInstagramLink(user: _displayUser),
             ),
-          if (_displayUser.instagramDisplayLabel != null)
-            const SizedBox(height: 24),
+          if (hasInstagram) const SizedBox(height: 24),
           ProfileFriendsLink(
             key: _friendsLinkKey,
             user: _displayUser,
@@ -325,6 +357,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ),
             ],
           ),
+        ),
+        ProfileFavoriteActivitiesSection(
+          key: _favoriteActivitiesKey,
+          user: _displayUser,
         ),
         ProfilePublicListingsSection(
           key: _publicListingsKey,

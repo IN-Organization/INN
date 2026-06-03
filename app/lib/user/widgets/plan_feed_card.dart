@@ -7,6 +7,7 @@ import 'package:app/models/user_model.dart';
 import 'package:app/user/pages/hosted_plan_detail_screen.dart';
 import 'package:app/user/pages/curated_plan_detail_host.dart';
 import 'package:app/user/pages/plan_detail_screen.dart';
+import 'package:app/services/favorites_service.dart';
 import 'package:app/user/pages/public_plan_detail_screen.dart';
 import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
@@ -156,6 +157,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
   void initState() {
     super.initState();
     _isSaved = widget.isSaved;
+    _syncSavedFromFavorites();
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 200),
       vsync: this,
@@ -169,6 +171,16 @@ class _PlanFeedCardState extends State<PlanFeedCard>
   void dispose() {
     _animationController.dispose();
     super.dispose();
+  }
+
+  Future<void> _syncSavedFromFavorites() async {
+    final planId = widget.curatedPlanId?.trim() ?? '';
+    final uid = widget.user?.uid.trim() ?? '';
+    if (planId.isEmpty || uid.isEmpty) return;
+    final saved =
+        await FavoritesService.instance.isPlanFavorite(uid, planId);
+    if (!mounted) return;
+    setState(() => _isSaved = saved);
   }
 
   void _onCardTap() {
@@ -267,6 +279,7 @@ class _PlanFeedCardState extends State<PlanFeedCard>
         pageBuilder: (context, animation, secondaryAnimation) {
           return PlanDetailScreen(
             user: widget.user,
+            planId: widget.curatedPlanId,
             imageUrl: widget.imageUrl,
             title: widget.title,
             description: widget.description,

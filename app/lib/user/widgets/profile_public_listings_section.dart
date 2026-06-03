@@ -71,6 +71,7 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
   bool _loading = true;
   bool _loadError = false;
   Timer? _reloadDebounce;
+  int _reloadGeneration = 0;
 
   AppUser get _viewer => widget.viewerUser ?? widget.user;
 
@@ -142,8 +143,10 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
   }
 
   Future<void> reload() async {
+    final generation = ++_reloadGeneration;
+
     if (!widget.canViewHostListings) {
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _hostedListings = [];
         _joinedListings = [];
@@ -165,7 +168,7 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
       final api = InnApiService();
       final hostId = _hostUserId;
       if (hostId.isEmpty) {
-        if (!mounted) return;
+        if (!mounted || generation != _reloadGeneration) return;
         setState(() {
           _hostedListings = [];
           _joinedListings = [];
@@ -179,17 +182,21 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
       List<Map<String, dynamic>> hosted;
       List<Map<String, dynamic>> joined;
       if (_isOwnProfile) {
-        hosted = await api.listMyPublicActivities(
-          hostUserId: hostId,
-          bypassCache: true,
-          includeAll: true,
-          fields: 'full',
-        );
-        joined = await api.listMyJoinedPublicActivities(
-          bypassCache: true,
-          includeAll: true,
-          fields: 'full',
-        );
+        final results = await Future.wait([
+          api.listMyPublicActivities(
+            hostUserId: hostId,
+            bypassCache: true,
+            includeAll: true,
+            fields: 'full',
+          ),
+          api.listMyJoinedPublicActivities(
+            bypassCache: true,
+            includeAll: true,
+            fields: 'full',
+          ),
+        ]);
+        hosted = results[0];
+        joined = results[1];
       } else {
         hosted = await api.listPublicActivitiesForHost(
           hostUserId: hostId,
@@ -200,18 +207,21 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
         joined = const [];
       }
 
-      final hostedRows = await api.enrichPublicActivityListingsForJoinedNames(
-        PublicActivityListingUtils.onlyListedPublicHosted(hosted),
-      );
-      final joinedRows =
-          await api.enrichPublicActivityListingsForJoinedNames(joined);
+      final hostedFiltered =
+          PublicActivityListingUtils.onlyListedPublicHosted(hosted);
+      final enriched = await Future.wait([
+        api.enrichPublicActivityListingsForJoinedNames(hostedFiltered),
+        api.enrichPublicActivityListingsForJoinedNames(joined),
+      ]);
+      final hostedRows = enriched[0];
+      final joinedRows = enriched[1];
       final joinedIds = _isOwnProfile
           ? InnApiService.joinedPublicListingIds(joined)
           : <String>{
               ...joined.map(PublicActivityFeedCard.listingId).where((id) => id.isNotEmpty),
             };
 
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _hostedListings = hostedRows;
         _joinedListings = joinedRows;
@@ -222,7 +232,7 @@ class ProfilePublicListingsSectionState extends State<ProfilePublicListingsSecti
         _loadError = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _hostedListings = [];
         _joinedListings = [];

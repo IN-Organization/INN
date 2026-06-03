@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/plan_service.dart';
+import 'package:app/services/api_client.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
@@ -78,7 +79,12 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     final now = DateTime.now();
     _currentMonth = DateTime(now.year, now.month, 1);
     _selectedDate = now;
-    _loadBookings();
+    // Bookings tab embeds [calendarTab]; that widget loads its own data.
+    if (widget.calendarTab == null) {
+      _loadBookings();
+    } else {
+      _loading = false;
+    }
   }
 
   Future<void> _loadBookings() async {
@@ -99,7 +105,13 @@ class _VendorScheduleScreenState extends State<VendorScheduleScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = e is ApiException
+              ? e.toUserMessage()
+              : vendorText(
+                  context,
+                  'Could not load bookings.',
+                  'تعذر تحميل الحجوزات.',
+                );
           _loading = false;
         });
       }
@@ -928,7 +940,7 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
               maxHeight: MediaQuery.sizeOf(context).height * 0.78,
             ),
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 16, 24, 20 + bottomInset),
+              padding: EdgeInsets.fromLTRB(24, 16, 24, 40 + bottomInset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1092,13 +1104,16 @@ class _ReservationInfoModalState extends State<ReservationInfoModal> {
                                         if (!mounted) return;
                                         setState(() => _checkInBusy = false);
                                         if (!context.mounted) return;
+                                        final msg = e is ApiException
+                                            ? e.toUserMessage()
+                                            : vendorText(
+                                                context,
+                                                'Could not check in.',
+                                                'تعذر تسجيل الحضور.',
+                                              );
                                         ScaffoldMessenger.of(context)
                                             .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '${vendorText(context, 'Could not check in', 'تعذر تسجيل الحضور')}: $e',
-                                            ),
-                                          ),
+                                          SnackBar(content: Text(msg)),
                                         );
                                       }
                                     },

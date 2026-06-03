@@ -9,6 +9,8 @@ import 'package:app/services/inn_api_service.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/pages/host_plan_private_flow_screen.dart';
 import 'package:app/widgets/hosting_blocked_dialog.dart';
+import 'package:app/services/favorites_service.dart';
+import 'package:app/user/widgets/detail_favorite_button.dart';
 import 'package:app/user/widgets/plan_cover_layout.dart';
 import 'package:app/user/widgets/vendor_directory_widgets.dart';
 
@@ -23,6 +25,9 @@ class PlanDetailScreen extends StatefulWidget {
   final List<AppUser>? joinedPeople;
   final String heroTag;
   final AppUser? user;
+
+  /// Curated IN plan id (`GET /api/plans/:id`). Required for favorites.
+  final String? planId;
 
   /// When opening from curated IN plans, pass activities from API.
   final List<Map<String, dynamic>>? activityMaps;
@@ -42,6 +47,7 @@ class PlanDetailScreen extends StatefulWidget {
     this.joinedPeople,
     required this.heroTag,
     this.user,
+    this.planId,
     this.activityMaps,
     this.location,
     this.price,
@@ -81,8 +87,13 @@ class PlanDetailScreen extends StatefulWidget {
       capacity = cap.toInt();
     }
 
+    final planId = (plan['id'] ?? plan['planId'] ?? plan['plan_id'] ?? '')
+        .toString()
+        .trim();
+
     return PlanDetailScreen(
       user: user,
+      planId: planId.isNotEmpty ? planId : null,
       imageUrl: imageUrl,
       title: title,
       description: description,
@@ -122,6 +133,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   // Vendors selected per activity slot (dashboard multi-select), keyed by tab index.
   final Map<int, List<Map<String, dynamic>>> _vendorsByActivityIndex = {};
   bool _isLoadingVendors = false;
+  bool _isFavorite = false;
+  bool _favoriteBusy = false;
 
   List<String> _vendorIdsFromActivityMap(Map<String, dynamic> m) {
     final raw = m['vendorIds'] ?? m['vendor_ids'];
@@ -145,6 +158,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     _activities = _activitiesFromApiOrGenerated();
 
     // Generate tab labels based on activity names, falling back to category or generic name
+    _isFavorite = widget.isSaved;
+    _loadFavoriteState();
+
     _tabLabels = [];
     if (_activities.isEmpty) {
       _tabLabels.add('Activities');
@@ -158,6 +174,46 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
     _tabController = TabController(length: _tabLabels.length, vsync: this);
     _fetchVendorsForActivities();
+  }
+
+  bool get _canFavorite {
+    final planId = widget.planId?.trim() ?? '';
+    final uid = widget.user?.uid.trim() ?? '';
+    return planId.isNotEmpty && uid.isNotEmpty;
+  }
+
+  Future<void> _loadFavoriteState() async {
+    if (!_canFavorite) return;
+    final saved = await FavoritesService.instance.isPlanFavorite(
+      widget.user!.uid,
+      widget.planId!,
+    );
+    if (!mounted) return;
+    setState(() => _isFavorite = saved);
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (!_canFavorite || _favoriteBusy) return;
+    setState(() => _favoriteBusy = true);
+    final entry = FavoritePlanEntry.fromPlanDetail(
+      planId: widget.planId!,
+      title: widget.title,
+      description: widget.description,
+      imageUrl: widget.imageUrl,
+      tags: widget.tags,
+      location: widget.location,
+      price: widget.price,
+      capacity: widget.capacity,
+    );
+    final nowFavorite = await FavoritesService.instance.togglePlanFavorite(
+      uid: widget.user!.uid,
+      entry: entry,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isFavorite = nowFavorite;
+      _favoriteBusy = false;
+    });
   }
 
   /// Load vendors explicitly selected for each activity slot in the owner dashboard.
@@ -632,6 +688,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
+                          if (_canFavorite) ...[
+                            const Spacer(),
+                            DetailFavoriteButton(
+                              isFavorite: _isFavorite,
+                              enabled: !_favoriteBusy,
+                              onPressed: _toggleFavorite,
+                            ),
+                          ],
                         ],
                       ),
                     ),

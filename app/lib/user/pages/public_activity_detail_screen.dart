@@ -5,7 +5,9 @@ import 'package:app/app_colors.dart';
 import 'package:app/models/public_activity_participant.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/services/favorites_service.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/user/widgets/detail_favorite_button.dart';
 import 'package:app/user/pages/public_activity_chat_screen.dart';
 import 'package:app/services/plan_service.dart';
 import 'package:app/user/utils/public_activity_joined_presentation.dart';
@@ -51,6 +53,8 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
   int _listingLoadGeneration = 0;
   bool _listingRefreshing = false;
   bool _listingRefreshFailed = false;
+  bool _isFavorite = false;
+  bool _favoriteBusy = false;
 
   String _str(List<String> keys) {
     final m = _listing;
@@ -71,6 +75,8 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
 
   String get _listingId => _str(['id', 'listingId', 'listing_id']);
 
+  String get _favoriteKey => FavoritesService.activityFavoriteKey(_listing);
+
   String get _vendorId => _str(['vendorId', 'vendor_id']);
 
   String get _hostUserId => _str(['hostUserId', 'host_user_id']);
@@ -89,6 +95,32 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
     _listingRefreshing = _shouldRefreshListingFromServer;
     _seedVendorMemoFromListing();
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+    _loadFavoriteState();
+  }
+
+  Future<void> _loadFavoriteState() async {
+    final key = _favoriteKey;
+    if (key.isEmpty) return;
+    final saved = await FavoritesService.instance.isActivityFavorite(
+      widget.user.uid,
+      key,
+    );
+    if (!mounted) return;
+    setState(() => _isFavorite = saved);
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (_favoriteKey.isEmpty || _favoriteBusy) return;
+    setState(() => _favoriteBusy = true);
+    final nowFavorite = await FavoritesService.instance.toggleActivityFavorite(
+      uid: widget.user.uid,
+      listing: _listing,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isFavorite = nowFavorite;
+      _favoriteBusy = false;
+    });
   }
 
   void _seedVendorMemoFromListing() {
@@ -771,6 +803,14 @@ class _PublicActivityDetailScreenState extends State<PublicActivityDetailScreen>
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (_favoriteKey.isNotEmpty)
+                        DetailFavoriteButton(
+                          isFavorite: _isFavorite,
+                          enabled: !_favoriteBusy,
+                          onPressed: _toggleFavorite,
+                          iconColor: appBarIconColor,
+                          iconSize: 22,
+                        ),
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(

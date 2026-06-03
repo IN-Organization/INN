@@ -14,7 +14,14 @@ import 'package:app/vendor/pages/vendor_profile_screen.dart';
 import 'package:app/vendor/pages/vendor_onboarding_screen.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:app/widgets/inn_skeleton.dart';
+import 'package:app/widgets/inn_settings_switch.dart';
 import 'package:app/services/api_client.dart';
+import 'package:app/services/inn_api_service.dart';
+import 'package:app/widgets/inn_profile_photo.dart';
+import 'package:app/vendor/utils/vendor_stats_logic.dart';
+import 'package:app/vendor/utils/vendor_bookings_calendar_logic.dart';
+import 'package:app/utils/vendor_rating_row.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
@@ -68,6 +75,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
               vendor: _vendor,
               showProfilePrompt: showProfilePrompt,
               onCompleteProfileTap: _openCompleteProfile,
+              onVendorUpdated: _handleVendorUpdated,
             ),
           ),
           VendorRevenueScreen(
@@ -244,7 +252,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
               Expanded(
                 child: _NavItem(
                   iconAsset: 'assets/bookings (1).svg',
-                  label: vendorText(context, 'Bookings', 'الحجوزات'),
+                  label: vendorText(context, 'Home', 'الرئيسية'),
                   isSelected: _currentIndex == 0,
                   onTap: () => setState(() => _currentIndex = 0),
                 ),
@@ -391,9 +399,13 @@ class _StatsTab extends StatefulWidget {
 
 class _StatsTabState extends State<_StatsTab> {
   final PlanService _planService = PlanService();
+  final InnApiService _api = InnApiService();
   bool _loading = true;
-  String? _error;
-  List<Map<String, dynamic>> _bookings = [];
+  String? _bookingsError;
+  String? _ratingsError;
+  VendorStatsSnapshot? _snapshot;
+  List<VendorRatingRow> _ratings = const [];
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -403,94 +415,71 @@ class _StatsTabState extends State<_StatsTab> {
     });
   }
 
-  /// Same idea as revenue/calendar: ISO strings from API; anything else is ignored.
-  DateTime? _parseScheduled(dynamic value) {
-    if (value == null) return null;
-    if (value is String && value.trim().isNotEmpty) {
-      return DateTime.tryParse(value)?.toLocal();
-    }
-    return null;
-  }
-
-  static bool _isCancelled(Map<String, dynamic> b) {
-    final status =
-        (b['bookingStatus'] ?? b['booking_status'] ?? '').toString().toLowerCase();
-    return status == 'cancelled' || status == 'canceled';
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  static String _formatRatingDate(DateTime? value) {
+    if (value == null) return '—';
     try {
-      final raw = await _planService.getVendorBookings();
-      if (!mounted) return;
-      final items = raw
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .where((b) => !_isCancelled(b))
-          .toList();
+      final locale = VendorLanguageController.isArabic ? 'ar' : 'en';
+      return DateFormat('d MMM yyyy', locale).format(value);
+    } catch (_) {
+      return '${value.day}/${value.month}/${value.year}';
+    }
+  }
+
+  static String _statsErrorMessage(Object e) {
+    if (e is ApiException) {
+      final msg = e.toUserMessage();
+      if (msg.isNotEmpty) return msg;
+    }
+    return VendorLanguageController.isArabic
+        ? 'تعذر تحميل الإحصائيات.'
+        : 'Could not load stats.';
+  }
+
+  Future<void> _load({bool forceRefresh = false}) async {
+    final gen = ++_loadGeneration;
+    if (mounted) {
       setState(() {
-        _bookings = items;
-        _loading = false;
+        _loading = true;
+        _bookingsError = null;
+        _ratingsError = null;
       });
+    }
+
+    VendorStatsSnapshot? snapshot;
+    String? bookingsError;
+    List<VendorRatingRow> ratings = const [];
+    String? ratingsError;
+
+    try {
+      final raw =
+          await _planService.getVendorBookings(forceRefresh: forceRefresh);
+      if (!mounted || gen != _loadGeneration) return;
+      final items = vendorStatsEligibleBookings(raw);
+      snapshot = computeVendorStatsSnapshot(items);
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e is ApiException ? e.toUserMessage() : e.toString();
-        _loading = false;
-      });
+      if (!mounted || gen != _loadGeneration) return;
+      bookingsError = _statsErrorMessage(e);
     }
-  }
 
-  int _todayBookingsCount() {
-    final now = DateTime.now();
-    return _bookings.where((b) {
-      final dt = _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
-      return dt != null &&
-          dt.year == now.year &&
-          dt.month == now.month &&
-          dt.day == now.day;
-    }).length;
-  }
-
-  /// Check-ins for reservations scheduled **today** (matches vendor operations view).
-  int _checkedInTodayCount() {
-    final now = DateTime.now();
-    return _bookings.where((b) {
-      final scheduled =
-          _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
-      if (scheduled == null ||
-          scheduled.year != now.year ||
-          scheduled.month != now.month ||
-          scheduled.day != now.day) {
-        return false;
-      }
-      final v = b['checkedInAt'] ?? b['checked_in_at'];
-      return v != null && v.toString().trim().isNotEmpty;
-    }).length;
-  }
-
-  List<({String label, int value})> _last7DaysSeries() {
-    final now = DateTime.now();
-    final days =
-        List.generate(7, (i) => DateTime(now.year, now.month, now.day - (6 - i)));
-    String labelForDay(DateTime d) {
-      final dd = d.day.toString().padLeft(2, '0');
-      final mm = d.month.toString().padLeft(2, '0');
-      return '$dd/$mm';
+    try {
+      final page = await _api.getMyVendorRatings(
+        limit: vendorStatsRecentRatingsLimit,
+      );
+      if (!mounted || gen != _loadGeneration) return;
+      ratings = page.items;
+    } catch (e) {
+      if (!mounted || gen != _loadGeneration) return;
+      ratingsError = _statsErrorMessage(e);
     }
-    return days.map((d) {
-      final count = _bookings.where((b) {
-        final dt = _parseScheduled(b['scheduledStart'] ?? b['scheduled_start']);
-        return dt != null &&
-            dt.year == d.year &&
-            dt.month == d.month &&
-            dt.day == d.day;
-      }).length;
-      return (label: labelForDay(d), value: count);
-    }).toList();
+
+    if (!mounted || gen != _loadGeneration) return;
+    setState(() {
+      _snapshot = snapshot;
+      _bookingsError = bookingsError;
+      _ratings = ratings;
+      _ratingsError = ratingsError;
+      _loading = false;
+    });
   }
 
   @override
@@ -583,16 +572,16 @@ class _StatsTabState extends State<_StatsTab> {
       );
     }
 
-    final today = _todayBookingsCount();
-    final checkedInToday = _checkedInTodayCount();
-    final total = _bookings.length;
-    final series = _last7DaysSeries();
+    final snapshot = _snapshot;
+    final showBookingsSection = snapshot != null;
+    final showBookingsFailure =
+        !showBookingsSection && _bookingsError != null && !_loading;
 
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _load,
+          onRefresh: () => _load(forceRefresh: true),
           color: innGreen,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -614,65 +603,64 @@ class _StatsTabState extends State<_StatsTab> {
                 ),
                 const SizedBox(height: 24),
                 if (_loading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: CircularProgressIndicator(color: innGreen),
-                    ),
-                  )
-                else if (_error != null)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Column(
-                        children: [
-                          Text(
-                            vendorText(context, 'Could not load stats.', 'تعذر تحميل الإحصائيات.'),
-                            style: TextStyle(color: cs.onSurfaceVariant),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _load,
-                            child: Text(
-                                vendorText(context, 'Retry', 'إعادة المحاولة')),
-                          ),
-                        ],
+                  Semantics(
+                    label: vendorText(context, 'Loading stats', 'جاري تحميل الإحصائيات'),
+                    child: const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: CircularProgressIndicator(color: innGreen),
                       ),
                     ),
                   )
                 else ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _KPICard(
-                          icon: Icons.calendar_today_rounded,
-                          value: '$today',
-                          label: vendorText(context, "Today's Bookings", 'حجوزات اليوم'),
+                  if (showBookingsFailure) ...[
+                    _StatsInlineError(
+                      message: _bookingsError!,
+                      onRetry: _load,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (showBookingsSection) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _KPICard(
+                            icon: Icons.calendar_today_rounded,
+                            value: '${snapshot.todayBookings}',
+                            label: vendorText(
+                                context, "Today's Bookings", 'حجوزات اليوم'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _KPICard(
-                          icon: Icons.check_circle_outline_rounded,
-                          value: '$checkedInToday',
-                          label: vendorText(
-                              context, 'Checked in today', 'تم الحضور اليوم'),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _KPICard(
+                            icon: Icons.list_alt_rounded,
+                            value: '${snapshot.totalReservations}',
+                            label: vendorText(
+                              context,
+                              'All reservations',
+                              'جميع الحجوزات النشطة',
+                            ),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      vendorText(
+                          context, 'Bookings (last 7 days)', 'الحجوزات (آخر 7 أيام)'),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _KPICard(
-                    icon: Icons.list_alt_rounded,
-                    value: '$total',
-                    label: vendorText(
-                        context,
-                        'All reservations',
-                        'جميع الحجوزات النشطة'),
-                  ),
-                  const SizedBox(height: 24),
+                    ),
+                    const SizedBox(height: 12),
+                    _SimpleBookingsChart(series: snapshot.last7DaysSeries),
+                    const SizedBox(height: 24),
+                  ],
                   Text(
-                    vendorText(context, 'Bookings (last 7 days)', 'الحجوزات (آخر 7 أيام)'),
+                    vendorText(context, 'Recent Ratings', 'أحدث التقييمات'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -680,12 +668,88 @@ class _StatsTabState extends State<_StatsTab> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _SimpleBookingsChart(series: series),
+                  if (_ratingsError != null)
+                    _StatsInlineError(
+                      message: _ratingsError!,
+                      onRetry: _load,
+                    )
+                  else if (_ratings.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        vendorText(
+                          context,
+                          'No ratings yet. Ratings appear after guests complete a visit.',
+                          'لا توجد تقييمات بعد. تظهر التقييمات بعد إكمال الضيوف للزيارة.',
+                        ),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    )
+                  else
+                    ..._ratings.map(
+                      (rating) => Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: _VendorRatingCard(
+                          rating: rating,
+                          dateLabel: _formatRatingDate(rating.createdAt),
+                        ),
+                      ),
+                    ),
                 ],
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _StatsInlineError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _StatsInlineError({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.errorContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            message,
+            style: TextStyle(
+              color: cs.onErrorContainer,
+              fontWeight: FontWeight.w500,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(vendorText(context, 'Retry', 'إعادة المحاولة')),
+          ),
+        ],
       ),
     );
   }
@@ -761,11 +825,13 @@ class _VendorHomeTab extends StatefulWidget {
   final AppUser vendor;
   final bool showProfilePrompt;
   final VoidCallback onCompleteProfileTap;
+  final void Function(AppUser updated)? onVendorUpdated;
 
   const _VendorHomeTab({
     required this.vendor,
     required this.showProfilePrompt,
     required this.onCompleteProfileTap,
+    this.onVendorUpdated,
   });
 
   @override
@@ -773,6 +839,132 @@ class _VendorHomeTab extends StatefulWidget {
 }
 
 class _VendorHomeTabState extends State<_VendorHomeTab> {
+  final AuthService _authService = AuthService();
+  late bool _venueOpen;
+  bool _venueToggleBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _venueOpen = widget.vendor.isReservable ?? false;
+  }
+
+  @override
+  void didUpdateWidget(covariant _VendorHomeTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.vendor.isReservable != widget.vendor.isReservable) {
+      _venueOpen = widget.vendor.isReservable ?? false;
+    }
+  }
+
+  Future<void> _onVenueOpenChanged(bool open) async {
+    if (_venueToggleBusy) return;
+    final previousOpen = _venueOpen;
+    setState(() {
+      _venueOpen = open;
+      _venueToggleBusy = true;
+    });
+    try {
+      await _authService.updateVendorProfile(
+        uid: widget.vendor.uid,
+        isReservable: open,
+      );
+      if (!mounted) return;
+      final updated = widget.vendor.copyWith(isReservable: open);
+      widget.onVendorUpdated?.call(updated);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            open
+                ? vendorText(
+                    context,
+                    'Place is open — accepting new reservations',
+                    'المكان مفتوح — يقبل الحجوزات الجديدة',
+                  )
+                : vendorText(
+                    context,
+                    'Place is closed — new reservations are paused',
+                    'المكان مغلق — الحجوزات الجديدة متوقفة',
+                  ),
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: innGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _venueOpen = previousOpen);
+      final msg = e is ApiException
+          ? e.toUserMessage()
+          : vendorText(
+              context,
+              'Could not update venue status.',
+              'تعذر تحديث حالة المكان.',
+            );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _venueToggleBusy = false);
+    }
+  }
+
+  Widget _buildVenueOpenToggle(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  vendorText(context, 'Opened', 'مفتوح'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _venueOpen
+                      ? vendorText(
+                          context,
+                          'Your place is open for new reservations',
+                          'مكانك مفتوح لاستقبال الحجوزات الجديدة',
+                        )
+                      : vendorText(
+                          context,
+                          'Turn on to open your place for reservations',
+                          'فعّل لتفتح مكانك لاستقبال الحجوزات',
+                        ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurfaceVariant,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          InnSettingsSwitch(
+            value: _venueOpen,
+            onChanged: _venueToggleBusy ? null : _onVenueOpenChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const int notificationCount = 0;
@@ -868,7 +1060,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    vendorText(context, 'Bookings', 'الحجوزات'),
+                    vendorText(context, 'Home', 'الرئيسية'),
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -964,6 +1156,7 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                   ),
                 ),
               ] else ...[
+                _buildVenueOpenToggle(context),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _CalendarWithTimeSlots(vendor: widget.vendor),
@@ -1038,105 +1231,92 @@ class _KPICard extends StatelessWidget {
   }
 }
 
-enum ActivityStatus { upcoming, completed }
+class _VendorRatingCard extends StatelessWidget {
+  final VendorRatingRow rating;
+  final String dateLabel;
 
-class _ActivityCard extends StatelessWidget {
-  final String title;
-  final String time;
-  final int participants;
-  final ActivityStatus status;
-  final VoidCallback onTap;
-
-  const _ActivityCard({
-    required this.title,
-    required this.time,
-    required this.participants,
-    required this.status,
-    required this.onTap,
+  const _VendorRatingCard({
+    required this.rating,
+    required this.dateLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isUpcoming = status == ActivityStatus.upcoming;
-    return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+    final starsLabel = '${rating.stars} out of 5 stars';
+    return Semantics(
+      label: '${rating.displayName}, $starsLabel, $dateLabel',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InnProfilePhoto(
+              profilePhotoUrl: rating.profilePhotoUrl.isEmpty
+                  ? null
+                  : rating.profilePhotoUrl,
+              radius: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          rating.displayName,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        dateLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: List.generate(5, (index) {
+                      final filled = rating.stars >= index + 1;
+                      return Icon(
+                        filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                        size: 16,
+                        color: filled
+                            ? Colors.amber.shade700
+                            : cs.outline.withValues(alpha: 0.4),
+                      );
+                    }),
+                  ),
+                  if (rating.comment.isNotEmpty) ...[
+                    const SizedBox(height: 6),
                     Text(
-                      title,
+                      rating.comment,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
+                        fontSize: 13,
+                        color: cs.onSurface.withValues(alpha: 0.85),
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.access_time_rounded,
-                            size: 16, color: cs.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Text(
-                          time,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Icon(Icons.people_rounded,
-                            size: 16, color: cs.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$participants',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
-                ),
+                ],
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isUpcoming
-                      ? innGreen.withOpacity(0.15)
-                      : cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isUpcoming
-                      ? vendorText(context, 'Upcoming', 'قادمة')
-                      : vendorText(context, 'Completed', 'مكتملة'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isUpcoming ? innGreen : cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded,
-                  color: cs.onSurfaceVariant, size: 24),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1160,6 +1340,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
   bool _loadingBookings = true;
   String? _bookingsError;
   List<Map<String, dynamic>> _vendorBookings = [];
+  int _loadGeneration = 0;
+  bool _slotActionBusy = false;
 
   @override
   void initState() {
@@ -1167,7 +1349,8 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
     _loadBookings();
   }
 
-  Future<void> _loadBookings() async {
+  Future<void> _loadBookings({bool forceRefresh = false}) async {
+    final gen = ++_loadGeneration;
     if (mounted) {
       setState(() {
         _loadingBookings = true;
@@ -1175,21 +1358,26 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
       });
     }
     try {
-      final raw = await _planService.getVendorBookings();
+      final raw =
+          await _planService.getVendorBookings(forceRefresh: forceRefresh);
       final items = raw
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _vendorBookings = items;
         _loadingBookings = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
-        _bookingsError =
-            vendorText(context, 'Could not load reserved slots.', 'تعذر تحميل الحجوزات.');
+        _bookingsError = vendorBookingErrorMessage(
+          e,
+          englishFallback: 'Could not load reserved slots.',
+          arabicFallback: 'تعذر تحميل الحجوزات.',
+          isArabic: VendorLanguageController.isArabic,
+        );
         _loadingBookings = false;
       });
     }
@@ -1212,57 +1400,22 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
         : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.weekday % 7];
   }
 
-  DateTime? _parseDate(dynamic value) {
-    if (value is String) {
-      final dt = DateTime.tryParse(value);
-      if (dt == null) return null;
-      return dt.toLocal();
-    }
-    return null;
-  }
-
-  String _slotLabelFromDate(DateTime dt) {
-    final h24 = dt.hour;
-    final hour12 = h24 == 0 ? 12 : (h24 > 12 ? h24 - 12 : h24);
-    final period = h24 < 12
-        ? vendorText(context, 'AM', 'ص')
-        : vendorText(context, 'PM', 'م');
-    return '$hour12:${dt.minute.toString().padLeft(2, '0')} $period';
-  }
-
-  int _slotLabelToMinutes(String label) {
-    final parts = label.split(' ');
-    if (parts.length != 2) return 0;
-    final hm = parts[0].split(':');
-    if (hm.length != 2) return 0;
-    final h = int.tryParse(hm[0]) ?? 0;
-    final m = int.tryParse(hm[1]) ?? 0;
-    final period = parts[1].toUpperCase();
-    final h24 = (period == 'PM' ? (h % 12) + 12 : (h % 12));
-    return h24 * 60 + m;
-  }
-
-  DateTime? _slotDateTimeFromLabel(DateTime day, String label) {
-    final parts = label.split(' ');
-    if (parts.length != 2) return null;
-    final hm = parts[0].split(':');
-    if (hm.length != 2) return null;
-    final h = int.tryParse(hm[0]);
-    final m = int.tryParse(hm[1]);
-    if (h == null || m == null) return null;
-    final period = parts[1].toUpperCase();
-    final hour24 = period == 'PM' ? (h % 12) + 12 : (h % 12);
-    return DateTime(day.year, day.month, day.day, hour24, m);
-  }
+  String _slotLabelFromDate(DateTime dt) => slotLabelFromDate(
+        dt,
+        amLabel: vendorText(context, 'AM', 'ص'),
+        pmLabel: vendorText(context, 'PM', 'م'),
+      );
 
   Future<void> _markExternalSlot(DateTime start, DateTime end) async {
+    if (_slotActionBusy) return;
+    setState(() => _slotActionBusy = true);
     try {
       await _planService.createVendorExternalSlot(
         scheduledStart: start,
         scheduledEnd: end,
       );
       if (!mounted) return;
-      await _loadBookings();
+      await _loadBookings(forceRefresh: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1272,24 +1425,32 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
           backgroundColor: innGreen,
         ),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(vendorText(context, 'Failed to mark slot as external',
-              'فشل تعيين الفترة كحجز خارجي')),
+          content: Text(vendorBookingErrorMessage(
+            e,
+            englishFallback: 'Failed to mark slot as external.',
+            arabicFallback: 'فشل تعيين الفترة كحجز خارجي.',
+            isArabic: VendorLanguageController.isArabic,
+          )),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red.shade700,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _slotActionBusy = false);
     }
   }
 
   Future<void> _removeExternalSlot(String id) async {
+    if (_slotActionBusy) return;
+    setState(() => _slotActionBusy = true);
     try {
       await _planService.deleteVendorExternalSlot(id);
       if (!mounted) return;
-      await _loadBookings();
+      await _loadBookings(forceRefresh: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1299,43 +1460,42 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
           backgroundColor: innGreen,
         ),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(vendorText(context, 'Failed to remove external reservation',
-              'فشل إزالة الحجز الخارجي')),
+          content: Text(vendorBookingErrorMessage(
+            e,
+            englishFallback: 'Failed to remove external reservation.',
+            arabicFallback: 'فشل إزالة الحجز الخارجي.',
+            isArabic: VendorLanguageController.isArabic,
+          )),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red.shade700,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _slotActionBusy = false);
     }
-  }
-
-  String _bookingType(Map<String, dynamic> booking) {
-    final rawType = (booking['scheduleType'] ?? booking['schedule_type'] ?? 'in')
-        .toString()
-        .toLowerCase();
-    return rawType == 'external' ? 'External' : 'IN';
-  }
-
-  bool _bookingCheckedIn(Map<String, dynamic> booking) {
-    final v = booking['checkedInAt'] ?? booking['checked_in_at'];
-    if (v == null) return false;
-    return v.toString().trim().isNotEmpty;
   }
 
   Map<String, Map<String, dynamic>> _bookingsBySlotForDay(DateTime day) {
     final map = <String, Map<String, dynamic>>{};
     for (final b in _vendorBookings) {
-      final start = _parseDate(b['scheduledStart'] ?? b['scheduled_start']);
+      final start =
+          parseVendorBookingDate(b['scheduledStart'] ?? b['scheduled_start']);
       if (start == null) continue;
       if (start.year != day.year ||
           start.month != day.month ||
           start.day != day.day) {
         continue;
       }
-      map[_slotLabelFromDate(start)] = b;
+      final label = _slotLabelFromDate(start);
+      final existing = map[label];
+      if (existing == null ||
+          bookingScheduleDisplayType(b) != 'External') {
+        map[label] = b;
+      }
     }
     return map;
   }
@@ -1348,14 +1508,16 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
         slotMinutes: slotMinutes <= 0 ? 60 : slotMinutes);
     final all = <String>{...baseSlots, ...bookedLabels};
     final sorted = all.toList()
-      ..sort((a, b) => _slotLabelToMinutes(a).compareTo(_slotLabelToMinutes(b)));
+      ..sort((a, b) => slotLabelToMinutes(a).compareTo(slotLabelToMinutes(b)));
     return sorted;
   }
 
   String _formatBookingTimeRange(Map<String, dynamic> booking) {
-    final start = _parseDate(booking['scheduledStart'] ?? booking['scheduled_start']);
+    final start =
+        parseVendorBookingDate(booking['scheduledStart'] ?? booking['scheduled_start']);
     if (start == null) return '—';
-    final end = _parseDate(booking['scheduledEnd'] ?? booking['scheduled_end']);
+    final end =
+        parseVendorBookingDate(booking['scheduledEnd'] ?? booking['scheduled_end']);
     final startLabel = _slotLabelFromDate(start);
     if (end == null) return startLabel;
     return '$startLabel - ${_slotLabelFromDate(end)}';
@@ -1371,10 +1533,10 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
           ? cs.surface
           : cs.surfaceContainerHighest.withOpacity(0.45);
     }
-    if (_bookingType(booking) == 'External') {
+    if (bookingScheduleDisplayType(booking) == 'External') {
       return const Color(0xFFE3137A).withOpacity(0.15);
     }
-    if (_bookingCheckedIn(booking)) {
+    if (bookingIsCheckedIn(booking)) {
       return innCheckInSuccessGreen.withOpacity(0.28);
     }
     return innGreen.withOpacity(0.15);
@@ -1382,8 +1544,10 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
 
   Color _getSlotTextColor(Map<String, dynamic>? booking, ColorScheme cs) {
     if (booking == null) return cs.onSurfaceVariant;
-    if (_bookingType(booking) == 'External') return const Color(0xFFE3137A);
-    if (_bookingCheckedIn(booking)) return innCheckInSuccessGreen;
+    if (bookingScheduleDisplayType(booking) == 'External') {
+      return const Color(0xFFE3137A);
+    }
+    if (bookingIsCheckedIn(booking)) return innCheckInSuccessGreen;
     return innGreen;
   }
 
@@ -1490,7 +1654,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                 ),
                 if (!_loadingBookings)
                   IconButton(
-                    onPressed: _loadBookings,
+                    onPressed: _slotActionBusy
+                        ? null
+                        : () => _loadBookings(forceRefresh: true),
                     icon: Icon(Icons.refresh_rounded,
                         color: cs.onSurfaceVariant, size: 20),
                     splashRadius: 20,
@@ -1527,7 +1693,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                       ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: _loadBookings,
+                        onPressed: () => _loadBookings(forceRefresh: true),
                         child: Text(vendorText(context, 'Retry', 'إعادة المحاولة')),
                       ),
                     ],
@@ -1559,8 +1725,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                 itemBuilder: (context, index) {
                     final timeSlot = timeSlots[index];
                     final booking = bookingsBySlot[timeSlot];
-                    final bookingType =
-                        booking == null ? null : _bookingType(booking);
+                    final bookingType = booking == null
+                        ? null
+                        : bookingScheduleDisplayType(booking);
                     final slotColor = _getSlotColor(booking, cs, isLight);
                     final textColor = _getSlotTextColor(booking, cs);
 
@@ -1568,11 +1735,20 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                     final time = timeParts[0];
                     final period = timeParts.length > 1 ? timeParts[1] : '';
 
-                    return GestureDetector(
-                      onTap: () {
+                    final slotSemantics = booking == null
+                        ? vendorText(context, 'Available slot $timeSlot', 'فترة متاحة $timeSlot')
+                        : '${bookingType ?? 'IN'} $timeSlot';
+
+                    return Semantics(
+                      button: true,
+                      label: slotSemantics,
+                      child: GestureDetector(
+                      onTap: _slotActionBusy
+                          ? null
+                          : () {
                         if (booking == null) {
                           final startDt =
-                              _slotDateTimeFromLabel(selectedDate, timeSlot);
+                              slotDateTimeFromLabel(selectedDate, timeSlot);
                           if (startDt == null) return;
                           final slotMinutes =
                               widget.vendor.reservationSlotMinutes ?? 60;
@@ -1643,7 +1819,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           );
                           return;
                         }
-                        final startDt = _parseDate(
+                        final startDt = parseVendorBookingDate(
                                 booking['scheduledStart'] ??
                                     booking['scheduled_start']) ??
                             selectedDate;
@@ -1663,8 +1839,9 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           bookingId: (bookingType == 'External' || bid.isEmpty)
                               ? null
                               : bid,
-                          checkedInInitially: _bookingCheckedIn(booking),
-                          onMarkedCheckedIn: _loadBookings,
+                          checkedInInitially: bookingIsCheckedIn(booking),
+                          onMarkedCheckedIn: () =>
+                              _loadBookings(forceRefresh: true),
                         );
                       },
                       child: Container(
@@ -1694,6 +1871,7 @@ class _CalendarWithTimeSlotsState extends State<_CalendarWithTimeSlots> {
                           ],
                         ),
                       ),
+                    ),
                     );
                   },
                 ),

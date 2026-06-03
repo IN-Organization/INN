@@ -16,6 +16,10 @@ class PlanService {
   static final ValueNotifier<int> activityBookingsRevision = ValueNotifier<int>(0);
 
   static const Duration _activeTicketsCacheTtl = Duration(seconds: 45);
+  static const Duration _vendorBookingsCacheTtl = Duration(seconds: 30);
+  static List<dynamic>? _vendorBookingsCache;
+  static DateTime? _vendorBookingsCachedAt;
+  static Future<List<dynamic>>? _vendorBookingsInFlight;
   static List<dynamic>? _activeTicketsCache;
   static DateTime? _activeTicketsCachedAt;
   static Future<List<dynamic>>? _activeTicketsInFlight;
@@ -30,6 +34,12 @@ class PlanService {
     _activeTicketCountCache = null;
     _activeTicketCountCachedAt = null;
     _activeTicketCountInFlight = null;
+  }
+
+  static void invalidateVendorBookingsCache() {
+    _vendorBookingsCache = null;
+    _vendorBookingsCachedAt = null;
+    _vendorBookingsInFlight = null;
   }
 
   static void notifyActivityBookingsChanged() {
@@ -179,7 +189,9 @@ class PlanService {
 
   /// Vendor marks a booking checked in (POST /api/bookings/:id/check-in).
   Future<Map<String, dynamic>> vendorMarkBookingCheckedIn(String bookingId) async {
-    return _api.vendorMarkBookingCheckedIn(bookingId);
+    final res = await _api.vendorMarkBookingCheckedIn(bookingId);
+    invalidateVendorBookingsCache();
+    return res;
   }
 
   /// Lightweight count for home visibility (GET /api/users/me/active-tickets/count).
@@ -413,8 +425,28 @@ class PlanService {
   }
 
   /// Current vendor's reservations (GET /api/vendors/me/bookings).
-  Future<List<dynamic>> getVendorBookings() async {
-    return _api.getVendorBookings();
+  Future<List<dynamic>> getVendorBookings({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _vendorBookingsCache != null &&
+        _vendorBookingsCachedAt != null &&
+        DateTime.now().difference(_vendorBookingsCachedAt!) <
+            _vendorBookingsCacheTtl) {
+      return List<dynamic>.from(_vendorBookingsCache!);
+    }
+    if (!forceRefresh && _vendorBookingsInFlight != null) {
+      return _vendorBookingsInFlight!;
+    }
+    _vendorBookingsInFlight = _fetchVendorBookings().whenComplete(() {
+      _vendorBookingsInFlight = null;
+    });
+    return _vendorBookingsInFlight!;
+  }
+
+  Future<List<dynamic>> _fetchVendorBookings() async {
+    final fresh = await _api.getVendorBookings();
+    _vendorBookingsCache = fresh;
+    _vendorBookingsCachedAt = DateTime.now();
+    return fresh;
   }
 
   Future<Map<String, dynamic>> createVendorExternalSlot({
@@ -422,15 +454,18 @@ class PlanService {
     DateTime? scheduledEnd,
     String? note,
   }) async {
-    return _api.createVendorExternalSlot(
+    final res = await _api.createVendorExternalSlot(
       scheduledStart: scheduledStart.toUtc().toIso8601String(),
       scheduledEnd: scheduledEnd?.toUtc().toIso8601String(),
       note: note,
     );
+    invalidateVendorBookingsCache();
+    return res;
   }
 
   Future<void> deleteVendorExternalSlot(String externalSlotId) async {
     await _api.deleteVendorExternalSlot(externalSlotId);
+    invalidateVendorBookingsCache();
   }
 
   Future<void> submitVendorRating({

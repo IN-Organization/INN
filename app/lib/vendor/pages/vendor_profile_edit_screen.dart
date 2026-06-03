@@ -34,9 +34,14 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   final _phoneController = TextEditingController();
   final _defaultCapacityController = TextEditingController();
   final _locationLinkController = TextEditingController();
+  final _offeringNameController = TextEditingController();
+  final _offeringPriceController = TextEditingController();
+  final _offeringDescriptionController = TextEditingController();
   final _storageService = StorageService();
   final List<Map<String, dynamic>> _offerings = [];
   bool _isLoadingOfferings = true;
+  String? _offeringsLoadError;
+  int _offeringsFetchGen = 0;
 
   late Map<String, DayHours> _operatingHours;
   String? _selectedPartnerCategory;
@@ -93,20 +98,65 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   }
 
   Future<void> _fetchOfferings() async {
+    final gen = ++_offeringsFetchGen;
+    setState(() {
+      _isLoadingOfferings = true;
+      _offeringsLoadError = null;
+    });
     try {
-      final offs = await _apiService.getVendorOfferings(widget.vendor.uid);
-      if (mounted) {
-        setState(() {
-          _offerings.clear();
-          for (var o in offs) {
-            _offerings.add(Map<String, dynamic>.from(o));
-          }
-          _isLoadingOfferings = false;
-        });
-      }
+      final offs = await _apiService.getVendorOfferings(
+        widget.vendor.uid,
+        bypassCache: true,
+      );
+      if (!mounted || gen != _offeringsFetchGen) return;
+      setState(() {
+        _offerings.clear();
+        if (offs.isNotEmpty) {
+          _offerings.add(Map<String, dynamic>.from(offs.first));
+        } else {
+          _offerings.add({'name': '', 'price': 0, 'description': ''});
+        }
+        _applyOfferingToControllers();
+        _isLoadingOfferings = false;
+      });
     } catch (e) {
-      if (mounted) setState(() => _isLoadingOfferings = false);
+      if (!mounted || gen != _offeringsFetchGen) return;
+      setState(() {
+        _offeringsLoadError = e is ApiException
+            ? e.toUserMessage()
+            : vendorText(context, 'Could not load offering', 'تعذر تحميل العرض');
+        _offerings.clear();
+        _offerings.add({'name': '', 'price': 0, 'description': ''});
+        _applyOfferingToControllers();
+        _isLoadingOfferings = false;
+      });
     }
+  }
+
+  void _applyOfferingToControllers() {
+    final off = _offerings.isNotEmpty ? _offerings.first : null;
+    _offeringNameController.text = (off?['name'] as String? ?? '').trim();
+    final raw = off?['price'];
+    final p = raw is num
+        ? raw.toDouble()
+        : double.tryParse(raw?.toString().trim() ?? '') ?? 0;
+    _offeringPriceController.text =
+        p > 0 ? formatPriceNumber(p) : '';
+    _offeringDescriptionController.text =
+        (off?['description'] as String? ?? '').trim();
+  }
+
+  Map<String, dynamic> _offeringPayloadFromControllers() {
+    final existing = _offerings.isNotEmpty ? _offerings.first : <String, dynamic>{};
+    final price =
+        double.tryParse(_offeringPriceController.text.trim().replaceAll(',', '')) ??
+            0;
+    return {
+      ...existing,
+      'name': _offeringNameController.text.trim(),
+      'price': price,
+      'description': _offeringDescriptionController.text.trim(),
+    };
   }
 
   Future<void> _fetchCategories() async {
@@ -144,11 +194,17 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     _phoneController.dispose();
     _defaultCapacityController.dispose();
     _locationLinkController.dispose();
+    _offeringNameController.dispose();
+    _offeringPriceController.dispose();
+    _offeringDescriptionController.dispose();
     super.dispose();
   }
 
+  bool get _uploadsLocked =>
+      _isSaving || _profileUploading || _coverUploading || _placeUploading.any((u) => u);
+
   Future<void> _pickAndUploadCover() async {
-    if (_coverUploading) return;
+    if (_coverUploading || _uploadsLocked) return;
     setState(() => _coverUploading = true);
     try {
       final url = await _storageService.pickAndUploadCover(widget.vendor.uid);
@@ -180,7 +236,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   }
 
   Future<void> _pickAndUploadProfile() async {
-    if (_profileUploading) return;
+    if (_profileUploading || _uploadsLocked) return;
     setState(() => _profileUploading = true);
     try {
       final url = await _storageService.pickAndUploadProfile(widget.vendor.uid);
@@ -206,7 +262,7 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
   }
 
   Future<void> _pickAndUploadPlace(int index) async {
-    if (_placeUploading[index]) return;
+    if (_placeUploading[index] || _uploadsLocked) return;
     setState(() => _placeUploading[index] = true);
     try {
       final url = await _storageService.pickAndUploadPlacePhoto(
@@ -270,29 +326,24 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     });
   }
 
-  /// At least one offering with non-empty name and price ≥ 0 (matches API).
   String? _offeringsValidationMessage() {
-    if (_offerings.isEmpty) {
-      return vendorText(context,
-          'Add at least one offering with a name and price.',
-          'أضف عرضًا واحدًا على الأقل باسم وسعر.');
+    final name = _offeringNameController.text.trim();
+    final p = double.tryParse(
+            _offeringPriceController.text.trim().replaceAll(',', '')) ??
+        double.nan;
+    if (name.isEmpty) {
+      return vendorText(
+        context,
+        'Enter a name for your offering.',
+        'أدخل اسمًا للعرض.',
+      );
     }
-    var valid = false;
-    for (final o in _offerings) {
-      final name = (o['name'] as String? ?? '').trim();
-      final raw = o['price'];
-      final p = raw is num
-          ? raw.toDouble()
-          : double.tryParse(raw?.toString().trim() ?? '') ?? double.nan;
-      if (name.isNotEmpty && !p.isNaN && p >= 0) {
-        valid = true;
-        break;
-      }
-    }
-    if (!valid) {
-      return vendorText(context,
-          'Each offering needs a name and a valid price (0 or greater).',
-          'كل عرض يحتاج اسمًا وسعرًا صالحًا (صفر أو أكبر).');
+    if (p.isNaN || p < 0) {
+      return vendorText(
+        context,
+        'Enter a valid price (0 or greater).',
+        'أدخل سعرًا صالحًا (صفر أو أكبر).',
+      );
     }
     return null;
   }
@@ -305,10 +356,40 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
           .showSnackBar(SnackBar(content: Text(offeringErr)));
       return;
     }
+    if (_selectedPartnerCategory == null ||
+        _selectedPartnerCategory!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(vendorText(
+            context,
+            'Select a partner category.',
+            'اختر فئة الشريك.',
+          )),
+        ),
+      );
+      return;
+    }
+    if (_selectedLocation == null || _selectedLocation!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(vendorText(
+            context,
+            'Select a location (area).',
+            'اختر موقعًا (المنطقة).',
+          )),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
       final capacity = int.tryParse(_defaultCapacityController.text.trim());
       final placeUrls = _placePhotoUrls.whereType<String>().toList();
+      final offeringPayload = _offeringPayloadFromControllers();
+
+      await _apiService.syncVendorOfferings([offeringPayload]);
+
       await _authService.updateVendorProfile(
         uid: widget.vendor.uid,
         businessName: _businessNameController.text.trim().isEmpty
@@ -330,9 +411,6 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
             _selectedLocation?.isEmpty ?? true ? null : _selectedLocation,
         locationLink: _locationLinkController.text.trim(),
       );
-
-      // Sync offerings
-      await _apiService.syncVendorOfferings(_offerings);
 
       final updated = widget.vendor.copyWith(
         businessName: _businessNameController.text.trim().isEmpty
@@ -533,6 +611,16 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
                 controller: _phoneController,
                 decoration: _inputDecoration(),
                 keyboardType: TextInputType.phone,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return vendorText(
+                      context,
+                      'Phone number is required',
+                      'رقم الهاتف مطلوب',
+                    );
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 24),
               _fieldLabel(vendorText(context, 'Email', 'البريد الإلكتروني')),
@@ -953,105 +1041,94 @@ class _VendorProfileEditScreenState extends State<VendorProfileEditScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _sectionTitle(vendorText(
-                context, 'Offerings & Prices *', 'العروض والأسعار *')),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _offerings.add({'name': '', 'price': 0, 'description': ''});
-                });
-              },
-              child: Text(vendorText(context, '+ Add offering', '+ إضافة عرض'),
-                  style: const TextStyle(color: innGreen)),
-            ),
-          ],
+        _sectionTitle(
+          vendorText(context, 'Offering & price *', 'العرض والسعر *'),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
+        Text(
+          vendorText(
+            context,
+            'One price point for your venue (e.g. per person or standard ticket).',
+            'نقطة سعر واحدة لمكانك (مثال: للفرد أو تذكرة قياسية).',
+          ),
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.35),
+        ),
+        const SizedBox(height: 12),
         if (_isLoadingOfferings)
           const Center(child: CircularProgressIndicator(color: innGreen))
-        else if (_offerings.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-                vendorText(context, 'No offerings added yet. Add your price points.',
-                    'لا توجد عروض بعد. أضف نقاط الأسعار.'),
-                style: const TextStyle(color: Colors.grey, fontSize: 13)),
-          )
-        else
-          ..._offerings.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final off = entry.value;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
-                borderRadius: BorderRadius.circular(12),
-                color: Colors.grey.shade50,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          initialValue: off['name'],
-                          decoration: _inputDecoration(
-                              hintText: vendorText(context,
-                                  'Offering name (e.g. Adult Ticket)', 'اسم العرض (مثال: تذكرة بالغ)')),
-                          onChanged: (v) => _offerings[idx]['name'] = v,
-                        ),
-                      ),
-                      IconButton(
-                        icon:
-                            const Icon(Icons.delete_outline, color: Colors.red),
-                        onPressed: _offerings.length <= 1
-                            ? null
-                            : () =>
-                                setState(() => _offerings.removeAt(idx)),
-                        tooltip: vendorText(
-                            context, 'Remove offering', 'إزالة العرض'),
-                      ),
-                    ],
+        else ...[
+          if (_offeringsLoadError != null) ...[
+            Text(
+              _offeringsLoadError!,
+              style: const TextStyle(color: Colors.red, fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _isSaving ? null : _fetchOfferings,
+              child: Text(vendorText(context, 'Retry', 'إعادة المحاولة')),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade300),
+              borderRadius: BorderRadius.circular(12),
+              color: Colors.grey.shade50,
+            ),
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: _offeringNameController,
+                  enabled: !_isSaving,
+                  decoration: _inputDecoration(
+                    hintText: vendorText(
+                      context,
+                      'Offering name (e.g. Adult ticket)',
+                      'اسم العرض (مثال: تذكرة بالغ)',
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 1,
-                        child: TextFormField(
-                          initialValue: off['price'] == null ||
-                                  off['price'] == 0
-                              ? ''
-                              : formatPriceNumber(off['price']),
-                          decoration: _inputDecoration(
-                              hintText: vendorText(context, 'Price', 'السعر'),
-                              prefixText: 'EGP '),
-                          keyboardType: TextInputType.number,
-                          onChanged: (v) =>
-                              _offerings[idx]['price'] = double.tryParse(v) ?? 0,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: TextFormField(
+                        controller: _offeringPriceController,
+                        enabled: !_isSaving,
+                        decoration: _inputDecoration(
+                          hintText: vendorText(context, 'Price', 'السعر'),
+                          prefixText: 'EGP ',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          initialValue: off['description'] ?? '',
-                          decoration:
-                              _inputDecoration(
-                                  hintText: vendorText(context, 'Short description', 'وصف قصير')),
-                          onChanged: (v) => _offerings[idx]['description'] = v,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _offeringDescriptionController,
+                        enabled: !_isSaving,
+                        decoration: _inputDecoration(
+                          hintText: vendorText(
+                            context,
+                            'Short description',
+                            'وصف قصير',
+                          ),
                         ),
+                        textCapitalization: TextCapitalization.sentences,
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -1,23 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:app/app_colors.dart';
 import 'package:app/services/inn_api_service.dart';
+import 'package:app/utils/vendor_rating_row.dart';
 import 'package:app/widgets/inn_profile_photo.dart';
-
-String _ratingStr(Map<String, dynamic> m, List<String> keys) {
-  for (final k in keys) {
-    final o = m[k];
-    if (o == null) continue;
-    final s = o.toString().trim();
-    if (s.isNotEmpty) return s;
-  }
-  return '';
-}
-
-int _ratingStars(Map<String, dynamic> m) {
-  final raw = m['stars'];
-  if (raw is num) return raw.toInt().clamp(0, 5);
-  return int.tryParse(raw?.toString() ?? '')?.clamp(0, 5) ?? 0;
-}
 
 /// Bottom sheet listing users who rated a vendor (stars + optional comment).
 Future<void> showVendorRatingsListSheet({
@@ -167,21 +152,14 @@ class _VendorRatingsListSheetState extends State<_VendorRatingsListSheet> {
                         color: cs.outline.withOpacity(0.12),
                       ),
                       itemBuilder: (_, index) {
-                        final row = items[index];
-                        final fullName = _ratingStr(row, [
-                          'fullName',
-                          'full_name',
-                        ]);
-                        final username = _ratingStr(row, ['username']);
-                        final photo = _ratingStr(row, [
-                          'profilePhotoUrl',
-                          'profile_photo_url',
-                        ]);
-                        final comment = _ratingStr(row, ['comment']);
-                        final stars = _ratingStars(row);
-                        final displayName =
-                            fullName.isNotEmpty ? fullName : 'User';
-                        final handle = username.isNotEmpty ? '@$username' : '';
+                        final parsed = VendorRatingRow.fromMap(items[index]);
+                        if (parsed == null) return const SizedBox.shrink();
+                        final displayName = parsed.displayName;
+                        final handle = parsed.usernameHandle ?? '';
+                        final photo = parsed.profilePhotoUrl;
+                        final comment = parsed.comment;
+                        final stars = parsed.stars;
+                        final activity = parsed.activityName;
 
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +168,7 @@ class _VendorRatingsListSheetState extends State<_VendorRatingsListSheet> {
                               borderRadius: BorderRadius.circular(999),
                               child: InnProfilePhoto(
                                 key: ValueKey(
-                                  'vendor-rating-${row['id'] ?? index}',
+                                  'vendor-rating-${items[index]['id'] ?? index}',
                                 ),
                                 profilePhotoUrl:
                                     photo.isEmpty ? null : photo,
@@ -217,6 +195,17 @@ class _VendorRatingsListSheetState extends State<_VendorRatingsListSheet> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: sub,
+                                      ),
+                                    ),
+                                  ],
+                                  if (activity != null && activity.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      activity,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: sub,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
