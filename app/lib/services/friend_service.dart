@@ -333,7 +333,7 @@ class FriendService {
         .toList();
   }
 
-  /// Loads friends + incoming requests with warmup and retries (Render cold start).
+  /// Loads friends + incoming requests with warmup and retries (handles cold starts / transient 502/503).
   Future<FriendsScreenLoadResult> loadFriendsScreen({
     bool forceRefresh = false,
     bool loadFriends = true,
@@ -385,7 +385,7 @@ class FriendService {
     String? requestsError;
     String? sentError;
 
-    // Full screen load: wake Render gently — sequential GETs, fewer layered retries.
+    // Full screen load: warm the API gently — sequential GETs, fewer layered retries.
     // ApiClient already retries 502/503; outer loop adds one slow pass after cold start.
     final outerAttempts = fullLoad ? 2 : 1;
     final clientMaxAttempts = forceRefresh ? 3 : 2;
@@ -409,7 +409,7 @@ class FriendService {
           includeSentRequests && (sentError != null || attempt == 0);
       if (!needFriends && !needRequests && !needSent) break;
 
-      // Sequential (not parallel) to avoid hammering a waking Render instance.
+      // Sequential (not parallel) to avoid hammering the API during recovery.
       if (needRequests) {
         try {
           final items = await _api.getReceivedRequests(

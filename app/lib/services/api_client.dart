@@ -21,8 +21,8 @@ String _pickApiMessage(Map<String, dynamic> body, {required int status}) {
       (err is String ? err : null);
   if (direct != null && direct.isNotEmpty) return direct;
   if (status == 503) {
-    return 'The API is temporarily unavailable (often Render cold start on the free tier). '
-        'Wait 30–60 seconds and pull to refresh.';
+    return 'The API is temporarily unavailable. '
+        'Wait a moment and pull to refresh.';
   }
   return 'Request failed';
 }
@@ -116,7 +116,7 @@ class ApiClient {
 
   static final http.Client _sharedClient = http.Client();
 
-  /// Hits `/health` (no auth) to wake a sleeping Render free-tier instance before auth-heavy calls.
+  /// Hits `/health` (no auth) before auth-heavy calls to warm the connection and detect outages early.
   /// Returns true when any attempt got HTTP 2xx. Retries with backoff when [attempts] > 1.
   static Future<bool> warmupBackend({int attempts = 1}) async {
     final tries = attempts < 1 ? 1 : attempts;
