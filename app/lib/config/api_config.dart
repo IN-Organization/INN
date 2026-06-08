@@ -19,7 +19,7 @@ String get kInnApiBaseUrl {
 
   throw StateError(
     'INN_API_URL is not set. Add it to app/.env for local dev, or pass '
-    '--dart-define=INN_API_URL=https://your-api.example.com for release builds.',
+    '--dart-define=INN_API_URL=https://api.inhangouts.com for release builds.',
   );
 }
 

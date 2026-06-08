@@ -41,7 +41,8 @@ $blocked = @(
     '10.0.2.2',
     'ngrok',
     '192.168.',
-    '10.'
+    '10.',
+    'onrender.com'
 )
 foreach ($pattern in $blocked) {
     if ($ApiUrl -match [regex]::Escape($pattern)) {

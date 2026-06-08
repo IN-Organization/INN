@@ -8,8 +8,8 @@ info:
 servers:
   - url: http://localhost:3000
     description: Local development
-  - url: https://api.example.com
-    description: Production example
+  - url: https://api.inhangouts.com
+    description: Production
 tags:
   - name: Health
   - name: Users
