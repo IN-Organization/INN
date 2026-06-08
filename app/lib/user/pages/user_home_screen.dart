@@ -29,6 +29,8 @@ import 'package:app/widgets/inn_feature_announcement_dialog.dart';
 import 'package:app/user/widgets/plan_feed_card.dart';
 import 'package:app/user/widgets/home_activities_vendors_section.dart';
 import 'package:app/user/widgets/home_public_activities_section.dart';
+import 'package:app/push/push_notification_router.dart';
+import 'package:app/services/inn_api_service.dart';
 
 /// Split payment / rating intro popups: once per app **process** (cold start).
 /// Dismissed popups do not reappear until the app is fully terminated and relaunched
@@ -181,6 +183,7 @@ class _UserHomeScreenState extends State<UserHomeScreen>
     _bottomNavProfilePhotoOverride = ValueNotifier<String?>(null);
     InnApiService.homeFeedRefreshNotifier.addListener(
         _onHomeFeedBackgroundRefreshed);
+    PushNotificationRouter.pendingDeepLink.addListener(_handlePendingPushDeepLink);
     _rebindHomeFeed(bypassCache: false);
     PlanService.bindMyHostedPlansSession(widget.user.uid);
     PlanService.setMyHostedPlansTabVisible(_currentIndex == 2);
@@ -269,10 +272,33 @@ class _UserHomeScreenState extends State<UserHomeScreen>
   void dispose() {
     InnApiService.homeFeedRefreshNotifier.removeListener(
         _onHomeFeedBackgroundRefreshed);
+    PushNotificationRouter.pendingDeepLink.removeListener(_handlePendingPushDeepLink);
     WidgetsBinding.instance.removeObserver(this);
     PlanService.unbindMyHostedPlansSession();
     _bottomNavProfilePhotoOverride.dispose();
     super.dispose();
+  }
+
+  void _handlePendingPushDeepLink() {
+    final dl = PushNotificationRouter.pendingDeepLink.value;
+    if (!mounted || dl == null) return;
+    // Source of truth is the in-app notification list (synced from backend).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      PushNotificationRouter.clear();
+      try {
+        final notif = Provider.of<UserNotificationProvider>(context, listen: false);
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => ChangeNotifierProvider<UserNotificationProvider>.value(
+              value: notif,
+              child: UserNotificationsScreen(user: widget.user),
+            ),
+          ),
+        );
+      } catch (_) {}
+    });
   }
 
   @override
@@ -1535,6 +1561,28 @@ class _HomeTab extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                       ),
                       const Spacer(),
+                      if (kDebugMode)
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              await InnApiService().sendPushTestToMe();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Sent push test (check notifications / system tray).'),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Push test failed: $e'),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('Push test'),
+                        ),
                       // Notification Icon with Badge
                       Consumer<UserNotificationProvider>(
                         builder: (context, notif, _) {

@@ -88,6 +88,9 @@ android {
 
         targetCompatibility = JavaVersion.VERSION_17
 
+        // Required by flutter_local_notifications (and some transitive deps) for newer Java APIs.
+        coreLibraryDesugaringEnabled true
+
     }
 
 
@@ -160,6 +163,10 @@ android {
 
     }
 
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }
 
 

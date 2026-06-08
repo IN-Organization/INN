@@ -28,6 +28,7 @@ import 'package:app/inn_webview_platform.dart';
 import 'package:app/vendor/vendor_language_controller.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'firebase_options.dart';
+import 'package:app/push/push_notification_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,8 @@ void main() async {
     initializeDateFormatting('ar'),
   ]);
   debugPrint('IN API URL: $kInnApiBaseUrl');
+  // Initialize push (best-effort). In-app notifications remain source of truth.
+  unawaited(PushNotificationManager.instance.initialize(api: InnApiService()));
   runApp(
     ChangeNotifierProvider(
       create: (_) => themeProvider,

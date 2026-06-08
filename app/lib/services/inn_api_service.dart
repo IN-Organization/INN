@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:app/config/api_config.dart';
 import 'package:app/services/api_client.dart';
 import 'package:app/user/models/activities_vendor_filters.dart';
 import 'package:app/models/public_activity_participant.dart';
@@ -2458,6 +2457,48 @@ class InnApiService {
 
   Future<void> clearNotification(String id) async {
     await _client.patch('/api/notifications/${Uri.encodeComponent(id)}/clear');
+  }
+
+  // ─── Push tokens (FCM) ───────────────────────────────────────────────────
+
+  Future<void> registerPushToken({
+    required String platform,
+    required String pushToken,
+    required String deviceId,
+    String? appVersion,
+  }) async {
+    await _client.post('/api/push-tokens/register', body: {
+      'platform': platform,
+      'pushToken': pushToken,
+      'deviceId': deviceId,
+      if (appVersion != null) 'appVersion': appVersion,
+    });
+  }
+
+  Future<void> heartbeatPushToken({
+    required String platform,
+    required String deviceId,
+    String? appVersion,
+  }) async {
+    await _client.post('/api/push-tokens/heartbeat', body: {
+      'platform': platform,
+      'deviceId': deviceId,
+      if (appVersion != null) 'appVersion': appVersion,
+    });
+  }
+
+  Future<void> logoutPushToken({
+    required String platform,
+    required String deviceId,
+  }) async {
+    await _client.post('/api/push-tokens/logout', body: {
+      'platform': platform,
+      'deviceId': deviceId,
+    });
+  }
+
+  Future<void> sendPushTestToMe() async {
+    await _client.post('/api/push-test/send-to-me', body: {});
   }
 }
 
