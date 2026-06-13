@@ -1199,8 +1199,16 @@ class InnApiService {
     return _listFromResponse(res, keys: ['items', 'data']);
   }
 
-  /// GET /api/vendors/me/bookings — current vendor's reservations.
-  /// Backend must return all bookings where plan_activity.vendor_id = current user uid (the vendor).
+  /// GET /api/vendors/me/bookings — current vendor's reservations (schedule + revenue).
+  ///
+  /// Backend: return every IN/direct booking for this vendor (exclude external blocks
+  /// or set `scheduleType: "external"`). Each row should include at minimum:
+  /// - `id`, `scheduledStart`, `scheduleType` (`in` | `direct` | `external`)
+  /// - `bookingStatus` / `status` (`confirmed`, `cancelled`, …)
+  /// - `lineAmountEgp` or `linePrice` (EGP, > 0 for paid revenue)
+  /// - `paymentStatus` (`paid` | `pending` | `unpaid`) and/or `directPaymentPaidAt`
+  /// - `paymentMethod` (`card` | `cash`) — cash counts only after `directPaymentPaidAt`
+  /// - `guestName`, `guestProfilePhotoUrl`, `activityName` / `offeringTitle` (display)
   Future<List<dynamic>> getVendorBookings() async {
     final res = await _client.get('/api/vendors/me/bookings');
     return _listFromResponse(res, keys: ['items', 'bookings', 'data']);
