@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 import 'package:app/models/user_model.dart';
 import 'package:app/models/operating_hours.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,9 @@ import 'package:app/vendor/utils/vendor_stats_logic.dart';
 import 'package:app/vendor/utils/vendor_bookings_calendar_logic.dart';
 import 'package:app/utils/vendor_rating_row.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+import 'package:app/push/push_notification_router.dart';
+import 'package:app/user/user_notification_provider.dart';
+import 'package:app/vendor/pages/vendor_notifications_screen.dart';
 
 class VendorHomeScreen extends StatefulWidget {
   final AppUser vendor;
@@ -37,7 +41,7 @@ class VendorHomeScreen extends StatefulWidget {
   State<VendorHomeScreen> createState() => _VendorHomeScreenState();
 }
 
-class _VendorHomeScreenState extends State<VendorHomeScreen> {
+class _VendorHomeScreenState extends State<VendorHomeScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final AuthService _authService = AuthService();
   late AppUser _vendor;
@@ -46,8 +50,60 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PushNotificationRouter.pendingDeepLink.addListener(_handlePendingPushDeepLink);
     _vendor = widget.vendor;
     _syncApprovedBannerVisibility();
+  }
+
+  @override
+  void dispose() {
+    PushNotificationRouter.pendingDeepLink.removeListener(_handlePendingPushDeepLink);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      try {
+        context.read<UserNotificationProvider>().refreshUnreadCount();
+      } catch (_) {}
+    }
+  }
+
+  void _handlePendingPushDeepLink() {
+    final dl = PushNotificationRouter.pendingDeepLink.value;
+    if (!mounted || dl == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      PushNotificationRouter.clear();
+      if (dl.contains('/vendor/schedule')) {
+        setState(() => _currentIndex = 0);
+      }
+      await _openNotifications();
+    });
+  }
+
+  Future<void> _openNotifications() async {
+    if (!mounted) return;
+    try {
+      final notif = context.read<UserNotificationProvider>();
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ChangeNotifierProvider<UserNotificationProvider>.value(
+            value: notif,
+            child: VendorNotificationsScreen(
+              vendor: _vendor,
+              onOpenSchedule: () => setState(() => _currentIndex = 0),
+            ),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      await notif.refreshUnreadCount();
+    } catch (_) {}
   }
 
   @override
@@ -76,6 +132,7 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
               showProfilePrompt: showProfilePrompt,
               onCompleteProfileTap: _openCompleteProfile,
               onVendorUpdated: _handleVendorUpdated,
+              onNotificationsTap: _openNotifications,
             ),
           ),
           VendorRevenueScreen(
@@ -826,12 +883,14 @@ class _VendorHomeTab extends StatefulWidget {
   final bool showProfilePrompt;
   final VoidCallback onCompleteProfileTap;
   final void Function(AppUser updated)? onVendorUpdated;
+  final VoidCallback? onNotificationsTap;
 
   const _VendorHomeTab({
     required this.vendor,
     required this.showProfilePrompt,
     required this.onCompleteProfileTap,
     this.onVendorUpdated,
+    this.onNotificationsTap,
   });
 
   @override
@@ -967,7 +1026,6 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    const int notificationCount = 0;
     final cs = Theme.of(context).colorScheme;
 
     return Material(
@@ -995,62 +1053,59 @@ class _VendorHomeTabState extends State<_VendorHomeTab> {
                       alignment: Alignment.centerLeft,
                     ),
                     const Spacer(),
-                    // Notification Icon with Badge
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        IconButton(
-                          icon: SvgPicture.asset(
-                            'assets/notification.svg',
-                            width: 28,
-                            height: 28,
-                            colorFilter: ColorFilter.mode(
-                              Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                          onPressed: () {
-                            // TODO: Navigate to notifications screen
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Notifications – coming soon')),
-                            );
-                          },
-                        ),
-                        // Notification Badge
-                        if (notificationCount > 0)
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 18,
-                                minHeight: 18,
-                              ),
-                              child: Text(
-                                notificationCount > 9
-                                    ? '+9'
-                                    : notificationCount.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                    Consumer<UserNotificationProvider>(
+                      builder: (context, notif, _) {
+                        final notificationCount = notif.unreadCount;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            IconButton(
+                              icon: SvgPicture.asset(
+                                'assets/notification.svg',
+                                width: 28,
+                                height: 28,
+                                colorFilter: ColorFilter.mode(
+                                  Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  BlendMode.srcIn,
                                 ),
-                                textAlign: TextAlign.center,
                               ),
+                              onPressed: widget.onNotificationsTap,
                             ),
-                          ),
-                      ],
+                            if (notificationCount > 0)
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 18,
+                                    minHeight: 18,
+                                  ),
+                                  child: Text(
+                                    notificationCount > 9
+                                        ? '+9'
+                                        : notificationCount.toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),

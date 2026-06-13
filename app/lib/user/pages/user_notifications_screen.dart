@@ -13,8 +13,17 @@ import 'package:app/user/user_notification_provider.dart';
 
 class UserNotificationsScreen extends StatefulWidget {
   final AppUser user;
+  /// Separate cache keys when the same device switches between user and vendor accounts.
+  final String storageScope;
+  /// When set, booking notifications for vendors open the schedule tab instead of user flows.
+  final VoidCallback? onVendorBookingTap;
 
-  const UserNotificationsScreen({super.key, required this.user});
+  const UserNotificationsScreen({
+    super.key,
+    required this.user,
+    this.storageScope = 'user',
+    this.onVendorBookingTap,
+  });
 
   @override
   State<UserNotificationsScreen> createState() => _UserNotificationsScreenState();
@@ -56,7 +65,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
   }
 
   Future<void> _bootstrap() async {
-    final cached = await NotificationsLocalStore.loadItems();
+    final cached = await NotificationsLocalStore.loadItems(scope: widget.storageScope);
     if (cached.isNotEmpty && mounted) {
       setState(() {
         _rows = cached;
@@ -77,7 +86,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       if (_rows.isEmpty) _loading = true;
     });
     try {
-      final anchor = await NotificationsLocalStore.loadAnchor();
+      final anchor = await NotificationsLocalStore.loadAnchor(scope: widget.storageScope);
       if (anchor.created != null &&
           anchor.id != null &&
           anchor.created!.isNotEmpty &&
@@ -92,7 +101,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       final page = await _api.getNotificationsPage(limit: 20);
       _rows = NotificationsLocalStore.mergeById(_rows, page.items);
       _nextCursor = page.nextCursor;
-      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows, scope: widget.storageScope);
       if (!mounted) return;
       context.read<UserNotificationProvider>().setUnreadCount(page.unreadCount);
       setState(() {
@@ -141,7 +150,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
       );
       _rows = NotificationsLocalStore.mergeById(_rows, page.items);
       _nextCursor = page.nextCursor;
-      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows, scope: widget.storageScope);
       if (!mounted) return;
       setState(() {
         _loadingMore = false;
@@ -170,7 +179,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           m['readAt'] = DateTime.now().toUtc().toIso8601String();
         }
       });
-      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows, scope: widget.storageScope);
       if (!mounted) return;
       context.read<UserNotificationProvider>().setUnreadCount(0);
     } on ApiException catch (e) {
@@ -192,7 +201,7 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
           }
         }
       });
-      await NotificationsLocalStore.saveItemsAndAnchor(_rows);
+      await NotificationsLocalStore.saveItemsAndAnchor(_rows, scope: widget.storageScope);
       if (!mounted) return;
       context.read<UserNotificationProvider>().setUnreadCount(_localUnreadCount());
     } on ApiException catch (e) {
@@ -230,6 +239,10 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
         return Icons.event_busy_rounded;
       case NotificationType.splitPayment:
         return Icons.payments_rounded;
+      case NotificationType.vendorBookingCreated:
+        return Icons.event_available_rounded;
+      case NotificationType.vendorBookingCancelled:
+        return Icons.event_busy_rounded;
     }
   }
 
@@ -247,6 +260,10 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
         return Colors.red;
       case NotificationType.splitPayment:
         return Colors.teal;
+      case NotificationType.vendorBookingCreated:
+        return innGreen;
+      case NotificationType.vendorBookingCancelled:
+        return Colors.red;
     }
   }
 
@@ -558,7 +575,10 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                               setState(() {
                                 _rows.removeWhere((m) => m['id'] == notification.id);
                               });
-                              NotificationsLocalStore.saveItemsAndAnchor(_rows);
+                              NotificationsLocalStore.saveItemsAndAnchor(
+                                _rows,
+                                scope: widget.storageScope,
+                              );
                               if (wasUnread && context.mounted) {
                                 context
                                     .read<UserNotificationProvider>()
@@ -581,6 +601,16 @@ class _UserNotificationsScreenState extends State<UserNotificationsScreen> {
                                   await _markAsRead(notification.id);
                                 }
                                 if (!context.mounted) return;
+                                if (notification.type ==
+                                        NotificationType.vendorBookingCreated ||
+                                    notification.type ==
+                                        NotificationType.vendorBookingCancelled) {
+                                  widget.onVendorBookingTap?.call();
+                                  if (widget.onVendorBookingTap != null) {
+                                    Navigator.pop(context);
+                                  }
+                                  return;
+                                }
                                 final meta = notification.metadata;
                                 if (meta == null) return;
                                 final planId = _metaIdString(meta, const [
@@ -764,6 +794,10 @@ NotificationType _notificationTypeFromApi(String? raw) {
     case 'split_payment_reminder':
     case 'split_payment_owed':
       return NotificationType.splitPayment;
+    case 'vendor_booking_created':
+      return NotificationType.vendorBookingCreated;
+    case 'vendor_booking_cancelled':
+      return NotificationType.vendorBookingCancelled;
     default:
       return NotificationType.planUpdate;
   }
@@ -822,6 +856,8 @@ enum NotificationType {
   friendRequest,
   planCancelled,
   splitPayment,
+  vendorBookingCreated,
+  vendorBookingCancelled,
 }
 
 /// Non-empty metadata id, or null if missing / JSON null.

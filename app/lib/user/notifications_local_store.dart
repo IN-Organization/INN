@@ -4,14 +4,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persists the latest merged notification list for fast first paint; server remains source of truth.
 class NotificationsLocalStore {
-  static const _kItems = 'inn_notif_items_json_v2';
-  static const _kAnchorCreated = 'inn_notif_anchor_created_v2';
-  static const _kAnchorId = 'inn_notif_anchor_id_v2';
   static const _maxStored = 300;
 
-  static Future<List<Map<String, dynamic>>> loadItems() async {
+  static String _itemsKey(String scope) => 'inn_notif_items_json_v2_$scope';
+  static String _anchorCreatedKey(String scope) => 'inn_notif_anchor_created_v2_$scope';
+  static String _anchorIdKey(String scope) => 'inn_notif_anchor_id_v2_$scope';
+
+  static Future<List<Map<String, dynamic>>> loadItems({String scope = 'user'}) async {
     final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_kItems);
+    final raw = p.getString(_itemsKey(scope));
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw);
@@ -24,29 +25,32 @@ class NotificationsLocalStore {
     }
   }
 
-  static Future<({String? created, String? id})> loadAnchor() async {
+  static Future<({String? created, String? id})> loadAnchor({String scope = 'user'}) async {
     final p = await SharedPreferences.getInstance();
     return (
-      created: p.getString(_kAnchorCreated),
-      id: p.getString(_kAnchorId),
+      created: p.getString(_anchorCreatedKey(scope)),
+      id: p.getString(_anchorIdKey(scope)),
     );
   }
 
-  static Future<void> saveItemsAndAnchor(List<Map<String, dynamic>> items) async {
+  static Future<void> saveItemsAndAnchor(
+    List<Map<String, dynamic>> items, {
+    String scope = 'user',
+  }) async {
     final p = await SharedPreferences.getInstance();
     final capped = items.length > _maxStored ? items.sublist(0, _maxStored) : items;
-    await p.setString(_kItems, jsonEncode(capped));
+    await p.setString(_itemsKey(scope), jsonEncode(capped));
     if (capped.isEmpty) {
-      await p.remove(_kAnchorCreated);
-      await p.remove(_kAnchorId);
+      await p.remove(_anchorCreatedKey(scope));
+      await p.remove(_anchorIdKey(scope));
       return;
     }
     final newest = capped.first;
     final created = newest['createdAt'] as String? ?? newest['created_at'] as String?;
     final id = newest['id'] as String?;
     if (created != null && id != null) {
-      await p.setString(_kAnchorCreated, created);
-      await p.setString(_kAnchorId, id);
+      await p.setString(_anchorCreatedKey(scope), created);
+      await p.setString(_anchorIdKey(scope), id);
     }
   }
 
