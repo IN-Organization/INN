@@ -77,13 +77,16 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
 
       widget.onSignUpSuccess();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = _userFacingMessage(e);
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -148,13 +151,16 @@ class _UserSignUpScreenState extends State<UserSignUpScreen> {
       await _authService.signInWithGoogle(userType: 'user');
       widget.onSignUpSuccess();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = _userFacingMessage(e);
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

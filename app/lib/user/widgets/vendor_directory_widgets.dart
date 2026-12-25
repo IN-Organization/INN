@@ -476,7 +476,7 @@ class ActivitiesVendorGridCard extends StatelessWidget {
     final imageBorder =
         isDark ? innDarkDivider(0.5) : const Color(0xFFE5E7EB);
 
-    final hasLogo = logoUrl != null && logoUrl!.isNotEmpty;
+    final hasLogo = logoUrl != null && logoUrl.isNotEmpty;
     final hasPrice = priceLabel.isNotEmpty;
 
     return LayoutBuilder(

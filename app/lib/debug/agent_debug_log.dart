@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// Debug-mode NDJSON ingest (session 18d576). No secrets/PII in [data].
+/// Guarded by [kDebugMode] so no HTTP requests are made in release builds.
 void agentDebugLog(
   String location,
   String message,
@@ -10,6 +13,7 @@ void agentDebugLog(
   String hypothesisId = '?',
   String runId = 'pre-fix',
 }) {
+  if (!kDebugMode) return;
   // #region agent log
   unawaited(() async {
     try {

@@ -60,11 +60,14 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
 
       widget.onSignUpSuccess();
     } catch (e) {
+      if (!mounted) return;
       await _showErrorDialog(_friendlyErrorMessage(e));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -118,11 +121,14 @@ class _VendorSignUpScreenState extends State<VendorSignUpScreen> {
       await _authService.signInWithGoogle(userType: 'vendor');
       widget.onSignUpSuccess();
     } catch (e) {
+      if (!mounted) return;
       await _showErrorDialog(_friendlyErrorMessage(e));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
