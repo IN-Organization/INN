@@ -78,13 +78,16 @@ class _AdminSignUpScreenState extends State<AdminSignUpScreen> {
 
       widget.onSignUpSuccess();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = _userFacingMessage(e);
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

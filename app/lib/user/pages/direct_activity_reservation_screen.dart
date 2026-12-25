@@ -580,11 +580,6 @@ class _DirectActivityReservationScreenState
 
       if (!mounted) return;
       final id = (bookingRow['id'] ?? bookingRow['booking_id'])?.toString() ?? '';
-      final code = (bookingRow['confirmationCode'] ??
-              bookingRow['confirmation_code'] ??
-              '')
-          .toString()
-          .trim();
       if (id.isEmpty) throw Exception('No booking id returned');
       await _completeReservationAndOpenActivityDetail(
         bookingId: id,
@@ -624,11 +619,6 @@ class _DirectActivityReservationScreenState
       );
       final id =
           (res['id'] ?? res['bookingId'] ?? res['booking_id'])?.toString() ?? '';
-      final code = (res['confirmationCode'] ??
-              res['confirmation_code'] ??
-              '')
-          .toString()
-          .trim();
       if (id.isEmpty) throw Exception('No booking id returned');
       if (!mounted) return;
       setState(() => _submitting = false);

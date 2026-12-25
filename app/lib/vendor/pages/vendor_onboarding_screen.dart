@@ -467,7 +467,7 @@ class _VendorOnboardingScreenState extends State<VendorOnboardingScreen> {
                                   children: [
                                     if (hasImage)
                                       InnDataAwareImage(
-                                        imageUrl: imageUrl!,
+                                        imageUrl: imageUrl,
                                         fit: BoxFit.cover,
                                         placeholder:
                                             ColoredBox(color: cs.surfaceContainerHighest),

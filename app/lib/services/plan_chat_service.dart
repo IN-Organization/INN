@@ -137,9 +137,10 @@ class PlanChatService {
         }
       })
       ..on('user_typing', (data) {
-        final uid = (data as Map?)?['uid'] as String? ?? '';
+        final map = data as Map?;
+        final uid = map?['uid'] as String? ?? '';
         if (uid.isEmpty || uid == currentUserUid) return;
-        final display = (data as Map?)?['displayName'] as String?;
+        final display = map?['displayName'] as String?;
         _updateTyping(uid, display, typing: true);
       })
       ..on('user_stop_typing', (data) {

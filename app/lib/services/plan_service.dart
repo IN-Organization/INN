@@ -117,17 +117,11 @@ class PlanService {
           : root;
       final idStr = data['id']?.toString() ?? id;
       final plan = HostedPlan.fromMap(idStr, data);
-      if (plan != null) {
-        if (PlanOfflineCache.isHostedPlanEventDay(plan)) {
-          final vendors = await PlanOfflineCache.vendorsForHostedPlan(plan);
-          await PlanOfflineCache.saveHostedPlan(plan, vendorsById: vendors);
-        }
-        return (plan: plan, fromOffline: false);
+      if (PlanOfflineCache.isHostedPlanEventDay(plan)) {
+        final vendors = await PlanOfflineCache.vendorsForHostedPlan(plan);
+        await PlanOfflineCache.saveHostedPlan(plan, vendorsById: vendors);
       }
-      if (cached != null) {
-        return (plan: cached, fromOffline: true);
-      }
-      return (plan: null, fromOffline: false);
+      return (plan: plan, fromOffline: false);
     } catch (e, st) {
       debugPrint('[PlanService] getHostedPlan: $e\n$st');
       if (cached != null) {
@@ -731,92 +725,6 @@ class PlanService {
 
   Future<void> rejectJoinRequest(String requestId) async {
     await _api.rejectJoinRequest(requestId);
-  }
-
-  static const String testHostUid = 'TEST_HOST_SEED';
-
-  Future<int> seedTestPublicPlans() async {
-    final templates = [
-      const PlanTemplate(
-        title: 'Beach day at JBR',
-        description:
-            'Sun, sand and good vibes. Join us for a day at the beach.',
-        tags: ['Outdoors', 'Beach', 'Food'],
-        imageUrl:
-            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
-        activities: [
-          PlanActivity(
-            name: 'Meet at JBR Beach',
-            time: '10:00',
-            endTime: '10:30',
-            location: 'JBR Beach',
-          ),
-          PlanActivity(
-            name: 'Lunch at The Beach House',
-            time: '13:00',
-            endTime: '14:30',
-            location: 'The Beach House',
-          ),
-        ],
-      ),
-      const PlanTemplate(
-        title: 'Downtown food crawl',
-        description:
-            'Try the best bites in Downtown Dubai. Walking tour included.',
-        tags: ['Food', 'Downtown', 'Walking'],
-        imageUrl:
-            'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800',
-        activities: [
-          PlanActivity(
-            name: 'Start at Dubai Mall',
-            time: '18:00',
-            endTime: '18:30',
-            location: 'Dubai Mall',
-          ),
-          PlanActivity(
-            name: 'Dinner at Zuma',
-            time: '20:00',
-            endTime: '22:00',
-            location: 'Zuma Dubai',
-          ),
-        ],
-      ),
-      const PlanTemplate(
-        title: 'Weekend brunch & pool',
-        description: 'Chill brunch followed by pool time. Limited spots.',
-        tags: ['Brunch', 'Pool', 'Weekend'],
-        imageUrl:
-            'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
-        activities: [
-          PlanActivity(
-            name: 'Brunch',
-            time: '12:00',
-            endTime: '15:00',
-            location: 'TBD',
-          ),
-          PlanActivity(
-            name: 'Pool',
-            time: '15:30',
-            endTime: '18:00',
-            location: 'Pool area',
-          ),
-        ],
-      ),
-    ];
-
-    int created = 0;
-    for (final template in templates) {
-      await createHostedPlan(
-        hostUid: testHostUid,
-        template: template,
-        isPublic: true,
-        maxParticipants: 8,
-        scheduledDate: 'This weekend',
-        status: 'published',
-      );
-      created++;
-    }
-    return created;
   }
 
   // ─── Shared session: "My Plans" tab only (not home banners/curated) ─────
